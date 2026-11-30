@@ -14,5 +14,5 @@ export { domDrawable, drawBox, layOutBox } from "./src/browser/dom";
 export type { BoxNodes, StyleLike, Styled } from "./src/browser/dom";
 export { flip, rectOf } from "./src/browser/flip";
 export type { FlipEntry, Measurable, RectLike } from "./src/browser/flip";
-export { canScrollFurther, pagedSwipeOn, SWIPE_EDGE_ZONE_PX, SWIPE_KEEP_ATTRIBUTE, SWIPE_PAGES_ATTRIBUTE } from "./src/browser/paged-swipe-on";
+export { canScrollFurther, pagedSwipeOn, SWIPE_EDGE_ZONE_PX, SWIPE_KEEP_ATTRIBUTE, SWIPE_LIFT_WAIT_MS, SWIPE_PAGES_ATTRIBUTE } from "./src/browser/paged-swipe-on";
 export type { PagedSwipeOn, PagedSwipeOnOptions, SwipeElement, SwipeHost } from "./src/browser/paged-swipe-on";

@@ -356,7 +356,7 @@ export function pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput
         return event.t - state.lastWheel < config.idle ? idle(state.context, state.lastWheel, true) : idle(state.context);
       }
       // A finger is not momentum: it may start a swipe at once. One that would not arm (claimed, or right after a
-      // scroll) leaves the lockout running.
+      // scroll) doesn't end the lockout.
       if (event.type === "touch-start") {
         if (event.claimed === true || scrolledRecently(state.context, event.t, config)) return state;
         return pagedSwipeReducer(idle(state.context), event, config);

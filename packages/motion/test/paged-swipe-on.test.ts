@@ -1,6 +1,6 @@
 /** `pagedSwipeOn` on a stand-in DOM: what it feeds the machine, and which of two nested swipes takes a gesture. */
 import { describe, expect, it } from "vitest";
-import { pagedSwipeOn, SWIPE_KEEP_ATTRIBUTE, SWIPE_PAGES_ATTRIBUTE, type SwipeElement, type SwipeHost } from "../browser";
+import { pagedSwipeOn, SWIPE_KEEP_ATTRIBUTE, SWIPE_LIFT_WAIT_MS, SWIPE_PAGES_ATTRIBUTE, type SwipeElement, type SwipeHost } from "../browser";
 import { createFakeClock } from "../src/clock";
 import type { PagedSwipeState } from "../src/gestures";
 
@@ -67,7 +67,7 @@ function touch(target: FakeElement, type: string, points: Array<{ id?: number; x
   for (let node: FakeElement | null = target; node !== null; node = node.parentElement) for (const l of node.listeners.get(type) ?? []) (l.fn as (e: unknown) => void)(event);
 }
 
-/** One finger from `from` to `to` in `steps` moves of `dt` ms, lifted at the end. */
+/** One finger from `from` (x or y) to `to` in `steps` moves of `dt` ms, lifted at the end, and the lift judged. */
 function drag(clock: ReturnType<typeof createFakeClock>, target: FakeElement, from: { x: number; y: number }, to: { x: number; y: number }, steps = 8, dt = 16): void {
   touch(target, "touchstart", [from]);
   for (let i = 1; i <= steps; i += 1) {
@@ -75,6 +75,7 @@ function drag(clock: ReturnType<typeof createFakeClock>, target: FakeElement, fr
     touch(target, "touchmove", [{ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps }]);
   }
   touch(target, "touchend", [to]);
+  clock.tick(SWIPE_LIFT_WAIT_MS);
 }
 
 const committed = (s: PagedSwipeState): boolean => s.phase === "settling" && s.outcome === "commit";
@@ -178,6 +179,102 @@ describe("pagedSwipeOn", () => {
     expect(on.swipe.peek()).toMatchObject({ phase: "settling", outcome: "cancel" });
   });
 
+  it("the browser taking the touch cancels it; a cancel drawn away from rest waits for settled, one at rest ends at once", () => {
+    const clock = createFakeClock();
+    const host = fakeHost();
+    const page = new FakeElement();
+    const on = pagedSwipeOn(page, { clock, host, config: { band: true } });
+    on.swipe.send(BOTH);
+    touch(page, "touchstart", [{ x: 300, y: 400 }]);
+    clock.tick(16);
+    touch(page, "touchmove", [{ x: 150, y: 400 }]);
+    touch(page, "touchcancel", [{ x: 150, y: 400 }]);
+    expect(on.swipe.peek()).toMatchObject({ phase: "settling", outcome: "cancel" });
+    on.swipe.send({ type: "settled" });
+    // Towards a side with no page (a band), progress is 0: nothing to animate back, so it ends by itself.
+    on.swipe.send({ type: "context", hasPrev: false, hasNext: true });
+    touch(page, "touchstart", [{ x: 100, y: 400 }]);
+    clock.tick(16);
+    touch(page, "touchmove", [{ x: 250, y: 400 }]);
+    expect(on.swipe.peek()).toMatchObject({ phase: "tracking", progress: 0 });
+    touch(page, "touchcancel", [{ x: 250, y: 400 }]);
+    expect(on.swipe.peek().phase).toBe("idle");
+  });
+
+  it("a scroll in the frame the finger lifted in still takes the swipe: generated flicks with a scroll right after the lift commit nothing", () => {
+    let committedWithout = 0;
+    for (let seed = 1; seed <= 200; seed += 1) {
+      const random = rng(seed);
+      for (const scrollAfter of [false, true]) {
+        const clock = createFakeClock();
+        const host = fakeHost();
+        const page = new FakeElement();
+        const on = pagedSwipeOn(page, { clock, host });
+        on.swipe.send(BOTH);
+        const start = 150 + random() * 100;
+        const end = start + (random() < 0.5 ? -1 : 1) * (60 + random() * 200);
+        touch(page, "touchstart", [{ x: start, y: 400 }]);
+        for (let i = 1; i <= 6; i += 1) {
+          clock.tick(8);
+          touch(page, "touchmove", [{ x: start + ((end - start) * i) / 6, y: 400 }]);
+        }
+        touch(page, "touchend", [{ x: end, y: 400 }]);
+        if (scrollAfter) {
+          clock.tick(Math.floor(random() * (SWIPE_LIFT_WAIT_MS - 1)));
+          host.fire("scroll", { target: page });
+        }
+        clock.tick(SWIPE_LIFT_WAIT_MS);
+        const outcome = on.swipe.peek();
+        if (scrollAfter) expect(committed(outcome), `seed ${seed}`).toBe(false);
+        else if (committed(outcome)) committedWithout += 1;
+        on.dispose();
+      }
+    }
+    expect(committedWithout).toBeGreaterThan(50);
+  });
+
+  it("on y: a finger moving up pages to next, and the top and bottom edges are the system's", () => {
+    const clock = createFakeClock();
+    const host = fakeHost();
+    const page = new FakeElement();
+    const on = pagedSwipeOn(page, { clock, host, config: { along: "y" } });
+    on.swipe.send(BOTH);
+    expect(page.getAttribute(SWIPE_PAGES_ATTRIBUTE)).toBe("y+ y-");
+    drag(clock, page, { x: 200, y: 795 }, { x: 200, y: 400 });
+    expect(on.swipe.peek().phase).toBe("idle");
+    drag(clock, page, { x: 200, y: 600 }, { x: 200, y: 300 });
+    expect(on.swipe.peek()).toMatchObject({ phase: "settling", outcome: "commit", target: "next" });
+  });
+
+  it("a nested swipe yields only for the input it pages with: a wheel-only inner one leaves a finger to the outer, and the reverse", () => {
+    const clock = createFakeClock();
+    const host = fakeHost();
+    const outerElement = new FakeElement();
+    const innerElement = new FakeElement(outerElement);
+    const target = new FakeElement(innerElement);
+    const outer = pagedSwipeOn(outerElement, { clock, host, wheel: true });
+    const inner = pagedSwipeOn(innerElement, { clock, host, touch: false, wheel: true });
+    outer.swipe.send(BOTH);
+    inner.swipe.send(BOTH);
+    expect(innerElement.getAttribute(SWIPE_PAGES_ATTRIBUTE)).toBe("wx+ wx-");
+    expect(outerElement.getAttribute(SWIPE_PAGES_ATTRIBUTE)).toBe("x+ x- wx+ wx-");
+    // A finger: the inner pages only wheel runs, so the outer takes it.
+    drag(clock, target, { x: 300, y: 400 }, { x: 100, y: 400 });
+    expect(committed(outer.swipe.peek())).toBe(true);
+    expect(inner.swipe.peek().phase).toBe("idle");
+    outer.swipe.send({ type: "settled" });
+    clock.tick(1000);
+    // A wheel run: the inner pages that way, so it takes it and the outer doesn't arm.
+    const wheel = (dx: number): void => {
+      const event = { target, deltaX: dx, deltaY: 0, deltaMode: 0, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, preventDefault: (): void => undefined };
+      for (const element of [innerElement, outerElement]) for (const l of element.listeners.get("wheel") ?? []) (l.fn as (e: unknown) => void)(event);
+    };
+    wheel(40);
+    wheel(40);
+    expect(inner.swipe.peek().phase).toBe("tracking");
+    expect(outer.swipe.peek().phase).toBe("idle");
+  });
+
   it("a wheel run holds the page still only while it tracks", () => {
     const clock = createFakeClock();
     const host = fakeHost();
@@ -196,6 +293,8 @@ describe("pagedSwipeOn", () => {
     wheel(30);
     expect(on.swipe.peek().phase).toBe("tracking");
     expect(passive()).toBe(false);
+    // The sample that started tracking came on the passive listener: holding the page there would do nothing.
+    expect(prevented).toBe(0);
     wheel(30);
     expect(prevented).toBeGreaterThan(0);
     clock.tick(200);
@@ -256,6 +355,8 @@ function nestedOwners(outerDriver: Driver, innerDriver: Driver, runs: number): {
       // The outer arms only towards a way the inner has no page.
       if (outerArmed !== null) expect(outerArmed === "next" ? innerPages.hasNext : innerPages.hasPrev, `seed ${seed}: outer took the inner's way`).toBe(false);
     }
+    // The inner arms when it can: with a page each way it takes every sideways swipe, so the outer never arms.
+    if (innerPages.hasPrev && innerPages.hasNext) expect(outerArmed, `seed ${seed}: the inner could take it`).toBeUndefined();
     outer.dispose();
     inner.dispose();
   }
