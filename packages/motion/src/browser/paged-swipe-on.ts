@@ -148,7 +148,11 @@ export function pagedSwipeOn(element: SwipeElement, options: PagedSwipeOnOptions
   const wheelOn = options.wheel === true;
   const swipe = createPagedSwipe({ clock: options.clock, config });
   const now = (): number => options.clock.now();
-  const size = (): number => (axis === "y" ? element.clientHeight : element.clientWidth);
+  // An element with no layout yet (0) gives no size: the context's or the config's is used.
+  const size = (): number | undefined => {
+    const extent = axis === "y" ? element.clientHeight : element.clientWidth;
+    return extent > 0 ? extent : undefined;
+  };
 
   /** Whether something between `target` and this element (or this element as a scroller) goes that way first. */
   const nearerGoes = (target: unknown, direction: 1 | -1): boolean => {
