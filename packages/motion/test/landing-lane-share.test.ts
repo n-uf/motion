@@ -542,6 +542,65 @@ describe("landing: the hold reaches at most a third into a place that takes noth
     }
   });
 
+  it("across a blocked gutter between two columns, from leaving the first to entering the second, never the float; the entry never later", () => {
+    // Two columns over panels that take nothing (each lane's rect blocked), a gutter `g` px wide between them, blocked
+    // too. Lifted in the first, a drive across the gutter (every step under half its width, so the crossing is seen in it)
+    // to the second's middle, and a rest there. Without the cap a gutter of 12 px or less let the first column hold to
+    // the second's edge, and the second's band, not entered yet, carried the float.
+    const column = (id: string, x: number, width: number, home: boolean): LandingLane => ({
+      id,
+      axis: "y",
+      rect: rect(x, 12, width, 575),
+      refused: [],
+      spots: [{ id: `${id}/s`, along: [12, 587], landing: rect(x, 12, width, 360), ...(home ? { home: true } : {}) }],
+    });
+    const regionsOf = (g: number): LandingRegions => {
+      const a = column("held", 12, 32, true);
+      const b = column("next", 44 + g, 220, false);
+      return { lanes: [a, b], refused: [], blocked: [a.rect, rect(44, 0, g, 700), b.rect], content: rect(0, 0, W, 700), stage: rect(0, 0, W, 700) };
+    };
+    const across = (g: number, rnd: () => number): Sample[] => {
+      const lift = { x: 28, y: 100 + rnd() * 300 };
+      const s: Sample[] = [[0, lift.x, lift.y]];
+      const pace = Math.min(SPEEDS[Math.floor(rnd() * SPEEDS.length)]!, g / 2 / 16);
+      let at = lift;
+      if (rnd() < 0.5) {
+        // A stop inside the gutter, anywhere across it, with a rest.
+        const mid = { x: 44 + rnd() * g, y: at.y + (rnd() - 0.5) * 40 };
+        s.push(...go(at, mid, pace, end(s).t));
+        s.push(...stay(mid, 20 + rnd() * 200, end(s).t));
+        at = mid;
+      }
+      const to = { x: 44 + g + 110, y: at.y + (rnd() - 0.5) * 60 };
+      s.push(...go(at, to, pace, end(s).t));
+      s.push(...stay(to, 240, end(s).t));
+      return s;
+    };
+    const entryOf = (fs: readonly LandingFrame[]): number => fs.findIndex((f) => f.lane === "next");
+    let floatedBefore = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      const rnd = seeded(seed);
+      const set = SETS[seed % 2]!;
+      const g = 2 + Math.round(rnd() * 76) / 2;
+      const s = across(g, rnd);
+      const regions = regionsOf(g);
+      const fs = playIn(regions, s, set.margins);
+      const left = firstLetGo(fs);
+      const entry = entryOf(fs);
+      const say = `seed ${seed} ${set.name} gutter ${g}`;
+      expect(entry, `${say}: the second column is entered`).toBeGreaterThan(left);
+      for (let i = left; i < entry; i++) expect(fs[i]!.region, `${say} frame ${i}`).not.toBe("open");
+      const plain = playIn(regions, s, uncapped(set.margins));
+      // The entry: where it was when the full hold stopped short of the second column (a gutter at least `exit` wide);
+      // with a narrower gutter the full hold reached into the second column, and the cap can only let it in sooner.
+      if (g >= set.margins.exit) expect(entry, `${say}: the entry frame`).toBe(entryOf(plain));
+      else expect(entry, `${say}: the entry frame`).toBeLessThanOrEqual(entryOf(plain));
+      if (plain.slice(firstLetGo(plain), entryOf(plain)).some((f) => f.region === "open")) floatedBefore++;
+    }
+    // (The property bites: without the cap some of these crossings carried the float.)
+    expect(floatedBefore).toBeGreaterThan(0);
+  });
+
   it("a touching lane under the pointer rules: a thin refused rect inside a thick touching lane leaves the lane's own margin", () => {
     // A 40 px touching lane over the held strip (its third, 13.3, leaves the full 12), and over its lower 18 px a refused rect.
     const l: Lay = { other: 40, held: 28, onEdge: false };
