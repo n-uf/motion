@@ -27,7 +27,8 @@ import type { LandingRegion } from "./region";
  *   thickness** (its rect's extent across its axis, the rect as hit-tested, not as drawn): the depth gate is
  *   `min(depth, laneShare × thickness)`, and so is the held lane's exit margin measured into a lane that touches it,
  *   or, where no touching lane lies under the pointer, into a blocked or refused rect that touches it (its thickness
- *   across the held lane's axis: a full title bar that takes nothing shows its refusal from its middle third on).
+ *   the way the pointer reaches into it, across a bar beside the held lane, along a rect past its end: a full title
+ *   bar that takes nothing shows its refusal from its middle third on).
  *   The first third of a lane still belongs to the lane you came from; from there on a still pointer is in the new
  *   lane, so a thin lane (a 24 px title bar) is entered at its middle and shows its guide there. Lanes of 36 px and more
  *   (48 with the touch margins) keep the full `exit`, and of 24 px and more the full `depth`. Inside a lane that touches
@@ -160,7 +161,8 @@ export interface LandingMargins {
   /**
    * Past a held lane's rect before it lets go, px: at most, since into a lane that touches the held one it is at most
    * `laneShare` of that lane's thickness, and so it is into a blocked or refused rect that touches it (no touching lane
-   * there; the rect's thickness across the held lane's axis).
+   * there; the rect's thickness the way the pointer reaches into it: across a bar beside the held lane, along a rect past
+   * its end).
    */
   readonly exit: number;
   /** Past a spot boundary before the spot changes, px. */
@@ -245,9 +247,23 @@ export const LANDING_TOUCH_MARGINS: LandingMargins = { exit: 16, spot: 8, edge: 
  * is exact (a 24 px lane gives 8, not a hair under it).
  */
 function intoRect(rect: Rect, axis: LandingLane["axis"], px: number, share: number): number {
-  const t = axis === "x" ? rect.height : rect.width;
+  return capBy(axis === "x" ? rect.height : rect.width, px, share);
+}
+/** `px`, at most `share` of a thickness `t`; a thickness that isn't positive caps nothing. */
+function capBy(t: number, px: number, share: number): number {
   if (!(t > 0) || share === Infinity) return px;
   return Math.min(px, t / (1 / share));
+}
+/**
+ * `px`, as a distance reaching from `from` into `rect` at `p`: at most `share` of the rect's extent in each direction the
+ * pointer lies past `from`'s rect (out of its side, the rect's extent across; past its end, along). So a bar beside a
+ * lane is measured across it, and a long rect past a lane's end along its length.
+ */
+function reachInto(rect: Rect, from: Rect, p: Point, px: number, share: number): number {
+  let m = px;
+  if (p.x < from.x || p.x > from.x + from.width) m = capBy(rect.width, m, share);
+  if (p.y < from.y || p.y > from.y + from.height) m = capBy(rect.height, m, share);
+  return m;
 }
 /** `px`, as a distance reaching into `lane`: at most `share` of its thickness (its rect's extent across its axis). */
 const intoLane = (lane: LandingLane, px: number, share: number): number => intoRect(lane.rect, lane.axis, px, share);
@@ -714,13 +730,14 @@ export function createLandingModel(options: LandingOptions): LandingModel {
       const touchingHere = held && !inside(held.rect, p, exitInto) ? touchingAll : [];
       const touching = touchingHere[0];
       // The same cap over a place that takes nothing beside the held lane: where no touching lane lies under the pointer,
-      // the hold reaches at most `laneShare` into a blocked or refused rect that touches the held lane (its thickness
-      // across the held lane's axis; inside several, the thinnest one's), so a thin bar that takes nothing (a full title
-      // bar) shows its refusal from its middle third on. Open space, and a rect that doesn't touch the held lane, keep
-      // the full `exit`: the hold never passes through the float.
+      // the hold reaches at most `laneShare` into a blocked or refused rect that touches the held lane (its thickness the
+      // way the pointer reaches into it: across a bar beside the held lane, along a rect past its end; inside several,
+      // the thinnest one's), so a thin bar that takes nothing (a full title bar) shows its refusal from its middle third
+      // on. Open space, and a rect that doesn't touch the held lane, keep the full `exit`: the hold never passes through
+      // the float.
       const holdExit =
         held && touchingAll.length === 0
-          ? [...regions.blocked, ...regions.refused].filter((b) => strictlyIn(b, p) && touches(b, held.rect)).reduce((m, b) => intoRect(b, held.axis, m, laneShare), margins.exit)
+          ? [...regions.blocked, ...regions.refused].filter((b) => strictlyIn(b, p) && touches(b, held.rect)).reduce((m, b) => reachInto(b, held.rect, p, m, laneShare), margins.exit)
           : margins.exit;
       // A fling (the hand's speed above `slideSpeed`) is no entry, along the lane as well as across it.
       const slid = (l: LandingLane): boolean => {
