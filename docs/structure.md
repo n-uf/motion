@@ -34,7 +34,7 @@ Each entry is a file the package's `exports` map names; a published package poin
 | `@n-uf/motion/drag` | `src/drag/index.ts` | The drag intent, the pick, lift and grip, preview plans, guide rects, the landing model. |
 | `@n-uf/motion/layout` | `src/layout/index.ts` | Layout motion, the held item, `anchoredMorph`. |
 | `@n-uf/motion/testing` | `src/testing/index.ts` | Frame-sampled checks of the motion rules. |
-| `@n-uf/motion/browser` | `packages/motion/browser.ts` | The browser clock, the reduced-motion query, the DOM writers. Not in the root. |
+| `@n-uf/motion/browser` | `packages/motion/browser.ts` | The browser clock, the reduced-motion query, the DOM writers, the paged swipe on an element (`pagedSwipeOn`). Not in the root. |
 | `@n-uf/placement` | `packages/placement/index.ts` | Shapes, geometry, `Side`, `Axis`, `Target`. |
 | `@n-uf/placement/stack` | `src/stack/index.ts` | One edge: cut, fit, ladders, dividers, drop places, float fit. |
 | `@n-uf/placement/tiling` | `src/tiling/index.ts` | Panes dividing an area, the drop rules, `tilingDrag` (its layout half and its hit half) and their conformance runs. |
@@ -68,6 +68,7 @@ flowchart BT
   layout --> values
   browser --> clock
   browser --> layout
+  browser --> gestures
   values --> shared
   gestures --> shared
   layout --> shared
@@ -85,7 +86,8 @@ flowchart BT
 - `src/drag`: the intent (`intent.ts`), grip and lift (`grip.ts`), preview plans, guide rects, the landing model
   (`landing.ts`, with its regions and the hand's speed, `hand-speed.ts`, which is internal).
 - `src/testing`: the frame checks.
-- `src/browser` and `browser.ts`: the browser clock, the DOM writers, `flip`.
+- `src/browser` and `browser.ts`: the browser clock, the DOM writers, `flip`, and `pagedSwipeOn` (the paged swipe of
+  `src/gestures` fed by an element's touch, wheel and scroll events).
 
 `src/drag` and `src/testing` import no other folder: a host calls the drag models with a point and a time.
 
