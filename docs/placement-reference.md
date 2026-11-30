@@ -731,7 +731,9 @@ the same shape as `@n-uf/motion`'s) and the geometry every entry shares: `rect`,
 `EPS`, `PLANE`, `area`, `overlaps`, `contains`, `clamp` and `subtract` (a rect less another, as disjoint rects). Beside
 `contains`, `distance(r, p)` is how far a point lies from a rect (0 inside or on its edge, else the straight line), and
 `nearestWithin(rects, p, reach)` gives the key of the rect nearest the point within `reach` px of its nearest edge, or
-null: a rect holding the point wins, and equal distances (within `EPS`) go to the first in the map's order.
+null: a rect holding the point wins, and equal distances (within `EPS`) go to the first in the map's order. The reach
+is added on every side (a band around a thin segment reaches past its ends too); `distance` gives NaN for a NaN, and
+such a rect is skipped.
 
 Two words for direction, declared once here: `Side` (`"top" | "right" | "bottom" | "left"`: a side of a stage or a
 pane) and `Axis` (`"x" | "y"`: `"x"` runs left to right, `"y"` top to bottom). `EdgeBand.side`, `MasterOptions.side`,
