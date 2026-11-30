@@ -147,6 +147,25 @@ describe("paged swipe", () => {
     expect(run([...flick, { type: "touch-end", t: 200 }])).toMatchObject({ phase: "settling", outcome: "cancel" });
   });
 
+  it("a context sent mid-gesture changes neither the page nor the size of the gesture in progress; it holds after", () => {
+    const touch = run([BOTH, { type: "touch-start", x: 500, y: 300, t: 0 }, { type: "touch-move", x: 300, y: 300, t: 50 }]);
+    expect(touch).toMatchObject({ phase: "tracking", target: "next" });
+    expect(touch.progress).toBeCloseTo(0.2, 9);
+    // The page it heads to goes away, and the size changes: the gesture keeps both, and commits as it would have.
+    const changed = run([{ type: "context", hasPrev: false, hasNext: false, size: 400 }, { type: "touch-move", x: 100, y: 300, t: 100 }], undefined, touch);
+    expect(changed).toMatchObject({ phase: "tracking", target: "next" });
+    expect(changed.progress).toBeCloseTo(0.4, 9);
+    const settled = run([{ type: "touch-end", t: 110 }, { type: "settled" }], undefined, changed);
+    // Once it has ended, the new context is the one the next gesture sees.
+    expect(settled.context).toMatchObject({ hasPrev: false, hasNext: false, size: 400 });
+    expect(run([{ type: "touch-start", x: 500, y: 300, t: 200 }, { type: "touch-move", x: 300, y: 300, t: 250 }], undefined, settled).phase).toBe("idle");
+    // A wheel run too.
+    const wheelRun = run([BOTH, wheel(200, 0, 0)]);
+    const wheelChanged = run([{ type: "context", hasPrev: true, hasNext: false, size: 200 }, wheel(100, 0, 16)], undefined, wheelRun);
+    expect(wheelChanged).toMatchObject({ phase: "tracking", target: "next" });
+    expect(wheelChanged.progress).toBeCloseTo(0.3, 9);
+  });
+
   it("a claimed start never arms, whatever follows", () => {
     const claimed = run([BOTH, { type: "touch-start", x: 5, y: 300, t: 0, claimed: true }, { type: "touch-move", x: 400, y: 300, t: 100 }, { type: "touch-end", t: 110 }]);
     expect(claimed.phase).toBe("idle");
