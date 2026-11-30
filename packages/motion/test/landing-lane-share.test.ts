@@ -408,3 +408,150 @@ describe("landing: no distance into a lane is more than a third of its thickness
     expect([f.lane, f.region]).toEqual(["lane", "lane"]);
   });
 });
+
+/**
+ * The same cap over a place that takes nothing: a bar `thick` px over the held lane that is no lane at all (a full title
+ * bar), only a blocked or a refused rect. Where no touching lane lies under the pointer, the held lane's hold reaches at
+ * most a third into such a rect that touches it; open space, and a rect that doesn't touch it, keep the full `exit`.
+ */
+interface Bar {
+  readonly thick: number;
+  readonly held: number;
+  readonly onEdge: boolean;
+  readonly kind: "blocked" | "refused";
+  /** Open space between the bar and the held lane, px. */
+  readonly gap?: number;
+}
+function layBar(b: Bar): { regions: LandingRegions; edge: number; top: number; bar: Rect } {
+  const top = b.onEdge ? 0 : 60;
+  const edge = top + b.thick + (b.gap ?? 0);
+  const bar = rect(0, top, W, b.thick);
+  const held: LandingLane = { id: "held", axis: "x", rect: rect(0, edge, W, b.held), refused: [], spots: [{ id: "held/home", along: [0, W], landing: rect(380, edge, 102, b.held), home: true }] };
+  const regions: LandingRegions = { lanes: [held], refused: b.kind === "refused" ? [bar] : [], blocked: b.kind === "blocked" ? [bar] : [], content: rect(0, 0, W, 700), stage: rect(0, 0, W, 700) };
+  return { regions, edge, top, bar };
+}
+function playIn(regions: LandingRegions, samples: readonly Sample[], margins?: Partial<LandingMargins>): LandingFrame[] {
+  const lift = { x: samples[0]![1], y: samples[0]![2] };
+  const m = createLandingModel({ ...listed(regions), home: { lane: "held", spot: "held/home" }, lift, preview: NEAR, ...(margins ? { margins } : {}) });
+  return samples.map(([t, x, y]) => m.update({ x, y }, t));
+}
+/** Lifted at the held lane's middle, up still-slow to `d` px past its edge, then still 240 ms. */
+function barRest(b: Bar, d: number): Sample[] {
+  const { edge } = layBar(b);
+  const lift = { x: 400, y: edge + b.held / 2 };
+  const s: Sample[] = [[0, lift.x, lift.y], ...go(lift, { x: 400, y: edge - d }, 0.1, 0)];
+  s.push(...stay({ x: 400, y: edge - d }, 240, end(s).t));
+  return s;
+}
+/** A seeded drive inside the bar, the gap and the held lane, as `drive` does it for two lanes. */
+function barDrive(b: Bar, rnd: () => number, exit: number): Sample[] {
+  const { edge, top } = layBar(b);
+  const lift = { x: 400, y: edge + b.held / 2 };
+  const s: Sample[] = [[0, lift.x, lift.y]];
+  let at = lift;
+  const legs = 3 + Math.floor(rnd() * 4);
+  for (let k = 0; k < legs; k++) {
+    const y = rnd() < 0.7 ? edge - rnd() * (exit + 4) : top + rnd() * (edge + b.held - top);
+    const to = { x: 200 + rnd() * 800, y: Math.min(Math.max(y, top + 0.01), edge + b.held - 0.01) };
+    s.push(...go(at, to, SPEEDS[Math.floor(rnd() * SPEEDS.length)]!, end(s).t));
+    at = to;
+    if (rnd() < 0.5) s.push(...stay(at, 20 + rnd() * 200, end(s).t));
+  }
+  return s;
+}
+const KINDS = ["blocked", "refused"] as const;
+
+describe("landing: the hold reaches at most a third into a place that takes nothing beside the held lane", () => {
+  it("inside a thin blocked or refused rect, past a third of its thickness, the frame is refused, never the held lane", () => {
+    for (const kind of KINDS)
+      for (const set of SETS)
+        for (const thick of [12, 15, 18, 20, 24, 27, 30, 33]) {
+          const b: Bar = { thick, held: 28, onEdge: true, kind };
+          const { edge } = layBar(b);
+          const cap = Math.min(set.margins.exit, thick / 3);
+          // Up through the whole bar and back down, still-slow: every frame past the cap is refused.
+          const lift = { x: 400, y: edge + 14 };
+          const s: Sample[] = [[0, lift.x, lift.y], ...go(lift, { x: 400, y: 0.5 }, 0.1, 0)];
+          s.push(...go(end(s).p, lift, 0.1, end(s).t));
+          const fs = playIn(layBar(b).regions, s, set.margins);
+          fs.forEach((f, i) => {
+            const d = edge - s[i]![2];
+            if (d > cap + 1e-9) expect([f.lane, f.region], `${kind} ${set.name} ${thick} px at ${d.toFixed(2)}`).toEqual([null, "refused"]);
+          });
+          // A still pointer: within the cap the held lane holds, past it the refusal shows.
+          for (let d = 0.5; d <= thick; d += 0.5) {
+            const f = last(playIn(layBar(b).regions, barRest(b, d), set.margins));
+            const want = d <= cap ? "held" : null;
+            expect(f.lane, `${kind} ${set.name} ${thick} px, still at ${d}`).toBe(want);
+            if (want === null) expect(f.region, `${kind} ${set.name} ${thick} px, still at ${d}`).toBe("refused");
+          }
+        }
+  });
+
+  it("the cap only lets go sooner: on seeded drives beside a blocked or refused rect, never a frame later than without it", () => {
+    for (let seed = 1; seed <= 400; seed++) {
+      const rnd = seeded(seed);
+      const set = SETS[seed % 2]!;
+      const b: Bar = { thick: 6 + Math.round(rnd() * 108) / 2, held: 6 + Math.round(rnd() * 108) / 2, onEdge: rnd() < 0.5, kind: KINDS[Math.floor(rnd() * 2)]! };
+      const s = barDrive(b, rnd, set.margins.exit);
+      const { regions } = layBar(b);
+      expect(firstLetGo(playIn(regions, s, set.margins)), `seed ${seed} ${set.name} ${JSON.stringify(b)}`).toBeLessThanOrEqual(firstLetGo(playIn(regions, s, uncapped(set.margins))));
+    }
+  });
+
+  it("never through the float: on seeded drives every frame over a thin place that takes nothing is the held lane's or refused", () => {
+    // (Back in the held lane after a let-go, a frame not yet entered is the float, as it is past the full `exit`: the
+    // lane's own entry, not this rule.)
+    for (let seed = 1; seed <= 300; seed++) {
+      const rnd = seeded(seed);
+      const set = SETS[seed % 2]!;
+      const b: Bar = { thick: 6 + Math.round(rnd() * 60) / 2, held: 6 + Math.round(rnd() * 108) / 2, onEdge: rnd() < 0.5, kind: KINDS[Math.floor(rnd() * 2)]! };
+      const s = barDrive(b, rnd, set.margins.exit);
+      const { regions, top, edge } = layBar(b);
+      playIn(regions, s, set.margins).forEach((f, i) => {
+        const y = s[i]![2];
+        if (y >= top && y < edge) expect(f.lane === "held" || (f.lane === null && f.region === "refused"), `seed ${seed} ${set.name} ${JSON.stringify(b)} frame ${i}: ${f.lane} ${f.region}`).toBe(true);
+      });
+    }
+  });
+
+  it("open space keeps the full `exit`: a thin rect that doesn't touch the held lane caps nothing, in the gap or inside it", () => {
+    for (const kind of KINDS)
+      for (const gap of [2, 4, 8]) {
+        const b: Bar = { thick: 15, held: 28, onEdge: false, kind, gap };
+        for (let d = 1; d <= 12; d++) {
+          const s = barRest(b, d);
+          const { regions } = layBar(b);
+          const f = playIn(regions, s);
+          expect(f, `${kind} gap ${gap} at ${d}`).toEqual(playIn(regions, s, uncapped(LANDING_MARGINS)));
+          expect(last(f).lane, `${kind} gap ${gap} at ${d}`).toBe("held");
+        }
+      }
+  });
+
+  it("a rect of 36 px or more (48 with the touch margins) keeps today's frames on seeded drives", () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const rnd = seeded(seed);
+      const set = SETS[seed % 2]!;
+      const least = set.margins.exit * 3;
+      // (The held lane 24 px or more: a thinner one's own depth gate is capped, the first rule, which this one isn't about.)
+      const b: Bar = { thick: least + Math.round(rnd() * 80) / 2, held: 24 + Math.round(rnd() * 80) / 2, onEdge: rnd() < 0.5, kind: KINDS[Math.floor(rnd() * 2)]! };
+      const s = barDrive(b, rnd, set.margins.exit);
+      const { regions } = layBar(b);
+      expect(playIn(regions, s, set.margins), `seed ${seed} ${set.name} ${JSON.stringify(b)}`).toEqual(playIn(regions, s, uncapped(set.margins)));
+    }
+  });
+
+  it("a touching lane under the pointer rules: a thin refused rect inside a thick touching lane leaves the lane's own margin", () => {
+    // A 40 px touching lane over the held strip (its third, 13.3, leaves the full 12), and over its lower 18 px a refused rect.
+    const l: Lay = { other: 40, held: 28, onEdge: false };
+    const { regions, edge } = lay(l);
+    const withRect: LandingRegions = { ...regions, refused: [rect(0, edge - 18, W, 18)] };
+    for (const d of [4, 6, 8, 10, 12]) {
+      const s = barRest({ thick: 40, held: 28, onEdge: false, kind: "refused" }, d);
+      const f = playIn(withRect, s);
+      expect(f, `at ${d}`).toEqual(playIn(withRect, s, uncapped(LANDING_MARGINS)));
+      expect(last(f).lane, `at ${d}`).toBe("held");
+    }
+  });
+});
