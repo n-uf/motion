@@ -20,11 +20,11 @@ export const FAQS: Record<string, QA[]> = {
     },
     {
       q: "What is @n-uf/placement for?",
-      a: "Any app where users rearrange the screen must decide, after every drag, resize or narrower window, where each piece goes and how big it is. @n-uf/placement makes that decision, so the layout never breaks: panes split without overlap or gaps, toolbars fold into menus, and menus flip to stay on screen.",
+      a: "Any app where users rearrange the screen must decide, after every drag, resize or narrower window, where each piece goes and how big it is. <code>@n-uf/placement</code> makes that decision, so the layout never breaks: panes split without overlapping, toolbars fold into menus, and menus flip to fit the screen.",
     },
     {
       q: "Why use a layout library when CSS already lays out the page?",
-      a: "CSS lays out what is already on the page. It can't tell you in advance where every panel would go if one were dropped here, what folds when a column narrows, or which way a popup must flip to stay on screen. @n-uf/placement answers these as plain numbers, so you can preview a drop and animate between layouts.",
+      a: "CSS lays out what is already on the page. It can't tell you in advance where every panel would go if one were dropped here, what folds when a column narrows, or which way a popup must flip to stay on screen. <code>@n-uf/placement</code> answers these as plain numbers, so you can preview a drop and animate between layouts.",
     },
     {
       q: "What is a spring in @n-uf/motion?",
@@ -40,7 +40,7 @@ export const FAQS: Record<string, QA[]> = {
     },
     {
       q: "What does drag intent do, and which library has it?",
-      a: "It watches the pointer's path and speed to tell which drop target the user is aiming at, so passing quickly over a target doesn't pick it. It is in @n-uf/motion, because it depends on time; @n-uf/placement supplies the targets' shapes.",
+      a: "It watches the pointer's path and speed to tell which drop target the user is aiming at, so passing quickly over a target doesn't pick it. It is in <code>@n-uf/motion</code>, because it depends on time; <code>@n-uf/placement</code> supplies the targets' shapes.",
     },
     {
       q: "How do I position a popup or menu next to its anchor?",
