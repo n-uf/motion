@@ -28,7 +28,7 @@ export const FAQS: Record<string, QA[]> = {
     },
     {
       q: "What is a spring in @n-uf/motion?",
-      a: "An animation with no fixed duration. The value moves toward its target, keeps the speed it already had (after a fling, for example) and slows as it arrives. By default it stops on the target without passing it; a spring that overshoots and bounces back is a setting.",
+      a: "An animation with no fixed duration. The value moves toward its target, keeps the speed it already had (after a fling, for example) and slows as it arrives. By default it stops exactly on its target, though a fast fling can carry it past and back. The settle curve never passes its target.",
     },
     {
       q: "Why do all animations share one clock?",
