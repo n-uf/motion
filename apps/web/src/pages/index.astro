@@ -64,7 +64,7 @@ const tileThumb = [...layoutSplit(tree, { x: 14, y: 14, width: 252, height: 122 
     </div>
     <ul class="loop-claims">
       <li><b>Placement</b> Lays out panes, toolbars and popups for a given size, and lists every place a dragged item can drop, each with the layout that drop would produce.</li>
-      <li><b>Motion</b> Picks the drop target from the pointer's path and speed, then moves every pane from its old rectangle to its new one in a single animation.</li>
+      <li><b>Motion</b> Reads the pointer's path and speed during a drag, then moves every pane from its old rectangle to its new one in a single animation.</li>
       <li><b>Docking</b> Describes a whole app window (edges, panels, toolbars, floating panels) as one plain object, using placement for each edge. The layout it previews during a drag is the layout the drop commits.</li>
       <li><b>Dependencies</b> Motion and placement don't import each other; docking builds on placement. Each works with any framework, or none.</li>
     </ul>
