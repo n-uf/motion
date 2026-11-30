@@ -20,19 +20,19 @@ export const FAQS: Record<string, QA[]> = {
     },
     {
       q: "What is @n-uf/placement for?",
-      a: "Any app where users rearrange the screen must decide, after every drag, resize or narrower window, where each piece goes and how big it is. <code>@n-uf/placement</code> makes that decision, so the layout never breaks: panes split without overlapping, toolbars fold into menus, and menus flip to fit the screen.",
+      a: "Apps where users rearrange the screen have to decide, after every drag or resize, where each piece goes and how big it is. <code>@n-uf/placement</code> makes that decision: panes divide the area without overlapping, toolbars fold into a menu when the edge runs short, and popups flip when they don't fit.",
     },
     {
       q: "Why use a layout library when CSS already lays out the page?",
-      a: "CSS lays out what is already on the page. It can't tell you in advance where every panel would go if one were dropped here, what folds when a column narrows, or which way a popup must flip to stay on screen. <code>@n-uf/placement</code> answers these as plain numbers, so you can preview a drop and animate between layouts.",
+      a: "CSS lays out what is already on the page. It can't tell you in advance where every pane would go after a drop, which toolbar folds into a menu on a shorter edge, or which side a popup should open on. <code>@n-uf/placement</code> returns these as plain data, so you can preview a drop and animate between layouts.",
     },
     {
       q: "What is a spring in @n-uf/motion?",
-      a: "An animation with no fixed duration: the value moves toward its target as if pulled by a spring, keeps the speed it already had (from a fling, say) and slows as it arrives. By default it settles on the target without passing it; a bouncier spring is a setting.",
+      a: "An animation with no fixed duration. The value moves toward its target, keeps the speed it already had (after a fling, for example) and slows as it arrives. By default it stops on the target without passing it; a spring that overshoots and bounces back is a setting.",
     },
     {
       q: "Why do all animations share one clock?",
-      a: "Motion runs every animation step once per screen refresh, in a fixed order, so springs, drags and layout changes never fight over the same frame. In tests you can replace the clock with a fake one and step time yourself.",
+      a: "<code>@n-uf/motion</code> runs every animation step once per screen refresh, in a fixed order, from one clock. Springs, drags and layout changes in the same frame are therefore computed for the same moment. In tests you replace the clock with a fake one and advance time yourself, so no test waits for real time.",
     },
     {
       q: "How do I handle long press, pinch, double click and wheel gestures in JavaScript?",
@@ -40,7 +40,7 @@ export const FAQS: Record<string, QA[]> = {
     },
     {
       q: "What does drag intent do, and which library has it?",
-      a: "It watches the pointer's path and speed to tell which drop target the user is aiming at, so passing quickly over a target doesn't pick it. It is in <code>@n-uf/motion</code>, because it depends on time; <code>@n-uf/placement</code> supplies the targets' shapes.",
+      a: "During a drag it reads the pointer's path and speed to decide which drop target the user is aiming at. A fast pass over a target doesn't select it, and the selection doesn't flicker between two neighbors. It is in <code>@n-uf/motion</code> because it depends on time; <code>@n-uf/placement</code> supplies the targets as rectangles.",
     },
     {
       q: "How do I position a popup or menu next to its anchor?",
