@@ -63,7 +63,7 @@ describe("distance", () => {
   });
 
   it("matches the per-axis oracle, is never negative, and no point of the rect is nearer", () => {
-    const rand = seeded(558);
+    const rand = seeded(1);
     for (let i = 0; i < 2000; i++) {
       const [[, q]] = randomRects(rand, 1);
       const p = randomPoint(rand);
@@ -79,13 +79,26 @@ describe("distance", () => {
     }
   });
 
-  it("is within EPS exactly where contains holds, for non-negative sizes", () => {
-    const rand = seeded(5581);
-    for (let i = 0; i < 2000; i++) {
+  it("agrees with contains up to its tolerance, for non-negative sizes", () => {
+    // `contains` grants EPS per axis and `distance` is a straight line, so near a corner they part by up to sqrt 2:
+    // within EPS of the rect is always contained, and a contained point is within EPS * sqrt 2.
+    const rand = seeded(7);
+    const offsets = [-2 * EPS, -EPS, -0.7 * EPS, -0.5 * EPS, 0, 0.5 * EPS, 0.7 * EPS, EPS, 2 * EPS, 0.5, 3];
+    const pickOffset = (): number => offsets[Math.floor(rand() * offsets.length)]!;
+    let near = 0;
+    for (let i = 0; i < 4000; i++) {
       const q = r(Math.round(rand() * 20), Math.round(rand() * 20), Math.round(rand() * 10), Math.round(rand() * 10));
-      const p = at(Math.round(rand() * 60) / 2, Math.round(rand() * 60) / 2);
-      expect(contains(q, p)).toBe(distance(q, p) <= EPS);
+      const ax = rand() < 0.5 ? q.x : q.x + q.width;
+      const ay = rand() < 0.5 ? q.y : q.y + q.height;
+      const p = at(rand() < 0.3 ? q.x + rand() * q.width : ax + (ax === q.x ? -1 : 1) * pickOffset(), rand() < 0.3 ? q.y + rand() * q.height : ay + (ay === q.y ? -1 : 1) * pickOffset());
+      const d = distance(q, p);
+      if (d > 0 && d <= 2 * EPS) near++;
+      if (d <= EPS) expect(contains(q, p)).toBe(true);
+      if (contains(q, p)) expect(d).toBeLessThanOrEqual(EPS * Math.SQRT2 + 1e-12);
     }
+    expect(near).toBeGreaterThan(100);
+    expect(contains(r(0, 0, 10, 10), at(-EPS, -EPS))).toBe(true);
+    expect(distance(r(0, 0, 10, 10), at(-EPS, -EPS))).toBeCloseTo(EPS * Math.SQRT2, 12);
   });
 });
 
@@ -140,7 +153,7 @@ describe("nearestWithin", () => {
   });
 
   it("agrees with a brute-force nearest, stays within the reach, and leaves nothing closer", () => {
-    const rand = seeded(55802);
+    const rand = seeded(2);
     for (let i = 0; i < 1500; i++) {
       const entries = randomRects(rand, 1 + Math.floor(rand() * 8));
       const rects = new Map(entries);
@@ -159,7 +172,7 @@ describe("nearestWithin", () => {
   });
 
   it("gives a point strictly inside a rect a rect that holds it, whatever the reach", () => {
-    const rand = seeded(55803);
+    const rand = seeded(3);
     for (let i = 0; i < 1500; i++) {
       const entries = randomRects(rand, 1 + Math.floor(rand() * 8));
       const holders = entries.filter(([, q]) => q.width > 2 && q.height > 2);
@@ -175,7 +188,7 @@ describe("nearestWithin", () => {
   });
 
   it("gives the same distance in any order, and the first at the least distance in the given order", () => {
-    const rand = seeded(55804);
+    const rand = seeded(4);
     for (let i = 0; i < 1000; i++) {
       const entries = randomRects(rand, 2 + Math.floor(rand() * 7));
       const p = randomPoint(rand);
@@ -196,7 +209,7 @@ describe("nearestWithin", () => {
   });
 
   it("only gains as the reach grows", () => {
-    const rand = seeded(55805);
+    const rand = seeded(5);
     for (let i = 0; i < 1500; i++) {
       const rects = new Map(randomRects(rand, 1 + Math.floor(rand() * 8)));
       const p = randomPoint(rand);
