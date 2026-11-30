@@ -40,6 +40,7 @@ export {
   PAGED_SWIPE_IDLE,
   pagedSwipeDeadline,
   pagedSwipeReducer,
+  rubberBand,
   swipeProgress,
 } from "./paged-swipe";
 export type { PagedSwipeConfig, PagedSwipeContext, PagedSwipeInput, PagedSwipeOptions, PagedSwipeState, SwipeSide } from "./paged-swipe";
