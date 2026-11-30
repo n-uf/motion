@@ -5,6 +5,22 @@ within the month), the same scheme as `@n-uf/hypr-tiling`.
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.11.63
+
+- The paged swipe takes the rules a finger needs. A `touch-start` marked `claimed` (the system's screen edge, content that keeps its gestures) never arms. A new `scrolled` input takes a finger's swipe in progress, and a finger that goes down within `idle` of one never arms, so a flick that ran a scroll to its end doesn't page on the next flick. A finger that rested `flickRest` (new, 100 ms) before lifting is no flick. With `band` (new, off by default) a finger also tracks towards a side with no page, at progress 0, never committing there, and the new `rubberBand(over, size, strength?)` gives the distance to draw. `PagedSwipeContext` gains `scrolledAt`.
+- A cancel no longer skips a lockout: a committing settle that is cancelled goes to its lockout, so a trackpad's momentum can't commit twice.
+- A wheel sample's speed is its own delta over its time step, not the difference of two travels, which floating point could put a hair off and tip a commit at the speed threshold.
+- A paged swipe keeps the pages and the size it armed with until it ends: a `context` sent mid-gesture is kept for the next swipe and changes neither the page nor the progress of the one in progress. The tracking state carries it as `held`.
+- A blocked `pagedSwipeOn` (a drag owns the pointer) announces no pages in `SWIPE_PAGES_ATTRIBUTE`, so a swipe further out takes the gesture instead of yielding to one that can't page; unblocked, its pages come back.
+- `pagedSwipeOn`'s `SwipeElement` and `SwipeHost` take a real element and `window` under lib.dom (their listeners are typed to accept any event).
+- `SWIPE_PAGES_ATTRIBUTE` names the ways a swipe pages per input: `x+` for a finger, `wx+` for a wheel run. A nested swipe yields only for the input it pages with, so a wheel-only inner swipe no longer stops a finger's outer one, and the reverse.
+- A finger's lift ends the swipe `SWIPE_LIFT_WAIT_MS` (34) later, so the scroll events of the frame it lifted in still take the swipe.
+- A cancel with nothing drawn away from rest (progress 0) ends at once, so a host with nothing to animate is never left settling.
+- A wheel run's first tracking sample no longer calls `preventDefault` on the passive listener it arrived on.
+- `@n-uf/motion/browser` gains `pagedSwipeOn(element, { clock, config?, touch?, wheel?, edgeZone?, host? })`: a paged swipe on an element, the machine and the DOM that feeds it. The nearest thing that way takes the gesture: a scroller that can still scroll that way, or another paged swipe with a page that way (`SWIPE_PAGES_ATTRIBUTE`, kept current by its driver, so nested pagers compose, two copies of the module included). A start in the viewport's edge zone (`SWIPE_EDGE_ZONE_PX`, 24) or on `SWIPE_KEEP_ATTRIBUTE` content is claimed; scrolls are sent as `scrolled`; a second finger cancels. Also `canScrollFurther(element, axis, direction, host)`, and the shapes `SwipeElement` and `SwipeHost`.
+- The paged swipe's new fields are optional: `flickRest` and `band` on `PagedSwipeConfig`, `scrolledAt` on `PagedSwipeContext`, so a config or context written before them still compiles; their defaults apply inside.
+- In a lockout, a touch start that would not arm (claimed, or right after a scroll) leaves the lockout running.
+
 ## 26.11.62
 
 - **A release sample stamped under 1 ms after the last frame no longer changes the place.** The landing model's hand

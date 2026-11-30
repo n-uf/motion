@@ -1,2 +1,0 @@
-- The paged swipe's new fields are optional: `flickRest` and `band` on `PagedSwipeConfig`, `scrolledAt` on `PagedSwipeContext`, so a config or context written before them still compiles; their defaults apply inside.
-- In a lockout, a touch start that would not arm (claimed, or right after a scroll) leaves the lockout running.

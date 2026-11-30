@@ -1,5 +1,0 @@
-- `pagedSwipeOn`'s `SwipeElement` and `SwipeHost` take a real element and `window` under lib.dom (their listeners are typed to accept any event).
-- `SWIPE_PAGES_ATTRIBUTE` names the ways a swipe pages per input: `x+` for a finger, `wx+` for a wheel run. A nested swipe yields only for the input it pages with, so a wheel-only inner swipe no longer stops a finger's outer one, and the reverse.
-- A finger's lift ends the swipe `SWIPE_LIFT_WAIT_MS` (34) later, so the scroll events of the frame it lifted in still take the swipe.
-- A cancel with nothing drawn away from rest (progress 0) ends at once, so a host with nothing to animate is never left settling.
-- A wheel run's first tracking sample no longer calls `preventDefault` on the passive listener it arrived on.

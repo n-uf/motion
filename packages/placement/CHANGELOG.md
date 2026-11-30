@@ -5,6 +5,10 @@ Versions are calendar versions, `YY.M.R` (year, month of the release, counter wi
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.11.63
+
+No changes in `@n-uf/placement`. Released in step with `@n-uf/motion` and `@n-uf/docking`, which share the version.
+
 ## 26.11.62
 
 - **The tiling drag's internal maps name their types explicitly.** The maps that remember each held place's result were
