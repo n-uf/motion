@@ -5,5 +5,9 @@
   now enters it and shows its guide there, where the 12 px hold used to keep it in the strip below. Lanes of 36 px or
   more (48 with the touch margins) keep the 12 px hold, and lanes of 24 px or more the 8 px depth; a lane that doesn't
   touch the held one, open space and the far refusal keep the full `exit`. At a corner the thinnest touching lane's third
-  sets the margin, and each touching lane is entered only by its own gate. The cap only lets go sooner. A share that
+  sets the margin, and each touching lane is entered only by its own gate. A place that takes nothing gets the same cap:
+  where no touching lane lies under the pointer, the hold reaches at most a third into a blocked or refused rect that
+  touches the held lane (its thickness across the held lane's axis), so a full title bar, which is no lane, shows "Can't
+  go here" from its middle third on; such a rect that doesn't touch the held lane keeps the full `exit`. The cap only
+  lets go sooner. A share that
   isn't a positive number takes the default.
