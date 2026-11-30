@@ -1,0 +1,1 @@
+- A paged swipe keeps the pages and the size it armed with until it ends: a `context` sent mid-gesture is kept for the next swipe and changes neither the page nor the progress of the one in progress. The tracking state carries it as `held`.

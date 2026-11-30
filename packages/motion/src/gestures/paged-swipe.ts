@@ -134,6 +134,8 @@ export type PagedSwipeState =
       readonly last: number;
       /** The highest speed (px/ms) towards the current target. */
       readonly peak: number;
+      /** The context the swipe armed with: its pages and size hold until it ends (a `context` meanwhile waits). */
+      readonly held: PagedSwipeContext;
     })
   | (Base & { readonly phase: "settling"; readonly input: Input; readonly outcome: "commit" | "cancel"; readonly ended: number; readonly lastWheel: number })
   | (Base & { readonly phase: "lockout"; readonly until: number; readonly lastWheel: number });
@@ -210,9 +212,10 @@ const towards = (delta: number, dt: number, side: SwipeSide | null): number => {
   return v > 0 ? v : 0;
 };
 
-function track(c: PagedSwipeContext, input: Input, origin: { x: number; y: number }, travel: number, t: number, peak: number, size: number, config: PagedSwipeConfig): PagedSwipeState {
-  const progress = swipeProgress(travel, size, c, config.wrap);
-  return { phase: "tracking", context: c, input, origin, travel, last: t, peak, progress, target: sideOf(progress) };
+/** A tracking state: progress from the pages and size of `held` (the context the swipe armed with), not of `c`. */
+function track(c: PagedSwipeContext, held: PagedSwipeContext, input: Input, origin: { x: number; y: number }, travel: number, t: number, peak: number, sampleSize: number | undefined, config: PagedSwipeConfig): PagedSwipeState {
+  const progress = swipeProgress(travel, sizeOf(held, sampleSize, config), held, config.wrap);
+  return { phase: "tracking", context: c, held, input, origin, travel, last: t, peak, progress, target: sideOf(progress) };
 }
 
 function end(s: Extract<PagedSwipeState, { phase: "tracking" }>, t: number, config: PagedSwipeConfig): PagedSwipeState {
@@ -270,7 +273,7 @@ export function pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput
         const side = arming(state.context, main, cross, config, wheelGates(event, config));
         const c = withSize(state.context, event.size);
         if (side === null) return idle(c, event.t, true);
-        if (Math.abs(main) >= config.threshold) return track(c, "wheel", { x: 0, y: 0 }, main, event.t, 0, sizeOf(c, event.size, config), config);
+        if (Math.abs(main) >= config.threshold) return track(c, c, "wheel", { x: 0, y: 0 }, main, event.t, 0, event.size, config);
         return { phase: "armed", context: c, input: "wheel", origin: { x: 0, y: 0 }, travel: main, cross, last: event.t, progress: 0, target: null };
       }
       if (event.type === "touch-start") {
@@ -293,7 +296,7 @@ export function pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput
         // The run as a whole must stay along the swipe.
         if (Math.abs(crossTravel) > Math.abs(travel) / 2) return idle(c, event.t, true);
         if (Math.abs(travel) < config.threshold) return { ...state, context: c, travel, cross: crossTravel, last: event.t };
-        return track(c, "wheel", state.origin, travel, event.t, towards(main, event.t - state.last, sideOf(travel)), sizeOf(c, event.size, config), config);
+        return track(c, c, "wheel", state.origin, travel, event.t, towards(main, event.t - state.last, sideOf(travel)), event.size, config);
       }
       if (event.type === "touch-move") {
         if (state.input !== "touch") return state;
@@ -305,7 +308,7 @@ export function pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput
         // Across the swipe, or nowhere to go: the page owns this touch until it ends.
         if (side === null) return idle(state.context);
         const c = withSize(state.context, event.size);
-        return track(c, "touch", state.origin, main, event.t, towards(main, event.t - state.last, side), sizeOf(c, event.size, config), config);
+        return track(c, c, "touch", state.origin, main, event.t, towards(main, event.t - state.last, side), event.size, config);
       }
       if (event.type === "tick") return state.input === "wheel" && event.t - state.last >= config.idle ? idle(state.context) : state;
       if (event.type === "touch-end") return state.input === "touch" ? idle(state.context) : state;
@@ -326,8 +329,7 @@ export function pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput
         const step = event.type === "wheel" ? (y ? event.dy : event.dx) : travel - state.travel;
         const v = towards(step, event.t - state.last, side);
         const peak = side === sideOf(state.travel) ? Math.max(state.peak, v) : v;
-        const c = withSize(state.context, event.size);
-        return track(c, state.input, state.origin, travel, event.t, peak, sizeOf(c, event.size, config), config);
+        return track(state.context, state.held, state.input, state.origin, travel, event.t, peak, event.size, config);
       }
       if (event.type === "tick") return state.input === "wheel" && event.t - state.last >= config.idle ? end(state, event.t, config) : state;
       if (event.type === "touch-end") {
