@@ -202,12 +202,15 @@ export function pagedSwipeOn(element: SwipeElement, options: PagedSwipeOnOptions
   let shownPages: string | null = null;
   const showPages = (state: PagedSwipeState): void => {
     const ways: string[] = [];
-    const wrapsAny = config.wrap && (state.context.hasPrev || state.context.hasNext);
-    const next = wrapsAny || state.context.hasNext;
-    const prev = wrapsAny || state.context.hasPrev;
+    // Blocked (a drag owns the pointer), it pages nowhere: a swipe further out must not yield to it.
+    const open = !state.context.blocked;
+    const wrapsAny = open && config.wrap && (state.context.hasPrev || state.context.hasNext);
+    const next = open && (wrapsAny || state.context.hasNext);
+    const prev = open && (wrapsAny || state.context.hasPrev);
+    const band = open && config.band === true;
     // A finger's band takes every swipe along the axis; a wheel run never arms towards nothing.
-    if (touchOn && (config.band === true || next)) ways.push(token("touch", axis, 1));
-    if (touchOn && (config.band === true || prev)) ways.push(token("touch", axis, -1));
+    if (touchOn && (band || next)) ways.push(token("touch", axis, 1));
+    if (touchOn && (band || prev)) ways.push(token("touch", axis, -1));
     if (wheelOn && next) ways.push(token("wheel", axis, 1));
     if (wheelOn && prev) ways.push(token("wheel", axis, -1));
     const shown = ways.join(" ");

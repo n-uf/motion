@@ -100,6 +100,31 @@ describe("pagedSwipeOn", () => {
     expect(host.listenerCount("scroll")).toBe(0);
   });
 
+  it("a blocked inner swipe announces no pages, so the outer one takes the gesture; unblocked, it takes them back", () => {
+    const clock = createFakeClock();
+    const host = fakeHost();
+    const outerElement = new FakeElement();
+    const innerElement = new FakeElement(outerElement);
+    const target = new FakeElement(innerElement);
+    const outer = pagedSwipeOn(outerElement, { clock, host, wheel: true });
+    const inner = pagedSwipeOn(innerElement, { clock, host, wheel: true, config: { band: true } });
+    outer.swipe.send(BOTH);
+    inner.swipe.send(BOTH);
+    expect(innerElement.getAttribute(SWIPE_PAGES_ATTRIBUTE)).toBe("x+ x- wx+ wx-");
+    inner.swipe.send({ type: "block", on: true });
+    expect(innerElement.getAttribute(SWIPE_PAGES_ATTRIBUTE)).toBe("");
+    drag(clock, target, { x: 300, y: 400 }, { x: 100, y: 400 });
+    expect(committed(outer.swipe.peek())).toBe(true);
+    expect(inner.swipe.peek().phase).toBe("idle");
+    outer.swipe.send({ type: "settled" });
+    clock.tick(1000);
+    inner.swipe.send({ type: "block", on: false });
+    expect(innerElement.getAttribute(SWIPE_PAGES_ATTRIBUTE)).toBe("x+ x- wx+ wx-");
+    drag(clock, target, { x: 300, y: 400 }, { x: 100, y: 400 });
+    expect(committed(inner.swipe.peek())).toBe(true);
+    expect(outer.swipe.peek().phase).toBe("idle");
+  });
+
   it("a start in the viewport's edge zone, or on content that keeps its gestures, never pages", () => {
     const clock = createFakeClock();
     const host = fakeHost();
