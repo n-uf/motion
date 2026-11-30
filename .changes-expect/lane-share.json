@@ -1,0 +1,8 @@
+[
+ {
+  "package": "docking",
+  "kind": "after|guides|landing-frames|release-after",
+  "case": "two left columns, ring 2 holding p2, panel p1, empty lanes as edges | *",
+  "reason": "the 12 px blocked gutter between the two left columns is a thin place that takes nothing beside the column p1 is lifted from: the hold lets go a third into it (4 px, x 48) instead of 12 px (x 56), so the frames over col-left-2's band before it is entered carry the refusal, not the float; a release there goes home instead of floating at the pointer, and under All the frame's hatch of col-left-2's column line (drawn for the float) is gone. The entry into col-left-2 is unchanged"
+ }
+]

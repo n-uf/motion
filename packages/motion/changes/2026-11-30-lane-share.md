@@ -8,6 +8,7 @@
   sets the margin, and each touching lane is entered only by its own gate. A place that takes nothing gets the same cap:
   where no touching lane lies under the pointer, the hold reaches at most a third into a blocked or refused rect that
   touches the held lane (its thickness across the held lane's axis), so a full title bar, which is no lane, shows "Can't
-  go here" from its middle third on; such a rect that doesn't touch the held lane keeps the full `exit`. The cap only
-  lets go sooner. A share that
-  isn't a positive number takes the default.
+  go here" from its middle third on; such a rect that doesn't touch the held lane keeps the full `exit`. Between two
+  columns with a gutter that takes nothing, the column you leave lets go a third into the gutter (4 px of a 12 px
+  gutter), and a release before the next column is entered goes home instead of floating at the pointer. The cap only
+  lets go sooner. A share that isn't a positive number takes the default.
