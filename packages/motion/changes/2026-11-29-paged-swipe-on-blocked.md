@@ -1,0 +1,1 @@
+- A blocked `pagedSwipeOn` (a drag owns the pointer) announces no pages in `SWIPE_PAGES_ATTRIBUTE`, so a swipe further out takes the gesture instead of yielding to one that can't page; unblocked, its pages come back.
