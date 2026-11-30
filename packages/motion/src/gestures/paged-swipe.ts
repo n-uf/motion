@@ -25,9 +25,16 @@ import type { ModifierKey, Modifiers } from "./types";
  * - **Ending:** a touch ends when the finger lifts, a wheel run after `idle` without samples. It commits when
  *   `|progress| ≥ commitFraction`, or the peak speed towards the target reached `commitVelocity` (the peak starts
  *   over when the travel crosses zero, so a fast fling out and a pull back does not commit the way back).
- * - **Settling** lasts as long as the host's page transition; the host sends `settled` when it is done (or `cancel`,
- *   which goes straight back to idle, when it stops the transition). After a commit, `lockout` swallows the
- *   trackpad's momentum for `lockout`, and the run stays claimed after it.
+ * - **Settling** lasts as long as the host's page transition; the host sends `settled` when it is done (or `cancel`
+ *   when it stops the transition). After a commit, `lockout` swallows the trackpad's momentum for `lockout`, and the
+ *   run stays claimed after it. A cancel never skips a lockout: a committing settle that is cancelled goes to it too,
+ *   so momentum can't commit twice.
+ * - **A finger:** a start that is `claimed` (it belongs to someone else: the system's screen edge, content that keeps
+ *   its gestures) never arms until the finger lifts. Something that `scrolled` while a finger swipes takes the swipe
+ *   (it commits nothing), and a finger that goes down before nothing has scrolled for `idle` never arms: a flick that
+ *   ran a scroll to its end doesn't page on the next flick. A finger that rested `flickRest` before lifting isn't flicking. With `band`, a
+ *   finger also tracks towards a side with no page (progress 0, never a commit), so the host can draw a rubber band
+ *   from `travel` ({@link rubberBand}).
  *
  * Pure and timer-free: {@link pagedSwipeDeadline} says when the next `tick` is due ({@link createPagedSwipe} arms it).
  * Signs: a wheel delta > 0 along the swipe heads to `next`; a finger moving towards smaller x (or y) heads to `next`.
@@ -56,6 +63,10 @@ export interface PagedSwipeConfig {
   readonly modifier: ModifierKey | null;
   /** The swipe's direction: `"x"` (the default) or `"y"`. */
   readonly along: "x" | "y";
+  /** ms: a finger resting this long before it lifts ends without a flick (its peak speed doesn't count). Default 100. */
+  readonly flickRest: number;
+  /** A finger may track towards a side with no page, never committing there (for a rubber band). Default false. */
+  readonly band: boolean;
 }
 
 /** Defaults of {@link PagedSwipeConfig}. */
@@ -69,6 +80,8 @@ export const PAGED_SWIPE_DEFAULTS: PagedSwipeConfig = {
   size: 800,
   modifier: null,
   along: "x",
+  flickRest: 100,
+  band: false,
 };
 
 /** What the host knows about the pages now. */
@@ -79,10 +92,12 @@ export interface PagedSwipeContext {
   readonly size: number | null;
   /** Something else owns the pointer (a drag): nothing arms, and a swipe in progress gives way. */
   readonly blocked: boolean;
+  /** When something last `scrolled` (ms), or null: a finger that goes down within `idle` of it never arms. */
+  readonly scrolledAt: number | null;
 }
 
 /** The context before the host has said anything. */
-export const PAGED_SWIPE_EMPTY_CONTEXT: PagedSwipeContext = { hasPrev: false, hasNext: false, size: null, blocked: false };
+export const PAGED_SWIPE_EMPTY_CONTEXT: PagedSwipeContext = { hasPrev: false, hasNext: false, size: null, blocked: false, scrolledAt: null };
 
 type Input = "wheel" | "touch";
 interface Base {
@@ -135,13 +150,16 @@ export type PagedSwipeInput =
       readonly canScrollFurther?: boolean;
       readonly size?: number;
     }
-  | { readonly type: "touch-start"; readonly x: number; readonly y: number; readonly t: number; readonly size?: number }
+  /** A finger went down; `claimed`: the start belongs to someone else, and this touch never arms. */
+  | { readonly type: "touch-start"; readonly x: number; readonly y: number; readonly t: number; readonly size?: number; readonly claimed?: boolean }
   | { readonly type: "touch-move"; readonly x: number; readonly y: number; readonly t: number; readonly canScrollFurther?: boolean; readonly size?: number }
   | { readonly type: "touch-end"; readonly t: number }
   | { readonly type: "tick"; readonly t: number }
   | { readonly type: "settled" }
   | { readonly type: "cancel" }
   | { readonly type: "block"; readonly on: boolean }
+  /** Something under the swipe scrolled (any axis): a finger's swipe in progress gives way, and none arms for `idle`. */
+  | { readonly type: "scrolled"; readonly t: number }
   | { readonly type: "context"; readonly hasPrev: boolean; readonly hasNext: boolean; readonly size?: number };
 
 /** The idle state with no context. */
@@ -154,11 +172,27 @@ const withSize = (c: PagedSwipeContext, size: number | undefined): PagedSwipeCon
 const sizeOf = (c: PagedSwipeContext, size: number | undefined, config: PagedSwipeConfig): number => size ?? c.size ?? config.size;
 
 /** Where the swipe may head for a movement (`main` along the swipe, `cross` across it), or null when it must not arm. */
-function arming(c: PagedSwipeContext, main: number, cross: number, config: PagedSwipeConfig, gates: { ctrl: boolean; modifierHeld: boolean; canScrollFurther: boolean }): SwipeSide | null {
+function arming(c: PagedSwipeContext, main: number, cross: number, config: PagedSwipeConfig, gates: { ctrl: boolean; modifierHeld: boolean; canScrollFurther: boolean; band?: boolean }): SwipeSide | null {
   if (c.blocked || gates.ctrl || gates.canScrollFurther || !gates.modifierHeld) return null;
   if (Math.abs(main) <= 2 * Math.abs(cross)) return null;
   const side = sideOf(main);
-  return side && hasPage(c, side, config.wrap) ? side : null;
+  return side && (hasPage(c, side, config.wrap) || gates.band === true) ? side : null;
+}
+
+/** Whether something scrolled within the last `idle` ms before `t`. */
+const scrolledRecently = (c: PagedSwipeContext, t: number, config: PagedSwipeConfig): boolean => c.scrolledAt !== null && t - c.scrolledAt < config.idle;
+
+/**
+ * A rubber band: how far (px) to draw a travel of `over` px past the last page, for a page `size` px long. It starts at
+ * `strength` px per px of travel, grows ever more slowly, stays under `size`, keeps the sign of `over`, and never turns
+ * back. Use it on `travel` while a `band` swipe heads to a side with no page.
+ */
+export function rubberBand(over: number, size: number, strength = 0.55): number {
+  const d = Math.max(1, size);
+  const a = Math.abs(over);
+  if (!(a > 0) || !(strength > 0)) return 0;
+  const drawn = (1 - 1 / ((a * strength) / d + 1)) * d;
+  return over < 0 ? -drawn : drawn;
 }
 
 /** Travel to progress: over the page size, −1 to 1, 0 towards a side with no page (unless `wrap`). */
@@ -210,10 +244,20 @@ export function pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput
     return c === state.context ? state : { ...state, context: c };
   }
   if (event.type === "cancel") {
-    // Settling too: a host that will never send `settled` (it went away mid-transition) must not leave it stuck.
-    if (state.phase === "armed" || state.phase === "lockout" || state.phase === "settling") return idle(state.context);
+    // Settling too: a host that will never send `settled` (it went away mid-transition) must not leave it stuck. A
+    // committing settle still takes its lockout, and a lockout runs out on its own: a cancel that skipped it would let
+    // the trackpad's momentum commit a second time.
+    if (state.phase === "settling" && state.outcome === "commit") return { phase: "lockout", context: state.context, until: state.ended + config.lockout, lastWheel: state.lastWheel, progress: 0, target: null };
+    if (state.phase === "armed" || state.phase === "settling") return idle(state.context);
     if (state.phase === "tracking") return giveUp(state, state.context);
     return state;
+  }
+  if (event.type === "scrolled") {
+    const c: PagedSwipeContext = { ...state.context, scrolledAt: event.t };
+    // A finger's swipe yields to the scroll; a wheel run is judged by its own samples.
+    if (state.phase === "armed" && state.input === "touch") return idle(c);
+    if (state.phase === "tracking" && state.input === "touch") return giveUp(state, c);
+    return { ...state, context: c };
   }
   switch (state.phase) {
     case "idle": {
@@ -230,7 +274,8 @@ export function pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput
         return { phase: "armed", context: c, input: "wheel", origin: { x: 0, y: 0 }, travel: main, cross, last: event.t, progress: 0, target: null };
       }
       if (event.type === "touch-start") {
-        if (state.context.blocked) return state;
+        // A claimed start, or one right after a scroll (a flick that ran it to its end), is the page's until it lifts.
+        if (state.context.blocked || event.claimed === true || scrolledRecently(state.context, event.t, config)) return state;
         return { phase: "armed", context: withSize(state.context, event.size), input: "touch", origin: { x: event.x, y: event.y }, travel: 0, cross: 0, last: event.t, progress: 0, target: null };
       }
       return state;
@@ -256,7 +301,7 @@ export function pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput
         const cross = y ? event.x - state.origin.x : event.y - state.origin.y;
         // Finger jitter.
         if (Math.hypot(main, cross) < config.threshold) return { ...state, last: event.t };
-        const side = arming(state.context, main, cross, config, { ctrl: false, modifierHeld: true, canScrollFurther: event.canScrollFurther ?? false });
+        const side = arming(state.context, main, cross, config, { ctrl: false, modifierHeld: true, canScrollFurther: event.canScrollFurther ?? false, band: config.band });
         // Across the swipe, or nowhere to go: the page owns this touch until it ends.
         if (side === null) return idle(state.context);
         const c = withSize(state.context, event.size);
@@ -264,7 +309,10 @@ export function pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput
       }
       if (event.type === "tick") return state.input === "wheel" && event.t - state.last >= config.idle ? idle(state.context) : state;
       if (event.type === "touch-end") return state.input === "touch" ? idle(state.context) : state;
-      if (event.type === "touch-start") return { ...state, context: withSize(state.context, event.size), input: "touch", origin: { x: event.x, y: event.y }, travel: 0, cross: 0, last: event.t };
+      if (event.type === "touch-start") {
+        if (event.claimed === true || scrolledRecently(state.context, event.t, config)) return idle(state.context);
+        return { ...state, context: withSize(state.context, event.size), input: "touch", origin: { x: event.x, y: event.y }, travel: 0, cross: 0, last: event.t };
+      }
       return state;
     }
     case "tracking": {
@@ -273,13 +321,20 @@ export function pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput
         const travel =
           event.type === "wheel" ? state.travel + (y ? event.dy : event.dx) : y ? state.origin.y - event.y : state.origin.x - event.x;
         const side = sideOf(travel);
-        const v = towards(travel - state.travel, event.t - state.last, side);
+        // A wheel sample's step is its own delta: the difference of two travels can be a hair off it in floating
+        // point, enough to tip a commit at the speed threshold.
+        const step = event.type === "wheel" ? (y ? event.dy : event.dx) : travel - state.travel;
+        const v = towards(step, event.t - state.last, side);
         const peak = side === sideOf(state.travel) ? Math.max(state.peak, v) : v;
         const c = withSize(state.context, event.size);
         return track(c, state.input, state.origin, travel, event.t, peak, sizeOf(c, event.size, config), config);
       }
       if (event.type === "tick") return state.input === "wheel" && event.t - state.last >= config.idle ? end(state, event.t, config) : state;
-      if (event.type === "touch-end") return state.input === "touch" ? end(state, event.t, config) : state;
+      if (event.type === "touch-end") {
+        if (state.input !== "touch") return state;
+        // A finger that rested before it lifted isn't flicking.
+        return end(event.t - state.last > config.flickRest ? { ...state, peak: 0 } : state, event.t, config);
+      }
       return state;
     }
     case "settling": {

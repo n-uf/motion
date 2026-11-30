@@ -7,6 +7,7 @@ import {
   PAGED_SWIPE_IDLE,
   pagedSwipeDeadline,
   pagedSwipeReducer,
+  rubberBand,
   swipeProgress,
   type Modifiers,
   type PagedSwipeConfig,
@@ -77,7 +78,7 @@ describe("paged swipe", () => {
   });
 
   it("holds progress at 0 towards a side with no page, unless wrapping, and within −1 to 1", () => {
-    const onlyNext = { hasPrev: false, hasNext: true, size: 1000, blocked: false };
+    const onlyNext = { hasPrev: false, hasNext: true, size: 1000, blocked: false, scrolledAt: null };
     expect(swipeProgress(-300, 1000, onlyNext, false)).toBe(0);
     expect(swipeProgress(-300, 1000, onlyNext, true)).toBe(-0.3);
     expect(swipeProgress(3000, 1000, onlyNext, false)).toBe(1);
@@ -118,14 +119,78 @@ describe("paged swipe", () => {
     expect(run([{ type: "cancel" }, { type: "settled" }], undefined, tracking).phase).toBe("idle");
   });
 
-  it("cancel while settling goes back to idle, so a host that never sends settled (gone mid-transition) can't leave it stuck", () => {
+  it("cancel while settling a commit can't leave it stuck, nor skip the lockout: momentum never commits twice", () => {
     const committing = run([BOTH, wheel(400, 0, 0), { type: "tick", t: 120 }]);
     expect(committing).toMatchObject({ phase: "settling", outcome: "commit" });
     const after = run([{ type: "cancel" }], undefined, committing);
-    expect(after).toMatchObject({ phase: "idle", progress: 0, target: null });
+    expect(after).toMatchObject({ phase: "lockout", until: 120 + 350, progress: 0, target: null });
     expect(after.context).toEqual(committing.context);
-    // It swipes again at once.
-    expect(run([wheel(400, 0, 400)], undefined, after).phase).toBe("tracking");
+    // The momentum right after is swallowed; a cancel doesn't end the lockout either.
+    expect(run([wheel(400, 0, 200)], undefined, after).phase).toBe("lockout");
+    expect(run([{ type: "cancel" }], undefined, after).phase).toBe("lockout");
+    // Once it has run out and the wheel rested, it swipes again.
+    expect(run([{ type: "tick", t: 470 }, wheel(400, 0, 700)], undefined, after).phase).toBe("tracking");
+    // A cancelled settle still goes straight back to idle.
+    const cancelling = run([BOTH, wheel(100, 0, 0), { type: "cancel" }]);
+    expect(run([{ type: "cancel" }], undefined, cancelling).phase).toBe("idle");
+  });
+
+  it("a wheel sample's speed is its own delta over its time step", () => {
+    // (24.1 + 1.2) − 24.1 is a hair under 1.2 in floating point; the sample's own 1.2 px over 2 ms is exactly 0.6 px/ms.
+    const s = run([BOTH, wheel(24.1, 0, 0), wheel(1.2, 0, 2), { type: "tick", t: 200 }]);
+    expect(s).toMatchObject({ phase: "settling", outcome: "commit" });
+  });
+
+  it("a finger that rested before it lifted isn't flicking; one still moving is", () => {
+    const flick = [BOTH, { type: "touch-start", x: 500, y: 300, t: 0 }, { type: "touch-move", x: 470, y: 300, t: 10 }, { type: "touch-move", x: 440, y: 300, t: 20 }] as const;
+    expect(run([...flick, { type: "touch-end", t: 30 }])).toMatchObject({ phase: "settling", outcome: "commit", target: "next" });
+    expect(run([...flick, { type: "touch-end", t: 200 }])).toMatchObject({ phase: "settling", outcome: "cancel" });
+  });
+
+  it("a claimed start never arms, whatever follows", () => {
+    const claimed = run([BOTH, { type: "touch-start", x: 5, y: 300, t: 0, claimed: true }, { type: "touch-move", x: 400, y: 300, t: 100 }, { type: "touch-end", t: 110 }]);
+    expect(claimed.phase).toBe("idle");
+    // Also as a second start while armed.
+    expect(run([BOTH, { type: "touch-start", x: 500, y: 300, t: 0 }, { type: "touch-start", x: 5, y: 300, t: 5, claimed: true }, { type: "touch-move", x: 100, y: 300, t: 50 }]).phase).toBe("idle");
+  });
+
+  it("something that scrolled takes a finger's swipe, and none arms until it has rested idle", () => {
+    const start = run([BOTH, { type: "touch-start", x: 500, y: 300, t: 0 }]);
+    const tracking = run([{ type: "touch-move", x: 300, y: 300, t: 50 }], undefined, start);
+    expect(run([{ type: "scrolled", t: 60 }], undefined, tracking)).toMatchObject({ phase: "settling", outcome: "cancel", target: null });
+    expect(run([{ type: "scrolled", t: 10 }], undefined, start).phase).toBe("idle");
+    // A flick right after a scroll's end doesn't arm; one after the rest does.
+    const scrolled = run([BOTH, { type: "scrolled", t: 0 }]);
+    expect(run([{ type: "touch-start", x: 500, y: 300, t: 50 }, { type: "touch-move", x: 300, y: 300, t: 100 }], undefined, scrolled).phase).toBe("idle");
+    expect(run([{ type: "touch-start", x: 500, y: 300, t: 150 }, { type: "touch-move", x: 300, y: 300, t: 200 }], undefined, scrolled).phase).toBe("tracking");
+    // A wheel run is judged by its own samples.
+    expect(run([wheel(400, 0, 10)], undefined, scrolled).phase).toBe("tracking");
+  });
+
+  it("with band, a finger tracks towards a side with no page at progress 0 and never commits there; a wheel doesn't", () => {
+    const band: PagedSwipeConfig = { ...PAGED_SWIPE_DEFAULTS, band: true };
+    const onlyNext = { type: "context", hasPrev: false, hasNext: true, size: 1000 } as const;
+    const s = run([onlyNext, { type: "touch-start", x: 100, y: 300, t: 0 }, { type: "touch-move", x: 500, y: 300, t: 50 }], band);
+    expect(s).toMatchObject({ phase: "tracking", progress: 0, target: null, travel: -400 });
+    expect(run([{ type: "touch-end", t: 60 }], band, s)).toMatchObject({ phase: "settling", outcome: "cancel" });
+    expect(run([onlyNext, { type: "touch-start", x: 100, y: 300, t: 0 }, { type: "touch-move", x: 500, y: 300, t: 50 }]).phase).toBe("idle");
+    expect(run([onlyNext, wheel(-400, 0, 0)], band)).toMatchObject({ phase: "idle", claimed: true });
+  });
+
+  it("rubberBand grows ever more slowly, under the size, with the sign of the travel", () => {
+    expect(rubberBand(0, 400)).toBe(0);
+    expect(rubberBand(-100, 400)).toBeCloseTo(-rubberBand(100, 400), 10);
+    let last = 0;
+    let lastStep = Infinity;
+    for (let over = 10; over <= 4000; over += 10) {
+      const drawn = rubberBand(over, 400);
+      expect(drawn).toBeGreaterThan(last);
+      expect(drawn - last).toBeLessThanOrEqual(lastStep + 1e-9);
+      expect(drawn).toBeLessThan(400);
+      lastStep = drawn - last;
+      last = drawn;
+    }
+    expect(rubberBand(1, 400)).toBeCloseTo(0.55, 2);
   });
 
   it("swipes on y when configured so", () => {
