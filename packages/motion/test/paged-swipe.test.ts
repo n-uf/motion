@@ -166,6 +166,26 @@ describe("paged swipe", () => {
     expect(wheelChanged.progress).toBeCloseTo(0.3, 9);
   });
 
+  it("in a lockout, a start that would not arm (claimed, or right after a scroll) leaves the lockout running", () => {
+    const lockout = run([BOTH, wheel(400, 0, 0), { type: "tick", t: 120 }, { type: "settled" }]);
+    expect(lockout).toMatchObject({ phase: "lockout", until: 470 });
+    expect(run([{ type: "touch-start", x: 5, y: 300, t: 200, claimed: true }], undefined, lockout)).toBe(lockout);
+    const scrolled = run([{ type: "scrolled", t: 190 }], undefined, lockout);
+    expect(run([{ type: "touch-start", x: 300, y: 300, t: 200 }], undefined, scrolled).phase).toBe("lockout");
+    // A finger that may swipe still ends it at once.
+    expect(run([{ type: "touch-start", x: 300, y: 300, t: 200 }], undefined, lockout).phase).toBe("armed");
+  });
+
+  it("a config or context written before the finger rules needs none of their fields", () => {
+    const older: PagedSwipeConfig = { threshold: 24, commitFraction: 0.35, commitVelocity: 0.6, idle: 120, lockout: 350, wrap: false, size: 800, modifier: null, along: "x" };
+    const flick = [{ type: "context", hasPrev: true, hasNext: true } as const, { type: "touch-start", x: 500, y: 300, t: 0 } as const, { type: "touch-move", x: 440, y: 300, t: 20 } as const];
+    // The defaults apply: no band, and a rest of 100 ms before the lift drops the flick.
+    expect(run([...flick, { type: "touch-end", t: 30 }], older)).toMatchObject({ phase: "settling", outcome: "commit" });
+    expect(run([...flick, { type: "touch-end", t: 200 }], older)).toMatchObject({ phase: "settling", outcome: "cancel" });
+    const context: PagedSwipeState["context"] = { hasPrev: true, hasNext: true, size: 800, blocked: false };
+    expect(pagedSwipeReducer({ ...PAGED_SWIPE_IDLE, context }, { type: "touch-start", x: 1, y: 1, t: 0 }, older).phase).toBe("armed");
+  });
+
   it("a claimed start never arms, whatever follows", () => {
     const claimed = run([BOTH, { type: "touch-start", x: 5, y: 300, t: 0, claimed: true }, { type: "touch-move", x: 400, y: 300, t: 100 }, { type: "touch-end", t: 110 }]);
     expect(claimed.phase).toBe("idle");
