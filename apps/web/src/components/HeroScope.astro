@@ -45,7 +45,7 @@ const passes = [run.checks.noOvershoot, run.checks.monotonic, run.checks.tempo].
     <span class="eyebrow eb m">@n-uf/motion · how things move</span>
     <span class="eyebrow eb p">@n-uf/placement · where things fit</span>
     <span class="eyebrow eb d">@n-uf/docking · where panels and toolbars dock</span>
-    <h1 class="pair"><span class="m" id="hm"><span class="hw">Motion:</span> <span class="hw">movement,</span> <span class="hw">time,</span> <span class="hw">gestures,</span> <span class="hw">drags.</span></span> <span class="p" id="hp">Placement: the layout math for any interface.</span> <span class="d" id="hd">Docking: a ready model of an app window.</span></h1>
+    <h1 class="pair"><span class="m" id="hm"><span class="hw">Motion:</span> <span class="hw">movement,</span> <span class="hw">time,</span> <span class="hw">gestures,</span> <span class="hw">drags.</span></span> <span class="p" id="hp">Placement: where each piece goes, at any size.</span> <span class="d" id="hd">Docking: a ready model of an app window.</span></h1>
     <div class="col m">
       <p class="lead">Springs, gestures and drags on one shared clock, with drop targeting that reads the pointer's path and speed.</p>
       <div class="install">
@@ -54,7 +54,7 @@ const passes = [run.checks.noOvershoot, run.checks.monotonic, run.checks.tempo].
       </div>
     </div>
     <div class="col p">
-      <p class="lead">Sizes and positions for split panes, dashboard tiles, side panels and on-screen menus, as users drag and resize.</p>
+      <p class="lead">Every drag, resize or narrower window gets a new layout: panes never overlap, toolbars fold into menus, popups stay on screen.</p>
       <div class="install">
         <div class="cmdbar p"><code class="cmd"><span class="prompt" aria-hidden="true">$</span> npm i @n-uf/placement</code><button type="button" class="copy" data-copy="npm i @n-uf/placement" aria-label="Copy the install command for @n-uf/placement">Copy</button></div>
         <div class="go-links"><a class="btn primary p" href="/docs/placement/">Read the placement docs<Fragment set:html={arrow} /></a></div>
