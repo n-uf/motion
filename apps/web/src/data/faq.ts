@@ -19,6 +19,10 @@ export const FAQS: Record<string, QA[]> = {
       a: "Yes. None of the three libraries needs React or any framework. <code>@n-uf/motion</code> has no DOM, no framework and no globals in its core: the host hands in a clock. <code>@n-uf/placement</code> and <code>@n-uf/docking</code> are pure functions over plain data with no DOM and no framework, so you can call all three from plain TypeScript or from any framework's code.",
     },
     {
+      q: "What is @n-uf/placement for?",
+      a: "Any app where users rearrange the screen must decide, after every drag, resize or narrower window, where each piece goes and how big it is. @n-uf/placement makes that decision, so the layout never breaks: panes split without overlap or gaps, toolbars fold into menus, and menus flip to stay on screen.",
+    },
+    {
       q: "Why use a layout library when CSS already lays out the page?",
       a: "CSS lays out what is already on the page. It can't tell you in advance where every panel would go if one were dropped here, what folds when a column narrows, or which way a popup must flip to stay on screen. @n-uf/placement answers these as plain numbers, so you can preview a drop and animate between layouts.",
     },
