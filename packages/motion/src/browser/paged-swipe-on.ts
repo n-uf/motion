@@ -1,7 +1,5 @@
-import type { TimerSource } from "../clock/port";
-import type { Machine } from "../gestures/machine";
-import { createPagedSwipe, PAGED_SWIPE_DEFAULTS, type PagedSwipeConfig, type PagedSwipeInput, type PagedSwipeState } from "../gestures/paged-swipe";
-import { wheelDelta } from "../gestures/wheel";
+import type { TimerSource } from "../clock";
+import { createPagedSwipe, PAGED_SWIPE_DEFAULTS, wheelDelta, type Machine, type PagedSwipeConfig, type PagedSwipeInput, type PagedSwipeState } from "../gestures";
 
 /**
  * Put on an element whose content keeps its own gestures (a map, a carousel, a slider): a swipe that starts on it
