@@ -546,7 +546,7 @@ interface LandingGeometry { regions: LandingRegions; landingOf: (held: LandingHe
 interface LandingGuideRef { lane: string; held: LandingHeld | null }
 type LandingHeld = { kind: "spot"; lane: string; spot: string; point: Point; } | { kind: "float"; point: Point; }
 interface LandingLane { id: string; rect: Rect; axis: "x" | "y"; spots: LandingSpot[]; refused: { along: [number, number]; }[]; owns?: boolean }
-interface LandingMargins { exit: number; spot: number; edge: number; lift?: number }
+interface LandingMargins { exit: number; spot: number; edge: number; lift?: number; laneShare?: number }
 interface LandingModel {
   update(point: Point, time: number, keys?: DragKeys): LandingFrame;
   release(point: Point, time: number, keys?: DragKeys): LandingRelease;
