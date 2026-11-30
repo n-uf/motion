@@ -728,7 +728,10 @@ console.log(menu.rect.x + menu.rect.width <= 900, menu.slid.x || menu.flipped.x)
 
 The shapes (`Rect`, `Size`, `Point`: a rect is a top-left corner and a size, in whatever px the consumer lays out in,
 the same shape as `@n-uf/motion`'s) and the geometry every entry shares: `rect`, `overlap`, `clampInto`, `center`,
-`EPS`, `PLANE`, `area`, `overlaps`, `contains`, `clamp` and `subtract` (a rect less another, as disjoint rects).
+`EPS`, `PLANE`, `area`, `overlaps`, `contains`, `clamp` and `subtract` (a rect less another, as disjoint rects). Beside
+`contains`, `distance(r, p)` is how far a point lies from a rect (0 inside or on its edge, else the straight line), and
+`nearestWithin(rects, p, reach)` gives the key of the rect nearest the point within `reach` px of its nearest edge, or
+null: a rect holding the point wins, and equal distances (within `EPS`) go to the first in the map's order.
 
 Two words for direction, declared once here: `Side` (`"top" | "right" | "bottom" | "left"`: a side of a stage or a
 pane) and `Axis` (`"x" | "y"`: `"x"` runs left to right, `"y"` top to bottom). `EdgeBand.side`, `MasterOptions.side`,
