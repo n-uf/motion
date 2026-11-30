@@ -542,6 +542,29 @@ describe("landing: the hold reaches at most a third into a place that takes noth
     }
   });
 
+  it("a rect past the held lane's end is measured along it: a column's long remainder keeps the full `exit`, a thin one caps it", () => {
+    // A 32 px column lane (12,12 32×98) and under its end a blocked rect as wide as the column, `long` px down. The
+    // pointer reaches into it along the column: the hold is capped by a third of its length, never of its 32 px width.
+    const column: LandingLane = { id: "held", axis: "y", rect: rect(12, 12, 32, 98), refused: [], spots: [{ id: "held/home", along: [12, 110], landing: rect(12, 12, 32, 98), home: true }] };
+    const under = (long: number): LandingRegions => ({ lanes: [column], refused: [], blocked: [column.rect, rect(12, 110, 32, long)], content: rect(0, 0, W, 700), stage: rect(0, 0, W, 700) });
+    const down = (d: number): Sample[] => {
+      const lift = { x: 28, y: 61 };
+      const s: Sample[] = [[0, lift.x, lift.y], ...go(lift, { x: 28, y: 110 + d }, 0.1, 0)];
+      s.push(...stay({ x: 28, y: 110 + d }, 240, end(s).t));
+      return s;
+    };
+    for (const set of SETS)
+      for (const long of [18, 24, 30, 477]) {
+        const cap = Math.min(set.margins.exit, long / 3);
+        for (let d = 0.5; d <= Math.min(long, set.margins.exit + 2); d += 0.5) {
+          const f = playIn(under(long), down(d), set.margins);
+          const say = `${set.name} ${long} px long, still ${d} past the end`;
+          expect(last(f).lane, say).toBe(d <= cap ? "held" : null);
+          if (long >= set.margins.exit * 3) expect(f, say).toEqual(playIn(under(long), down(d), uncapped(set.margins)));
+        }
+      }
+  });
+
   it("across a blocked gutter between two columns, from leaving the first to entering the second, never the float; the entry never later", () => {
     // Two columns over panels that take nothing (each lane's rect blocked), a gutter `g` px wide between them, blocked
     // too. Lifted in the first, a drive across the gutter (every step under half its width, so the crossing is seen in it)
