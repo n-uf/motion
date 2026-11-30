@@ -1,5 +1,5 @@
-// The FAQ lists in src/data/faq.ts: 10 questions on the home and 3 to 5 on each other page, each answer 40 to 80 words
-// (Google lifts about 40 to 60 into a snippet; the one on layout libraries runs longer) with no code block in it, and tiling named only as the `./tiling` entry.
+// The FAQ lists in src/data/faq.ts: 10 questions on the home and 3 to 5 on each other page, each answer 40 to 60 words
+// (the length Google lifts into a snippet) with no code block in it, and tiling named only as the `./tiling` entry.
 // The list is read as text, since the data is TypeScript (run: npm test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -29,12 +29,12 @@ test("the five pages each have a list, 10 on the home and 3 to 5 elsewhere", () 
   }
 });
 
-test("every answer is one paragraph of 40 to 80 words, opening with its answer", () => {
+test("every answer is one paragraph of 40 to 60 words, opening with its answer", () => {
   for (const [p, items] of lists) {
     for (const { q, a } of items) {
       assert.ok(a, `${p}: ${q} has no answer`);
       const n = words(a);
-      assert.ok(n >= 40 && n <= 80, `${p}: "${q}" is ${n} words`);
+      assert.ok(n >= 40 && n <= 60, `${p}: "${q}" is ${n} words`);
       assert.doesNotMatch(a, /<(p|pre|ul|ol|br)\b/i, `${p}: "${q}" holds more than inline markup`);
     }
   }

@@ -1,6 +1,6 @@
 // Questions and answers, shown on a page and in its FAQPage structured data (answers word for word as shown).
 // A page that shows questions has its list in FAQS below, keyed by its path. An answer is one paragraph (it may hold
-// <code>), opening with the direct answer, 40 to 80 words (scripts/faq.test.mjs checks the count; 40 to 60 is what Google lifts). Facts come only
+// <code>), opening with the direct answer, 40 to 60 words (scripts/faq.test.mjs checks the count). Facts come only
 // from the packages' READMEs and docs. Tiling is named only as the shipped entry, `./tiling`, never as a topic of its own.
 import { faqPage } from "./schema";
 
@@ -20,11 +20,11 @@ export const FAQS: Record<string, QA[]> = {
     },
     {
       q: "Why use a layout library when CSS already lays out the page?",
-      a: "CSS lays out what is already on the page. It can't tell you in advance where every panel would go if the user dropped one here, what folds when a column gets narrow, or which way a popup must flip to stay on screen. @n-uf/placement answers those questions as plain numbers, so you can show where a drop will land, check what the pointer is over, and animate from the old positions to the new ones.",
+      a: "CSS lays out what is already on the page. It can't tell you in advance where every panel would go if one were dropped here, what folds when a column narrows, or which way a popup must flip to stay on screen. @n-uf/placement answers these as plain numbers, so you can preview a drop and animate between layouts.",
     },
     {
       q: "What is a spring in @n-uf/motion?",
-      a: "An animation with no fixed duration: the value moves toward its target as if pulled by a spring, keeps the speed it already had (from a fling, say) and slows as it arrives. Motion's springs never pass the target and bounce back.",
+      a: "An animation with no fixed duration: the value moves toward its target as if pulled by a spring, keeps the speed it already had (from a fling, say) and slows as it arrives. By default it settles on the target without passing it; a bouncier spring is a setting.",
     },
     {
       q: "Why do all animations share one clock?",
