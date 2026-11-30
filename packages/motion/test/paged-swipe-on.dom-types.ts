@@ -1,7 +1,6 @@
-/// <reference lib="dom" />
 /**
- * Type-only (compiled by the test typecheck, never run): the driver's shapes take the browser's own objects, so a
- * host passes a real element and `window` with no cast. lib.dom is referenced here only; the library builds without it.
+ * Type-only (compiled on its own by `tsconfig.dom.json`, never run): the driver's shapes take the browser's own
+ * objects, so a host passes a real element and `window` with no cast. Only this program has lib.dom.
  */
 import { pagedSwipeOn, type SwipeElement, type SwipeHost } from "../browser";
 import type { TimerSource } from "../src/clock";

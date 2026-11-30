@@ -1,0 +1,10 @@
+{
+  // One type-only test against lib.dom: the browser driver's shapes take a real element and window. The library and
+  // the other tests build without lib.dom; this program holds only that test and what it imports.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM"]
+  },
+  "include": ["test/paged-swipe-on.dom-types.ts"],
+  "exclude": []
+}

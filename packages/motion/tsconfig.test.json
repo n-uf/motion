@@ -5,5 +5,6 @@
     "types": ["node"]
   },
   "include": ["index.ts", "browser.ts", "src", "test", "bench", "record", "vitest.config.ts", "tsup.config.ts"],
-  "exclude": []
+  // Compiled on its own with lib.dom (tsconfig.dom.json), so no other test can use a DOM global unnoticed.
+  "exclude": ["test/paged-swipe-on.dom-types.ts"]
 }
