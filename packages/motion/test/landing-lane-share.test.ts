@@ -364,4 +364,47 @@ describe("landing: no distance into a lane is more than a third of its thickness
     expect(LANDING_TOUCH_MARGINS.laneShare).toBe(LANDING_MARGINS.laneShare);
     expect(letGo(l, 1, LANDING_TOUCH_MARGINS)).toBe(9);
   });
+
+  it("the far refusal stays `exit + path` (52 px) from the held rect, though a thin touching lane caps the margin into it", () => {
+    // A 28 px bar along the top, held; a 24 px rail down the left over its end (its third: 8 px). A fling down the rail
+    // enters nothing; just under 52 px past the bar it is still the bar's, past 52 px held but refused.
+    const bar: LandingLane = { id: "bar", axis: "x", rect: rect(0, 0, W, 28), refused: [], spots: [{ id: "bar/home", along: [0, W], landing: rect(0, 0, 102, 28), home: true }] };
+    const rail: LandingLane = { id: "rail", axis: "y", rect: rect(0, 0, 24, 700), refused: [], spots: [{ id: "rail/s", along: [0, 700], landing: rect(0, 300, 24, 102) }] };
+    const regions: LandingRegions = { lanes: [bar, rail], refused: [], content: rect(0, 0, W, 700), blocked: [], stage: rect(0, 0, W, 700) };
+    const flung = (past: number): LandingFrame => {
+      const m = createLandingModel({ ...listed(regions), home: { lane: "bar", spot: "bar/home" }, lift: { x: 12, y: 14 } });
+      m.update({ x: 12, y: 14 }, 0);
+      const to = 28 + past;
+      const n = Math.ceil((to - 14) / 40);
+      let f = m.frame;
+      for (let i = 1; i <= n; i++) f = m.update({ x: 12, y: 14 + ((to - 14) * i) / n }, 16 * i);
+      return f;
+    };
+    expect([flung(50).lane, flung(50).region]).toEqual(["bar", "lane"]);
+    expect([flung(56).lane, flung(56).region, flung(56).spot]).toEqual(["bar", "refused", null]);
+  });
+
+  it("only a touching lane caps: a thin lane that doesn't touch the held one, under the pointer with a thick touching one, caps nothing", () => {
+    // A 40 px touching lane over the held strip, and inside it a 9 px lane ending 3 px short of the strip (not touching).
+    const { edge } = lay({ other: 40, held: 28, onEdge: false });
+    const thin: LandingLane = { id: "thin", axis: "x", rect: rect(0, edge - 12, W, 9), refused: [], spots: [{ id: "thin/s", along: [0, W], landing: rect(600, edge - 12, 102, 9) }] };
+    const l: Lay = { other: 40, held: 28, onEdge: false, extra: [thin] };
+    for (const d of [4, 6, 8, 10, 12]) {
+      const f = restAt(l, d);
+      expect(f, `at ${d}`).toEqual(restAt(l, d, uncapped(LANDING_MARGINS)));
+      expect(last(f).lane, `at ${d}`).toBe("held");
+    }
+  });
+
+  it("the depth gate holds its edge: a still pointer exactly a third deep in a thin lane, come from open space, enters it", () => {
+    // An 18 px lane off the edge, 40 px of open space under it, then the held strip: out of the strip into the open, then
+    // up into the lane to exactly 6 px above its lower side (12 below its upper), and still.
+    const l: Lay = { other: 18, held: 28, onEdge: false, gap: 40 };
+    const { edge, top } = lay(l);
+    const lift = { x: 400, y: edge + 14 };
+    const s: Sample[] = [[0, lift.x, lift.y], ...go(lift, { x: 400, y: top + 18 - 6 }, 0.3, 0)];
+    s.push(...stay(end(s).p, 240, end(s).t));
+    const f = last(play(l, s, undefined, lift));
+    expect([f.lane, f.region]).toEqual(["lane", "lane"]);
+  });
 });
