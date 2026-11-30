@@ -1,6 +1,6 @@
 // Questions and answers, shown on a page and in its FAQPage structured data (answers word for word as shown).
 // A page that shows questions has its list in FAQS below, keyed by its path. An answer is one paragraph (it may hold
-// <code>), opening with the direct answer, 40 to 60 words (scripts/faq.test.mjs checks the count). Facts come only
+// <code>), opening with the direct answer, 40 to 80 words (scripts/faq.test.mjs checks the count; 40 to 60 is what Google lifts). Facts come only
 // from the packages' READMEs and docs. Tiling is named only as the shipped entry, `./tiling`, never as a topic of its own.
 import { faqPage } from "./schema";
 
@@ -19,8 +19,24 @@ export const FAQS: Record<string, QA[]> = {
       a: "Yes. None of the three libraries needs React or any framework. <code>@n-uf/motion</code> has no DOM, no framework and no globals in its core: the host hands in a clock. <code>@n-uf/placement</code> and <code>@n-uf/docking</code> are pure functions over plain data with no DOM and no framework, so you can call all three from plain TypeScript or from any framework's code.",
     },
     {
+      q: "Why use a layout library when CSS already lays out the page?",
+      a: "CSS lays out what is already on the page. It can't tell you in advance where every panel would go if the user dropped one here, what folds when a column gets narrow, or which way a popup must flip to stay on screen. @n-uf/placement answers those questions as plain numbers, so you can show where a drop will land, check what the pointer is over, and animate from the old positions to the new ones.",
+    },
+    {
+      q: "What is a spring in @n-uf/motion?",
+      a: "An animation with no fixed duration: the value moves toward its target as if pulled by a spring, keeps the speed it already had (from a fling, say) and slows as it arrives. Motion's springs never pass the target and bounce back.",
+    },
+    {
+      q: "Why do all animations share one clock?",
+      a: "Motion runs every animation step once per screen refresh, in a fixed order, so springs, drags and layout changes never fight over the same frame. In tests you can replace the clock with a fake one and step time yourself.",
+    },
+    {
       q: "How do I handle long press, pinch, double click and wheel gestures in JavaScript?",
       a: "Feed pointer, wheel and trackpad events to <code>createRecognizer</code> from <code>@n-uf/motion</code>. It turns plain objects copied from DOM events into one gesture stream: click or drag, double click, long press, pinch, scroll and zoom. Nothing in it touches the DOM, and by default a touch long press fires after 500 ms.",
+    },
+    {
+      q: "What does drag intent do, and which library has it?",
+      a: "It watches the pointer's path and speed to tell which drop target the user is aiming at, so passing quickly over a target doesn't pick it. It is in @n-uf/motion, because it depends on time; @n-uf/placement supplies the targets' shapes.",
     },
     {
       q: "How do I position a popup or menu next to its anchor?",
