@@ -1,8 +1,8 @@
 /*
  * The home hero (components/HeroScope.astro): three slots split by two seams, motion's scope on the left (the accent),
  * placement's "numbers in, rects out" in the middle (violet, --series-b) and docking's docked window on the right (rose, --dock).
- * Each slot is its eyebrow, headline, words, install line and an illustration, in that order at every width. The TypeScript
- * sentence is first in the DOM and shows under the band. Wide: three columns of equal text width (the page's wrap, a
+ * Each slot is its eyebrow, headline, words, install line and an illustration, in that order at every width. The family
+ * line is first in the DOM and shows under the band. Wide: three columns of equal text width (the page's wrap, a
  * gutter between them), the band's three grounds drawn behind them. Narrow (1100 px and under): one column, slot by
  * slot (eyebrow, headline, words, illustration); the h1 is a subgrid of the band's rows.
  *

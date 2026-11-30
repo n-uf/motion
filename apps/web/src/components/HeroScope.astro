@@ -12,7 +12,7 @@
 //
 // Everything the server renders is the finished state (the panel at rest, the curve drawn, the readings of one real run
 // of the packages on a fake clock at build time), so with no script, or with reduced motion, it is a complete still.
-// islands/hero.ts then runs the same packages live. The TypeScript sentence is the first paragraph in the DOM and sits
+// islands/hero.ts then runs the same packages live. The family line is the first paragraph in the DOM and sits
 // under the slots on screen. Nothing here changes size when the island starts.
 import { SETTLE_TEMPO } from "@n-uf/motion";
 import { NEEDLE, PLOT, TEMPOS, pathOf, plotX, plotY, settleCurve, simulateRun, springCurve } from "../demos/hero";
@@ -34,7 +34,7 @@ const names: Record<string, string> = { calm: "calm", default: "default", quick:
 const passes = [run.checks.noOvershoot, run.checks.monotonic, run.checks.tempo].filter((c) => c.ok).length;
 ---
 <section class="hero" aria-label="The three libraries">
-  <p class="pair-intro">Three small TypeScript libraries for desktop-style web apps: one moves windows, panels and toolbars, one fits things into the room there is, and one docks panels and toolbars.</p>
+  <p class="pair-intro">Three libraries for apps with user-customizable workspaces: code editors, design tools, dashboards, trading screens, document workspaces.</p>
   <div class="band" id="band">
     <div class="bg m" aria-hidden="true"></div>
     <div class="bg p" aria-hidden="true"></div>
@@ -45,7 +45,7 @@ const passes = [run.checks.noOvershoot, run.checks.monotonic, run.checks.tempo].
     <span class="eyebrow eb m">@n-uf/motion · how things move</span>
     <span class="eyebrow eb p">@n-uf/placement · where things fit</span>
     <span class="eyebrow eb d">@n-uf/docking · where panels and toolbars dock</span>
-    <h1 class="pair"><span class="m" id="hm"><span class="hw">Motion:</span> <span class="hw">movement,</span> <span class="hw">time,</span> <span class="hw">gestures,</span> <span class="hw">drags.</span></span> <span class="p" id="hp">Placement: where each piece goes, at any size.</span> <span class="d" id="hd">Docking: a ready model of an app window.</span></h1>
+    <h1 class="pair"><span class="m" id="hm"><span class="hw">Motion:</span> <span class="hw">movement,</span> <span class="hw">time,</span> <span class="hw">gestures,</span> <span class="hw">drags.</span></span> <span class="p" id="hp">Placement: layouts users can customize.</span> <span class="d" id="hd">Docking: a ready model of an app window.</span></h1>
     <div class="col m">
       <p class="lead">Springs, gestures and drags on one shared clock, with drop targeting that reads the pointer's path and speed.</p>
       <div class="install">
@@ -54,14 +54,14 @@ const passes = [run.checks.noOvershoot, run.checks.monotonic, run.checks.tempo].
       </div>
     </div>
     <div class="col p">
-      <p class="lead">Every drag, resize or narrower window gets a new layout: panes never overlap, toolbars fold into menus, popups flip to fit.</p>
+      <p class="lead">Layout functions for user-customizable workspaces: split panes, tiles, sidebars, folding toolbars, popups, drop targets.</p>
       <div class="install">
         <div class="cmdbar p"><code class="cmd"><span class="prompt" aria-hidden="true">$</span> npm i @n-uf/placement</code><button type="button" class="copy" data-copy="npm i @n-uf/placement" aria-label="Copy the install command for @n-uf/placement">Copy</button></div>
         <div class="go-links"><a class="btn primary p" href="/docs/placement/">Read the placement docs<Fragment set:html={arrow} /></a></div>
       </div>
     </div>
     <div class="col d">
-      <p class="lead">Users drag panels and toolbars to any edge, float them or tuck them away; the window reflows around them and keeps the layout.</p>
+      <p class="lead">Users drag panels and toolbars to an edge, float them or tuck them away; the window reflows around them and keeps the layout.</p>
       <div class="install">
         <div class="cmdbar d"><code class="cmd"><span class="prompt" aria-hidden="true">$</span> npm i @n-uf/docking</code><button type="button" class="copy" data-copy="npm i @n-uf/docking" aria-label="Copy the install command for @n-uf/docking">Copy</button></div>
         <div class="go-links"><a class="btn primary d" href="/docking-layouts/">See the docking layouts<Fragment set:html={arrow} /></a></div>
