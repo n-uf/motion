@@ -1,8 +1,8 @@
 /**
  * A held lane's exit margin beside a thin lane. A toolbar lifted in a 28 px strip and brought up, slowly, into a thin
- * title lane that touches the strip, then held still at that lane's middle, enters the title lane. Today the strip holds
- * while the pointer is within `exit` (12 px) of its rect, whatever lane lies there, so in a 24 px title lane the middle
- * (12 px past the strip) is still the strip's: the title lane is never entered there and its guide never shows.
+ * title lane that touches the strip, then held still at that lane's middle, enters the title lane. The strip's exit
+ * margin (12 px) reaches at most a third of the title lane's thickness into it: with the full 12 px, the middle of a
+ * 24 px title lane (12 px past the strip) would still be the strip's, and the title lane's guide would never show there.
  */
 import { describe, expect, it } from "vitest";
 import type { Rect } from "../src/shapes";
@@ -48,11 +48,11 @@ function letGo(thick: number, onEdge: boolean): number | null {
 }
 
 describe("landing: a held lane's exit margin beside a thin lane", () => {
-  it("measure: today the strip holds 12 px (its exit margin) into the title lane at every thickness", () => {
+  it("the strip holds into the title lane a third of its thickness, at most its exit margin (12 px)", () => {
     expect(LANDING_MARGINS.exit).toBe(12);
-    // On the stage's edge the title lane's depth counts only from the strip's side: a still step enters it 8 px deep,
-    // so the strip's exit margin (12) is what holds; one px past it the title lane is entered.
-    for (const thick of [20, 24, 28, 40]) expect(letGo(thick, true), `${thick} px`).toBe(13);
+    // On the stage's edge the title lane's depth counts only from the strip's side, and the depth gate is capped as the
+    // margin is: the first whole px past min(12, thickness / 3) enters (the margin holds its own edge).
+    for (const thick of [18, 20, 24, 25, 28, 36, 40]) expect(letGo(thick, true), `${thick} px`).toBe(Math.floor(Math.min(12, thick / 3)) + 1);
   });
 
   it("a toolbar held still at the middle of a 24 px title lane enters it, and its Near guide shows", () => {
