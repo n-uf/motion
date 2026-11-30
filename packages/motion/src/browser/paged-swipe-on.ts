@@ -8,15 +8,26 @@ import { createPagedSwipe, PAGED_SWIPE_DEFAULTS, wheelDelta, type Machine, type 
 export const SWIPE_KEEP_ATTRIBUTE = "data-swipe-keep";
 
 /**
- * Kept on every element a {@link pagedSwipeOn} runs on: the ways it can page, as `x+`, `x-`, `y+`, `y-` (the scroll
- * direction a swipe there has: a finger moving left is `x+`). Another swipe further out reads it the way it reads a
- * scroller that can still scroll, so the nearest one takes the gesture. It lives in the DOM, not in module memory, so
- * two copies of this module in one page still see each other.
+ * Kept on every element a {@link pagedSwipeOn} runs on: the ways it can page, per input, space-separated. A finger's
+ * are `x+`, `x-`, `y+`, `y-` (the scroll direction a swipe there has: a finger moving left is `x+`); a wheel run's
+ * carry a `w` before them (`wx+`). Another swipe further out reads it the way it reads a scroller that can still
+ * scroll, for the input in hand, so the nearest one that can take that gesture does. It lives in the DOM, not in
+ * module memory, so two copies of this module in one page still see each other.
  */
 export const SWIPE_PAGES_ATTRIBUTE = "data-swipe-pages";
 
-/** The px at the viewport's edges (along the swipe) where the system takes swipes: a start there never pages. */
+/** The px at the viewport's edges (along the swipe) where the system takes swipes: a finger that starts there never pages. */
 export const SWIPE_EDGE_ZONE_PX = 24;
+
+/**
+ * ms a finger's lift waits before it ends the swipe: the scroll events of the frame the finger lifted in arrive after
+ * the lift, and a swipe during which something scrolled must not commit. Two frames at 60 Hz.
+ */
+export const SWIPE_LIFT_WAIT_MS = 34;
+
+/** A DOM listener as `addEventListener` takes it. Typed `any` so a real element or window (lib.dom) can be passed. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- lib.dom's listeners take each event's own type; this shape must accept them all
+type SwipeListener = (event: any) => void;
 
 /** An element as the driver uses it (typed by shape, so the package builds without lib.dom). */
 export interface SwipeElement {
@@ -31,8 +42,8 @@ export interface SwipeElement {
   setAttribute(name: string, value: string): void;
   removeAttribute(name: string): void;
   contains(other: unknown): boolean;
-  addEventListener(type: string, listener: (event: never) => void, options?: { readonly passive?: boolean }): void;
-  removeEventListener(type: string, listener: (event: never) => void): void;
+  addEventListener(type: string, listener: SwipeListener, options?: { readonly passive?: boolean }): void;
+  removeEventListener(type: string, listener: SwipeListener): void;
 }
 
 /** The global the driver reads: the viewport, computed styles, and the document-wide scroll events. */
@@ -40,8 +51,8 @@ export interface SwipeHost {
   readonly innerWidth: number;
   readonly innerHeight: number;
   getComputedStyle(element: SwipeElement): { readonly overflowX: string; readonly overflowY: string; readonly direction: string };
-  addEventListener(type: string, listener: (event: never) => void, options?: { readonly passive?: boolean; readonly capture?: boolean }): void;
-  removeEventListener(type: string, listener: (event: never) => void, options?: { readonly capture?: boolean }): void;
+  addEventListener(type: string, listener: SwipeListener, options?: { readonly passive?: boolean; readonly capture?: boolean }): void;
+  removeEventListener(type: string, listener: SwipeListener, options?: { readonly capture?: boolean }): void;
 }
 
 interface TouchPoint {
@@ -121,20 +132,26 @@ function elementOf(target: unknown): SwipeElement | null {
   return isElement(parent) ? parent : null;
 }
 
-const token = (axis: "x" | "y", direction: 1 | -1): string => `${axis}${direction === 1 ? "+" : "-"}`;
+/** The way a swipe pages, for one input, as {@link SWIPE_PAGES_ATTRIBUTE} writes it. */
+const token = (input: "touch" | "wheel", axis: "x" | "y", direction: 1 | -1): string => `${input === "wheel" ? "w" : ""}${axis}${direction === 1 ? "+" : "-"}`;
 
 /**
  * A paged swipe on an element: the machine ({@link createPagedSwipe}) and the DOM that feeds it.
  *
  * - **The nearest thing that way takes the gesture.** From the touched element out to this one, the first of: a
  *   scroller that can still scroll that way, or another paged swipe ({@link SWIPE_PAGES_ATTRIBUTE}) with a page that
- *   way, takes it; this swipe then doesn't arm. One with `band` takes every swipe along its axis.
- * - **Claimed starts:** a finger that goes down within `edgeZone` of the viewport's edges along the swipe (where the
- *   system takes swipes: back, the home bar), or on an element marked {@link SWIPE_KEEP_ATTRIBUTE}, never pages.
+ *   way for the same input, takes it; this swipe then doesn't arm. One with `band` takes every finger's swipe along its
+ *   axis.
+ * - **Claimed starts (a finger only):** a finger that goes down within `edgeZone` of the viewport's edges along the
+ *   swipe (where the system takes swipes: back, the home bar), or on an element marked {@link SWIPE_KEEP_ATTRIBUTE},
+ *   never pages. A wheel run ignores both.
  * - **Scrolls:** a scroll inside this element, or of the page, while or just before a finger swipes is sent as
- *   `scrolled` (the machine's rest rule).
- * - A second finger cancels. Touch listeners are passive; the wheel listener is passive except while a wheel run is
- *   tracking, when it holds the page still (`preventDefault`).
+ *   `scrolled` (the machine's rest rule). A lift ends the swipe {@link SWIPE_LIFT_WAIT_MS} later, so the scroll events
+ *   of its last frame still count.
+ * - A second finger, or the browser taking the touch, cancels. A cancel that has nothing to animate back (progress 0)
+ *   ends at once; any other settle waits for the host's `settled`.
+ * - Touch listeners are passive; the wheel listener is passive except while a wheel run is tracking, when it holds the
+ *   page still (`preventDefault`).
  *
  * The page size is the element's client extent along the swipe. The host sends `context` (which pages there are),
  * `block` (a drag owns the pointer), and `settled` when its page transition is done.
@@ -155,8 +172,8 @@ export function pagedSwipeOn(element: SwipeElement, options: PagedSwipeOnOptions
   };
 
   /** Whether something between `target` and this element (or this element as a scroller) goes that way first. */
-  const nearerGoes = (target: unknown, direction: 1 | -1): boolean => {
-    const wanted = token(axis, direction);
+  const nearerGoes = (target: unknown, direction: 1 | -1, input: "touch" | "wheel"): boolean => {
+    const wanted = token(input, axis, direction);
     for (let node = elementOf(target); node !== null; node = node.parentElement) {
       if (canScrollFurther(node, axis, direction, host)) return true;
       if (node === element) return false;
@@ -181,17 +198,22 @@ export function pagedSwipeOn(element: SwipeElement, options: PagedSwipeOnOptions
     return edgeZone > 0 && (at < edgeZone || at > extent - edgeZone);
   };
 
-  // The ways this swipe pages, kept on its element for swipes further out.
+  // The ways this swipe pages, per input, kept on its element for swipes further out.
   let shownPages: string | null = null;
   const showPages = (state: PagedSwipeState): void => {
     const ways: string[] = [];
     const wrapsAny = config.wrap && (state.context.hasPrev || state.context.hasNext);
-    if (config.band || wrapsAny || state.context.hasNext) ways.push(token(axis, 1));
-    if (config.band || wrapsAny || state.context.hasPrev) ways.push(token(axis, -1));
-    const next = ways.join(" ");
-    if (next === shownPages) return;
-    shownPages = next;
-    element.setAttribute(SWIPE_PAGES_ATTRIBUTE, next);
+    const next = wrapsAny || state.context.hasNext;
+    const prev = wrapsAny || state.context.hasPrev;
+    // A finger's band takes every swipe along the axis; a wheel run never arms towards nothing.
+    if (touchOn && (config.band === true || next)) ways.push(token("touch", axis, 1));
+    if (touchOn && (config.band === true || prev)) ways.push(token("touch", axis, -1));
+    if (wheelOn && next) ways.push(token("wheel", axis, 1));
+    if (wheelOn && prev) ways.push(token("wheel", axis, -1));
+    const shown = ways.join(" ");
+    if (shown === shownPages) return;
+    shownPages = shown;
+    element.setAttribute(SWIPE_PAGES_ATTRIBUTE, shown);
   };
   showPages(swipe.peek());
 
@@ -209,8 +231,19 @@ export function pagedSwipeOn(element: SwipeElement, options: PagedSwipeOnOptions
     touch = null;
     swipe.send({ type: "cancel" });
   };
+  // A lift waits SWIPE_LIFT_WAIT_MS, stamped with its own time, so the scrolls of its last frame are seen first.
+  let lift: { readonly t: number; readonly timer: number } | null = null;
+  const endLift = (): void => {
+    if (lift === null) return;
+    const { t, timer } = lift;
+    lift = null;
+    options.clock.clearTimer(timer);
+    swipe.send({ type: "touch-end", t });
+  };
 
   const onTouchStart = (event: TouchLike): void => {
+    // A new finger before the last lift was judged: judge it now.
+    endLift();
     if (event.touches.length > 1) {
       // A second finger: a pinch, not a swipe.
       cancelTouch();
@@ -232,13 +265,14 @@ export function pagedSwipeOn(element: SwipeElement, options: PagedSwipeOnOptions
     const state = swipe.peek();
     // The walk matters only at arming; a finger moving towards smaller x (or y) heads to `next`, scroll direction 1.
     const travel = axis === "y" ? touch.y - point.clientY : touch.x - point.clientX;
-    const goes = state.phase === "armed" && travel !== 0 ? nearerGoes(touch.target, travel > 0 ? 1 : -1) : false;
+    const goes = state.phase === "armed" && travel !== 0 ? nearerGoes(touch.target, travel > 0 ? 1 : -1, "touch") : false;
     swipe.send({ type: "touch-move", x: point.clientX, y: point.clientY, t: now(), canScrollFurther: goes, size: size() });
   };
   const onTouchEnd = (event: TouchLike): void => {
     if (tracked(event) === null) return;
     touch = null;
-    swipe.send({ type: "touch-end", t: now() });
+    endLift();
+    lift = { t: now(), timer: options.clock.setTimer(endLift, SWIPE_LIFT_WAIT_MS) };
   };
   const onTouchCancel = (event: TouchLike): void => {
     if (tracked(event) !== null) cancelTouch();
@@ -254,7 +288,9 @@ export function pagedSwipeOn(element: SwipeElement, options: PagedSwipeOnOptions
     const delta = wheelDelta(event.deltaX, event.deltaY, event.deltaMode === 1 || event.deltaMode === 2 ? event.deltaMode : 0);
     const main = axis === "y" ? delta.y : delta.x;
     const before = swipe.peek();
-    const goes = main !== 0 && (before.phase === "idle" || before.phase === "armed") ? nearerGoes(event.target, main > 0 ? 1 : -1) : false;
+    // `preventDefault` only works on a non-passive registration: the one this sample arrived on.
+    const holdable = !wheelPassive;
+    const goes = main !== 0 && (before.phase === "idle" || before.phase === "armed") ? nearerGoes(event.target, main > 0 ? 1 : -1, "wheel") : false;
     const after = swipe.send({
       type: "wheel",
       dx: delta.x,
@@ -264,7 +300,7 @@ export function pagedSwipeOn(element: SwipeElement, options: PagedSwipeOnOptions
       canScrollFurther: goes,
       size: size(),
     });
-    if (after.phase === "tracking" && after.input === "wheel" && event.cancelable !== false) event.preventDefault();
+    if (holdable && after.phase === "tracking" && after.input === "wheel" && event.cancelable !== false) event.preventDefault();
   };
   const attachWheel = (passive: boolean): void => {
     element.removeEventListener("wheel", onWheel);
@@ -274,6 +310,8 @@ export function pagedSwipeOn(element: SwipeElement, options: PagedSwipeOnOptions
 
   const unsubscribe = swipe.subscribe((next, previous) => {
     if (next.context !== previous.context) showPages(next);
+    // A cancel with nothing drawn away from rest has nothing to animate back: it ends at once.
+    if (next.phase === "settling" && previous.phase !== "settling" && next.outcome === "cancel" && next.progress === 0) swipe.send({ type: "settled" });
     // Non-passive only while a wheel run tracks, so page scrolling never waits on this listener.
     const holding = next.phase === "tracking" && next.input === "wheel";
     if (wheelOn && holding === wheelPassive) attachWheel(!holding);
@@ -294,6 +332,8 @@ export function pagedSwipeOn(element: SwipeElement, options: PagedSwipeOnOptions
     dispose: (): void => {
       if (disposed) return;
       disposed = true;
+      if (lift !== null) options.clock.clearTimer(lift.timer);
+      lift = null;
       unsubscribe();
       if (touchOn) {
         element.removeEventListener("touchstart", onTouchStart);
