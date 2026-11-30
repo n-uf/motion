@@ -753,7 +753,7 @@ export function createLandingModel(options: LandingOptions): LandingModel {
         spotId = s?.id ?? null;
         region = s ? "lane" : "refused";
       } else if (held && !next && (touching || inside(held.rect, p, margins.exit))) {
-        // The hold through a touching lane is for crossing a corner: more than `path` past the held lane's exit margin
+        // The hold through a touching lane is for crossing a corner: more than `exit + path` from the held lane's rect
         // (a fling up a rail that didn't enter it), the frame is held but refused: the lane kept (its guides stay), no
         // spot, no landing, nothing pending, so the host shows its tag and a release goes home. Sticky, like the lift
         // zone: set past `exit + path`, cleared only within `exit + path - spot`, so a wobble at its edge never flips it.
