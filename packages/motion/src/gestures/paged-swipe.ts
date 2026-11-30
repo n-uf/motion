@@ -64,10 +64,12 @@ export interface PagedSwipeConfig {
   /** The swipe's direction: `"x"` (the default) or `"y"`. */
   readonly along: "x" | "y";
   /** ms: a finger resting this long before it lifts ends without a flick (its peak speed doesn't count). Default 100. */
-  readonly flickRest: number;
+  readonly flickRest?: number;
   /** A finger may track towards a side with no page, never committing there (for a rubber band). Default false. */
-  readonly band: boolean;
+  readonly band?: boolean;
 }
+
+const FLICK_REST_DEFAULT = 100;
 
 /** Defaults of {@link PagedSwipeConfig}. */
 export const PAGED_SWIPE_DEFAULTS: PagedSwipeConfig = {
@@ -80,7 +82,7 @@ export const PAGED_SWIPE_DEFAULTS: PagedSwipeConfig = {
   size: 800,
   modifier: null,
   along: "x",
-  flickRest: 100,
+  flickRest: FLICK_REST_DEFAULT,
   band: false,
 };
 
@@ -92,8 +94,8 @@ export interface PagedSwipeContext {
   readonly size: number | null;
   /** Something else owns the pointer (a drag): nothing arms, and a swipe in progress gives way. */
   readonly blocked: boolean;
-  /** When something last `scrolled` (ms), or null: a finger that goes down within `idle` of it never arms. */
-  readonly scrolledAt: number | null;
+  /** When something last `scrolled` (ms), or null (the default): a finger that goes down within `idle` of it never arms. */
+  readonly scrolledAt?: number | null;
 }
 
 /** The context before the host has said anything. */
@@ -182,7 +184,7 @@ function arming(c: PagedSwipeContext, main: number, cross: number, config: Paged
 }
 
 /** Whether something scrolled within the last `idle` ms before `t`. */
-const scrolledRecently = (c: PagedSwipeContext, t: number, config: PagedSwipeConfig): boolean => c.scrolledAt !== null && t - c.scrolledAt < config.idle;
+const scrolledRecently = (c: PagedSwipeContext, t: number, config: PagedSwipeConfig): boolean => c.scrolledAt != null && t - c.scrolledAt < config.idle;
 
 /**
  * A rubber band: how far (px) to draw a travel of `over` px past the last page, for a page `size` px long. It starts at
@@ -335,7 +337,7 @@ export function pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput
       if (event.type === "touch-end") {
         if (state.input !== "touch") return state;
         // A finger that rested before it lifted isn't flicking.
-        return end(event.t - state.last > config.flickRest ? { ...state, peak: 0 } : state, event.t, config);
+        return end(event.t - state.last > (config.flickRest ?? FLICK_REST_DEFAULT) ? { ...state, peak: 0 } : state, event.t, config);
       }
       return state;
     }
@@ -353,8 +355,12 @@ export function pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput
         if (event.t < state.until) return state;
         return event.t - state.lastWheel < config.idle ? idle(state.context, state.lastWheel, true) : idle(state.context);
       }
-      // A finger is not momentum: it may start a swipe at once.
-      if (event.type === "touch-start") return pagedSwipeReducer(idle(state.context), event, config);
+      // A finger is not momentum: it may start a swipe at once. One that would not arm (claimed, or right after a
+      // scroll) leaves the lockout running.
+      if (event.type === "touch-start") {
+        if (event.claimed === true || scrolledRecently(state.context, event.t, config)) return state;
+        return pagedSwipeReducer(idle(state.context), event, config);
+      }
       return state;
     }
     default:
