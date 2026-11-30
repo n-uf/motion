@@ -8,6 +8,8 @@ import globals from "globals";
 // Files a tsconfig covers get type information; the rest get the syntax-only rules.
 const typedGroups = [
   { files: ["packages/motion/**/*.ts"], project: "packages/motion/tsconfig.test.json" },
+  // The one type test against lib.dom has its own program (later groups win for the files they name).
+  { files: ["packages/motion/test/paged-swipe-on.dom-types.ts"], project: "packages/motion/tsconfig.dom.json" },
   { files: ["packages/placement/**/*.ts"], project: "packages/placement/tsconfig.test.json" },
   { files: ["packages/docking/**/*.ts"], project: "packages/docking/tsconfig.test.json" },
   { files: ["apps/lab/**/*.ts"], project: "apps/lab/tsconfig.json" },

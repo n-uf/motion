@@ -127,7 +127,7 @@
   ],
   "scripts": {
     "build": "tsup && node ./scripts/check-dist.mjs",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json && tsc -p tsconfig.dom.json",
     "test": "vitest run",
     "bench": "node ./bench/run.mjs && node ./bench/compare.mjs",
     "check": "pnpm typecheck && pnpm test && pnpm build",
