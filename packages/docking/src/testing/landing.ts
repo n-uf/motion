@@ -44,8 +44,8 @@ export function handBound(gap: number, beforeHop = false): number {
 
 /**
  * How near a lane's rect the pointer is in open space for a Near guide of that lane to show, px: the landing model's
- * default `approach.reach`, the entry margin (`LANDING_MARGINS.exit`). A host that sets a larger `approach.reach` does not
- * play the rows that check `nearGuides`.
+ * default `approach.reach`, the entry margin (`LANDING_MARGINS.exit`; in open space, where the lane share caps no
+ * distance). A host that sets a larger `approach.reach` does not play the rows that check `nearGuides`.
  */
 export const NEAR_REACH = 12;
 
