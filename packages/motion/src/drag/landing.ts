@@ -25,7 +25,9 @@ import type { LandingRegion } from "./region";
  *   (a rail's end that meets a bar is no wall). A fly-through of a thin bar or rail at any angle meets neither, so its
  *   room never opens. **No distance that reaches into a lane is more than `laneShare` (a third) of that lane's
  *   thickness** (its rect's extent across its axis, the rect as hit-tested, not as drawn): the depth gate is
- *   `min(depth, laneShare × thickness)`, and so is the held lane's exit margin measured into a lane that touches it.
+ *   `min(depth, laneShare × thickness)`, and so is the held lane's exit margin measured into a lane that touches it,
+ *   or, where no touching lane lies under the pointer, into a blocked or refused rect that touches it (its thickness
+ *   across the held lane's axis: a full title bar that takes nothing shows its refusal from its middle third on).
  *   The first third of a lane still belongs to the lane you came from; from there on a still pointer is in the new
  *   lane, so a thin lane (a 24 px title bar) is entered at its middle and shows its guide there. Lanes of 36 px and more
  *   (48 with the touch margins) keep the full `exit`, and of 24 px and more the full `depth`. Inside a lane that touches
@@ -157,7 +159,8 @@ export interface LandingGuideRef {
 export interface LandingMargins {
   /**
    * Past a held lane's rect before it lets go, px: at most, since into a lane that touches the held one it is at most
-   * `laneShare` of that lane's thickness.
+   * `laneShare` of that lane's thickness, and so it is into a blocked or refused rect that touches it (no touching lane
+   * there; the rect's thickness across the held lane's axis).
    */
   readonly exit: number;
   /** Past a spot boundary before the spot changes, px. */
@@ -171,7 +174,8 @@ export interface LandingMargins {
   readonly lift?: number;
   /**
    * The share of a lane's thickness (its rect's extent across its axis) that any distance reaching into it may take, at
-   * most: the held lane's `exit` into a lane that touches it, and the gates' `depth` (default a third). The first third
+   * most: the held lane's `exit` into a lane that touches it (or into a blocked or refused rect that touches it), and the
+   * gates' `depth` (default a third). The first third
    * of a lane still belongs to the lane you came from; from there on a still pointer is in the new lane. A share that
    * isn't a positive number takes the default. The drag intent's `bandShare` and placement's tiling-hit cap are the
    * same kind of rule, each over its own model's distances.
@@ -234,18 +238,19 @@ export const LANDING_MARGINS: LandingMargins = { exit: 12, spot: 6, edge: 48, li
 /** A touch: wider margins, the finger's jitter. */
 export const LANDING_TOUCH_MARGINS: LandingMargins = { exit: 16, spot: 8, edge: 48, lift: 16, laneShare: LANE_SHARE };
 
-/** A lane's thickness: its rect's extent across its axis. */
-const thicknessOf = (lane: LandingLane): number => (lane.axis === "x" ? lane.rect.height : lane.rect.width);
 /**
- * `px`, as a distance reaching into `lane`: at most `share` of its thickness. The one place the lane-share rule lives.
- * A lane of no thickness (zero, negative, not a number) caps nothing. The cap is the thickness divided by the share's
- * reciprocal, so the default third is exact (a 24 px lane gives 8, not a hair under it).
+ * `px`, as a distance reaching into `rect` across `axis` (the long axis of the lane it is measured for): at most `share`
+ * of its thickness, its extent across that axis. The one place the lane-share rule lives. A rect of no thickness (zero,
+ * negative, not a number) caps nothing. The cap is the thickness divided by the share's reciprocal, so the default third
+ * is exact (a 24 px lane gives 8, not a hair under it).
  */
-function intoLane(lane: LandingLane, px: number, share: number): number {
-  const t = thicknessOf(lane);
+function intoRect(rect: Rect, axis: LandingLane["axis"], px: number, share: number): number {
+  const t = axis === "x" ? rect.height : rect.width;
   if (!(t > 0) || share === Infinity) return px;
   return Math.min(px, t / (1 / share));
 }
+/** `px`, as a distance reaching into `lane`: at most `share` of its thickness (its rect's extent across its axis). */
+const intoLane = (lane: LandingLane, px: number, share: number): number => intoRect(lane.rect, lane.axis, px, share);
 /**
  * The gates: 40 px of path, 8 px deep, a still step at most 0.1875 px/ms, a reflowing one at most 0.375 px/ms, a slide
  * into a touching lane at most 2 px/ms.
@@ -708,6 +713,15 @@ export function createLandingModel(options: LandingOptions): LandingModel {
       const exitInto = touchingAll.reduce((m, l) => intoLane(l, m, laneShare), margins.exit);
       const touchingHere = held && !inside(held.rect, p, exitInto) ? touchingAll : [];
       const touching = touchingHere[0];
+      // The same cap over a place that takes nothing beside the held lane: where no touching lane lies under the pointer,
+      // the hold reaches at most `laneShare` into a blocked or refused rect that touches the held lane (its thickness
+      // across the held lane's axis; inside several, the thinnest one's), so a thin bar that takes nothing (a full title
+      // bar) shows its refusal from its middle third on. Open space, and a rect that doesn't touch the held lane, keep
+      // the full `exit`: the hold never passes through the float.
+      const holdExit =
+        held && touchingAll.length === 0
+          ? [...regions.blocked, ...regions.refused].filter((b) => strictlyIn(b, p) && touches(b, held.rect)).reduce((m, b) => intoRect(b, held.axis, m, laneShare), margins.exit)
+          : margins.exit;
       // A fling (the hand's speed above `slideSpeed`) is no entry, along the lane as well as across it.
       const slid = (l: LandingLane): boolean => {
         const sl = slide.get(l.id);
@@ -743,7 +757,7 @@ export function createLandingModel(options: LandingOptions): LandingModel {
         Number.isFinite(step) && step <= gates.stepSpeed && settled && lanesHere.length === 1 && [...regions.blocked, ...regions.refused].some((b) => strictlyIn(b, p) && !within(b, l));
       const next = homeHere ? undefined : (owner ?? touchingHere.find((l) => gate(l) || slid(l) || overRefused(l)));
       // (The far refusal belongs to the held lane's hold: any other branch lets it go.)
-      if (!(held && !homeHere && !next && (touching || inside(held.rect, p, margins.exit)))) farHeld = false;
+      if (!(held && !homeHere && !next && (touching || inside(held.rect, p, holdExit)))) farHeld = false;
       if (homeHere) {
         // Its spot is the item's own (a hand within the lift zone is at home: the home spot owns it, so a pointer coming
         // in a few px short of the lift point, or held at its edge by a grab at the item's far end, is not on a
@@ -752,7 +766,7 @@ export function createLandingModel(options: LandingOptions): LandingModel {
         laneId = homeHere.id;
         spotId = s?.id ?? null;
         region = s ? "lane" : "refused";
-      } else if (held && !next && (touching || inside(held.rect, p, margins.exit))) {
+      } else if (held && !next && (touching || inside(held.rect, p, holdExit))) {
         // The hold through a touching lane is for crossing a corner: more than `exit + path` from the held lane's rect
         // (a fling up a rail that didn't enter it), the frame is held but refused: the lane kept (its guides stay), no
         // spot, no landing, nothing pending, so the host shows its tag and a release goes home. Sticky, like the lift
