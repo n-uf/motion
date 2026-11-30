@@ -262,6 +262,17 @@ function nestedOwners(outerDriver: Driver, innerDriver: Driver, runs: number): {
   return seen;
 }
 
+describe("the paged swipe's words", () => {
+  it("name nothing of a host above it: no workspace, tile, leaf, pane or fold", async () => {
+    const { readFileSync } = await import("node:fs");
+    const files = ["../src/gestures/paged-swipe.ts", "../src/browser/paged-swipe-on.ts", "../browser.ts"];
+    for (const file of files) {
+      const text = readFileSync(new URL(file, import.meta.url), "utf8");
+      expect(text.match(/\b(workspaces?|tiles?|tiling|leaf|leaves|panes?|folds?)\b/gi), file).toBeNull();
+    }
+  });
+});
+
 describe("pagedSwipeOn, nested", () => {
   it("of an inner and an outer swipe at most one arms, the inner when it has a page that way, else the outer", () => {
     const seen = nestedOwners(pagedSwipeOn, pagedSwipeOn, 500);
