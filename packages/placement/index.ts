@@ -16,6 +16,8 @@ export {
   clamp,
   clampInto,
   contains,
+  distance,
+  nearestWithin,
   overlap,
   overlaps,
   rect,
