@@ -78,6 +78,25 @@ describe("record placement", () => {
         // (A case with asked lengths says so in its id, so a change expected only there can be named.)
         cases.push({ id: `random ${k}${items.some((it: Any) => lengthsOf(it)) ? " +asks" : ""}`, input: make(items, 100 + Math.floor(rnd() * 1100), rnd() < 0.7 ? "column" : "row") });
       }
+      // Title bars whose fixed parts fill them, from just fitting to far too short: fixed lights, a growing name, a status
+      // and a page, with toolbars that go into the » menu or have no menu form, a fixed part that steps, and a host row
+      // that grows from 0. Gap 4, padding 4 at each end, a 24 px » entry: the menu set needs 286 px.
+      const form = (kind: string, min: number, natural = min, grows = false): Any => ({ kind, main: { min, natural, ...(grows ? { grows } : {}) }, cross: { natural: 24 } });
+      const fixed = (id: string, ...forms: Any[]): Any => ({ id, used: 0, fixed: true, forms });
+      const parts = [fixed("lights", form("row", 52)), fixed("name", form("row", 60, 120, true))];
+      const ends = [fixed("status", form("row", 70)), fixed("page", form("row", 56))];
+      const noMenu = (id: string, used: number): Any => ({ id, used, forms: [form("row", 90), form("icons", 40)] });
+      const titleSets: [string, Any[]][] = [
+        ["title bar, menu", [...parts, barGroup("tools", 1), barGroup("view", 2), ...ends]],
+        ["title bar, no menu", [...parts, noMenu("tools", 1), ...ends]],
+        ["title bar, stepping page", [...parts, barGroup("tools", 1), fixed("status", form("row", 70)), { ...fixed("page", form("row", 56), form("row", 30)), stepping: true }]],
+        ["title bar, host row", [fixed("row", form("row", 0, 0, true)), ...parts, barGroup("tools", 1), ...ends]],
+      ];
+      for (const [name, items] of titleSets) {
+        for (const length of [300, 286, 279.4, 265, 250, 200, 100, 40, 20]) {
+          cases.push({ id: `${name} @ ${length}`, input: { axis: "row", length, cross: { min: 24, max: 24, rail: 24 }, gap: 4, pad: { start: 4, end: 4 }, menu: { main: 24 }, items } });
+        }
+      }
       return { stacks: cases.length };
     });
 
