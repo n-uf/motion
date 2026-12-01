@@ -91,11 +91,25 @@ function roomOf(state: DockState, now: DockLayout, prev: SolveOptions): DockLayo
 /**
  * What the grab reads of a drag's lift, as every reader takes it (a drop's context, the lanes, a drop's `grab`): the item
  * as a drop counts it (held, a movable grower is its natural length: `landedLayout`) and the lift over `now`, the window
- * as seen.
+ * as seen. A squeezed item (drawn shorter than its form's least, on an edge that doesn't fit) is held at its form's
+ * least, from where it starts: a lift reads the form, never the squeezed drawing, and the press is clamped into it.
  */
 export function liftIn(state: DockState, now: DockLayout, dragged: string, prev: SolveOptions): { own: DockItemLayout | undefined; lift: Lift } {
-  const own = landedLayout(state, now, dragged, prev).items[dragged];
+  const landed = landedLayout(state, now, dragged, prev);
+  const own = heldAs(state, landed, dragged);
   return { own, lift: liftOf(state, now, dragged, own?.rect) };
+}
+
+/** `dragged` as `l` lays it, at least as long as its form's least along its edge (a squeezed item as it is held). */
+function heldAs(state: DockState, l: DockLayout, dragged: string): DockItemLayout | undefined {
+  const laid = l.items[dragged];
+  const e = laid?.edge && !laid.inMenu && !laid.floating ? l.edges[laid.edge] : undefined;
+  const f = e ? formsOf(state.items[dragged]!, axisOf(e.side))[laid!.form] : undefined;
+  if (!laid || !e || !f) return laid;
+  const column = axisOf(e.side) === "column";
+  const least = formMain(f, "min", e.cross);
+  if ((column ? laid.rect.height : laid.rect.width) >= least - EPS) return laid;
+  return { ...laid, rect: column ? { ...laid.rect, height: least } : { ...laid.rect, width: least } };
 }
 
 /**
