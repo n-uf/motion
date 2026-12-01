@@ -202,7 +202,9 @@ function edgeSlots(c: Ctx, edge: DockEdge, accepts: boolean): Slot[] {
     return me.edge === edge.id && !me.inMenu;
   };
   const pad = { start: Math.max(0, edge.pad?.start ?? 0), end: Math.max(0, edge.pad?.end ?? 0) };
-  const menuLen = el.menu ? len(el.menu.rect) : 0;
+  // The end zone's line: where the » entry starts, read from the edge's own layout (where it has one), so it can't drift
+  // from the drawn entry; else the end padding.
+  const endLine = el.menu ? at(el.menu.rect) : main0 + length - pad.end;
   // (Read in the drop room's geometry, `c.room`: every movable grower on a bar at its natural length.)
   const occupied = (id: string): Rect => (c.room.items[id]?.fixed ? reservedRect(state, c.room, id) : c.room.items[id]!.rect);
   const shown = (id: string): boolean => now.items[id]?.edge === edge.id && !now.items[id]!.inMenu;
@@ -213,9 +215,9 @@ function edgeSlots(c: Ctx, edge: DockEdge, accepts: boolean): Slot[] {
   })();
   const endStart = ((): number => {
     const e = drawnOf("end");
-    return e.length ? at(e[0]!) : main0 + length - pad.end - menuLen;
+    return e.length ? at(e[0]!) : endLine;
   })();
-  const anchorLine: Record<Zone, number> = { start: main0 + pad.start, center: Math.min(Math.max(main0 + length / 2, startEnd), Math.max(startEnd, endStart)), end: main0 + length - pad.end - menuLen };
+  const anchorLine: Record<Zone, number> = { start: main0 + pad.start, center: Math.min(Math.max(main0 + length / 2, startEnd), Math.max(startEnd, endStart)), end: endLine };
   const slots: Slot[] = [];
   // A slot's order: how many of the edge's shown items (fixed ones aside) lie before it, the item taken out.
   const aimed = (id: string): boolean => shown(id) && !now.items[id]!.fixed;
