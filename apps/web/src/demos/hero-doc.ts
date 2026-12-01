@@ -223,6 +223,14 @@ function parts(): readonly SheetItem[] {
   ];
 }
 
+/**
+ * The scale of a drawn window to its slot, as the `--hd-k` of the `.hdw` figure the script stands right after: the slot's width
+ * over `--hd-w` (the width the window is drawn at). Inline so it runs before the first paint (the window is never seen at the
+ * wrong size), and a ResizeObserver keeps it on resize. styles/hero-doc.css has the same ratio in CSS as a no-script fallback,
+ * but WebKit resolves that one wrongly (see there), so script is what Safari uses. Written for old engines (var, no arrows).
+ */
+export const HDW_SCALE = `(function(){var s=document.currentScript,f=s&&s.previousElementSibling;if(!f||!f.classList.contains("hdw"))return;var w=parseFloat(f.style.getPropertyValue("--hd-w"));if(!(w>0))return;function k(x){if(x>0)f.style.setProperty("--hd-k",String(x/w))}k(f.offsetWidth);if(window.ResizeObserver)new ResizeObserver(function(e){k(e[0].contentRect.width)}).observe(f)})();`;
+
 /** The lab's Document window at `size`, solved and drawn. */
 export function docWindow(size: Size): DocWindow {
   const s = defaultState(size);
