@@ -1,0 +1,12 @@
+[
+ { "package": "placement", "kind": "split-geometry", "case": "rule: a floor lands, *", "reason": "a floor is a landed length: the side lands at its floor, not up to half a gutter short; at 80 px the two floors and the gutter do not fit and the split is squeezed in proportion, not laid out at 0.5" },
+ { "package": "placement", "kind": "split-geometry", "case": "rule: a fixed length beside a starving sibling, *", "reason": "a fixed length is taken as far as its box allows: beside a sibling that needs 150 px it takes the extent less the gutter and that need, instead of its whole length or the stored ratio" },
+ { "package": "placement", "kind": "split-geometry", "case": "rule: a kept length beside a starving sibling, *", "reason": "a kept length is exact and cut only by its box: where it does not fit with the gutter it takes the extent less the gutter, instead of the stored ratio" },
+ { "package": "placement", "kind": "split-geometry", "case": "rule: a kept second side beside a fixed first, *", "reason": "a kept length decides over a fixed length that is not kept: the kept second side takes its 200 px and the first the rest, instead of the first taking its 100 px" },
+ { "package": "placement", "kind": "split-geometry", "case": "rule: a length across larger than its box, *", "reason": "a fixed length across a split larger than the split's box takes the box" },
+ { "package": "placement", "kind": "split-geometry", "case": "rule: a nested row, *", "reason": "a nested split's floor is its panes' need: the row keeps both panes' floors and its gutter, or is squeezed in proportion where it cannot" },
+ { "package": "placement", "kind": "split-geometry", "case": "rule: a nested column, *", "reason": "a nested split's floor is its panes' need: the column needs the larger of its panes' floors across it" },
+ { "package": "placement", "kind": "split-geometry", "case": "tree 8 host callbacks", "reason": "the host's floors of 60 px now land at 60 px, and a nested side carries its panes' need" },
+ { "package": "placement", "kind": "split-geometry", "case": "tree 23 host callbacks", "reason": "the host's floors of 60 px now land at 60 px, and a nested side carries its panes' need" },
+ { "package": "placement", "kind": "split-steps", "case": "*", "all": true, "reason": "new outputs: each split reports the step that decided it and its two side needs; the base has neither" }
+]
