@@ -195,8 +195,34 @@ describe("record placement", () => {
         fixed: (c: Any) => ("pane" in c && c.pane % 4 === 1 ? { length: 90, keep: true } : undefined),
         fixedAcross: (c: Any) => ("pane" in c && c.pane % 5 === 2 ? 120 : undefined),
       };
+      // The geometry with the fields it has always had; the step and the needs of each split are the `split-steps` kind.
+      const geometry = (laid: Any) => ({ panes: laid.panes, splits: new Map([...laid.splits].map(([k, s]: Any) => [k, { rect: s.rect, axis: s.axis, ratio: s.ratio, divider: s.divider }])) });
       for (const [name, options] of [["plain", {}], ["gap 6 handle 4", { gap: 6, handle: 4 }], ["host callbacks", hosted]] as const)
-        out.attempt("split-geometry", `${id} ${name}`, () => tile("layoutSplitTree")(tree === null ? null : named(tree, { n: 0 }), area, options));
+        out.attempt("split-geometry", `${id} ${name}`, () => geometry(tile("layoutSplitTree")(tree === null ? null : named(tree, { n: 0 }), area, options)));
+      if (k === 0) {
+        // One case per rule of what a split needs, over a sweep of extents, the net on and off.
+        const P = (pane: number): Any => ({ pane });
+        const byPane = (m: Record<number, Any>) => (c: Any) => ("pane" in c ? m[c.pane] : undefined);
+        const rules: [string, Any, Any][] = [
+          ["a floor lands", { id: "s", a: P(0), b: P(1), axis: "x", ratio: 0.02 }, { gap: 10, floor: () => ({ min: 40 }) }],
+          ["a fixed length beside a starving sibling", { id: "s", a: P(0), b: P(1), axis: "x", ratio: 0.9 }, { gap: 20, floor: (c: Any) => ({ min: "pane" in c && c.pane === 1 ? 150 : 0 }), fixed: byPane({ 0: { length: 300 } }) }],
+          ["a kept length beside a starving sibling", { id: "s", a: P(0), b: P(1), axis: "x", ratio: 0.9 }, { gap: 20, floor: (c: Any) => ({ min: "pane" in c && c.pane === 1 ? 150 : 0 }), fixed: byPane({ 0: { length: 300, keep: true } }) }],
+          ["a kept second side beside a fixed first", { id: "s", a: P(0), b: P(1), axis: "x", ratio: 0.5 }, { gap: 20, floor: () => ({ min: 0 }), fixed: byPane({ 0: { length: 100 }, 1: { length: 200, keep: true } }) }],
+          ["a length across larger than its box", { id: "s", a: P(0), b: P(1), axis: "x" }, { gap: 20, fixedAcross: byPane({ 0: 500 }) }],
+          ["a nested row", { id: "s", a: P(0), b: { id: "t", a: P(1), b: P(2), axis: "x" }, axis: "x", ratio: 0.95 }, { gap: 10, floor: (c: Any) => ({ min: "pane" in c ? 100 : 0 }) }],
+          ["a nested column", { id: "s", a: P(0), b: { id: "t", a: P(1), b: P(2), axis: "y" }, axis: "x", ratio: 0.95 }, { gap: 10, floor: (c: Any) => ({ min: "pane" in c ? (c.pane === 2 ? 250 : 100) : 0 }) }],
+        ];
+        for (const [what, t, options] of rules)
+          for (const net of [true, false]) {
+            const o = options.floor ? { ...options, floor: (c: Any, axis: string, s: Any) => ({ ...options.floor(c, axis, s), net }) } : options;
+            for (const width of [80, 200, 300, 400, 470, 600, 1000]) {
+              const box = { x: 10, y: 20, width, height: 300 };
+              const name = `rule: ${what}, net ${net ? "on" : "off"}, ${width} px`;
+              out.attempt("split-geometry", name, () => geometry(tile("layoutSplitTree")(t, box, o)));
+              out.attempt("split-steps", name, () => Object.fromEntries([...tile("layoutSplitTree")(t, box, o).splits].map(([key, s]: Any) => [key, { step: s.step, needs: s.needs }])));
+            }
+          }
+      }
       out.attempt("split-edits", id, () => {
         const panes: number[] = tile("panesOf")(tree);
         if (panes.length === 0) return { empty: tile("splitPane")(null, null, 0) };
