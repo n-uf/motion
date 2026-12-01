@@ -10,9 +10,10 @@
  *    a time, in the squeeze order;
  * 4. the gaps, all alike; 5. the padding, both ends in proportion; 6. the » entry, cut to the length.
  *
- * The squeeze order: the lowest `rank` of the form the item is in first, then the later in the stack. Nothing the user
- * can act on goes out of reach while something else can still yield; elastic parts share the loss, rigid ones take it
- * one at a time. A fit without `overflow` is the 26.11.64 fit, bit for bit.
+ * The squeeze order is the give-way order, every key of it: the lowest `rank` of the form the item is in first, then
+ * unkept before kept, then the item used longest ago, and only then the later in the stack. Nothing the user can act on
+ * goes out of reach while something else can still yield; elastic parts share the loss, rigid ones take it one at a
+ * time. A fit without `overflow` is the 26.11.64 fit, bit for bit.
  */
 import { describe, expect, it } from "vitest";
 import { dividers, fitStack, itemSteps, resetBetween, resizeBetween, type FitOptions, type StackFit, type StackForm, type StackInput, type StackItem } from "../src/stack";
@@ -74,6 +75,15 @@ const overOf = (fit: StackFit): number => {
   return n && n.code === "overflow" ? n.over : 0;
 };
 const rankOf = (f: StackForm): number => f.rank ?? 0;
+
+/** A drawn item as the squeeze order reads it: the form it is in, its item, its place among the drawn items. */
+interface Ordered {
+  readonly f: StackForm;
+  readonly it: StackItem;
+  readonly at: number;
+}
+/** The test's own copy of the squeeze order: negative when `a` yields before `b` (rank, unkept, used longest ago, later). */
+const squeezeOrder = (a: Ordered, b: Ordered): number => rankOf(a.f) - rankOf(b.f) || (a.it.kept ? 1 : 0) - (b.it.kept ? 1 : 0) || a.it.used - b.it.used || b.at - a.at;
 
 /** The deepest rung a fit's yield reached: 0 none, 1 to 3 the items, 4 the gaps, 5 the padding, 6 the entry. */
 interface Reading {
@@ -161,7 +171,7 @@ function read(input: StackInput, fit: StackFit): Reading {
   }
   // Rigid parts one at a time, in the squeeze order: zeros first, at most one partly cut, then whole.
   for (const g of [groups[1]!, groups[3]!]) {
-    const order = [...g].sort((a, b) => rankOf(a.f) - rankOf(b.f) || b.at - a.at);
+    const order = [...g].sort(squeezeOrder);
     let phase = 0; // 0 zeros, 1 partial seen, 2 whole
     for (const d of order) {
       const st = d.size <= 1e-6 ? 0 : d.size < d.least - 1e-6 ? 1 : 2;
@@ -300,5 +310,69 @@ describe("a stack that doesn't fit is squeezed, inside its length", () => {
     expect(size("name")).toBeCloseTo(0, 9);
     expect(size("lights")).toBeCloseTo(46, 9);
     expect(size("page")).toBe(56);
+  });
+});
+
+/**
+ * Rigid movable items that have no step left (one form each), with random ages (some alike), some kept, a few ranked,
+ * on a stack shorter than their least: what the squeeze reads past the rank.
+ */
+function aged(rnd: () => number): StackInput {
+  const n = 2 + Math.floor(rnd() * 5);
+  const items: StackItem[] = [];
+  for (let k = 0; k < n; k++) {
+    const extra = rnd() < 0.2 ? { rank: 1 } : {};
+    items.push({ id: `t${k}`, used: Math.floor(rnd() * 4), ...(rnd() < 0.25 ? { kept: true } : {}), forms: [form("rail", 20 + Math.floor(rnd() * 60), undefined, extra)] });
+  }
+  const need = items.reduce((s, it) => s + it.forms[0]!.main.min, 0) + 4 * (n - 1) + 8;
+  return { axis: "column", length: Math.round(need * (0.2 + 0.79 * rnd()) * 10) / 10, cross: { min: 30, max: 30, rail: 30 }, gap: 4, pad: { start: 4, end: 4 }, items };
+}
+
+describe("the squeeze reads the whole give-way order", () => {
+  it("of two items alike in rank and kept, the one used longer ago is at 0 before the other yields; the place decides only between items alike in every key", () => {
+    const rnd = seeded(5163);
+    const bad: string[] = [];
+    // (the windows where the old order, rank then the later, would have cut the other one first: the property bites)
+    const count = { ageOverPlace: 0, keptOverPlace: 0, placeOnly: 0 };
+    for (let s = 0; s < 4000; s++) {
+      const input = aged(rnd);
+      const fit = fitStack(input);
+      if (overOf(fit) <= EPS) continue;
+      for (const p of read(input, fit).problems) bad.push(`${s}: ${p}`);
+      const drawn = fit.items.map((p, at) => {
+        const it = input.items.find((i) => i.id === p.id)!;
+        const f = it.forms[p.form]!;
+        const size = along(fit.axis, p.rect)[1] - along(fit.axis, p.rect)[0];
+        return { id: p.id, at, it, f, size, yields: size < f.main.min - 1e-6, zero: size <= 1e-6 };
+      });
+      for (const a of drawn)
+        for (const b of drawn) {
+          if (a === b || rankOf(a.f) !== rankOf(b.f)) continue;
+          const sameKept = (a.it.kept ?? false) === (b.it.kept ?? false);
+          // Older first: b, used later, yields only once a is at 0.
+          if (sameKept && a.it.used < b.it.used && b.yields && !a.zero) bad.push(`${s}: ${b.id} (used ${b.it.used}) yields while ${a.id} (used ${a.it.used}) is ${a.size}`);
+          // The place only between items alike in every key: the later first.
+          if (sameKept && a.it.used === b.it.used && a.at > b.at && b.yields && !a.zero) bad.push(`${s}: ${b.id} yields before the later ${a.id}, alike in every key`);
+          if (!a.zero && !a.yields) continue;
+          if (sameKept && a.it.used < b.it.used && a.at < b.at && !b.zero) count.ageOverPlace++;
+          if (!a.it.kept && b.it.kept && a.at < b.at && !b.zero) count.keptOverPlace++;
+          if (sameKept && a.it.used === b.it.used && a.at > b.at && !b.zero) count.placeOnly++;
+        }
+    }
+    expect(bad.slice(0, 10)).toEqual([]);
+    expect(count.ageOverPlace).toBeGreaterThan(100);
+    expect(count.keptOverPlace).toBeGreaterThan(30);
+    expect(count.placeOnly).toBeGreaterThan(30);
+  });
+
+  it("cuts the tile used longest ago on a rail of tiles with no » (the earliest in the rail when that is the oldest)", () => {
+    const tile = (id: string, used: number): StackItem => ({ id, used, forms: [form("rail", 58)] });
+    const input: StackInput = { axis: "column", length: 376, cross: { min: 30, max: 30, rail: 30 }, items: ["a", "b", "c", "d", "e", "f", "g", "h"].map((id, i) => tile(id, i + 1)) };
+    const fit = fitStack(input);
+    expect(fit.notes).toContainEqual({ code: "overflow", over: 88 });
+    const size = (id: string): number => fit.items.find((p) => p.id === id)!.rect.height;
+    expect(size("a")).toBe(0);
+    expect(size("b")).toBeCloseTo(28, 9);
+    for (const id of ["c", "d", "e", "f", "g", "h"]) expect(size(id)).toBe(58);
   });
 });
