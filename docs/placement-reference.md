@@ -528,12 +528,20 @@ layout when panes only reorder, and the split tree when a drop splits a pane on 
   keys must be unique, since a drag intent follows targets by id). A drop on a pane that isn't in the tree, or on the
   dragged pane itself, changes nothing.
 - **Floors, fixed lengths and master splits**, all options or fields the host fills per split (see Entry: tiling in
-  the design page for the table). `floor(child, axis, split)` gives `{ min, net? }`: the ratio is clamped so each side
-  keeps its minimum of the room less the gutter, within 0.05..0.95 unless a side says `net: false`, and is 0.5 where
-  the minimums cannot both fit. `fixed(child, axis)` gives `{ length, keep? }`: the first child that gives one takes
-  its length when it fits with the gutter, and the other side fills the rest; with `keep` on both, each keeps its own
-  length and the leftover stays empty (when they do not fit, the second runs past the end). `fixedAcross(child, axis)`
-  gives a length across the split, not checked against the cross extent. A negative or non-finite `gap` or `handle` is
+  the design page for the table and *What a split needs*). `floor(child, axis, split)` gives `{ min, net? }`, a node's
+  own least length, asked once per node, axis and measuring split (the nearest split above it along `axis`; none: not
+  asked, 0). Each side of a split needs its floor, its kept length, or for a nested split its sides' needs and
+  gutter; each side lands at its need where the split fits, and where it doesn't both sides are squeezed in
+  proportion. Example: floors of 40 and 0 in 1000 px with a gutter of 10, ratio 0.02 and the net off: the first side
+  is 40 long and the second starts at 50; floors of 180 and 40 in 100 px: the sides are 73.6 and 16.4. The net (on
+  unless a side says `net: false`) raises each need to 5 % of the extent less half the gutter where a ratio decides
+  the split. `fixed(child, axis)` gives `{ length, keep? }`: a kept length is exact, cut only by the extent less the
+  gutter, and decides over one that is not kept; else the first usable length is taken as far as the extent less the
+  gutter and its sibling's need allow (300 px beside a sibling that needs 150, gutter 20: 300 from 470 px up, 230 at
+  400); two kept lengths keep their own and the leftover stays empty, the second cut at the split's end.
+  `fixedAcross(child, axis)` gives a length across the split, taken when shorter than the cross extent (a longer one
+  takes the cross extent). `decideSplit` is one split's decision, for a host that draws or stores a split itself; its
+  sides' needs are `SplitGeometry.needs`. A negative or non-finite `gap` or `handle` is
   0, and the area is taken as given, so pass one with no negative side. A repeated split `id` keeps the split laid out
   last. Inside a master split a drop's side is one more slot next to `at` in the flat list. A split with
   `master: { count?, side? }` lays its panes out flat through `masterStack` by its ratio and its gap; the splits under
@@ -568,10 +576,9 @@ layout when panes only reorder, and the split tree when a drop splits a pane on 
 - `neighbor(rects, from, direction)` gives the nearest pane that way, or null: a candidate's center must be strictly on
   that side of the center of `from`; its score is the center distance along the direction plus a quarter of the one
   across it, plus 100 when it does not overlap `from` across the direction; the lowest score wins, ties to the first in
-  the map's order. The host chooses the rects. One option: lay the tree out in a unit square with px floors. Every
-  split then goes to 0.5 (a floor of tens of px cannot fit) and fixed lengths along a split do not fit either, so the
-  choice follows the tree's shape and not its ratios. Fixed lengths across a split are not checked against the cross
-  extent and still apply there, so leave `fixedAcross` out of that layout.
+  the map's order. The host chooses the rects. One option: lay the tree out in a unit square with no `floor`, `fixed`
+  or `fixedAcross` (px floors cannot fit a unit square: every split would be squeezed by its floors, and a px fixed
+  length would take the whole room). The real layout's rects work too.
 - `giveWay(panes, layout, min, age)` floats the newest pane while any pane is laid out below its minimum. It is the
   other policy of the same minimum: a floor moves the ratio while both sides can keep theirs, `giveWay` floats a pane
   when a minimum is still broken.
