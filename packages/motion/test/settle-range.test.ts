@@ -39,7 +39,8 @@ type Factory = (initial: number, config: SettleConfig<number>) => Scalar;
 function reachOf(a: number, speed: number, omega: number): number {
   const k = speed + omega * a;
   if (k <= 0) return a;
-  const peakTime = speed / (omega * k);
+  // Divided in this order so a huge speed doesn't overflow ω·k.
+  const peakTime = speed / k / omega;
   return (a + k * peakTime) * Math.exp(-omega * peakTime);
 }
 
@@ -56,9 +57,13 @@ interface Parts {
   readonly reapply: boolean;
   /** A velocity that is not a finite number is 0. */
   readonly finite: boolean;
+  /** The bisection starts from the most any speed could keep, ω·e·room (else from the speed itself). */
+  readonly tightBracket: boolean;
+  /** A speed lowered to nothing is a plain 0 (else −0 for a negative one). */
+  readonly plainZero: boolean;
 }
 
-const THE_RULE: Parts = { range: true, zeroAway: false, margin: true, sideByVelocity: true, reapply: true, finite: true };
+const THE_RULE: Parts = { range: true, zeroAway: false, margin: true, sideByVelocity: true, reapply: true, finite: true, tightBracket: true, plainZero: true };
 
 /** The settle over a number, written from the docs' words (sharing only the exact step with the source). */
 class Reference implements Scalar {
@@ -96,19 +101,19 @@ class Reference implements Scalar {
     const bound = up ? range.max : range.min;
     const room = Math.max(0, up ? bound - this.goal : this.goal - bound);
     if (room === Infinity) return v;
-    const scale = Math.max(Math.abs(this.goal), Math.abs(bound));
-    const inside = this.parts.margin ? Math.max(0, room - Math.max(1e-9 * room, 4 * Number.EPSILON * scale)) : room;
+    const inside = this.parts.margin ? room - 1e-9 * room : room;
     const a = Math.abs(d);
-    if (a >= inside) return 0;
+    const none = this.parts.plainZero ? 0 : Math.sign(v) * 0;
+    if (a >= inside) return none;
     if (reachOf(a, Math.abs(v), this.omega) <= inside) return v;
     let low = 0;
-    let high = Math.abs(v);
+    let high = this.parts.tightBracket ? Math.min(Math.abs(v), this.omega * Math.E * inside) : Math.abs(v);
     for (let k = 0; k < 60; k += 1) {
       const mid = (low + high) / 2;
       if (reachOf(a, mid, this.omega) <= inside) low = mid;
       else high = mid;
     }
-    return Math.sign(v) * low;
+    return low === 0 ? none : Math.sign(v) * low;
   }
 
   private update(): void {
@@ -205,6 +210,8 @@ function wouldLeave(c: Case): boolean {
 }
 
 type Property = (factory: Factory) => string | null;
+
+const close = (a: number, b: number, rel: number): boolean => Math.abs(a - b) <= rel * Math.max(1, Math.abs(a), Math.abs(b));
 
 const PROPERTIES: Record<string, Property> = {
   "every value stays inside, at any frame step and at the peak": (factory) => {
@@ -392,6 +399,56 @@ const PROPERTIES: Record<string, Property> = {
     one.setTarget(0);
     one.setVelocity(-20_000);
     return one.velocity < 0 && one.velocity > -20_000 ? null : `the closed side kept ${one.velocity}`;
+  },
+  // A guard: far from 0 the float steps are coarse, and a billionth of the room still keeps the peak inside.
+  "far from 0 with little room, still inside at the peak": (factory) => {
+    const random = rng(61_808);
+    for (let i = 0; i < 6000; i += 1) {
+      const target = (random() < 0.5 ? -1 : 1) * 10 ** (7 + random() * 2);
+      const room = 0.3 + random() * 30;
+      const omega = 5 + random() * 55;
+      const c: Case = { omega, min: target - room * random(), max: target + room, target, from: target + (random() < 0.3 ? 0 : room * 0.5 * random()), velocity: 1000 + random() * 1e5 };
+      const probe = started(factory, c);
+      const v = Math.abs(probe.velocity);
+      if (v === 0 || v >= c.velocity) continue;
+      const a = Math.abs(c.from - c.target);
+      const peakTime = v / (omega * (v + omega * a));
+      for (const t of [peakTime, peakTime - 1e-9, peakTime + 1e-9]) {
+        const s = started(factory, c);
+        s.step(t * 1000);
+        if (!(s.value >= c.min && s.value <= c.max)) return `case ${i}: ${s.value} outside ${c.min}…${c.max}`;
+      }
+    }
+    return null;
+  },
+  "a huge speed is lowered as far as any speed that doesn't fit": (factory) => {
+    const random = rng(61_809);
+    for (let i = 0; i < 300; i += 1) {
+      const omega = 5 + random() * 55;
+      const target = (random() - 0.5) * 1000;
+      const room = 1 + random() * 1000;
+      const a = room * 0.8 * random();
+      const kept = (speed: number): number => {
+        const s = factory(target + a, { omega, within: { min: target - 1e6, max: target + room } });
+        s.setTarget(target);
+        s.setVelocity(speed);
+        return s.velocity;
+      };
+      const large = kept(omega * Math.E * room * 4);
+      for (const huge of [1e20, 1e30, Number.MAX_VALUE / 4]) {
+        if (!close(kept(huge), large, 1e-9)) return `case ${i}: ${huge} kept ${kept(huge)}, a large speed ${large}`;
+      }
+    }
+    return null;
+  },
+  "a speed lowered to nothing is a plain 0": (factory) => {
+    const flat = factory(5, { within: { min: 5, max: 5 } });
+    flat.setTarget(5);
+    flat.setVelocity(-300);
+    const atBound = factory(-10, { within: { min: -10, max: 0 } });
+    atBound.setTarget(0);
+    atBound.setVelocity(-300);
+    return Object.is(flat.velocity, 0) && Object.is(atBound.velocity, 0) ? null : `${Object.is(flat.velocity, -0) ? "-0" : flat.velocity}, ${Object.is(atBound.velocity, -0) ? "-0" : atBound.velocity}`;
   },
 };
 
@@ -583,6 +640,8 @@ const MUTANTS: Record<string, Factory> = {
   "the bound on the displacement's side": reference({ ...THE_RULE, sideByVelocity: false }),
   "configure doesn't apply the rule again": reference({ ...THE_RULE, reapply: false }),
   "no guard on a velocity that is not a finite number": reference({ ...THE_RULE, finite: false }),
+  "the bisection starting from the speed itself": reference({ ...THE_RULE, tightBracket: false }),
+  "−0 for a negative speed lowered to nothing": reference({ ...THE_RULE, plainZero: false }),
 };
 
 describe("mutants", () => {

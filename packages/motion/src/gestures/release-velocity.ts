@@ -32,7 +32,7 @@ export interface ReleaseSample {
 export interface ReleaseRule {
   /** The samples of the last `lookback` ms count (the window). A value that is not a number above 0 means the default; above 1000 (Infinity too) it is 1000. */
   readonly lookback: number;
-  /** A gesture that ended more than `rest` ms after its newest sample ends at 0. A value that is not a finite number of 0 or more means the default. */
+  /** A gesture that ended more than `rest` ms after its newest sample ends at 0. `Infinity`: never. NaN or a value below 0 means the default. */
   readonly rest: number;
 }
 
@@ -52,7 +52,8 @@ export function releaseWindowOf(lookback: number | undefined): number {
 }
 
 function restOf(rest: number | undefined): number {
-  return rest !== undefined && Number.isFinite(rest) && rest >= 0 ? rest : RELEASE_RULE.rest;
+  // Infinity is no rest at all, as `flickRest: Infinity` is for the paged swipe's commit.
+  return rest !== undefined && rest >= 0 ? rest : RELEASE_RULE.rest;
 }
 
 /**
