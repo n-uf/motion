@@ -7,7 +7,7 @@ Unreleased entries live in `changes/` until a release joins them.
 
 ## 26.12.0
 
-- `fitStack`: a stack that doesn't fit (the `overflow` note) is now drawn inside its length, so a drawn size can be
+- **Changed (breaking, behavior):** `fitStack`: a stack that doesn't fit (the `overflow` note) is now drawn inside its length, so a drawn size can be
   under its form's `main.min`: the item is *squeezed*. The length the stack lacks (the note's `over`) comes off in one
   order:
   1. the fixed items whose form grows (such as a title), in proportion to their `main.min`;
