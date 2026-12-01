@@ -269,7 +269,8 @@ describe("drops on edges that don't fit", () => {
         const { own: laid, lift } = liftIn(s, now, "w", {});
         expect(laid!.rect, at).toEqual(now.items.w!.rect);
         const home = targets(s, "w").find((t) => t.place.kind === "home");
-        if (home) expect(home.after(ORIGIN).layout.items.w!.rect, at).toEqual(now.items.w!.rect);
+        expect(home, `${at}: a home target`).toBeDefined();
+        expect(home!.after(ORIGIN).layout.items.w!.rect, at).toEqual(now.items.w!.rect);
         expect(lift.own!.width, at).toBeCloseTo(100, 6);
         expectGrabInside(lift, now.items.w!, lift.own!);
       }
