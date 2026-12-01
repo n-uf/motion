@@ -2,9 +2,11 @@
   under its form's `main.min`: the item is *squeezed*. The length the stack lacks (the note's `over`) comes off in one
   order:
   1. the fixed items whose form grows (such as a title), in proportion to their `main.min`;
-  2. the other fixed items, one at a time: the lowest `rank` of the form each is in first, then the later in the stack;
+  2. the other fixed items, one at a time, in the give-way order: the lowest `rank` of the form each is in first, then
+     unkept before `kept`, then the item used longest ago, then the later in the stack;
   3. the items that take steps (movable ones, and fixed ones with `stepping`), the growing ones first, then the others
-     one at a time in the same order.
+     one at a time in the same order (of two alike in rank and `kept`, the one used longer ago is at 0 before the
+     other yields).
 
   The gaps and padding keep their sizes, and the » entry stays whole at the end, before the end padding. Before, every
   drawn item kept its `main.min`, and the last items and the » entry ran past the end of the stack. Forms, notes, `need`
