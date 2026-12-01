@@ -10,6 +10,9 @@
  * - the pass limit (the old solver gave up after as many passes as forms in all, which a long run of cross-fit and
  *   give-way steps can use up, and returned a stack that still doesn't fit with no `overflow` note).
  *
+ * And in every comparison here: a stack that doesn't fit (`overflow`) is squeezed inside its length since 26.12, where the
+ * old solvers ran it past the end; its forms, notes and menu items are compared, its rects are not (`comparable`).
+ *
  * `legacy/` holds the 26.11.13 solver, copied verbatim (git show 5eaa31b).
  */
 import { describe, expect, it } from "vitest";
@@ -58,6 +61,21 @@ const plain = (f: StackFit): unknown => {
 // The give-way history (`steps`, 26.11.21) is new: the old solvers have none, so it is left out of the comparison.
 const canon = (x: unknown): string =>
   JSON.stringify(x, (k, v: unknown) => (k === "steps" ? undefined : v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v));
+/**
+ * A fit as compared with an old solver's. Since 26.12 a stack that doesn't fit (the `overflow` note) is squeezed: drawn
+ * inside its length, where the old solvers ran its last items and the » entry past the end. Its forms, notes and menu
+ * items are compared, its rects are not (`stack-squeeze.test.ts` holds them). Any other fit is compared whole.
+ */
+interface Comparable {
+  readonly notes: readonly { readonly code: string }[];
+  readonly items: readonly { readonly rect: unknown }[];
+  readonly menu: { readonly rect: unknown; readonly items: readonly string[] } | null;
+}
+const comparable = (f: unknown): string => {
+  const c = f as Comparable;
+  if (!c.notes.some((n) => n.code === "overflow")) return canon(f);
+  return canon({ ...c, items: c.items.map(({ rect: _rect, ...p }) => p), menu: c.menu ? { items: c.menu.items } : null });
+};
 
 /**
  * The items whose path in a fit passes a hop that is not shorter (the T2 skip), or a step into the menu from a form that is
@@ -96,7 +114,9 @@ function explained(input: StackInput, old: LegacyFit, now: StackFit): string | n
     return roots[0] ?? null;
   }
   const items = (plain(now) as { items: unknown }).items;
-  if (canon(old.items) === canon(items) && canon(old.menu) === canon(now.menu) && (before.size > 0 || after.size > 0)) return "menu batch";
+  // (A squeezed fit's rects are not the old solver's: compared without them, as `comparable` does.)
+  const sameItems = now.notes.some((n) => n.code === "overflow") ? comparable({ ...old, notes: now.notes }) === comparable(plain(now)) : canon(old.items) === canon(items) && canon(old.menu) === canon(now.menu);
+  if (sameItems && (before.size > 0 || after.size > 0)) return "menu batch";
   const menu = input.menu?.main ?? 28;
   const need = old.items.reduce((s, p) => s + (p.kind === "menu" ? 0 : input.items.find((it) => it.id === p.id)!.forms[p.form]!.main.min), 0) + (old.menu ? menu : 0);
   if (need > old.length + EPS && !old.notes.some((n) => n.code === "overflow")) return "pass limit";
@@ -142,7 +162,7 @@ describe("26.11.13 compatibility", () => {
       const input = randomInput(rand);
       const old = legacyFit(input as unknown as LegacyInput);
       const now = plain(fitStack(input));
-      if (canon(now) === canon(old)) {
+      if (comparable(now) === comparable(old)) {
         same++;
         continue;
       }
@@ -162,7 +182,7 @@ describe("26.11.13 compatibility", () => {
       const input = strictInput(rand);
       const old = legacyFit(input as unknown as LegacyInput);
       const now = plain(fitStack(input));
-      expect(canon(now), `${JSON.stringify(input)}`).toBe(canon(old));
+      expect(comparable(now), `${JSON.stringify(input)}`).toBe(comparable(old));
     }
   });
 
@@ -212,7 +232,7 @@ describe("26.11.15 compatibility", () => {
     const down = (f: StackFit): number => f.items.reduce((s, p) => s + p.form, 0);
     for (let trial = 0; trial < 3000; trial++) {
       const input = richInput(rand);
-      expect(canon(fitStack(input)), JSON.stringify(input)).toBe(canon(legacy15Fit(asLegacy(input))));
+      expect(comparable(fitStack(input)), JSON.stringify(input)).toBe(comparable(legacy15Fit(asLegacy(input))));
       // A chain of lengths, the fit of each as `previous` of the next: the same fits as the old solver gives along the same
       // chain, until the first step where they differ. Since 26.11.21 growing back undoes the give-way history exactly in
       // reverse (`steps`), so it may hold items further down than the old solver, which let menu items out early and took
@@ -223,7 +243,7 @@ describe("26.11.15 compatibility", () => {
         const next = { ...input, length: Math.max(0, input.length + Math.floor((rand() - 0.5) * 400)) };
         now = fitStack(next, { previous: now });
         old = legacy15Fit(asLegacy(next), { previous: old });
-        if (canon(now) !== canon(old)) {
+        if (comparable(now) !== comparable(old)) {
           // Only by holding items further down (never by giving way more than the old solver while shrinking).
           expect(down(now), JSON.stringify(next)).toBeGreaterThan(down(old as unknown as StackFit));
           diverged++;

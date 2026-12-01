@@ -310,11 +310,17 @@ describe("sweep: rank, gap, pad and fold together", () => {
         const input = { ...base, length };
         const fit = fitStack(input);
         const over = fit.notes.some((n) => n.code === "overflow");
-        const rects = [...fit.items.filter((i) => i.kind !== "menu").map((i) => i.rect), ...(fit.menu ? [fit.menu.rect] : [])].sort((a, b) => a.x - b.x);
+        const drawn = fit.items.filter((i) => i.kind !== "menu").map((i) => i.rect);
+        const rects = [...drawn, ...(fit.menu ? [fit.menu.rect] : [])];
+        // Squeezed (`overflow`), the gaps keep their size until every drawn item is at 0; only then do they give way.
+        const gapsYield = over && drawn.every((r) => r.width <= 1e-6);
         for (let k = 0; k < rects.length; k++) {
           const r = rects[k]!;
           expect(r.width).toBeGreaterThanOrEqual(-1e-6);
-          if (k > 0) expect(r.x).toBeGreaterThanOrEqual(rects[k - 1]!.x + rects[k - 1]!.width + (input.gap ?? 0) - 1e-6);
+          if (k > 0) expect(r.x).toBeGreaterThanOrEqual(rects[k - 1]!.x + rects[k - 1]!.width + (gapsYield ? 0 : (input.gap ?? 0)) - 1e-6);
+          // Squeezed or not, every rect lies inside the stack.
+          expect(r.x).toBeGreaterThanOrEqual(-1e-6);
+          expect(r.x + r.width).toBeLessThanOrEqual(length + 1e-6);
           if (!over) {
             expect(r.x).toBeGreaterThanOrEqual((input.pad?.start ?? 0) - 1e-6);
             expect(r.x + r.width).toBeLessThanOrEqual(length - (input.pad?.end ?? 0) + 1e-6);
