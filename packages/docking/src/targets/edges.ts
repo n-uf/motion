@@ -32,14 +32,17 @@ export function reservedRect(state: DockState, l: DockLayout, id: string): Rect 
 /**
  * `l` (the solve of `state` under `prev`) as a drop of `dragged` draws it: where `dragged` is a movable grower on a bar
  * (`growsOnBar`), the state solved with its growth off (`withoutBarGrowth`), so it and its bar's neighbors lie at its
- * natural length, the preview and the landing; it grows once placed, when its state is solved again. Any other item:
- * `l` itself, the same object.
+ * natural length, the preview and the landing; it grows once placed, when its state is solved again. On a bar that is
+ * squeezed in `l` (its `overflow` note) the grower is at its least or under it, with no growth to take off, and its
+ * growth off would move it from the growers that share the loss to the items cut one at a time: there `l` is how it
+ * lands. Any other item: `l` itself, the same object.
  */
 export function landedLayout(state: DockState, l: DockLayout, dragged: string, prev: SolveOptions): DockLayout {
   const it = l.items[dragged];
   if (!it || it.fixed || it.inMenu || it.floating || !it.edge) return l;
   const e = state.edges.find((x) => x.id === it.edge);
   if (!e || !growsOnBar(state, e, dragged, it.form)) return l;
+  if (l.notes.some((n) => "edge" in n && n.code === "overflow" && n.edge === e.id)) return l;
   return solve(withoutBarGrowth(state, dragged), prev);
 }
 

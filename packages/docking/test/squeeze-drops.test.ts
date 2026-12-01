@@ -255,16 +255,24 @@ describe("drops on edges that don't fit", () => {
 
   it("holds a squeezed grower on a bar at its natural length, where it lands elsewhere", () => {
     // The tools bar holds a 120 px toolbar and a grower (least 40, natural 100), neither with a » form: at 150 px the bar
-    // lacks 30 (8 + 120 + 4 + 40 + 8 = 180), which the grower gives, drawn at 10.
-    const grower: DockItem = { id: "w", kind: "group", used: 2, forms: { row: [{ kind: "row", main: { min: 40, natural: 100, grows: true }, cross: { natural: 28 } }], column: [form("icons", 40)] } };
-    const rigid: DockItem = { id: "s1", kind: "group", used: 1, forms: { row: [form("row", 120)], column: [form("icons", 60)] } };
-    const s: DockState = { stage: { x: 0, y: 0, width: 150, height: 400 }, edges: [bar("tools", "top", 0, ["s1", "w"])], items: byId([rigid, grower]), floats: [], floatKinds: ["group"] };
-    const now = solve(s);
-    expect(along(now, "w")).toBeCloseTo(10, 6);
-    const { own: laid, lift } = liftIn(s, now, "w", {});
-    expect(laid!.rect).toEqual(now.items.w!.rect);
-    expect(lift.own!.width).toBeCloseTo(100, 6);
-    expectGrabInside(lift, now.items.w!, lift.own!);
+    // lacks 30 (8 + 120 + 4 + 40 + 8 = 180), which the grower gives, drawn at 10. Its home landing is where it is drawn
+    // whichever of the two is older and whichever comes first: the growers share the loss before the rigid items are
+    // cut, so it is never laid out as a rigid item there.
+    for (const order of [["s1", "w"], ["w", "s1"]] as const)
+      for (const [usedW, usedS] of [[2, 1], [1, 2]] as const) {
+        const grower: DockItem = { id: "w", kind: "group", used: usedW, forms: { row: [{ kind: "row", main: { min: 40, natural: 100, grows: true }, cross: { natural: 28 } }], column: [form("icons", 40)] } };
+        const rigid: DockItem = { id: "s1", kind: "group", used: usedS, forms: { row: [form("row", 120)], column: [form("icons", 60)] } };
+        const s: DockState = { stage: { x: 0, y: 0, width: 150, height: 400 }, edges: [bar("tools", "top", 0, [...order])], items: byId([rigid, grower]), floats: [], floatKinds: ["group"] };
+        const now = solve(s);
+        const at = `${order.join(" ")}, w used ${usedW}`;
+        expect(along(now, "w"), at).toBeCloseTo(10, 6);
+        const { own: laid, lift } = liftIn(s, now, "w", {});
+        expect(laid!.rect, at).toEqual(now.items.w!.rect);
+        const home = targets(s, "w").find((t) => t.place.kind === "home");
+        if (home) expect(home.after(ORIGIN).layout.items.w!.rect, at).toEqual(now.items.w!.rect);
+        expect(lift.own!.width, at).toBeCloseTo(100, 6);
+        expectGrabInside(lift, now.items.w!, lift.own!);
+      }
   });
 });
 
