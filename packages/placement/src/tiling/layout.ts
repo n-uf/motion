@@ -274,11 +274,12 @@ function lay<K>(tree: Split<K> | null, area: Rect, ctx: Ctx<K>, owned: boolean):
   const cross = x ? area.height : area.width;
   const gutter = ctx.needs.gutter(tree);
   const { fixedAcross, floor } = ctx.options;
-  // Across the split a child with a fixed length takes it from the start; the others take the whole cross extent.
+  // Across the split a child with a fixed length shorter than the cross extent takes it from the start; the others,
+  // and a longer one, take the whole cross extent.
   const lenA = fixedAcross?.(tree.a, axis);
   const lenB = fixedAcross?.(tree.b, axis);
-  const acrossA = usable(lenA) ? lenA : cross;
-  const acrossB = usable(lenB) ? lenB : cross;
+  const acrossA = usable(lenA) && lenA < cross ? lenA : cross;
+  const acrossB = usable(lenB) && lenB < cross ? lenB : cross;
 
   // Each side as the decision reads it: its fixed length, and with floors its need and its net (a kept side has none).
   const sideOf = (child: Split<K>): SplitSide => {
