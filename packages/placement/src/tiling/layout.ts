@@ -6,6 +6,9 @@ import type { Rect } from "../geometry";
 import type { Axis } from "../side";
 import { masterCount, masterRatio, masterStack, type MasterOptions, type TileOptions } from "./order";
 import { panesOf, type Split } from "./split";
+import type { FixedLength } from "./split-decision";
+
+export type { FixedLength } from "./split-decision";
 
 /** A px option: a finite number, never below 0 (anything else is 0). */
 const px = (v: number | undefined): number => (v !== undefined && Number.isFinite(v) && v > 0 ? v : 0);
@@ -18,12 +21,6 @@ const usable = (v: number | undefined): v is number => v !== undefined && Number
 
 /** The least a ratio may be in a split with a floor: within 5 and 95 % unless a side takes the net off. */
 const NET: readonly [number, number] = [0.05, 0.95];
-
-/** A split child's fixed length along its split. `keep` marks one that holds its length even beside another. */
-export interface FixedLength {
-  readonly length: number;
-  readonly keep?: boolean;
-}
 
 /** A split child's least length along its split. `net` (default true) keeps the split's ratio within 5..95 %. */
 export interface MinLength {

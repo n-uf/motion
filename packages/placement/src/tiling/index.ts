@@ -5,7 +5,8 @@
  *   count and side. A drop reorders: the dragged pane is inserted at an index (`orderTargets`).
  * - **The split tree** (`Split`, `layoutSplit`, `layoutSplitTree`): each node splits its rect in two, the middle of
  *   the gutter (gap plus handle) at the ratio; options read a host's floors and fixed lengths, and a split with an id
- *   reports its box, ratio and divider. A split may lay its panes out as master and stack. A drop splits a pane on a
+ *   reports its box, ratio and divider. `decideSplit` is one split's decision (what each side lands at), and
+ *   `splitNeed` the least a tree lands at. A split may lay its panes out as master and stack. A drop splits a pane on a
  *   side or swaps with it (`paneTargets`, `paneRegion`, `dropOnPane`), and `canDropOnPane` says whether it leaves
  *   room (a host with its own projected layout asks the two rules apart: `canSplitPane` and `dropFits`);
  *   `splitFromOrder` builds dwindle (split along the longer side).
@@ -28,6 +29,7 @@ export { columns, grid, masterCount, masterRatio, masterStack, type MasterOption
 export { dropOnPane, panesOf, removePane, splitFromOrder, splitPane, swapPanes, type Split } from "./split";
 export { canDropOnPane, canSplitPane, dropFits, type DropFitsOptions, type DropOptions, type DropVerdict, type SplitRoomOptions } from "./drop";
 export { layoutSplit, layoutSplitTree, type FixedLength, type MinLength, type SplitGeometry, type SplitLayout, type SplitOptions } from "./layout";
+export { decideSplit, type SplitDecision, type SplitSide, type SplitStep } from "./split-decision";
 export { PANE_REGION_DEFAULTS, PANE_SIDES, paneCenter, paneRegion, paneRegionShapes, type PaneCenter, type PaneRegion, type PaneRegionOptions } from "./regions";
 export {
   TILING_HIT_DEFAULTS,
