@@ -5,6 +5,14 @@ Versions are calendar versions, `YY.M.R` (year, month of the release, counter wi
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.11.64
+
+- Root: `distance(r, p)`, how far a point lies from a rect (0 inside or on its edge, else the straight line to its
+  nearest point), and `nearestWithin(rects, p, reach)`, the key of the rect nearest a point within `reach` px of its
+  nearest edge, or null. A rect holding the point wins; equal distances (within `EPS`) go to the first in the map's
+  order; a `reach` under 0 or NaN is a plain hit test; a point with a non-finite coordinate picks nothing. For hit
+  bands around thin controls, such as a touch target around a rail.
+
 ## 26.11.63
 
 No changes in `@n-uf/placement`. Released in step with `@n-uf/motion` and `@n-uf/docking`, which share the version.
