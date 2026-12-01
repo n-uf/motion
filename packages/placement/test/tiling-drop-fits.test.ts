@@ -1,6 +1,6 @@
 /** ./tiling, the fit rule of a drop: `dropFits`, both panes at least min in a layout the host already projected. */
 import { describe, expect, it } from "vitest";
-import type { Rect, Side } from "../index";
+import { EPS, type Rect, type Side } from "../index";
 import { dropFits, dropOnPane, layoutSplit } from "../src/tiling";
 import { randomTree, seeded } from "./tiling-fixture";
 
@@ -15,6 +15,15 @@ describe("dropFits", () => {
     // The height counts too, and `at` as well as `dragged`.
     expect(dropFits(projected([["c", 200, 50], ["b", 250, 300]]), "c", "b", AREA, { min: 100, side: "top" }).reason).toMatch(/^top rejected: projected footprint/);
     expect(dropFits(projected([["c", 200, 300], ["b", 250, 50]]), "c", "b", AREA, { min: 100, side: "bottom" }).ok).toBe(false);
+  });
+
+  it("min holds to within EPS: a pane that lands at a floor of min passes", () => {
+    expect(dropFits(projected([["c", 200 - EPS / 2, 300], ["b", 250, 300]]), "c", "b", AREA, { min: 200, side: "left" }).ok, "half an EPS under").toBe(true);
+    expect(dropFits(projected([["c", 200 - 2 * EPS, 300], ["b", 250, 300]]), "c", "b", AREA, { min: 200, side: "left" }).ok, "two EPS under").toBe(false);
+    // Floors of min land at min: a drop squeezed to exactly its floors is taken.
+    const tree = dropOnPane({ pane: "b" }, "c", "b", "left");
+    const laid = layoutSplit(tree, { x: 0, y: 0, width: 410, height: 300 }, { gap: 10, floor: () => ({ min: 200, net: false }) });
+    expect(dropFits(laid, "c", "b", AREA, { min: 200, side: "left" }).ok, "landed at its floor").toBe(true);
   });
 
   it("a pane the projection does not hold fails", () => {
@@ -53,7 +62,7 @@ describe("dropFits", () => {
       const side = SIDES[Math.floor(rnd() * 4)]!;
       const min = 10 + Math.floor(rnd() * 200);
       const layout = layoutSplit(dropOnPane(tree, dragged, at, side), area, { gap: Math.floor(rnd() * 12) });
-      const big = (k: number): boolean => layout.get(k)!.width >= min && layout.get(k)!.height >= min;
+      const big = (k: number): boolean => layout.get(k)!.width >= min - EPS && layout.get(k)!.height >= min - EPS;
       const res = dropFits(layout, dragged, at, area, { min, side });
       expect(res.ok).toBe(big(dragged) && big(at));
       if (res.ok) ok++;

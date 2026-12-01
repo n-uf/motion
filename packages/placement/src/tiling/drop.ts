@@ -2,7 +2,7 @@
  * Whether a drop on a pane leaves room: the rule a host asks before it offers a side of a pane as a drop place. See
  * docs/placement.md, Entry: tiling.
  */
-import type { Rect } from "../geometry";
+import { EPS, type Rect } from "../geometry";
 import type { Side } from "../side";
 import { layoutSplit, type SplitOptions } from "./layout";
 import type { PaneRegion } from "./regions";
@@ -76,12 +76,13 @@ export interface DropFitsOptions {
 
 /**
  * The fit rule: in `projected`, the rect of every pane in the layout the drop makes (the host's own projection of
- * `dropOnPane`'s tree), whether `dragged` and `at` are both there and at least `options.min` wide and high. Fine
- * when `area` has no width or no height (there is nothing to measure). `canDropOnPane`'s last rule.
+ * `dropOnPane`'s tree), whether `dragged` and `at` are both there and at least `options.min` wide and high, to within
+ * `EPS` (a floor of `min` lands at `min` up to float error). Fine when `area` has no width or no height (there is
+ * nothing to measure). `canDropOnPane`'s last rule.
  */
 export function dropFits<K>(projected: ReadonlyMap<K, Rect>, dragged: K, at: K, area: Rect, options: DropFitsOptions): DropVerdict {
   if (!(area.width > 0 && area.height > 0)) return { ok: true };
   const min = px(options.min);
-  const fits = (r: Rect | undefined): boolean => !!r && r.width >= min && r.height >= min;
+  const fits = (r: Rect | undefined): boolean => !!r && r.width >= min - EPS && r.height >= min - EPS;
   return fits(projected.get(dragged)) && fits(projected.get(at)) ? { ok: true } : { ok: false, reason: `${options.side} rejected: projected footprint of the two panes violates min ${min}px` };
 }
