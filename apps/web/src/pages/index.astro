@@ -114,7 +114,7 @@ const tileThumb = [...layoutSplit(tree, { x: 14, y: 14, width: 252, height: 122 
           <div><dt>Drop targets</dt><dd><code>targets</code> returns every drop target of one item in the shape motion's drag takes, each carrying the layout a release there makes; <code>lanes</code> arranges the same places for motion's landing model; <code>stops</code> orders them for the arrow keys. Pure changes and a stored form.</dd></div>
           <div><dt><code>./testing</code></dt><dd>The conformance rows: checks that a layout and its drops keep the docking rules.</dd></div>
         </dl>
-        <p class="not"><b>It doesn't</b> draw panels or tabs, and it moves nothing: dock state in, rects and drop targets out; you draw the window. No DOM, no framework.</p>
+        <p class="not"><b>It doesn't</b> draw panels or tabs, and it moves nothing: dock state in, rects and drop targets out; you draw the window. No DOM, no framework. For a React component that does draw docked panes and tabs, see <ExtLink href="https://hypr-tiling.n-uf.com/use-cases/react-dockable-panels">hypr-tiling</ExtLink>, a separate n-uf library.</p>
         <p class="links"><code class="cmd"><span class="prompt" aria-hidden="true">$</span> npm i @n-uf/docking</code> <ExtLink href={dockingPart.readme}>README on GitHub</ExtLink> <a href="/docs/docking/">Docs</a></p>
       </article>
     </div>
