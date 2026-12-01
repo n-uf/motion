@@ -14,10 +14,11 @@
  *   clamped into it, while its home landing stays where it is drawn; put back home, the layout is as before.
  */
 import { describe, expect, it } from "vitest";
+import type { Rect } from "@n-uf/placement";
 import { formMain, itemSteps, type StackForm } from "@n-uf/placement/stack";
-import { solve, targets, type DockItem, type DockLayout, type DockState } from "../src";
+import { solve, targets, type DockItem, type DockItemLayout, type DockLayout, type DockState } from "../src";
 import { liftItem } from "../src/changes";
-import { grabShare } from "../src/aim";
+import { grabOf, type Lift } from "../src/grab";
 import { axisOf, formsOf, zoneOf } from "../src/helpers";
 import { edgeSlots } from "../src/targets/edges";
 import { context, liftIn } from "../src/targets/filter";
@@ -238,11 +239,8 @@ describe("drops on edges that don't fit", () => {
         expect(axisOf(e.side) === "column" ? held!.height : held!.width, `${w} ${id}`).toBeCloseTo(least, 6);
         // Where it lies stays the drawn rect (its home landing), not the held one.
         expect(laid!.rect, `${w} ${id}`).toEqual(it.rect);
-        // A press at the drawn item's far end is clamped into the held size: a share of it, never past it.
-        const share = grabShare(held, { x: it.rect.width, y: it.rect.height / 2 });
-        expect(share.x).toBeGreaterThanOrEqual(0);
-        expect(share.x).toBeLessThanOrEqual(1);
-        expect(share.x * held!.width).toBeCloseTo(Math.min(it.rect.width, held!.width), 6);
+        // A press anywhere on the drawn item, read by the drag's own grab (`grabOf`), lies inside the held size.
+        expectGrabInside(lift, it, held!);
         const home = targets(s, id).find((t) => t.place.kind === "home");
         if (home) {
           homes++;
@@ -254,4 +252,33 @@ describe("drops on edges that don't fit", () => {
     expect(atZero).toBeGreaterThan(5);
     expect(homes).toBeGreaterThan(5);
   });
+
+  it("holds a squeezed grower on a bar at its natural length, where it lands elsewhere", () => {
+    // The tools bar holds a 120 px toolbar and a grower (least 40, natural 100), neither with a » form: at 150 px the bar
+    // lacks 30 (8 + 120 + 4 + 40 + 8 = 180), which the grower gives, drawn at 10.
+    const grower: DockItem = { id: "w", kind: "group", used: 2, forms: { row: [{ kind: "row", main: { min: 40, natural: 100, grows: true }, cross: { natural: 28 } }], column: [form("icons", 40)] } };
+    const rigid: DockItem = { id: "s1", kind: "group", used: 1, forms: { row: [form("row", 120)], column: [form("icons", 60)] } };
+    const s: DockState = { stage: { x: 0, y: 0, width: 150, height: 400 }, edges: [bar("tools", "top", 0, ["s1", "w"])], items: byId([rigid, grower]), floats: [], floatKinds: ["group"] };
+    const now = solve(s);
+    expect(along(now, "w")).toBeCloseTo(10, 6);
+    const { own: laid, lift } = liftIn(s, now, "w", {});
+    expect(laid!.rect).toEqual(now.items.w!.rect);
+    expect(lift.own!.width).toBeCloseTo(100, 6);
+    expectGrabInside(lift, now.items.w!, lift.own!);
+  });
 });
+
+/** Every press across the drawn item, read by `grabOf` in the held size, lies inside that size. */
+function expectGrabInside(lift: Lift, drawn: DockItemLayout, held: Rect): void {
+  for (let k = 0; k <= 4; k++) {
+    const press = { x: (drawn.rect.width * k) / 4, y: drawn.rect.height / 2 };
+    const grab = grabOf(lift, press);
+    for (const rule of ["lane", "float", "lift"] as const) {
+      const p = grab(drawn, { width: held.width, height: held.height }, rule);
+      expect(p.x, `${rule} ${k}`).toBeGreaterThanOrEqual(-EPS);
+      expect(p.x, `${rule} ${k}`).toBeLessThanOrEqual(held.width + EPS);
+      expect(p.y, `${rule} ${k}`).toBeGreaterThanOrEqual(-EPS);
+      expect(p.y, `${rule} ${k}`).toBeLessThanOrEqual(held.height + EPS);
+    }
+  }
+}
