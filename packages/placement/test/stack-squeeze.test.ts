@@ -16,6 +16,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { dividers, fitStack, itemSteps, resetBetween, resizeBetween, type FitOptions, type StackFit, type StackForm, type StackInput, type StackItem } from "../src/stack";
+import { sizesOf } from "../src/stack/layout";
 import { fitStack as baseFit } from "./legacy/layout-26.11.64";
 import { barGroup, group, panel, seeded } from "./stack-fixture";
 
@@ -188,7 +189,7 @@ const plain = (fit: StackFit): unknown => JSON.parse(JSON.stringify(fit));
 
 describe("a stack that doesn't fit is squeezed, inside its length", () => {
   it("holds every rule over a seeded sweep, which is not vacuous", () => {
-    const rnd = seeded(714);
+    const rnd = seeded(5160);
     const bad: string[] = [];
     const count = { overflowMenu: 0, overflowNoMenu: 0, frame: 0, rung: [0, 0, 0, 0, 0, 0, 0] };
     for (let s = 0; s < 6000; s++) {
@@ -197,6 +198,8 @@ describe("a stack that doesn't fit is squeezed, inside its length", () => {
       const r = read(input, fit);
       for (const p of r.problems) bad.push(`${s}: ${p}`);
       if (overOf(fit) > EPS) {
+        // (What a divider reads of a squeezed fit: none of the way from the least toward the asks.)
+        if (sizesOf(fit)?.tight !== 0) bad.push(`${s}: tight ${sizesOf(fit)?.tight} in a squeezed fit`);
         if (fit.menu) count.overflowMenu++;
         else count.overflowNoMenu++;
         if (r.frame) count.frame++;
@@ -219,7 +222,7 @@ describe("a stack that doesn't fit is squeezed, inside its length", () => {
   });
 
   it("finds the defect in the base fit and in the clamp (the property bites)", () => {
-    const rnd = seeded(714);
+    const rnd = seeded(5160);
     let base = 0;
     let clamp = 0;
     for (let s = 0; s < 3000; s++) {
@@ -233,7 +236,7 @@ describe("a stack that doesn't fit is squeezed, inside its length", () => {
   });
 
   it("each drawn size moves continuously and never grows as a squeezed stack gets shorter, from the onset down", () => {
-    const rnd = seeded(7140);
+    const rnd = seeded(5161);
     let compared = 0;
     for (let s = 0; s < 150; s++) {
       const { input } = sample(rnd);
@@ -259,7 +262,7 @@ describe("a stack that doesn't fit is squeezed, inside its length", () => {
   });
 
   it("leaves the dividers of a squeezed stack still: no range, and a drag or reset writes nothing", () => {
-    const rnd = seeded(71400);
+    const rnd = seeded(5162);
     let pairs = 0;
     for (let s = 0; s < 4000; s++) {
       const { input } = sample(rnd);

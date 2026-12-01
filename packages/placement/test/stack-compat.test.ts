@@ -63,18 +63,22 @@ const canon = (x: unknown): string =>
   JSON.stringify(x, (k, v: unknown) => (k === "steps" ? undefined : v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v));
 /**
  * A fit as compared with an old solver's. Since 26.12 a stack that doesn't fit (the `overflow` note) is squeezed: drawn
- * inside its length, where the old solvers ran its last items and the » entry past the end. Its forms, notes and menu
- * items are compared, its rects are not (`stack-squeeze.test.ts` holds them). Any other fit is compared whole.
+ * inside its length, where the old solvers ran its last items and the » entry past the end. Its forms, notes, menu items
+ * and every rect's place and size across the stack are compared; along the stack its rects are not
+ * (`stack-squeeze.test.ts` holds them). Any other fit is compared whole.
  */
+type Box = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
 interface Comparable {
+  readonly axis: "row" | "column";
   readonly notes: readonly { readonly code: string }[];
-  readonly items: readonly { readonly rect: unknown }[];
-  readonly menu: { readonly rect: unknown; readonly items: readonly string[] } | null;
+  readonly items: readonly { readonly rect: Box }[];
+  readonly menu: { readonly rect: Box; readonly items: readonly string[] } | null;
 }
 const comparable = (f: unknown): string => {
   const c = f as Comparable;
   if (!c.notes.some((n) => n.code === "overflow")) return canon(f);
-  return canon({ ...c, items: c.items.map(({ rect: _rect, ...p }) => p), menu: c.menu ? { items: c.menu.items } : null });
+  const across = (r: Box) => (c.axis === "column" ? { x: r.x, width: r.width } : { y: r.y, height: r.height });
+  return canon({ ...c, items: c.items.map((p) => ({ ...p, rect: across(p.rect) })), menu: c.menu ? { items: c.menu.items, rect: across(c.menu.rect) } : null });
 };
 
 /**

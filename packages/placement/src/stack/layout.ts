@@ -494,6 +494,8 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
   let entry = menuSize;
   let short = overflow > EPS ? overflow : 0;
   if (short > 0) {
+    // (Drawn under their least, the items are none of the way toward their asks: whichever branch shared the sizes.)
+    tight = 0;
     /** Elastic parts share the loss, in proportion to their least (drawn at it now): an item at 0 has nothing to give. */
     const share = (group: readonly number[]): void => {
       const have = group.reduce((s, i) => s + size.get(i)!, 0);
