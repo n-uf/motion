@@ -8,8 +8,10 @@
 // sheet of the motion parts this window uses ("Moved by @n-uf/motion:"), each a small specimen in the window's
 // look with its function and what it does here; the parts are only those the lab's window calls (evidence in demos/hero-doc.ts).
 // The window is drawn at its solved size and scaled to the cell's width by a transform, in a box reserved by an aspect ratio,
-// so nothing shifts. The sheet and the closing line sit at the cell's bottom; any spare height is between them and the window.
-import { docWindow } from "../demos/hero-doc";
+// so nothing shifts (the scale only changes how the drawing fills a box that is already there). The scale is `--hd-k`, set by
+// the inline script after the figure (HDW_SCALE) before the first paint and on resize, because the CSS-only ratio
+// (`tan(atan2(100cqw, …px))`) is resolved wrongly by WebKit: iOS Safari draws it tiny or huge (styles/hero-doc.css). The sheet and the closing line sit at the cell's bottom; any spare height is between them and the window.
+import { docWindow, HDW_SCALE } from "../demos/hero-doc";
 
 const SIZE = { width: 440, height: 290 };
 const win = docWindow(SIZE);
@@ -18,6 +20,7 @@ const win = docWindow(SIZE);
   <figure class="hdw" style={`--hd-w:${SIZE.width};--hd-h:${SIZE.height}`} role="img" aria-label="A docked document window: a title bar with a zoom toolbar, Pages and Notes on the left, the page with a floating toolbar, Findings on the right, and a bottom bar.">
     <div class="hdw-in" aria-hidden="true"><div class="hd-win" set:html={win.html}></div></div>
   </figure>
+  <script is:inline set:html={HDW_SCALE}></script>
   <div class="dsheet">
     <p class="dmade">Moved by @n-uf/motion:</p>
     <div class="dsp-row">{win.sheet.map((it) => <figure class="dsp"><div class="dsp-x" aria-hidden="true" set:html={it.html}></div><figcaption><b>{it.fn}</b> {it.what}</figcaption></figure>)}</div>
