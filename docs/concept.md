@@ -151,3 +151,4 @@ take `release(point, time)`, and `previewPlan` reads a frame of either.
 | [0013](decisions/0013-grab-as-a-function-of-the-form.md) | The grab is a function of the form the item is laid in; a plain point is the library's twin of it. | Built, on `live/motion` |
 | [0014](decisions/0014-a-frame-gap-is-not-a-rest.md) | A frame gap is not a rest: the hand carries on through frames the host lost. | In progress |
 | [0015](decisions/0015-a-stack-that-does-not-fit-is-squeezed.md) | A stack that doesn't fit is squeezed, inside its length: its items in one order, the spacing and the » entry last. | In progress |
+| [0017](decisions/0017-the-release-velocity-and-a-settle-within-a-range.md) | The release velocity is motion's (one rule, px per ms, carried by the paged swipe), and a settle can be kept within a range by lowering a thrown speed. | In progress |
