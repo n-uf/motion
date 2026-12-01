@@ -10,7 +10,7 @@ import { sampleOrder } from "../samples";
  * The rule, over the samples (oldest first):
  * - **Which samples count.** One whose time or travel is not a finite number is left out; so is one stamped earlier
  *   than the newest kept, and one under 1 ms past it (the same sample: in a run of such stamps, the first 1 ms or more
- *   past the newest kept counts). Of the rest, those no more than `window` ms older than the newest are read, at most
+ *   past the newest kept counts). Of the rest, those no more than `lookback` ms older than the newest are read, at most
  *   the newest 64.
  * - **The rest.** It is 0 when the gesture ended more than `rest` ms after the newest sample (the pointer stood still),
  *   or before it (a clock that stepped back), or when fewer than two samples are read.
@@ -30,25 +30,25 @@ export interface ReleaseSample {
 
 /** The two numbers the release velocity reads, both ms. */
 export interface ReleaseRule {
-  /** The samples of the last `window` ms count. A value that is not a number above 0 means the default; above 1000 (Infinity too) it is 1000. */
-  readonly window: number;
+  /** The samples of the last `lookback` ms count (the window). A value that is not a number above 0 means the default; above 1000 (Infinity too) it is 1000. */
+  readonly lookback: number;
   /** A gesture that ended more than `rest` ms after its newest sample ends at 0. A value that is not a finite number of 0 or more means the default. */
   readonly rest: number;
 }
 
 /** Defaults of {@link ReleaseRule}: a 50 ms window, a 100 ms rest. */
-export const RELEASE_RULE: ReleaseRule = { window: 50, rest: 100 };
+export const RELEASE_RULE: ReleaseRule = { lookback: 50, rest: 100 };
 
 /** The shortest time the velocity is read over, ms. */
 const MIN_SPAN = 16;
 /** The longest window, ms. */
-const WINDOW_MAX = 1000;
+const LOOKBACK_MAX = 1000;
 /** The most samples kept. */
 const SAMPLES_MAX = 64;
 
 /** The window a rule asks for, as the rule reads it. */
-export function releaseWindowOf(window: number | undefined): number {
-  return window !== undefined && window > 0 ? Math.min(window, WINDOW_MAX) : RELEASE_RULE.window;
+export function releaseWindowOf(lookback: number | undefined): number {
+  return lookback !== undefined && lookback > 0 ? Math.min(lookback, LOOKBACK_MAX) : RELEASE_RULE.lookback;
 }
 
 function restOf(rest: number | undefined): number {
@@ -57,15 +57,15 @@ function restOf(rest: number | undefined): number {
 
 /**
  * `samples` with `sample` added by the rule's first point: unchanged (the same array) when it doesn't count, else a new
- * array with the samples more than `window` ms older than it dropped, at most the newest 64. Internal: the paged swipe
- * records with it, and {@link releaseVelocity} reads with it.
+ * array with the samples more than `lookback` ms older than it dropped, at most the newest 64. Internal: the paged
+ * swipe records with it, and {@link releaseVelocity} reads with it.
  */
-export function addReleaseSample(samples: ReadonlyArray<ReleaseSample>, sample: ReleaseSample, window: number): ReadonlyArray<ReleaseSample> {
+export function addReleaseSample(samples: ReadonlyArray<ReleaseSample>, sample: ReleaseSample, lookback: number): ReadonlyArray<ReleaseSample> {
   if (!Number.isFinite(sample.t) || !Number.isFinite(sample.travel)) return samples;
   const newest = samples[samples.length - 1];
   if (newest !== undefined && sampleOrder(newest.t, sample.t) !== "next") return samples;
   let start = Math.max(0, samples.length + 1 - SAMPLES_MAX);
-  while (start < samples.length && sample.t - samples[start]!.t > window) start += 1;
+  while (start < samples.length && sample.t - samples[start]!.t > lookback) start += 1;
   const kept = samples.slice(start);
   kept.push({ t: sample.t, travel: sample.travel });
   return kept;
@@ -77,9 +77,9 @@ export function addReleaseSample(samples: ReadonlyArray<ReleaseSample>, sample: 
  * `set(target, { velocity })`.
  */
 export function releaseVelocity(samples: ReadonlyArray<ReleaseSample>, endedAt: number, rule: Partial<ReleaseRule> = {}): number {
-  const window = releaseWindowOf(rule.window);
+  const lookback = releaseWindowOf(rule.lookback);
   let read: ReadonlyArray<ReleaseSample> = [];
-  for (const sample of samples) read = addReleaseSample(read, sample, window);
+  for (const sample of samples) read = addReleaseSample(read, sample, lookback);
   const newest = read[read.length - 1];
   const oldest = read[0];
   if (newest === undefined || oldest === undefined || read.length < 2) return 0;
