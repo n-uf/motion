@@ -24,20 +24,31 @@ const titleBar = (length: number): StackInput => ({
 
 const span = (r: { x: number; width: number }): [number, number] => [r.x, r.x + r.width];
 
+/** The drawn parts and the entry, in order, inside the bar, the gap between each pair exactly the stack's gap. */
+function expectInsideWithGaps(fit: StackFit, gap: number): void {
+  const drawn = fit.items.filter((p) => !fit.menu?.items.includes(p.id)).map((p) => span(p.rect));
+  const spans = fit.menu ? [...drawn, span(fit.menu.rect)] : drawn;
+  for (const [a, b] of spans) {
+    expect(a).toBeGreaterThanOrEqual(-EPS);
+    expect(b).toBeLessThanOrEqual(fit.length + EPS);
+  }
+  for (let k = 1; k < spans.length; k++) expect(spans[k]![0] - spans[k - 1]![1]).toBeCloseTo(gap, 6);
+}
+
 describe("a stack that doesn't fit stays inside its length", () => {
+  // The least of the drawn parts is 238; with the start padding, the four gaps (the last one before the entry), the entry
+  // and the end padding the stack needs 4 + 238 + 16 + 24 + 4 = 286 px.
   it("the » entry of a title bar whose fixed parts fill it lies inside the bar, after the last drawn part", () => {
-    // Fixed parts at their least, the gaps, the padding: 258 px. With the entry and its gap: 286 px; the bar is 279.4.
     const fit: StackFit = fitStack(titleBar(279.4));
     expect(fit.menu?.items).toEqual(["tools", "view"]);
     expect(fit.notes).toContainEqual({ code: "overflow", over: 286 - 279.4 });
-    const [m0, m1] = span(fit.menu!.rect);
-    expect(m0).toBeGreaterThanOrEqual(-EPS);
-    expect(m1).toBeLessThanOrEqual(fit.length + EPS);
-    for (const p of fit.items) {
-      if (fit.menu!.items.includes(p.id)) continue;
-      const [a, b] = span(p.rect);
-      expect(a).toBeGreaterThanOrEqual(-EPS);
-      expect(b).toBeLessThanOrEqual(m0 + EPS);
-    }
+    expectInsideWithGaps(fit, 4);
+  });
+
+  it("over by more than the end padding and a gap, the entry still overlaps no drawn part", () => {
+    // 21 px over: an entry pulled back to the bar's end (241 to 265) would lie over the page (226 to 254).
+    const fit: StackFit = fitStack(titleBar(265));
+    expect(fit.notes).toContainEqual({ code: "overflow", over: 21 });
+    expectInsideWithGaps(fit, 4);
   });
 });
