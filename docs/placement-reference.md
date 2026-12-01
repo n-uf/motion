@@ -91,9 +91,9 @@ places them; nothing in it is a word.
   6. the » entry, cut to the length.
 
   "One at a time" goes in the give-way order, every key of it, read at the form the item is in: the lowest `rank`
-  first, then unkept before `kept`, then the item used longest ago (`used`), and only then the later in the stack. A key
-  an item doesn't have is skipped (a fixed item is never kept), so fixed items alike in rank go from the end backward.
-  At most one rigid item is ever partly cut. A 0-long item keeps its
+  first, then unkept before `kept`, then the item used longest ago (`used`), and only then the later in the stack. The
+  keys are read for fixed items too: fixed items alike in rank, `kept` and `used` (a host that gives its fixed parts one
+  age) go from the end backward. At most one rigid item is ever partly cut. A 0-long item keeps its
   gap. The » entry is whole while the length is at least its size, and starts at `length − pad.end − menu.main` while
   the padding is whole. A fit without `overflow` is never squeezed: `main.min` is the least a form is drawn while the
   stack fits. **A host clips or ellipsizes every item to its rect**, since a squeezed rect is shorter than the item's

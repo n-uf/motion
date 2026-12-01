@@ -40,9 +40,9 @@ The length a stack lacks is taken in one order. Each rung goes down to 0 before 
 6. the » entry, cut to the length.
 
 **The squeeze order** is the give-way order, every key of it, read at the form the item is in: the lowest `rank` first,
-then unkept before kept, then the item used longest ago, and only then the later in the stack. A key an item doesn't
-have is skipped: fixed items are never kept, so with equal ranks they go from the end backward, and with ranks set a
-host says which part outlasts which. Of two movable items alike in rank and kept, the one used longer ago is at 0
+then unkept before kept, then the item used longest ago, and only then the later in the stack. The keys are read for
+fixed items too: fixed parts a host gives one age and no `kept` go from the end backward when their ranks are equal,
+and with ranks set a host says which part outlasts which. Of two movable items alike in rank and kept, the one used longer ago is at 0
 before the other starts to yield (on a rail of tiles, the tile used longest ago goes out of reach first, not the one
 just used); the place decides only between items alike in every key. One comparator serves the step taken, the way
 back and the squeeze.
