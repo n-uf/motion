@@ -107,16 +107,22 @@ function reach(a: number, speed: number, omega: number): number {
  * The speed a settle `a` (≥ 0) from its target keeps when it moves away at `speed` (≥ 0) with `room` (≥ 0, Infinity:
  * none) between the target and the bound on that side: `speed` when its reach fits, 0 when it already stands at the
  * bound or past it, else the largest speed whose reach is at most `room` less a margin (so the sampled values stay
- * inside despite rounding), by bisection (the reach grows steadily with the speed). `scale` is the size of the numbers
- * the drawn value is made of (the target's and the bound's), for the margin.
+ * inside despite rounding), by bisection (the reach grows steadily with the speed).
+ *
+ * The margin, a billionth of the room, covers every rounding: the step's own error is a few float steps of the distance,
+ * the room (bound − target) is exact when the two lie close and a half float step of the room otherwise, and the drawn
+ * value, target + distance, can't pass target + room = the bound while the distance stays under the room, since float
+ * addition keeps order.
  */
-function rangedSpeed(a: number, speed: number, room: number, omega: number, scale: number): number {
+function rangedSpeed(a: number, speed: number, room: number, omega: number): number {
   if (!(room < Infinity)) return speed;
-  const inside = Math.max(0, room - Math.max(1e-9 * room, 4 * Number.EPSILON * scale));
+  const inside = room - 1e-9 * room;
   if (a >= inside) return 0;
   if (reach(a, speed, omega) <= inside) return speed;
+  // The reach grows with the distance too, so it is at least the reach from the target, speed / (omega·e): no speed
+  // above omega·e·inside fits. Bisecting from there keeps a huge speed's answer as close as a small one's.
   let low = 0;
-  let high = speed;
+  let high = Math.min(speed, omega * Math.E * inside);
   for (let k = 0; k < 60; k += 1) {
     const mid = (low + high) / 2;
     if (reach(a, mid, omega) <= inside) low = mid;
@@ -181,8 +187,9 @@ class SettleAnimator extends ComponentAnimator implements Settle<Animatable> {
       const goal = this.goal[i]!;
       const bound = v > 0 ? range.max[i]! : range.min[i]!;
       const room = Math.max(0, v > 0 ? bound - goal : goal - bound);
-      const scale = Number.isFinite(bound) ? Math.max(Math.abs(goal), Math.abs(bound)) : Math.abs(goal);
-      this.v[i] = Math.sign(v) * rangedSpeed(Math.abs(d), Math.abs(v), room, this.omega, scale);
+      const kept = rangedSpeed(Math.abs(d), Math.abs(v), room, this.omega);
+      // A plain 0 when lowered to nothing, never −0.
+      this.v[i] = kept === 0 ? 0 : Math.sign(v) * kept;
       return;
     }
     // Moving toward it: no faster than a launch from here.

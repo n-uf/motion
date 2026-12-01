@@ -8,4 +8,5 @@
   motion (the value goes to the target at once) and a settle without `within` work as before. Clearing `within` later
   doesn't give back a speed it lowered. `Settle.within` reads the range back.
 - `SettleConfig` takes the value's type as an optional parameter (`SettleConfig<number>`, `SettleConfig<Rect>`). A plain
-  `SettleConfig` has no range, so code written before compiles as it is.
+  `SettleConfig` has no range, so code that creates, configures or drives a settle compiles as it is. A class or a test
+  double that implements the `Settle` interface itself gains the `within` member to add.

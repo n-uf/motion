@@ -43,9 +43,15 @@ interface Reading {
   readonly inclusive: boolean;
   /** The rest rule applies. */
   readonly rest: boolean;
+  /** The longest window, ms (1000). */
+  readonly lookbackMax: number;
+  /** The most samples read (64). */
+  readonly samplesMax: number;
+  /** An infinite rest is no rest (else it reads as the default). */
+  readonly infiniteRest: boolean;
 }
 
-const RULE_WORDS: Reading = { minSpan: 16, same: true, inclusive: true, rest: true };
+const RULE_WORDS: Reading = { minSpan: 16, same: true, inclusive: true, rest: true, lookbackMax: 1000, samplesMax: 64, infiniteRest: true };
 
 /** The samples that count, written from the rule's words (finite, in order, 1 ms apart), sharing no code with the source. */
 function counted(samples: ReadonlyArray<ReleaseSample>, same: boolean): ReleaseSample[] {
@@ -62,14 +68,16 @@ function counted(samples: ReadonlyArray<ReleaseSample>, same: boolean): ReleaseS
 /** The oracle: the rule as the docs say it, with each part switchable (the switched-off parts are mutants). */
 function reference(reading: Reading): Estimator {
   return (samples, endedAt, rule = {}) => {
-    const window = rule.lookback ?? RELEASE_RULE.lookback;
-    const rest = rule.rest ?? RELEASE_RULE.rest;
+    const asked = rule.lookback ?? RELEASE_RULE.lookback;
+    const window = asked > 0 ? Math.min(asked, reading.lookbackMax) : RELEASE_RULE.lookback;
+    const restAsked = rule.rest ?? RELEASE_RULE.rest;
+    const rest = restAsked >= 0 && (reading.infiniteRest || Number.isFinite(restAsked)) ? restAsked : RELEASE_RULE.rest;
     const kept = counted(samples, reading.same);
     const last = kept[kept.length - 1];
     if (last === undefined) return 0;
     // Ended before the newest sample, more than `rest` after it, or at no time at all.
     if (reading.rest && !(endedAt - last.t >= 0 && endedAt - last.t <= rest)) return 0;
-    const recent = kept.filter((s) => (reading.inclusive ? last.t - s.t <= window : last.t - s.t < window)).slice(-64);
+    const recent = kept.filter((s) => (reading.inclusive ? last.t - s.t <= window : last.t - s.t < window)).slice(-reading.samplesMax);
     const first = recent[0];
     if (first === undefined || recent.length < 2) return 0;
     const v = (last.travel - first.travel) / Math.max(last.t - first.t, reading.minSpan);
@@ -79,7 +87,7 @@ function reference(reading: Reading): Estimator {
 
 const oracle: Estimator = reference(RULE_WORDS);
 
-/** hypr-tiling's measurement before the move (a 50 ms secant of what it drew, 0 after a rest), px/s. */
+/** A host's own measurement of what it drew: a 50 ms secant of the drawn offset, 0 after a rest, px/s. */
 function measuredBefore(frames: ReadonlyArray<{ t: number; d: number }>, liftedAt: number, flickRestMs: number): number {
   const last = frames[frames.length - 1];
   if (last == null || liftedAt - last.t > flickRestMs) return 0;
@@ -161,7 +169,7 @@ const PROPERTIES: Record<string, Property> = {
     const v = estimate(out, 100);
     return close(v, (75 - 100) / 50) ? null : `${v}`;
   },
-  "hypr-tiling's numbers before the move, with and without its follow": (estimate) => {
+  "a 50 ms secant of the drawn offset, with and without a follow curve": (estimate) => {
     const frames: ReadonlyArray<ReleaseSample> = [{ t: 0, travel: 0 }, { t: 60, travel: 30 }, { t: 80, travel: 50 }, { t: 100, travel: 70 }];
     const slowed: ReadonlyArray<ReleaseSample> = [...frames, { t: 110, travel: 72 }];
     for (const draw of [(x: number) => x, cornerFollow(40, 100)]) {
@@ -223,6 +231,25 @@ const PROPERTIES: Record<string, Property> = {
       if (!close(estimate(samples, endedAt, rule), oracle(samples, endedAt, rule))) return `case ${i}`;
     }
     return null;
+  },
+  "a window of at most 1000 ms, and at most the newest 64 samples": (estimate) => {
+    // 81 samples over 2000 ms, accelerating: the newest 64 reach back to 425 ms, a 1000 ms window to 1000 ms.
+    const long: ReleaseSample[] = Array.from({ length: 81 }, (_, k) => ({ t: 25 * k, travel: (25 * k) ** 2 / 1000 }));
+    for (const lookback of [Number.POSITIVE_INFINITY, 2000]) {
+      const v = estimate(long, 2000, { lookback });
+      if (!close(v, (4000 - 1000) / 1000)) return `lookback ${lookback}: ${v}`;
+    }
+    // 200 samples within 400 ms and a 1000 ms window: the newest 64 count, from the 137th.
+    const many: ReleaseSample[] = Array.from({ length: 200 }, (_, k) => ({ t: 2 * k, travel: k * k }));
+    const v = estimate(many, 398, { lookback: 1000 });
+    return close(v, (199 ** 2 - 136 ** 2) / (2 * (199 - 136))) ? null : `200 samples: ${v}`;
+  },
+  "an infinite rest is no rest; NaN or a negative one is the default": (estimate) => {
+    const samples: ReleaseSample[] = [{ t: 0, travel: 0 }, { t: 20, travel: 10 }, { t: 40, travel: 20 }];
+    const never = estimate(samples, 5040, { rest: Number.POSITIVE_INFINITY });
+    const nan = estimate(samples, 5040, { rest: Number.NaN });
+    const negative = estimate(samples, 140, { rest: -1 });
+    return close(never, 0.5) && nan === 0 && close(negative, 0.5) ? null : `${never}, ${nan}, ${negative}`;
   },
 };
 
@@ -382,6 +409,17 @@ describe("the paged swipe's release velocity", () => {
     expect(last(run(wheel, { ...PAGED_SWIPE_DEFAULTS, flickRest: 200 }))).toMatchObject({ phase: "settling", releaseVelocity: 10 / 16 });
   });
 
+  it("with `flickRest: Infinity` no wait is a rest, for the release velocity as for the commit", () => {
+    const lateLift: PagedSwipeInput[] = [
+      { type: "touch-start", x: 500, y: 0, t: 0 },
+      { type: "touch-move", x: 470, y: 0, t: 10 },
+      { type: "touch-move", x: 440, y: 0, t: 26 },
+      { type: "touch-end", t: 5026 },
+    ];
+    expect(last(run(lateLift, { ...PAGED_SWIPE_DEFAULTS, flickRest: Number.POSITIVE_INFINITY }))).toMatchObject({ phase: "settling", releaseVelocity: 30 / 16 });
+    expect(last(run(lateLift))).toMatchObject({ phase: "settling", releaseVelocity: 0 });
+  });
+
   it("a give-way carries 0 and no samples, however fast the swipe was; idle, armed and lockout carry neither field", () => {
     const fast: PagedSwipeInput[] = [
       { type: "touch-start", x: 500, y: 0, t: 0 },
@@ -499,6 +537,9 @@ const MUTANTS: Record<string, Estimator> = {
   "no same-sample rule": reference({ ...RULE_WORDS, same: false }),
   "the window's edge left out": reference({ ...RULE_WORDS, inclusive: false }),
   "no rest rule": reference({ ...RULE_WORDS, rest: false }),
+  "a window above 1000 ms": reference({ ...RULE_WORDS, lookbackMax: Number.POSITIVE_INFINITY }),
+  "no cap on the samples read": reference({ ...RULE_WORDS, samplesMax: Number.POSITIVE_INFINITY }),
+  "an infinite rest read as the default": reference({ ...RULE_WORDS, infiniteRest: false }),
 };
 
 describe("mutants", () => {
