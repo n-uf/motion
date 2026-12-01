@@ -24,7 +24,7 @@ export type { Spring, SpringConfig, SpringParams, SpringState } from "./spring";
 export { createTween } from "./tween";
 export type { Tween, TweenConfig } from "./tween";
 export { createSettle, SETTLE_DEFAULTS, SETTLE_TEMPO } from "./settle";
-export type { Settle, SettleConfig } from "./settle";
+export type { Settle, SettleConfig, SettleRange } from "./settle";
 export { popIn, reveal } from "./reveal";
 export type { PopIn, RevealFrame } from "./reveal";
 export { motionValue, settleValue, springValue, tweenValue } from "./motion-value";

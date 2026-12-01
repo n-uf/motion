@@ -26,7 +26,10 @@ export interface MotionOptions {
 
 /** Options of {@link MotionValue.set}. */
 export interface SetOptions<T> {
-  /** Start with this velocity (units per second), e.g. a gesture's release velocity. Springs and settles (a settle caps it toward the target); tweens ignore it. */
+  /**
+   * Start with this velocity, in units per second, e.g. a gesture's release velocity (px per ms: `* 1000`). Springs and
+   * settles (a settle caps it toward the target, and within its range lowers it away from the target); tweens ignore it.
+   */
   readonly velocity?: T;
 }
 
@@ -268,11 +271,12 @@ export function springValue<T extends Animatable>(
  * A settle-driven {@link MotionValue}: `createSettle` plus `motionValue`. The
  * one curve for things moving to a new place (see {@link Settle}). To hold it
  * to a pointer, `jump` it on each move; the next `set` launches from there.
+ * A range (`within`) keeps a velocity given to `set` from carrying it out.
  */
 export function settleValue<T extends Animatable>(
   loop: FrameLoop,
   initial: T,
-  options: SettleConfig & MotionOptions = {},
+  options: SettleConfig<Widen<T>> & MotionOptions = {},
 ): MotionValue<Widen<T>, Settle<Widen<T>>> {
   return motionValue(loop, createSettle(initial, options), options) as MotionValue<Widen<T>, Settle<Widen<T>>>;
 }

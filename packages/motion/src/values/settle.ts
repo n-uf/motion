@@ -1,5 +1,5 @@
 import type { Animatable, Widen } from "../shapes";
-import { writeComponents } from "../shapes";
+import { makeValue, writeComponents } from "../shapes";
 import type { Animator } from "./animator";
 import { ComponentAnimator, criticalStep } from "./step";
 
@@ -13,12 +13,34 @@ import { ComponentAnimator, criticalStep } from "./step";
  */
 export const SETTLE_TEMPO = { calm: 20, default: 25, quick: 37 } as const;
 
-/** Settings of {@link createSettle}. */
-export interface SettleConfig {
+/** The values a settle is kept between, per component, in the value's shape (see {@link SettleConfig.within}). */
+export interface SettleRange<T> {
+  readonly min: T;
+  readonly max: T;
+}
+
+/**
+ * Settings of {@link createSettle}. `T` is the value's shape (`SettleConfig<number>`, `SettleConfig<Rect>`); a plain
+ * `SettleConfig` has no range, and passes to a settle of any shape.
+ */
+export interface SettleConfig<T = never> {
   /** The tempo in 1/s (see {@link SETTLE_TEMPO}). Higher is faster. Default 25. */
   readonly omega?: number;
   /** Distance from the target that counts as arrived. Default 0.1 (tuned for pixels). */
   readonly restDelta?: number;
+  /**
+   * Limits how far a set velocity can carry the value: with the value and the target inside `min`…`max`, the value
+   * never leaves. It does not move the value or the target; a target outside is still reached.
+   *
+   * A velocity set away from the target (`setVelocity`, or a value's `set(target, { velocity })`) makes the value go
+   * on, stop and come back; with a range, that speed is lowered just enough for the value to stop before the bound
+   * (to 0 when the value already stands at it, or the range has no width). A speed toward the target, a new target and
+   * the rest are as without one. Per component; a side may be `-Infinity` or `Infinity` (open). `null` clears it.
+   * Under reduced motion a value goes to its target at once, inside or not. Clearing the range later doesn't give back
+   * a speed it lowered. A `min` above `max`, a side that is NaN, a `min` of `Infinity` or a `max` of `-Infinity`
+   * throw a `RangeError`, and the settle is left as it was.
+   */
+  readonly within?: SettleRange<T> | null;
 }
 
 /**
@@ -39,7 +61,10 @@ export interface SettleConfig {
  *   there instead of shooting past.
  * - **Carry.** A velocity set by hand away from the target is kept, and the
  *   value turns around; a critically damped spring turning around never
- *   crosses the target either.
+ *   crosses the target either. With a range ({@link SettleConfig.within}) it
+ *   is lowered just enough for the value to stop before the bound on its side.
+ * - **A velocity that is not a finite number** (NaN, ±Infinity, either way) is
+ *   taken as 0.
  *
  * So after a new target every component goes straight from where it is drawn
  * to the target and never past it: no overshoot on position, no wobble on
@@ -52,10 +77,15 @@ export interface SettleConfig {
 export interface Settle<T> extends Animator<T> {
   /** The tempo in 1/s. */
   readonly omega: number;
-  /** Set the velocity (units per second); a component moving toward the target is clamped as in the launch rule. */
+  /** The range in force ({@link SettleConfig.within}), or null. */
+  readonly within: SettleRange<T> | null;
+  /**
+   * Set the velocity, in units per second (a gesture's release velocity in px per ms is `* 1000`); a component moving
+   * toward the target is clamped as in the launch rule, one moving away is kept or, with a range, lowered.
+   */
   setVelocity(velocity: T): void;
-  /** Change the tempo or rest distance mid-flight; the value and velocity carry on, re-clamped. */
-  configure(config: SettleConfig): void;
+  /** Change the tempo, rest distance or range mid-flight; the value and velocity carry on, re-clamped and re-lowered. */
+  configure(config: SettleConfig<T>): void;
 }
 
 /** Defaults of {@link SettleConfig}. */
@@ -66,31 +96,95 @@ function positive(name: string, value: number): number {
   return value;
 }
 
+/** How far from its target a settle `a` (≥ 0) from it, moving away at `speed` (≥ 0), gets before it turns back. */
+function reach(a: number, speed: number, omega: number): number {
+  // d(t) = (a + k·t)·e^(−omega·t), k = speed + omega·a, peaks at t* = speed / (omega·k).
+  const k = speed + omega * a;
+  return k > 0 ? (k / omega) * Math.exp(-speed / k) : a;
+}
+
+/**
+ * The speed a settle `a` (≥ 0) from its target keeps when it moves away at `speed` (≥ 0) with `room` (≥ 0, Infinity:
+ * none) between the target and the bound on that side: `speed` when its reach fits, 0 when it already stands at the
+ * bound or past it, else the largest speed whose reach is at most `room` less a margin (so the sampled values stay
+ * inside despite rounding), by bisection (the reach grows steadily with the speed). `scale` is the size of the numbers
+ * the drawn value is made of (the target's and the bound's), for the margin. Internal.
+ */
+export function rangedSpeed(a: number, speed: number, room: number, omega: number, scale: number): number {
+  if (!(room < Infinity)) return speed;
+  const inside = Math.max(0, room - Math.max(1e-9 * room, 4 * Number.EPSILON * scale));
+  if (a >= inside) return 0;
+  if (reach(a, speed, omega) <= inside) return speed;
+  let low = 0;
+  let high = speed;
+  for (let k = 0; k < 60; k += 1) {
+    const mid = (low + high) / 2;
+    if (reach(a, mid, omega) <= inside) low = mid;
+    else high = mid;
+  }
+  return low;
+}
+
+/** A range's sides as components, checked: the error names what is wrong, and nothing is written on a throw. */
+function readRange(settle: SettleAnimator, range: SettleRange<Animatable>): { min: Float64Array; max: Float64Array } {
+  settle.check(range.min, "within's min");
+  settle.check(range.max, "within's max");
+  const min = new Float64Array(settle.x.length);
+  const max = new Float64Array(settle.x.length);
+  writeComponents(range.min, min);
+  writeComponents(range.max, max);
+  for (let i = 0; i < min.length; i++) {
+    const lo = min[i]!;
+    const hi = max[i]!;
+    if (Number.isNaN(lo) || Number.isNaN(hi) || lo > hi || lo === Infinity || hi === -Infinity) {
+      throw new RangeError(`settle: within needs min <= max, each a number, min below Infinity and max above -Infinity; got ${lo} and ${hi}`);
+    }
+  }
+  return { min, max };
+}
+
 class SettleAnimator extends ComponentAnimator implements Settle<Animatable> {
   omega: number;
   restDelta: number;
   // One step's shared numbers (`begin`): e^(−omega·t) and the rest speed.
   private e = 1;
   private restSpeed = 0;
+  private range: { min: Float64Array; max: Float64Array } | null = null;
 
-  constructor(initial: Animatable, config: SettleConfig) {
+  constructor(initial: Animatable, config: SettleConfig<Animatable>) {
     super(initial, "settle");
     this.omega = positive("omega", config.omega ?? SETTLE_DEFAULTS.omega);
     this.restDelta = positive("restDelta", config.restDelta ?? SETTLE_DEFAULTS.restDelta);
+    if (config.within != null) this.range = readRange(this, config.within);
+  }
+
+  get within(): SettleRange<Animatable> | null {
+    const range = this.range;
+    return range === null ? null : { min: makeValue(this.layout, range.min), max: makeValue(this.layout, range.max) };
   }
 
   /** The launch/clamp/carry rule on component `i`: `launch` for a new target, else clamp or carry. */
   rule(i: number, launch: boolean): void {
     const d = this.x[i]! - this.goal[i]!;
-    const v = this.v[i]!;
     const limit = d === 0 ? 0 : -this.omega * d;
     if (launch) {
       this.v[i] = limit;
       return;
     }
-    if (d === 0) return;
-    // Moving away from the target (d and v the same sign): carry.
-    if (d * v > 0) return;
+    let v = this.v[i]!;
+    if (!Number.isFinite(v)) this.v[i] = v = 0;
+    if (v === 0) return;
+    // Moving away from the target (d and v the same sign), or off it: carry, within the range if there is one.
+    if (d === 0 || d * v > 0) {
+      const range = this.range;
+      if (range === null) return;
+      const goal = this.goal[i]!;
+      const bound = v > 0 ? range.max[i]! : range.min[i]!;
+      const room = Math.max(0, v > 0 ? bound - goal : goal - bound);
+      const scale = Number.isFinite(bound) ? Math.max(Math.abs(goal), Math.abs(bound)) : Math.abs(goal);
+      this.v[i] = Math.sign(v) * rangedSpeed(Math.abs(d), Math.abs(v), room, this.omega, scale);
+      return;
+    }
     // Moving toward it: no faster than a launch from here.
     if (Math.abs(v) > Math.abs(limit)) this.v[i] = limit;
   }
@@ -109,9 +203,14 @@ class SettleAnimator extends ComponentAnimator implements Settle<Animatable> {
     this.updateSettled();
   }
 
-  configure(config: SettleConfig): void {
-    if (config.omega !== undefined) this.omega = positive("omega", config.omega);
-    if (config.restDelta !== undefined) this.restDelta = positive("restDelta", config.restDelta);
+  configure(config: SettleConfig<Animatable>): void {
+    // Everything is checked before anything changes.
+    const range = config.within === undefined ? this.range : config.within === null ? null : readRange(this, config.within);
+    const omega = config.omega === undefined ? this.omega : positive("omega", config.omega);
+    const restDelta = config.restDelta === undefined ? this.restDelta : positive("restDelta", config.restDelta);
+    this.omega = omega;
+    this.restDelta = restDelta;
+    this.range = range;
     for (let i = 0; i < this.x.length; i++) this.rule(i, false);
   }
 
@@ -134,8 +233,9 @@ class SettleAnimator extends ComponentAnimator implements Settle<Animatable> {
 
 /**
  * A settle starting at rest on `initial` (a number, a vector, a point or a
- * rect; targets and velocities must have the same shape). See {@link Settle}.
+ * rect; targets, velocities and a range must have the same shape). See
+ * {@link Settle}.
  */
-export function createSettle<T extends Animatable>(initial: T, config: SettleConfig = {}): Settle<Widen<T>> {
-  return new SettleAnimator(initial, config) as unknown as Settle<Widen<T>>;
+export function createSettle<T extends Animatable>(initial: T, config: SettleConfig<Widen<T>> = {}): Settle<Widen<T>> {
+  return new SettleAnimator(initial, config as SettleConfig<Animatable>) as unknown as Settle<Widen<T>>;
 }
