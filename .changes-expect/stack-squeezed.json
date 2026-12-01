@@ -1,0 +1,20 @@
+[
+ {
+  "package": "placement",
+  "kind": "fit|fit-previous",
+  "case": "title bar, *",
+  "reason": "a title bar whose fixed parts fill it is squeezed inside its length when nothing more can give way: the fixed parts first (the growing name sharing), then the items that take steps, then the gaps, the padding and the » entry; before, the last parts and the » entry ran past the bar's end"
+ },
+ {
+  "package": "placement",
+  "kind": "fit-previous",
+  "case": "* @ 40",
+  "reason": "the refit at 24 px (0.6 of 40) holds every item in the » menu and a 28 px entry: the stack is shorter than its entry alone, so the entry is cut to the length (24) instead of running 4 px past it"
+ },
+ {
+  "package": "docking",
+  "kind": "solve|targets|stops|drops|refusals|lanes",
+  "case": "title bar *",
+  "reason": "the title bar overflows at these widths and is now drawn squeezed inside the bar (its title shorter than its least, down to 0), so its layout, its blocked rects and its places move; and a drop elsewhere (into the tools bar under it) is no longer refused because the title already sat under its natural width before the drop: the floor is now the shorter of the title's natural width and its width with the item lifted, and a drop never makes an edge overflow more than it did"
+ }
+]

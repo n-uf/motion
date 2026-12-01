@@ -581,11 +581,14 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
 
 /** What `solve` knew about the sizes of a fit and the fit doesn't say. */
 export interface FitSizes {
-  /** How far from the least to the asked sizes the items were drawn: 1 with room for all of them, less when short. */
+  /** How far from the least to the asked sizes the items were drawn: 1 with room for all of them, less when short, 0 squeezed. */
   readonly tight: number;
   /** How much longer than it asks each growing form was drawn: 1 + spare / weight with spare length, else 1. */
   readonly scale: number;
-  /** The least each drawn item could take as the sizes were shared (a held growing fixed item's is its natural). */
+  /**
+   * The least each drawn item could take as the sizes were shared (a held growing fixed item's is its natural). A squeezed
+   * item (the `overflow` note) is drawn under it.
+   */
   readonly least: ReadonlyMap<string, number>;
 }
 /** The sizes of each fit `solve` made, kept off the fit itself so a fit is exactly what it was. */

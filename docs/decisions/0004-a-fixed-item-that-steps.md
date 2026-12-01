@@ -34,7 +34,9 @@ Weighed:
 - A stepping fixed item fits exactly as a movable item with the same forms, `used` and `kept` would; a plain fixed item
   lays out byte for byte as before.
 - A drop beside a stepping fixed item may step it, as it may a movable item, but never squeezes it under its least nor
-  moves it off its zone's anchor; beside a plain fixed item the same drop is refused (`squeezes-fixed`).
+  moves it off its zone's anchor; beside a plain fixed item the same drop is refused (`squeezes-fixed`). A stack that
+  doesn't fit even so squeezes it with the movable items, after the plain fixed ones
+  ([0015](0015-a-stack-that-does-not-fit-is-squeezed.md)).
 - Guarded by placement's `test/stack-fixed-stepping.test.ts` and docking's `test/fixed-stepping.test.ts` (the ladder down
   to the fold and the », the fit of a movable item with the same forms, never dragged, nothing lands before it, never
   stored).
