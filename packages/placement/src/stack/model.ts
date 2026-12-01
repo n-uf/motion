@@ -40,7 +40,10 @@ export interface WrapSpec {
 }
 export type StackFormKind = PanelFormKind | GroupFormKind;
 
-/** Along the stack: `min` is the least it can be drawn, `natural` what it asks for; `grows` takes spare length. */
+/**
+ * Along the stack: `min` is the least it is drawn while the stack fits (a stack that doesn't, the `overflow` note, draws
+ * its items squeezed, under it: see `fitStack`), `natural` what it asks for; `grows` takes spare length.
+ */
 export interface MainSize {
   readonly min: number;
   readonly natural: number;
@@ -298,8 +301,9 @@ export interface StackItem {
    * A fixed item is a reserved room, such as the title and the window controls of a title bar. It never gives way:
    * it keeps its first allowed form (`forms[from]`) whatever the length or the cross size, so it is never in the » menu
    * unless that is the form it starts in, and it doesn't take part in `previous`'s growing back. It counts toward the
-   * length like any item (the others give way around it, and a stack too short for it overflows). It is never dropped:
-   * `stackGaps` refuses every gap for it, and a drop beside it never squeezes it. Whether it may sit among others (or
+   * length like any item (the others give way around it, and a stack too short for it overflows and draws it squeezed,
+   * under its least, before any item that takes steps: "never gives way" means it never leaves its form). It is never
+   * dropped: `stackGaps` refuses every gap for it, and a drop beside it never squeezes it. Whether it may sit among others (or
    * first, or last) is the host's; placement lays out the items it is given. With `stepping` it keeps only the reserved
    * place and takes its steps like any item.
    */
@@ -435,7 +439,11 @@ export function withItem(input: StackInput, item: StackItem, at: number): StackI
   return { ...input, items: [...input.items.slice(0, k), item, ...input.items.slice(k)] };
 }
 
-/** An item drawn: the form it took, its kind and its rect (stack-local px). One in the menu has the menu entry's rect. */
+/**
+ * An item drawn: the form it took, its kind and its rect (stack-local px), always inside the stack's length. One in the
+ * menu has the menu entry's rect. In a fit with the `overflow` note the rect can be shorter than the form's `main.min`
+ * (squeezed), down to 0, so a host clips or ellipsizes each item to its rect; a rect of no length has no hit area.
+ */
 export interface PlacedStackItem {
   readonly id: string;
   /** Index into the item's `forms`. */
@@ -445,7 +453,10 @@ export interface PlacedStackItem {
 }
 
 export interface StackMenu {
-  /** The » entry's rect. */
+  /**
+   * The » entry's rect, inside the stack: at its end, before the end padding (squeezed, it starts at
+   * `length - pad.end - menu.main` while the padding is whole), and cut only when the length is under its size.
+   */
   readonly rect: Rect;
   /** The items in it, in the stack's order: exactly the items in a menu form (`StackForm.menu`). */
   readonly items: readonly string[];
@@ -461,7 +472,8 @@ export interface StackMenu {
  *   and the app clips it.
  * - `no-forms`: an item with no forms, left out of `items`.
  * - `overflow`: no item can give more way and the stack is still `over` px too long (forms that don't end in a `menu`
- *   form can't give more; neither can a stack where going into the menu would only make it longer).
+ *   form can't give more; neither can a stack where going into the menu would only make it longer). The stack is then
+ *   drawn squeezed, inside its length, and `over` is what its items, then its gaps, padding and » entry gave up.
  */
 export type StackNote =
   | { readonly code: "form-down"; readonly id: string; readonly from: number; readonly to: number }

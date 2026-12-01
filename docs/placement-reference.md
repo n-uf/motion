@@ -67,7 +67,7 @@ places them; nothing in it is a word.
 - A give-way step goes only to a later form that shortens the stack: its `main.min` is smaller, counting the » entry
   when the form is the menu and the gaps gained or lost. A form that doesn't (the same length, or longer) is skipped,
   and an item with none stays; when no item can give more way and the stack is still too long, `overflow` says by how
-  much. The first item into the menu opens the » entry, so one shorter than the entry (a 24 px icon, a 28 px entry)
+  much (`over`), and the stack is drawn **squeezed** (below). The first item into the menu opens the » entry, so one shorter than the entry (a 24 px icon, a 28 px entry)
   can't go in alone: the items stuck that way go in together, in give-way order, as few as shorten the stack (two
   icons, 48 px, for one entry, 28 px); each item after that saves its whole size. If all of them together don't beat
   the entry, they stay.
@@ -80,6 +80,22 @@ places them; nothing in it is a word.
 - `StackForm.rank` (default 0) orders the steps: the lowest rank of the form an item would step into goes first, then
   unkept before kept, then the oldest, then the later in the stack. Give a pinned primary's last forms a higher rank
   and every other group gives way before it does.
+- **Squeezed** ([0015](decisions/0015-a-stack-that-does-not-fit-is-squeezed.md)): a stack with the `overflow` note is
+  still drawn inside its length. Its drawn items are drawn shorter than their `main.min`, and the length it lacks
+  (`over`) is taken in one order, each rung down to 0 before the next starts:
+  1. the items that take no steps (fixed, not `stepping`) whose form grows, in proportion to their `main.min`;
+  2. the other items that take no steps, one at a time;
+  3. the items that take steps, first those whose form grows (in proportion), then the others one at a time;
+  4. the gaps, all alike;
+  5. the padding, in proportion;
+  6. the » entry, cut to the length.
+
+  "One at a time" goes in the squeeze order: the lowest `rank` of the form the item is in first, then the later in the
+  stack (with equal ranks, from the end backward), so at most one rigid item is ever partly cut. A 0-long item keeps its
+  gap. The » entry is whole while the length is at least its size, and starts at `length − pad.end − menu.main` while
+  the padding is whole. A fit without `overflow` is never squeezed: `main.min` is the least a form is drawn while the
+  stack fits. **A host clips or ellipsizes every item to its rect**, since a squeezed rect is shorter than the item's
+  content.
 - `gap` is the space between neighboring drawn items (the » entry is a neighbor) and `pad` (`{ start, end }`) the
   space before the first item and after the last (or the » entry). Both count toward the length and every rect
   includes them, so an app draws at the solver's rects and the preview is exact. A non-number or a negative one is 0.
@@ -338,7 +354,8 @@ fit it always gave. Item kinds are the host's; placement only calls the predicat
 - **`StackItem.fixed`**: a reserved room, such as the window title, a page readout and the window controls in a title
   bar. A fixed item never gives way: it is skipped when the stack is too long and keeps its first allowed form
   (`forms[from]`) for the length and for the cross size (a `too-wide` note says when it doesn't fit across), so a stack
-  too short for it `overflow`s. It counts toward the length and takes no part in `previous`'s growing back. It is never
+  too short for it `overflow`s and draws it squeezed (above): "never gives way" means it never leaves its form, not that
+  it is never drawn shorter. It counts toward the length and takes no part in `previous`'s growing back. It is never
   dropped (`stackGaps` refuses every gap with `fixed`). A fixed form that `grows` still takes spare length like any
   form.
 - **`StackItem.stepping`** (read only with `fixed`): a fixed item that still takes steps, such as a page readout with a
@@ -403,7 +420,8 @@ without it.
 - A gap where it doesn't is `{ at, fits: false, reason }`.
 
 The item counts as just used: it is newer than every item in the stack, so the others give way before it. It fits a gap
-when the drop's fit doesn't put it in the » menu (`to-menu`), has no `overflow`, makes no item `too-wide` that wasn't
+when the drop's fit doesn't put it in the » menu (`to-menu`), has no `overflow` (so no gap's fit is ever squeezed, and
+`squeezes-fixed` reads only fits that fit), makes no item `too-wide` that wasn't
 before (`too-wide`), and squeezes no `fixed` item (`squeezes-fixed`: it keeps its form, is drawn at least its form's
 `main.min` along the stack and at least as wide across as before; one with `stepping` may step to a later form, as a
 movable item may, and is then only kept at its new form's `main.min`). A fixed item may shrink down to its `main.min` to

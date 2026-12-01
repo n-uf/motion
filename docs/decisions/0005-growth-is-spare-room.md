@@ -19,7 +19,8 @@ second.
 ## Decision
 
 - **For drop room, a grower counts at its natural length.** A growing fixed title's least length, for a drop beside it,
-  is its natural length. Every drop-room reading of a bar (its zone extents, slot lines, cards, the dragged item's own
+  is its natural length (on a bar that already doesn't fit, where the title is squeezed, the shorter of that and its
+  length with the dragged item lifted: [0015](0015-a-stack-that-does-not-fit-is-squeezed.md)). Every drop-room reading of a bar (its zone extents, slot lines, cards, the dragged item's own
   place and an empty zone's probe) is taken in one layout, the window solved with every movable grower's growth off,
   solved once per drag. A drop beside a grower lands as it would beside an item of its natural length that doesn't grow.
 - **A movable grower takes its bar's free span.** On a top or bottom bar, a compact rail or a side toolbar bar (never a

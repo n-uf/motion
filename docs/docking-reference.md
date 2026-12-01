@@ -195,8 +195,8 @@ they disagree: a pointer over an item's half aims before or after that item, in 
 Targets); the thirds decide only between and beyond the items, and on empty zones and empty edges.
 
 A **title bar**, a bar with a fixed item that grows and takes no steps (the window title): its growth is spare room, not
-owned room. For target room the title counts at its natural width, not the width it grew to (filter (ii): its least is
-its natural width), and nothing else is asked, so a drop there lands exactly where it would beside a fixed item of that
+owned room. For target room the title counts at its natural width, not the width it grew to (filter (ii): its floor is
+its natural width, or its width with the item lifted where its bar already overflows), and nothing else is asked, so a drop there lands exactly where it would beside a fixed item of that
 width that doesn't grow, its neighbors giving way as on any bar. The title yields its growth to the landing and never
 shrinks under its natural width to make room. A zone where that can't hold has no target and no slot, so a bar too full
 takes no drop in that zone. The zones are then laid with the title at its natural width, not at the width it grew to:
@@ -828,8 +828,9 @@ facing halves is home's, and is no target of its own. The slot is where the item
   `pushable` is a declaration like `DockEdge.zoneAccepts`: `readDockState` takes it from `base`, `storeDockState` never writes it, and
   a stored one is dropped (`item:<id>:pushable`). A fixed item with **`DockItem.stepping: true`** (a page readout with a
   ladder of its own; also a declaration, never stored) steps through its forms, folds and goes into the edge's » like a
-  movable item with the same forms (`StackItem.stepping`), and a drop may step it but never squeeze it under its form's
-  least. It is still never dragged, and protected as any fixed item; while it is in the » (before or after the drop) it
+  movable item with the same forms (`StackItem.stepping`), and a drop may step it but never draw it shorter than its form's
+  least (or than its length with the item lifted, where its edge already overflows); when nothing can give way it is
+  squeezed with the movable items, after the plain fixed ones. It is still never dragged, and protected as any fixed item; while it is in the » (before or after the drop) it
   has no place along the edge, so "nothing lands between it and its zone's anchor" is read from the order of ids. It
   never holds for the title rule. Along the edge the gaps tile it: neighboring gaps meet at the midpoint of the
   item between them (see Aim order), else halfway between their lines, so an edge of a few short items (a bar, a rail,
@@ -1051,11 +1052,14 @@ drop is the float's), and its frame's `arming` names the strip being dwelt on. T
 highlight from `arming` (and the armed growth from the shown target), so that stretch never looks dead. A refusal never
 lies under an armable strip: the strip owns its rect, and every refusal gives it up (a property test holds it).
 
-A gap, column or rail target exists only where the drop keeps the whole window sound: it adds no `overflow` or
-`too-wide` note to any edge, changes no fixed item's form, squeezes none under its `main.min` anywhere (a between bar
-under a new column included), and lands its slot on no kept-clear rect. The rule compares notes: in an edge that already
-overflows (or holds an item already too wide), a drop that adds no new note is accepted, even when it shifts a fixed
-item that was already squeezed.
+A gap, column or rail target exists only where the drop keeps the whole window sound, read against the window with the
+item lifted: it makes no edge lack more length than it did (on every edge the `overflow` note's `over` is at most what it
+was, an edge that fits counting 0, so a drop that makes it overflow is refused), adds no `too-wide` note, changes no
+fixed item's form, draws none shorter than its floor anywhere (a between bar under a new column included), and lands
+its slot on no kept-clear rect. A fixed item's floor is its `main.min`, or a title's natural width; on an edge that
+already overflows, where `@n-uf/placement` draws its fixed items squeezed ([0015](decisions/0015-a-stack-that-does-not-fit-is-squeezed.md)),
+it is the shorter of that and the item's length with the dragged item lifted. So an edge that already overflows takes a
+drop that adds nothing to its `over` (into its » menu, say), and refuses one that adds to it.
 
 `stops(state, id)` gives the places, home and none left out: stops are the places, the pointer takes the nearest. So a stop is every place the item lands, the targets and the gaps no pointer reaches (a landing nearer every pointer than theirs; such a stop's `hit` is its landing, and it is no part of `targets()`). In reading order (the left side outer to inner, the
 top bars, the bottom bars, the right side inner to outer, floating last) for "Move to ›" and the arrow keys. A dock state is
