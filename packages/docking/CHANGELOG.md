@@ -7,6 +7,13 @@ package, the docking model shipped as `@n-uf/placement/scene` and `/scene/cases`
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.11.64
+
+- `@n-uf/docking/testing`: the comment on `NEAR_REACH` says the landing model's lane share caps no distance in open
+  space, where the Near guide's reach is measured. No value changed. The motion landing model's lane share (see
+  @n-uf/motion's notes for this version) moves the frames of a drag across the gutter between two columns: the column
+  you leave lets go a third into the gutter, and a release before the next column is entered goes home.
+
 ## 26.11.63
 
 No changes in `@n-uf/docking`. Released in step with `@n-uf/motion` and `@n-uf/placement`, which share the version.
