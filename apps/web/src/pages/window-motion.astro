@@ -2,6 +2,7 @@
 import Site from "../layouts/Site.astro";
 import CaseRail from "../components/CaseRail.astro";
 import Chrome from "../components/Chrome.astro";
+import ExtLink from "../components/ExtLink.astro";
 import Playback from "../components/Playback.astro";
 import { arrangement } from "../demos/toolbar";
 import { pageOf } from "../data/pages";
@@ -36,7 +37,7 @@ const RULES: { rule: string; hypr: string; tiling: string; prop: string; cls: [s
 ];
 ---
 <Site title={page.title} description={page.description} path={path} headline="Fast at the start, gentle at the end, never past the target." jsonLd={jsonLd} ogImage="/og/window-motion.png">
-  <p class="lead" slot="lead">This page compares how windows move in Hyprland, in hypr-tiling, and under the rules in @n-uf/motion. The curves come from their real parameters: Hyprland's source, hypr-tiling's transitions, and the settle in @n-uf/motion, which is launched and critically damped, stepped by this library. The dots are measured from a screen recording. Time runs left to right in milliseconds.</p>
+  <p class="lead" slot="lead">This page compares how windows move in Hyprland, in <ExtLink href="https://hypr-tiling.n-uf.com/">hypr-tiling</ExtLink>, and under the rules in @n-uf/motion. The curves come from their real parameters: Hyprland's source, hypr-tiling's transitions, and the settle in @n-uf/motion, which is launched and critically damped, stepped by this library. The dots are measured from a screen recording. Time runs left to right in milliseconds.</p>
 
   <Chrome id="figure" class="motionfig" label="Window motion timings: four cases played on a chart"
     groups={[{ id: "title", name: "Title" }, { id: "replay", name: "Replay" }, { id: "speed", name: "Speed" }, { id: "tempo", name: "Tempo" }, { id: "readout", name: "Time" }, { id: "hint", name: "Hint" }]}
