@@ -29,9 +29,11 @@
  *    each rung down to 0 before the next: (1) the items that take no steps (`itemSteps` false) whose form grows share
  *    it, in proportion to their least; (2) the other items that take no steps, one at a time; (3) the items that take
  *    steps, those whose form grows sharing first, then the others one at a time; (4) the gaps, all alike; (5) the
- *    padding, in proportion; (6) the » entry, cut to the length. "One at a time" is the squeeze order: the lowest `rank`
- *    of the form the item is in first, then the later in the stack. Nothing the user can act on goes out of reach while
- *    something else can still yield, and at most one rigid item is ever partly cut. A 0-long item keeps its gap; the »
+ *    padding, in proportion; (6) the » entry, cut to the length. "One at a time" is the give-way order of step 4, every
+ *    key of it, read at the form the item is in: the lowest `rank` first, unkept before kept, the item used longest ago,
+ *    and only then the later in the stack (a key an item doesn't have is skipped: a fixed item is never kept). Nothing
+ *    the user can act on goes out of reach while something else can still yield, and at most one rigid item is ever
+ *    partly cut. A 0-long item keeps its gap; the »
  *    entry stays whole while the length allows it, at `length - pad.end - entry` while the padding is whole. A host
  *    clips each item to its rect. A fit without `overflow` is never squeezed.
  *
@@ -66,24 +68,32 @@ const crossNatural = (f: StackForm): number => (f.wrap ? wrapCross(f.wrap).natur
 const rankOf = (f: StackForm): number => finite(f.rank ?? 0);
 
 /**
- * The item that gives way next, among those with a step (`to[i]`, the form it would take, or -1): the lowest rank of the
- * form it steps into, unkept before kept, used longest ago, the later in the stack on a tie.
+ * The give-way order, the one comparator every order of the solver reads: negative when item `a` (at index `a`, its form
+ * ranked `ra`) gives way before item `b`. The lower rank first (of the form that counts: the one an item steps into
+ * while it gives way, the one it is in when it is squeezed or grows back), then unkept before kept, then the item used
+ * longest ago, and only then the later in the stack. A key an item doesn't have reads alike and is skipped: a fixed
+ * item is never kept, and an age that isn't a number compares with none. Growing back reads it the other way round.
+ */
+function givesWayBefore(items: readonly StackItem[], a: number, ra: number, b: number, rb: number): number {
+  if (ra !== rb) return ra - rb;
+  const ka = items[a]!.kept ? 1 : 0;
+  const kb = items[b]!.kept ? 1 : 0;
+  if (ka !== kb) return ka - kb;
+  const ua = items[a]!.used;
+  const ub = items[b]!.used;
+  if (Number.isFinite(ua) && Number.isFinite(ub) && ua !== ub) return ua - ub;
+  return b - a;
+}
+
+/**
+ * The item that gives way next, among those with a step (`to[i]`, the form it would take, or -1): first in the give-way
+ * order by the rank of the form it steps into.
  */
 function victim(items: readonly StackItem[], to: readonly number[]): number {
   let best = -1;
   for (let i = 0; i < items.length; i++) {
     if (to[i]! < 0 || !itemSteps(items[i]!)) continue;
-    if (best < 0) {
-      best = i;
-      continue;
-    }
-    const a = items[i]!;
-    const b = items[best]!;
-    const ra = rankOf(a.forms[to[i]!]!);
-    const rb = rankOf(b.forms[to[best]!]!);
-    const ka = a.kept ? 1 : 0;
-    const kb = b.kept ? 1 : 0;
-    if (ra !== rb ? ra < rb : ka !== kb ? ka < kb : a.used !== b.used ? a.used < b.used : true) best = i;
+    if (best < 0 || givesWayBefore(items, i, rankOf(items[i]!.forms[to[i]!]!), best, rankOf(items[best]!.forms[to[best]!]!)) < 0) best = i;
   }
   return best;
 }
@@ -282,16 +292,11 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
   if (seed) seed.need = minSumWith(false);
   if (grow) {
     // Room came back and the kept forms fit: they grow back one at a time, the reverse of how they gave way (the form an
-    // item is in now was stepped into at its rank, so the highest rank first, then `kept`, the newest used, the earlier
-    // in the stack). An item goes back to the nearest earlier form the stack still fits with, the cross size unchanged:
-    // a larger form is what counts, not a longer stack (the last item leaving the menu takes the » entry with it).
-    const comesBefore = (a: number, b: number): boolean => {
-      const ra = rankOf(items[a]!.forms[at[a]!]!);
-      const rb = rankOf(items[b]!.forms[at[b]!]!);
-      const ka = items[a]!.kept ? 1 : 0;
-      const kb = items[b]!.kept ? 1 : 0;
-      return ra !== rb ? ra > rb : ka !== kb ? ka > kb : items[a]!.used !== items[b]!.used ? items[a]!.used > items[b]!.used : a < b;
-    };
+    // item is in now was stepped into at its rank, so the give-way order backwards: the highest rank first, then `kept`,
+    // the newest used, the earlier in the stack). An item goes back to the nearest earlier form the stack still fits
+    // with, the cross size unchanged: a larger form is what counts, not a longer stack (the last item leaving the menu
+    // takes the » entry with it).
+    const comesBefore = (a: number, b: number): boolean => givesWayBefore(items, b, rankOf(items[b]!.forms[at[b]!]!), a, rankOf(items[a]!.forms[at[a]!]!)) < 0;
     // With the give-way history: undo it from the last step (a batch into the menu comes out together) while the stack
     // still fits; the first step that can't be undone stops all growth. Exactly the reverse of giving way.
     const index = new Map(items.map((it, i) => [it.id, i]));
@@ -504,9 +509,9 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
       for (const i of group) size.set(i, size.get(i)! * (1 - take / have));
       short -= take;
     };
-    /** Rigid parts take it one at a time, in the squeeze order: the lowest rank of the form they're in, then the later. */
+    /** Rigid parts take it one at a time, in the give-way order by the rank of the form each is in. */
     const oneByOne = (group: readonly number[]): void => {
-      const order = [...group].sort((a, b) => rankOf(form(a)) - rankOf(form(b)) || b - a);
+      const order = [...group].sort((a, b) => givesWayBefore(items, a, rankOf(form(a)), b, rankOf(form(b))));
       for (const i of order) {
         if (short <= 0) return;
         const take = Math.min(short, size.get(i)!);
