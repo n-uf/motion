@@ -35,7 +35,9 @@ proportion to the needs, the shape a stack already has ([0015](0015-a-stack-that
 **The need.** With a `floor` option, a node's need along an axis is: its own floor, as the nearest split above it that
 runs along the axis measures it (`floor(node, axis, split)`; where none does, 0, and `floor` is not asked); for a
 split's direct child with a kept length, that length; for a nested split with an axis, the larger of its own floor and
-its sides' needs (along the axis, both and its gutter; across it, the larger). A master split and a split with no axis
+its sides' needs (along the axis, both and its gutter, and where a ratio decides it with its net on, the least extent
+at which the net's 5 % fits as well; across it, the larger). The net is a need, so the need counts it: a parent that
+lands a nested split at its need never squeezes it, the net on or off. A master split and a split with no axis
 report their own floor only. `fixedAcross` never enters a need, and a fixed length that is not kept never does: it
 gives way. `floor` is asked at most once per node, axis and measuring split in a layout.
 
@@ -70,7 +72,7 @@ What follows, the contract hosts rely on:
 - `layoutSplitTree` reports each split's step and its two side needs (`SplitGeometry.step`, `SplitGeometry.needs`). A
   host that draws or stores a split itself calls `decideSplit` with those needs, and cannot disagree with the layout.
   `splitNeed(tree, axis, options)` is a tree's need laid out alone: where an area is that long, no split is squeezed by
-  its needs.
+  its needs, the net on or off.
 - A divider stops where a pane reaches its floor, up to half a gutter from where it stopped before. A pinned pane
   narrows smoothly when the room runs out beside its neighbor and comes back when it returns.
 - With the net on, a need larger than the net leaves is squeezed instead of capped at 95 %.

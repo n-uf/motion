@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Rect } from "../index";
 import { layoutSplit, layoutSplitTree, type Split } from "../src/tiling";
-import { randomTree, seeded, unsound } from "./tiling-fixture";
+import { fitExtentBySearch, randomTree, seeded, unsound } from "./tiling-fixture";
 
 const AREA: Rect = { x: 0, y: 0, width: 1000, height: 600 };
 const leaf = <K>(pane: K): Split<K> => ({ pane });
@@ -213,7 +213,8 @@ describe("floors and fixed lengths, seeded sweeps", () => {
       const need = (node: Split<number>, axis: "x" | "y"): number => {
         const own = floor(node).min;
         if ("pane" in node || node.axis === undefined) return own;
-        if (node.axis === axis) return Math.max(own, need(node.a, axis) + gutterOf(node) + need(node.b, axis));
+        // Along its axis a nested split needs its sides and gutter, and with its net on room for the net's 5 % as well.
+        if (node.axis === axis) return Math.max(own, fitExtentBySearch(need(node.a, axis), need(node.b, axis), gutterOf(node), floor(node.a).net && floor(node.b).net));
         return Math.max(own, need(node.a, axis), need(node.b, axis));
       };
       const lengthOf = (node: Split<number>, axis: "x" | "y") => {
@@ -225,7 +226,7 @@ describe("floors and fixed lengths, seeded sweeps", () => {
         const s = splits.get(node.id!)!;
         const extent = s.axis === "x" ? s.rect.width : s.rect.height;
         const [needA, needB] = [need(node.a, s.axis), need(node.b, s.axis)];
-        expect(s.needs, "the needs it reports").toEqual([needA, needB]);
+        expect(s.needs, "the needs it reports").toEqual([expect.closeTo(needA, 6), expect.closeTo(needB, 6)]);
         const want = ruled(node.ratio, extent, gutterOf(node), needA, needB, floor(node.a).net && floor(node.b).net);
         if (s.step === "squeezed") squeezed++;
         expect(s.ratio, "the ratio in effect").toBeCloseTo(want.ratio, 9);

@@ -63,5 +63,25 @@ export function unsound(rects: readonly Rect[], whole: Rect, e = 1e-6): string[]
   return out;
 }
 
+/**
+ * The spec of a ratio split's need along its axis, by search, apart from the layout's closed form: the least extent
+ * E at which both needs, each raised to the net's `0.05 E − g/2` where the net is on, and the gutter fit E. The fit
+ * grows with E, so a bisection finds it.
+ */
+export function fitExtentBySearch(needA: number, needB: number, gutter: number, net: boolean): number {
+  const raise = (E: number): number => (net ? Math.max(0, 0.05 * E - gutter / 2) : 0);
+  const fits = (E: number): boolean => Math.max(needA, raise(E)) + Math.max(needB, raise(E)) + gutter <= E;
+  let lo = needA + needB + gutter;
+  if (fits(lo)) return lo;
+  let hi = lo * 2 + 1;
+  while (!fits(hi)) hi *= 2;
+  for (let i = 0; i < 200 && hi - lo > 1e-12 * hi; i++) {
+    const mid = (lo + hi) / 2;
+    if (fits(mid)) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+}
+
 /** The same rect, to a nano px. */
 export const same = (a: Rect, b: Rect): boolean => Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9 && Math.abs(a.width - b.width) < 1e-9 && Math.abs(a.height - b.height) < 1e-9;

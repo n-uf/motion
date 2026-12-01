@@ -128,6 +128,12 @@ const MUTANTS = [
     by: [NEED, /100 \+ 11 \+ \(40 \+ 3 \+ 40\)/],
   },
   {
+    n: 19,
+    what: "a split's need leaves the net no room (with the net on, a parent squeezes it at its need)",
+    patches: [[decision, "if (!net || NET_SHARE * plain - g / 2 <= lower) return plain;", "return plain;"]],
+    by: [NEED, /not squeezed at/],
+  },
+  {
     n: 18,
     what: "dropFits holds min exactly, with no tolerance",
     patches: [[drop, "r.width >= min - EPS && r.height >= min - EPS", "r.width >= min && r.height >= min"]],
