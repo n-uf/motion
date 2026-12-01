@@ -2,7 +2,7 @@
  * The filter a drop passes, and the context every generator shares: the state now and with the item lifted, how a drop
  * settles, when a drop puts the item back (home), and filter (ii), whether a drop's layout fits the window.
  */
-import { overlaps } from "@n-uf/placement";
+import { EPS, overlaps } from "@n-uf/placement";
 import { formMain, itemSteps } from "@n-uf/placement/stack";
 import { aimSlack } from "../aim";
 import { grabOf, liftOf, type Lift } from "../grab";
@@ -30,17 +30,29 @@ function placeKey(s: DockState, id: string): string {
 }
 
 /**
- * Filter (ii), fit: a drop may not add an `overflow` or `too-wide` note anywhere, change a fixed item's form (unless it
- * is `stepping`) or squeeze it under its least length (a growing one that takes no steps: its natural length; for target
- * room its `grows` caps there, so a drop beside it lands as beside a fixed item of that length), nor lie over chrome or a drawn fixed item's reserved rect. Each edge adds where a drop on it lands (`lands`).
+ * Filter (ii), fit, read against `base` (the layout with the dragged item lifted). A drop never makes an edge lack more
+ * length than it did: on every edge the `overflow` note's `over` after the drop is at most what it was in `base` (an
+ * edge that fits counts 0, so a drop that makes it overflow is refused). It may not add a `too-wide` note, change a
+ * fixed item's form (unless it is `stepping`), or draw a fixed item shorter than its floor: its least, or for one that
+ * grows and takes no steps (a title) its natural length (for target room its `grows` caps there, so a drop beside it
+ * lands as beside a fixed item of that length). An edge that already overflows draws its fixed items squeezed, under
+ * their least, before any drop; there the floor is the item's length in `base`. Nor may it lie over chrome or a drawn
+ * fixed item's reserved rect. Each edge adds where a drop on it lands (`lands`).
  */
 function soundness(state: DockState, base: DockLayout, dragged: string): (after: DockLayout) => boolean {
-  const noteKey = (n: DockLayout["notes"][number]): string | null => ("edge" in n && (n.code === "overflow" || n.code === "too-wide") ? `${n.edge}:${n.code}:${"id" in n ? n.id : ""}` : null);
-  const hadNotes = new Set(base.notes.map(noteKey).filter((k): k is string => k !== null));
+  const tooWide = (n: DockLayout["notes"][number]): string | null => ("edge" in n && n.code === "too-wide" ? `${n.edge}:${"id" in n ? n.id : ""}` : null);
+  const hadWide = new Set(base.notes.map(tooWide).filter((k): k is string => k !== null));
+  const overOf = (l: DockLayout): Map<string, number> => {
+    const m = new Map<string, number>();
+    for (const n of l.notes) if ("edge" in n && n.code === "overflow") m.set(n.edge, (m.get(n.edge) ?? 0) + n.over);
+    return m;
+  };
+  const overBefore = overOf(base);
   // The state's fixed keep-clear rects (no layout's anchored ones): once per drag.
   const chrome = keepClearFor(state, {}, "targets");
   return (after) => {
-    if (after.notes.some((n) => { const k = noteKey(n); return k !== null && !hadNotes.has(k); })) return false;
+    if (after.notes.some((n) => { const k = tooWide(n); return k !== null && !hadWide.has(k); })) return false;
+    for (const [edge, over] of overOf(after)) if (over > (overBefore.get(edge) ?? 0) + EPS) return false;
     for (const [id, b] of Object.entries(base.items)) {
       if (!b.fixed) continue;
       const a = after.items[id];
@@ -55,7 +67,10 @@ function soundness(state: DockState, base: DockLayout, dragged: string): (after:
       // The target room a fixed item takes: its least, or for one that grows and takes no steps (a title) its natural
       // length. Its growth is spare room, not owned room: it yields that to a landing, never its natural length.
       const holds = !steps && f?.main.grows === true;
-      if (f && len < formMain(f, holds ? "natural" : "min", e.cross) - 0.5) return false;
+      // On an edge that already overflows the item may be squeezed in `base`: the drop may not squeeze it further.
+      const be = b.edge === a.edge && !b.inMenu ? base.edges[b.edge!] : undefined;
+      const had = be ? (axisOf(be.side) === "column" ? b.rect.height : b.rect.width) : Infinity;
+      if (f && len < Math.min(formMain(f, holds ? "natural" : "min", e.cross), had) - 0.5) return false;
     }
     const me = after.items[dragged];
     if (!me) return true;
