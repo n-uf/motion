@@ -44,10 +44,12 @@ describe("a split's own gap", () => {
 describe("split ids and layoutSplitTree", () => {
   const tree: Split<number> = { id: "root", a: leaf(1), b: { id: "side", a: leaf(2), b: leaf(3), axis: "y", ratio: 0.25 }, axis: "x", ratio: 0.3 };
 
-  it("reports each split that has an id: its box, axis, ratio and the strip between its two sides", () => {
+  it("reports each split that has an id: its box, axis, ratio, the strip between its two sides, the step that decided it and its needs", () => {
     const { panes, splits } = layoutSplitTree(tree, AREA, { gap: 6, handle: 4 });
     expect([...splits.keys()]).toEqual(["root", "side"]);
-    expect(splits.get("root")).toEqual({ rect: AREA, axis: "x", ratio: 0.3, divider: { x: 295, y: 0, width: 10, height: 600 } });
+    expect(splits.get("root")).toEqual({ rect: AREA, axis: "x", ratio: 0.3, divider: { x: 295, y: 0, width: 10, height: 600 }, step: "ratio", needs: null });
+    // With floors, the needs this split read of its two sides.
+    expect(layoutSplitTree(tree, AREA, { gap: 6, handle: 4, floor: () => ({ min: 30 }) }).splits.get("root")!.needs).toEqual([30, 30]);
     const side = splits.get("side")!;
     expect(side.rect).toEqual({ x: 305, y: 0, width: 695, height: 600 });
     expect([side.axis, side.ratio]).toEqual(["y", 0.25]);

@@ -6,45 +6,49 @@ import type { Rect } from "../geometry";
 import type { Axis } from "../side";
 import { masterCount, masterRatio, masterStack, type MasterOptions, type TileOptions } from "./order";
 import { panesOf, type Split } from "./split";
-import type { FixedLength } from "./split-decision";
+import { decideSplit, type FixedLength, type SplitSide, type SplitStep } from "./split-decision";
 
 export type { FixedLength } from "./split-decision";
 
 /** A px option: a finite number, never below 0 (anything else is 0). */
 const px = (v: number | undefined): number => (v !== undefined && Number.isFinite(v) && v > 0 ? v : 0);
 
-/** A ratio: clamped to 0..1; one that is not finite is 0.5. */
-const unit = (v: number | undefined): number => (v === undefined || !Number.isFinite(v) ? 0.5 : Math.min(1, Math.max(0, v)));
-
 /** A usable length: finite and above 0. */
 const usable = (v: number | undefined): v is number => v !== undefined && Number.isFinite(v) && v > 0;
 
-/** The least a ratio may be in a split with a floor: within 5 and 95 % unless a side takes the net off. */
-const NET: readonly [number, number] = [0.05, 0.95];
-
-/** A split child's least length along its split. `net` (default true) keeps the split's ratio within 5..95 %. */
+/**
+ * A node's own least length along a split. `net` (default true): where neither side of a split says false, each side
+ * needs at least 5 % of the extent less half the gutter where a ratio decides the split, which is the 0.05..0.95 bound
+ * while the needs fit.
+ */
 export interface MinLength {
   readonly min: number;
   readonly net?: boolean;
 }
 
 /**
- * What a split tree's layout reads of its host, each per split, of the split's two direct children.
+ * What a split tree's layout reads of its host. Each split is decided by `decideSplit` from its two sides' needs
+ * (`splitNeed` and `SplitGeometry.needs`), fixed lengths and nets; see docs/placement.md, Entry: tiling.
  *
- * - `fixed(child, axis)`: the child's fixed length along the split, if it has one. The first child that reports one
- *   decides: it takes its length when the length is above 0 and, with the gutter, less than the extent, and the other
- *   side fills the rest (the gutter between). Otherwise, or with a length that does not fit, the split falls back to
- *   its ratio, and the other child's length is not read. When both report a length with `keep`, each keeps its own,
- *   in order, and the room left over stays empty; if the two (and the gutter) do not fit the extent, the second runs
- *   past the end. A split a fixed length decides has no divider and no floor.
- * - `fixedAcross(child, axis)`: the child's fixed length across the split; the child takes it, when positive and
- *   finite, from the start of the cross axis instead of the whole cross extent. It is not checked against the cross
- *   extent: a length larger than the cross extent makes a pane larger than the split's box.
- * - `floor(child, axis, split)`: the child's least length along the split. The ratio is clamped so each side keeps
- *   its floor of the room less the gutter, within the net (5..95 %) unless either side says `net: false`; where the
- *   two floors cannot both fit, the ratio is 0.5. With no `floor`, the ratio is only clamped to 0..1. `giveWay` is
- *   the other policy of the same minimum: it floats the newest pane instead of squeezing the ratio, and a host
- *   chooses one for a pane.
+ * - `fixed(child, axis)`: a direct child's fixed length along its split, asked once per child and axis. A kept
+ *   length (`keep`) is exact: cut only by its box (the extent less the gutter), it decides over a length that is not
+ *   kept, and it is its pane's need; two kept lengths keep their own and the room left stays empty, the second cut at
+ *   the split's end. Else the first side with a usable length (above 0, finite; an unusable first lets the second
+ *   decide) takes it as far as its box allows, the extent less the gutter and its sibling's need, and returns with the
+ *   room; where the needs don't fit, the split is squeezed. A split a fixed length decides has no divider; its stored
+ *   ratio is never read.
+ * - `fixedAcross(child, axis)`: the child's fixed length across the split; the child takes it, when positive, finite
+ *   and shorter than the cross extent, from the start of the cross axis instead of the whole cross extent; a longer
+ *   one takes the cross extent. It never enters a need.
+ * - `floor(child, axis, split)`: a node's own least length along `axis`, asked at most once per node, axis and
+ *   measuring split in a layout. `split` is the nearest split above `child` that runs along `axis`, which may be its
+ *   parent or a split above a split across; where no split above a node runs along `axis`, it is not asked and its
+ *   own floor is 0. A side's need is its own floor, or its kept length, or for a nested split with an axis the larger
+ *   of its own floor and its sides' needs (along: both and the gutter; across: the larger). Each side lands at its
+ *   need where the split's needs fit its extent; where they don't, both sides are squeezed in proportion. A master
+ *   split and a split with no axis report their own floor only. With no `floor` there are no needs, and a split with
+ *   no fixed length keeps the gap rule (`layoutSplit`). `giveWay` is the other policy of the same minimum: it floats
+ *   the newest pane instead of squeezing the ratio, and a host chooses one for a pane.
  */
 export interface SplitOptions<K> extends TileOptions {
   readonly fixed?: (child: Split<K>, axis: Axis) => FixedLength | undefined;
@@ -65,6 +69,13 @@ export interface SplitGeometry {
   readonly ratio: number;
   /** The gutter between the two sides, as a rect inside `rect`; null where the split has none. */
   readonly divider: Rect | null;
+  /** The step of `decideSplit` that decided the split; `"ratio"` for a master split. */
+  readonly step: SplitStep;
+  /**
+   * The two sides' needs as this split read them (each side's floor as it measures it, its kept length, or a nested
+   * split's need): what a host passes to `decideSplit` for this split. Null without `floor`, and for a master split.
+   */
+  readonly needs: readonly [number, number] | null;
 }
 
 /** A tree laid out: every pane's rect, and the geometry of each split that has an `id`. */
@@ -188,8 +199,10 @@ export function splitNeed<K>(tree: Split<K> | null, axis: Axis, options: SplitOp
  * sits at `extent * ratio`: the first side is `extent * ratio` less half the gutter, the second starts half a gutter
  * past it and is the rest less half the gutter. No size is ever negative: a side too short for half the gutter is 0
  * along the axis, and the second side of a split with no room may then start up to half a gutter past the rect's end.
- * At ratio 0.5 both sides are equal. `options.floor`, `fixed` and `fixedAcross` (see `SplitOptions`) read the host's
- * minimums and fixed lengths per split. A negative or non-finite `gap` or `handle` is 0. The area is taken as given:
+ * At ratio 0.5 both sides are equal: that is the gap rule, for a split with no floors and no fixed length.
+ * `options.floor`, `fixed` and `fixedAcross` (see `SplitOptions`) read the host's minimums and fixed lengths, and each
+ * split is then decided by `decideSplit`: with them every pane lies inside the area, at every size (a split under
+ * its gutter lays both sides at no size, the second at its end). A negative or non-finite `gap` or `handle` is 0. The area is taken as given:
  * with a negative width or height every length along that axis is 0 and a pane's size across it is copied as it
  * is, so pass an area with no negative side.
  */
@@ -223,17 +236,6 @@ function strip(box: Rect, x: boolean, mid: number, gutter: number): Rect {
   return x ? { x: lo, y: box.y, width: length, height: box.height } : { x: box.x, y: lo, width: box.width, height: length };
 }
 
-/**
- * `ratio` kept so the first side has `minA` and the second `minB` of the room less the gutter (at least 1 px of room),
- * within `net`; 0.5 where the two cannot both fit.
- */
-function clampByMin(ratio: number, extent: number, gutter: number, minA: number, minB: number, net: readonly [number, number]): number {
-  const room = Math.max(extent - gutter, 1);
-  const boundedMin = Math.min(Math.max(minA / room, net[0]), net[1]);
-  const boundedMax = Math.max(Math.min(1 - minB / room, net[1]), net[0]);
-  return boundedMin > boundedMax ? 0.5 : Math.min(Math.max(ratio, boundedMin), boundedMax);
-}
-
 /** A split that lays its panes out flat as master and stack: the gap only, never the handle. */
 function layMaster<K>(tree: Extract<Split<K>, { a: unknown }>, master: MasterOptions, area: Rect, ctx: Ctx<K>, owned: boolean): void {
   const gap = tree.gap === undefined ? ctx.gap : px(tree.gap);
@@ -248,7 +250,7 @@ function layMaster<K>(tree: Extract<Split<K>, { a: unknown }>, master: MasterOpt
   const room = Math.max(0, (x ? area.width : area.height) - gap);
   const first = side === "left" || side === "top" ? room * ratio : room * (1 - ratio);
   const mid = (x ? area.x : area.y) + first + gap / 2;
-  ctx.splits.set(tree.id, { rect: owned ? area : { ...area }, axis: x ? "x" : "y", ratio, divider: stacked ? strip(area, x, mid, gap) : null });
+  ctx.splits.set(tree.id, { rect: owned ? area : { ...area }, axis: x ? "x" : "y", ratio, divider: stacked ? strip(area, x, mid, gap) : null, step: "ratio", needs: null });
 }
 
 /**
@@ -270,51 +272,34 @@ function lay<K>(tree: Split<K> | null, area: Rect, ctx: Ctx<K>, owned: boolean):
   const extent = x ? area.width : area.height;
   const origin = x ? area.x : area.y;
   const cross = x ? area.height : area.width;
-  const gutter = (tree.gap === undefined ? ctx.gap : px(tree.gap)) + ctx.handle;
-  const { fixed, fixedAcross, floor } = ctx.options;
+  const gutter = ctx.needs.gutter(tree);
+  const { fixedAcross, floor } = ctx.options;
   // Across the split a child with a fixed length takes it from the start; the others take the whole cross extent.
   const lenA = fixedAcross?.(tree.a, axis);
   const lenB = fixedAcross?.(tree.b, axis);
   const acrossA = usable(lenA) ? lenA : cross;
   const acrossB = usable(lenB) ? lenB : cross;
-  const fixedA = fixed?.(tree.a, axis);
-  const fixedB = fixed?.(tree.b, axis);
 
-  // The lengths of the two sides along the split, where the second starts, the ratio in effect and the divider.
-  let lengthA: number;
-  let lengthB: number;
-  let startB: number;
-  let ratio = unit(tree.ratio);
-  let ruled = false; // the divider is the gutter strip at the ratio (a split no fixed length decides)
-  const lead = fixedA ?? fixedB;
-  if (fixedA && fixedB && fixedA.keep && fixedB.keep && usable(fixedA.length) && usable(fixedB.length)) {
-    lengthA = fixedA.length;
-    lengthB = fixedB.length;
-    startB = origin + lengthA + gutter;
-    ratio = extent > 0 ? (lengthA + gutter / 2) / extent : ratio;
-  } else if (lead && usable(lead.length) && lead.length + gutter < extent) {
-    const rest = Math.max(0, extent - lead.length - gutter);
-    lengthA = lead === fixedA ? lead.length : rest;
-    lengthB = lead === fixedA ? rest : lead.length;
-    startB = origin + lengthA + gutter;
-    ratio = (lengthA + gutter / 2) / extent;
-  } else {
-    if (floor) {
-      const a = floor(tree.a, axis, tree);
-      const b = floor(tree.b, axis, tree);
-      const net = a.net === false || b.net === false ? ([0, 1] as const) : NET;
-      ratio = clampByMin(Number.isFinite(tree.ratio ?? 0.5) ? (tree.ratio ?? 0.5) : 0.5, extent, gutter, px(a.min), px(b.min), net);
-    }
-    lengthA = Math.max(0, extent * ratio - gutter / 2);
-    lengthB = Math.max(0, extent * (1 - ratio) - gutter / 2);
-    startB = origin + extent * ratio + gutter / 2;
-    ruled = true;
-  }
+  // Each side as the decision reads it: its fixed length, and with floors its need and its net (a kept side has none).
+  const sideOf = (child: Split<K>): SplitSide => {
+    const fixed = ctx.needs.fixed(child, axis);
+    if (!floor) return { fixed };
+    const kept = !!fixed?.keep && usable(fixed.length);
+    return { fixed, need: ctx.needs.side(child, axis, tree), net: kept || ctx.needs.floor(child, axis, tree).net !== false };
+  };
+  const a = sideOf(tree.a);
+  const b = sideOf(tree.b);
+  const d = decideSplit(extent, gutter, tree.ratio, a, b);
+  // The second side starts after the first and the gutter; under the gap rule, half a gutter past the ratio's middle.
+  const startB = d.step === "no-room" ? origin + Math.max(0, extent) : d.step === "ratio" ? origin + extent * d.ratio + gutter / 2 : origin + d.a + gutter;
   // The geometry is built only for a named split and only when the caller asked for it (`layoutSplitTree`).
   if (tree.id !== undefined && ctx.splits !== null) {
-    const divider = ruled ? strip(area, x, origin + extent * ratio, gutter) : null;
-    ctx.splits.set(tree.id, { rect: owned ? area : { ...area }, axis, ratio, divider });
+    const divider = d.divider ? strip(area, x, origin + extent * d.ratio, gutter) : null;
+    const needs: readonly [number, number] | null = floor ? [a.need!, b.need!] : null;
+    ctx.splits.set(tree.id, { rect: owned ? area : { ...area }, axis, ratio: d.ratio, divider, step: d.step, needs });
   }
+  const lengthA = d.a;
+  const lengthB = d.b;
   if (x) {
     lay(tree.a, { x: area.x, y: area.y, width: lengthA, height: acrossA }, ctx, true);
     lay(tree.b, { x: startB, y: area.y, width: lengthB, height: acrossB }, ctx, true);

@@ -32,10 +32,10 @@ describe("a floor is a landed length", () => {
 describe("a fixed length yields", () => {
   const area: Rect = { x: 0, y: 0, width: 400, height: 300 };
 
-  it("along: a fixed side that would leave its sibling under its floor is laid out by the ratio", () => {
+  it("along: a fixed side that would leave its sibling under its floor gives up what the sibling needs, no more", () => {
     const l = layoutSplit(pair({ ratio: 0.5 }), area, { gap: 20, fixed: byPane({ a: { length: 300 } }), floor: () => ({ min: 150, net: false }) });
-    expect(l.get("a")!.width, "the pin yields").not.toBe(300);
-    expect(l.get("b")!.width, "the sibling keeps its floor").toBeGreaterThanOrEqual(150 - 1e-9);
+    expect(l.get("a")!.width, "the pin gives up 70").toBeCloseTo(230, 9);
+    expect(l.get("b")!.width, "the sibling at its floor").toBeCloseTo(150, 9);
   });
 
   it("along: a fixed side that leaves its sibling its floor keeps its length", () => {
