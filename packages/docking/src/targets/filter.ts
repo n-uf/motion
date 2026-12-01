@@ -2,12 +2,12 @@
  * The filter a drop passes, and the context every generator shares: the state now and with the item lifted, how a drop
  * settles, when a drop puts the item back (home), and filter (ii), whether a drop's layout fits the window.
  */
-import { EPS, overlaps } from "@n-uf/placement";
+import { EPS, overlaps, type Rect } from "@n-uf/placement";
 import { formMain, itemSteps } from "@n-uf/placement/stack";
 import { aimSlack } from "../aim";
 import { grabOf, liftOf, type Lift } from "../grab";
 import { liftItem, prune } from "../changes";
-import { axisOf, keepClearFor, formsOf, isHandFolded, withoutBarGrowth, zoneOf } from "../helpers";
+import { axisOf, keepClearFor, formsOf, growsOnBar, isHandFolded, withoutBarGrowth, zoneOf } from "../helpers";
 import { ZONES, type DockEdge, type DockState, type DockItem, type DockItemLayout, type DockLayout, type SolveOptions } from "../model";
 import { layKeys, solve } from "../solve";
 import { landedLayout, reservedRect, solveLanded } from "./edges";
@@ -33,11 +33,13 @@ function placeKey(s: DockState, id: string): string {
  * Filter (ii), fit, read against `base` (the layout with the dragged item lifted). A drop never makes an edge lack more
  * length than it did: on every edge the `overflow` note's `over` after the drop is at most what it was in `base` (an
  * edge that fits counts 0, so a drop that makes it overflow is refused). It may not add a `too-wide` note, change a
- * fixed item's form (unless it is `stepping`), or draw a fixed item shorter than its floor: its least, or for one that
- * grows and takes no steps (a title) its natural length (for target room its `grows` caps there, so a drop beside it
- * lands as beside a fixed item of that length). An edge that already overflows draws its fixed items squeezed, under
- * their least, before any drop; there the floor is the item's length in `base`. Nor may it lie over chrome or a drawn
- * fixed item's reserved rect. Each edge adds where a drop on it lands (`lands`).
+ * fixed item's form (unless it is `stepping`), or draw a fixed item shorter than its floor: the shorter of its least
+ * (for one that grows and takes no steps, a title, its natural length: for target room its `grows` caps there, so a drop
+ * beside it lands as beside a fixed item of that length) and its length in `base`. So a drop never shortens a fixed item
+ * that already lies under that (an edge that overflows draws its fixed items squeezed, under their least; a crowded
+ * title bar draws its title under its natural length), and a drop elsewhere in the window, which leaves it as it was, is
+ * not refused for it. Nor may it lie over chrome or a drawn fixed item's reserved rect. Each edge adds where a drop on
+ * it lands (`lands`).
  */
 function soundness(state: DockState, base: DockLayout, dragged: string): (after: DockLayout) => boolean {
   const tooWide = (n: DockLayout["notes"][number]): string | null => ("edge" in n && n.code === "too-wide" ? `${n.edge}:${"id" in n ? n.id : ""}` : null);
@@ -67,7 +69,7 @@ function soundness(state: DockState, base: DockLayout, dragged: string): (after:
       // The target room a fixed item takes: its least, or for one that grows and takes no steps (a title) its natural
       // length. Its growth is spare room, not owned room: it yields that to a landing, never its natural length.
       const holds = !steps && f?.main.grows === true;
-      // On an edge that already overflows the item may be squeezed in `base`: the drop may not squeeze it further.
+      // An item already under that floor in `base` (squeezed, or a title under its natural): the drop may not shorten it.
       const be = b.edge === a.edge && !b.inMenu ? base.edges[b.edge!] : undefined;
       const had = be ? (axisOf(be.side) === "column" ? b.rect.height : b.rect.width) : Infinity;
       if (f && len < Math.min(formMain(f, holds ? "natural" : "min", e.cross), had) - 0.5) return false;
@@ -91,25 +93,29 @@ function roomOf(state: DockState, now: DockLayout, prev: SolveOptions): DockLayo
 /**
  * What the grab reads of a drag's lift, as every reader takes it (a drop's context, the lanes, a drop's `grab`): the item
  * as a drop counts it (held, a movable grower is its natural length: `landedLayout`) and the lift over `now`, the window
- * as seen. A squeezed item (drawn shorter than its form's least, on an edge that doesn't fit) is held at its form's
- * least, from where it starts: a lift reads the form, never the squeezed drawing, and the press is clamped into it.
+ * as seen. `own` is where the item lies (its home landing); the lift's `own`, the grab share's base, is the item as it is
+ * held. A squeezed item (drawn shorter than its form's least, on an edge that doesn't fit) is held at the length it
+ * lands at elsewhere (a movable grower on a bar its natural, any other its least), from where it starts: a lift reads
+ * the form, never the squeezed drawing, and the press is clamped into it.
  */
 export function liftIn(state: DockState, now: DockLayout, dragged: string, prev: SolveOptions): { own: DockItemLayout | undefined; lift: Lift } {
   const landed = landedLayout(state, now, dragged, prev);
-  const own = heldAs(state, landed, dragged);
-  return { own, lift: liftOf(state, now, dragged, own?.rect) };
+  const own = landed.items[dragged];
+  return { own, lift: liftOf(state, now, dragged, heldRect(state, landed, dragged)) };
 }
 
-/** `dragged` as `l` lays it, at least as long as its form's least along its edge (a squeezed item as it is held). */
-function heldAs(state: DockState, l: DockLayout, dragged: string): DockItemLayout | undefined {
+/** The rect `dragged` is held at: as `l` lays it, or, where it is squeezed there, as long as it lands elsewhere. */
+function heldRect(state: DockState, l: DockLayout, dragged: string): Rect | undefined {
   const laid = l.items[dragged];
-  const e = laid?.edge && !laid.inMenu && !laid.floating ? l.edges[laid.edge] : undefined;
+  const edge = laid?.edge && !laid.inMenu && !laid.floating ? state.edges.find((x) => x.id === laid.edge) : undefined;
+  const e = edge ? l.edges[edge.id] : undefined;
   const f = e ? formsOf(state.items[dragged]!, axisOf(e.side))[laid!.form] : undefined;
-  if (!laid || !e || !f) return laid;
+  if (!laid || !edge || !e || !f) return laid?.rect;
   const column = axisOf(e.side) === "column";
   const least = formMain(f, "min", e.cross);
-  if ((column ? laid.rect.height : laid.rect.width) >= least - EPS) return laid;
-  return { ...laid, rect: column ? { ...laid.rect, height: least } : { ...laid.rect, width: least } };
+  if ((column ? laid.rect.height : laid.rect.width) >= least - EPS) return laid.rect;
+  const held = Math.max(least, growsOnBar(state, edge, dragged, laid.form) ? formMain(f, "natural", e.cross) : least);
+  return column ? { ...laid.rect, height: held } : { ...laid.rect, width: held };
 }
 
 /**

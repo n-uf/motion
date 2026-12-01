@@ -544,7 +544,8 @@ function build(state: DockState, dragged: string, options: DockLaneOptions): Bas
       blocked,
       stage: state.stage,
       floatRegion: floatRegion(state, dragged),
-      item: own ? { width: own.rect.width, height: own.rect.height } : { width: 0, height: 0 },
+      // (The held size: a squeezed item is held at the length it lands at, `liftIn`'s lift.)
+      item: lift.own ? { width: lift.own.width, height: lift.own.height } : own ? { width: own.rect.width, height: own.rect.height } : { width: 0, height: 0 },
       float: ts.find((t) => t.free) ?? null,
       refusals: rs,
     },
