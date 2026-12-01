@@ -180,9 +180,10 @@ export function zoneExtents(state: DockState, dragged: string, edgeId: string, o
  * center zone, and any fixed item of another zone. A fixed item behind a movable one in the slot's own zone is placed
  * by that movable's size, so a drop there may push it. A fixed item that declares `pushable` is not protected in the
  * anchored run: a drop after it may push it inward, so the gap at the end of a run of them is a slot (the place a toolbar
- * homed after them is put back in); no gap between two of them is (they keep their order).
+ * homed after them is put back in); no gap between two of them is (they keep their order). Internal (exported for the
+ * tests, which read the end zone's line against the » entry).
  */
-function edgeSlots(c: Ctx, edge: DockEdge, accepts: boolean): Slot[] {
+export function edgeSlots(c: Ctx, edge: DockEdge, accepts: boolean): Slot[] {
   const { state, rest, now, base, dragged, kind } = c;
   const el = now.edges[edge.id]!;
   const column = axisOf(edge.side) === "column";

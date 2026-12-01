@@ -7,15 +7,20 @@
  * - a fixed item is never drawn shorter than the shorter of its least and its length with the item lifted: on random
  *   squeezed bars, every drop the first rule takes keeps that. A title's natural floor (decision 0005) is a rule of its
  *   own, which the first does not imply (a drop on a bar that fits may take a title toward its least), so the filter
- *   keeps the floor;
- * - a squeezed item is held at its form's least, the grab point clamped into it; put back home, the layout is as before.
+ *   keeps the floor, read against the length before on every bar (a title already under its natural doesn't refuse a
+ *   drop elsewhere);
+ * - the end zone's line is the » entry's start;
+ * - a squeezed item is held at the length it lands at (its least; a grower on a bar its natural), the grab point
+ *   clamped into it, while its home landing stays where it is drawn; put back home, the layout is as before.
  */
 import { describe, expect, it } from "vitest";
 import { formMain, itemSteps, type StackForm } from "@n-uf/placement/stack";
-import { solve, stops, targets, type DockItem, type DockLayout, type DockState } from "../src";
+import { solve, targets, type DockItem, type DockLayout, type DockState } from "../src";
 import { liftItem } from "../src/changes";
-import { axisOf, formsOf } from "../src/helpers";
-import { liftIn } from "../src/targets/filter";
+import { grabShare } from "../src/aim";
+import { axisOf, formsOf, zoneOf } from "../src/helpers";
+import { edgeSlots } from "../src/targets/edges";
+import { context, liftIn } from "../src/targets/filter";
 import { bar, byId, controls, group, readout, seeded, title } from "./fixture";
 
 const EPS = 1e-6;
@@ -80,12 +85,14 @@ function moved(s: DockState, id: string, edge: string, at: number): DockState {
 
 describe("drops on edges that don't fit", () => {
   it("a drop never makes an edge lack more length than it did, and the fixed floor follows from it", () => {
-    const rnd = seeded(714);
+    const rnd = seeded(5150);
     let squeezedWindows = 0;
     let checked = 0;
     let refusedByOver = 0;
     let fixedSqueezed = 0;
     let titleRule = 0;
+    let acceptedUnderFloor = 0;
+    let overOnly = 0;
     const findings: string[] = [];
     let movableOnly = 0;
     for (let w = 0; w < 200; w++) {
@@ -106,19 +113,26 @@ describe("drops on edges that don't fit", () => {
         // Every target's layout: no edge lacks more than before.
         // (Home puts the item back: the window as it was before the lift, its own `over`.)
         const was = overs(now);
+        // A window whose fixed items already lie under their floor (squeezed, or a title under its natural): the drops
+        // that leave them as they are must still be offered.
+        const underFloor = Object.entries(base.items).some(([fid, b]) => b.fixed && !b.inMenu && b.edge && along(base, fid) < floorOf(s, base, fid) - 0.5);
         for (const t of targets(s, id)) {
           const after = t.after(ORIGIN).layout;
           const ref = t.place.kind === "home" ? was : before;
           for (const [edge, over] of overs(after)) expect(over, `${w} ${id} ${t.id} ${edge}`).toBeLessThanOrEqual((ref.get(edge) ?? 0) + EPS);
           checked++;
+          if (underFloor && t.place.kind === "gap") acceptedUnderFloor++;
         }
         // Every place on the title bar, solved by hand: the first rule, and whether the floor would refuse what it takes.
         const members = base.edges.titlebar ? s.edges.find((e) => e.id === "titlebar")!.items.filter((x) => x !== id).length : 0;
         for (let at = 0; at <= members; at++) {
           const after = solve(moved(s, id, "titlebar", at));
-          const takes = [...overs(after)].every(([edge, over]) => over <= (before.get(edge) ?? 0) + EPS);
-          if (!takes) {
+          const raised = [...overs(after)].filter(([edge, over]) => over > (before.get(edge) ?? 0) + EPS);
+          if (raised.length > 0) {
             refusedByOver++;
+            // Refused by the over rule alone, on an edge that already overflowed: the floor would have taken it.
+            const floorTakes = Object.entries(base.items).every(([fid, b]) => !b.fixed || b.inMenu || !after.items[fid] || after.items[fid]!.inMenu || along(after, fid) >= Math.min(floorOf(s, base, fid), along(base, fid)) - 0.5);
+            if (floorTakes && raised.every(([edge]) => (before.get(edge) ?? 0) > EPS)) overOnly++;
             continue;
           }
           for (const [fid, b] of Object.entries(base.items)) {
@@ -153,12 +167,56 @@ describe("drops on edges that don't fit", () => {
     expect(refusedByOver).toBeGreaterThan(100);
     expect(fixedSqueezed).toBeGreaterThan(40);
     expect(titleRule).toBeGreaterThan(40);
+    // A filter whose floor ignores the length before refuses every drop in these windows: the count catches it.
+    expect(acceptedUnderFloor).toBeGreaterThan(50);
+    // A further overflow on an edge that already overflows, refused by the over rule alone (the floor would take it).
+    expect(overOnly).toBeGreaterThanOrEqual(5);
+  });
+
+  it("offers a drop elsewhere in a window whose title already sits under its natural width, on a bar that fits", () => {
+    // The title bar fits (no note) but its title is drawn under its natural 160: the 60 px toolbar has no » form.
+    const t1: DockItem = { id: "t1", kind: "group", used: 1, forms: { row: [form("row", 60)], column: [form("icons", 60)] } };
+    const s: DockState = { stage: { x: 0, y: 0, width: 300, height: 400 }, edges: [bar("titlebar", "top", 0, ["title", "t1", "controls"]), bar("tools", "top", 1, ["g"])], items: byId([title(), t1, controls(), group("g", 2)]), floats: [], floatKinds: ["group"] };
+    const now = solve(s);
+    expect(now.notes.filter((n) => "edge" in n && n.edge === "titlebar")).toEqual([]);
+    expect(along(now, "title")).toBeLessThan(160 - 0.5);
+    // (Edge places only: a float is no drop beside the title.)
+    const offered = targets(s, "g").filter((t) => t.place.kind === "gap").map((t) => t.id);
+    expect(offered.length).toBeGreaterThan(0);
+    // And a drop that would shorten the title further is still refused: none lands in the title bar.
+    expect(offered.filter((x) => x.includes("titlebar"))).toEqual([]);
+  });
+
+  it("puts the end zone's line at the » entry's start", () => {
+    const rnd = seeded(5152);
+    let lines = 0;
+    for (let w = 0; w < 120; w++) {
+      const s = squeezedWindow(rnd);
+      for (const id of Object.keys(s.items).filter((x) => !s.items[x]!.fixed)) {
+        const ctx = context(s, id, {});
+        if (!ctx) continue;
+        for (const edge of s.edges) {
+          const el = ctx.c.now.edges[edge.id];
+          if (!el?.menu) continue;
+          const at = axisOf(edge.side) === "column" ? el.menu.rect.y : el.menu.rect.x;
+          // The end zone's slots with no shown member of the end zone before or after them lie on the anchor line.
+          const endMembers = ctx.c.rest.edges.find((e) => e.id === edge.id)!.items.filter((x) => zoneOf(ctx.c.rest.items[x]) === "end" && ctx.c.now.items[x]?.edge === edge.id && !ctx.c.now.items[x]!.inMenu);
+          if (endMembers.length > 0) continue;
+          for (const slot of edgeSlots(ctx.c, edge, true).filter((x) => x.zone === "end")) {
+            expect(slot.line, `${w} ${id} ${edge.id}`).toBeCloseTo(at, 9);
+            lines++;
+          }
+        }
+      }
+    }
+    expect(lines).toBeGreaterThan(30);
   });
 
   it("holds a squeezed item at its form's least, the grab clamped into it, and puts it back home as it was", () => {
-    const rnd = seeded(7140);
+    const rnd = seeded(5151);
     let squeezed = 0;
     let atZero = 0;
+    let homes = 0;
     for (let w = 0; w < 300; w++) {
       // (Narrow windows: a movable item is squeezed only once every fixed part of its bar is at 0.)
       const wide = squeezedWindow(rnd);
@@ -173,14 +231,27 @@ describe("drops on edges that don't fit", () => {
         if (len >= least - 0.5) continue;
         squeezed++;
         if (len <= EPS) atZero++;
-        const own = liftIn(s, now, id, {}).lift.own;
-        expect(own, `${w} ${id}`).toBeDefined();
-        expect(axisOf(e.side) === "column" ? own!.height : own!.width, `${w} ${id}`).toBeCloseTo(least, 6);
-        const home = stops(s, id).find((t) => t.place.kind === "home");
-        if (home) expect(home.after(ORIGIN).layout.items[id]!.rect).toEqual(it.rect);
+        const { own: laid, lift } = liftIn(s, now, id, {});
+        const held = lift.own;
+        expect(held, `${w} ${id}`).toBeDefined();
+        // (These toolbars don't grow: held at their least. A grower on a bar would be held at its natural.)
+        expect(axisOf(e.side) === "column" ? held!.height : held!.width, `${w} ${id}`).toBeCloseTo(least, 6);
+        // Where it lies stays the drawn rect (its home landing), not the held one.
+        expect(laid!.rect, `${w} ${id}`).toEqual(it.rect);
+        // A press at the drawn item's far end is clamped into the held size: a share of it, never past it.
+        const share = grabShare(held, { x: it.rect.width, y: it.rect.height / 2 });
+        expect(share.x).toBeGreaterThanOrEqual(0);
+        expect(share.x).toBeLessThanOrEqual(1);
+        expect(share.x * held!.width).toBeCloseTo(Math.min(it.rect.width, held!.width), 6);
+        const home = targets(s, id).find((t) => t.place.kind === "home");
+        if (home) {
+          homes++;
+          expect(home.after(ORIGIN).layout.items[id]!.rect).toEqual(it.rect);
+        }
       }
     }
     expect(squeezed).toBeGreaterThan(10);
     expect(atZero).toBeGreaterThan(5);
+    expect(homes).toBeGreaterThan(5);
   });
 });
