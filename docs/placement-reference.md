@@ -531,7 +531,8 @@ layout when panes only reorder, and the split tree when a drop splits a pane on 
   the design page for the table and *What a split needs*). `floor(child, axis, split)` gives `{ min, net? }`, a node's
   own least length, asked once per node, axis and measuring split (the nearest split above it along `axis`; none: not
   asked, 0). Each side of a split needs its floor, its kept length, or for a nested split its sides' needs and
-  gutter; each side lands at its need where the split fits, and where it doesn't both sides are squeezed in
+  gutter, with room for its net's 5 % where a ratio decides it (a row of 0 and 300 with a gutter of 10 needs
+  305 / 0.95, about 321, with the net on); each side lands at its need where the split fits, and where it doesn't both sides are squeezed in
   proportion. Example: floors of 40 and 0 in 1000 px with a gutter of 10, ratio 0.02 and the net off: the first side
   is 40 long and the second starts at 50; floors of 180 and 40 in 100 px: the sides are 73.6 and 16.4. The net (on
   unless a side says `net: false`) raises each need to 5 % of the extent less half the gutter where a ratio decides

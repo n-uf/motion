@@ -6,7 +6,7 @@ import type { Rect } from "../geometry";
 import type { Axis } from "../side";
 import { masterCount, masterRatio, masterStack, type MasterOptions, type TileOptions } from "./order";
 import { panesOf, type Split } from "./split";
-import { decideSplit, type FixedLength, type SplitSide, type SplitStep } from "./split-decision";
+import { decideSplit, ratioFitExtent, type FixedLength, type SplitSide, type SplitStep } from "./split-decision";
 
 export type { FixedLength } from "./split-decision";
 
@@ -44,7 +44,8 @@ export interface MinLength {
  *   measuring split in a layout. `split` is the nearest split above `child` that runs along `axis`, which may be its
  *   parent or a split above a split across; where no split above a node runs along `axis`, it is not asked and its
  *   own floor is 0. A side's need is its own floor, or its kept length, or for a nested split with an axis the larger
- *   of its own floor and its sides' needs (along: both and the gutter; across: the larger). Each side lands at its
+ *   of its own floor and its sides' needs (along: both and the gutter, and where a ratio decides it with its net on,
+ *   room for the net's 5 % as well; across: the larger). Each side lands at its
  *   need where the split's needs fit its extent; where they don't, both sides are squeezed in proportion. A master
  *   split and a split with no axis report their own floor only. With no `floor` there are no needs, and a split with
  *   no fixed length keeps the gap rule (`layoutSplit`). `giveWay` is the other policy of the same minimum: it floats
@@ -108,7 +109,8 @@ const slot = <K, V>(maps: Map<Split<K>, Map<string, V>>, node: Split<K>): Map<st
  * The needs of one layout, and the host's answers they read: `floor` is asked at most once per node, axis and
  * measuring split, `fixed` once per node and axis. A need reads what the layout reads, from where it reads it: a
  * node's own floor as measured by the nearest split above it that runs along the axis (none: 0, not asked), a kept
- * length of a split's direct child along its axis, and a nested split's sides, along it or across it. A master split
+ * length of a split's direct child along its axis, and a nested split's sides, along it (with its net, where a ratio
+ * decides it) or across it. A master split
  * and a split with no axis are not looked into. `fixedAcross` never enters a need.
  */
 class Needs<K> {
@@ -171,19 +173,29 @@ class Needs<K> {
     const own = split === null ? 0 : px(this.floor(node, axis, split).min);
     let need = own;
     if (!("pane" in node) && !node.master && node.axis !== undefined) {
-      need =
-        node.axis === axis
-          ? Math.max(own, this.side(node.a, axis, node) + this.gutter(node) + this.side(node.b, axis, node))
-          : Math.max(own, this.of(node.a, axis, split), this.of(node.b, axis, split));
+      need = node.axis === axis ? Math.max(own, this.along(node, axis)) : Math.max(own, this.of(node.a, axis, split), this.of(node.b, axis, split));
     }
     m.set(k, need);
     return need;
+  }
+
+  /**
+   * The need of `split` along its own axis: both sides' needs and its gutter; where a ratio decides it (no usable fixed
+   * length on either side) and its net is on, the least extent at which the net's 5 % fits as well.
+   */
+  private along(split: Branch<K>, axis: Axis): number {
+    const a = this.side(split.a, axis, split);
+    const b = this.side(split.b, axis, split);
+    const led = [split.a, split.b].some((c) => usable(this.fixed(c, axis)?.length));
+    const net = !led && this.floor(split.a, axis, split).net !== false && this.floor(split.b, axis, split).net !== false;
+    return ratioFitExtent(a, b, this.gutter(split), net);
   }
 }
 
 /**
  * The least length `tree` lands at along `axis`, laid out alone in an area with `options`: where the area is at
- * least this long (allowing 1e-9 of it) along `axis`, no split on the way is squeezed by its needs. It reads `floor`
+ * least this long (allowing 1e-9 of it) along `axis`, no split on the way is squeezed by its needs, the net on or
+ * off (a split a ratio decides with its net on needs room for the net's 5 % of its extent too). It reads `floor`
  * and `fixed` as the layout does; no split measures the root, so a pane alone needs 0, and a split's own floor
  * counts only where a split above it measures it. 0 without `floor`. Not a side's need inside a tree: that is
  * `SplitGeometry.needs`, measured by its split. Not `StackFit.need` (what a stack's forms need).

@@ -61,6 +61,22 @@ export interface SplitDecision {
 const usableFixed = (f: FixedLength | undefined): FixedLength | undefined => (f && Number.isFinite(f.length) && f.length > 0 ? f : undefined);
 
 /**
+ * The least extent at which a split that a ratio decides fits its two needs: both needs and the gutter; where the net
+ * is on and that extent's 5 % (less half the gutter) is above the smaller need, the extent at which the net's length
+ * and the larger need fit, `(larger + g/2) / 0.95`. At that extent `decideSplit` lands both sides at their needs (the
+ * smaller one at the net's length). Continuous where the two meet. For the needs of a split tree, not exported.
+ */
+export function ratioFitExtent(needA: number, needB: number, gutter: number, net: boolean): number {
+  const g = px(gutter);
+  const lower = Math.min(px(needA), px(needB));
+  const upper = Math.max(px(needA), px(needB));
+  const plain = lower + upper + g;
+  if (!net || NET_SHARE * plain - g / 2 <= lower) return plain;
+  // The smaller need is under the net: E − g = (NET_SHARE·E − g/2) + upper. The larger is then never under it.
+  return (upper + g / 2) / (1 - NET_SHARE);
+}
+
+/**
  * One split's decision, the ladder, tested in this order (E the extent, g the gutter, room = E − g):
  *
  * 0. **No floors and no fixed length** (no side has a `need` or a usable `fixed`): the gap rule. The middle of the

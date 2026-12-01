@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import type { Rect } from "../index";
 import { decideSplit, layoutSplit, layoutSplitTree, splitNeed, type FixedLength, type Split, type SplitOptions, type SplitSide } from "../src/tiling";
-import { seeded } from "./tiling-fixture";
+import { fitExtentBySearch, seeded } from "./tiling-fixture";
 
 type Dim = "x" | "y";
 type Node = Split<number>;
@@ -100,7 +100,12 @@ const keptOf = (h: Host, c: Node, d: Dim): FixedLength | undefined => ("pane" in
 function specNeed(h: Host, node: Node, d: Dim, measured: boolean): number {
   const own = measured ? h.floors.get(node)![d].min : 0;
   if ("pane" in node || node.master || node.axis === undefined) return own;
-  if (node.axis === d) return Math.max(own, specSide(h, node.a, d) + gutterOf(h, node) + specSide(h, node.b, d));
+  if (node.axis === d) {
+    // A ratio decides it where neither side has a usable fixed length; then its net, if on, needs room as well.
+    const fixedSide = [node.a, node.b].some((c) => "pane" in c && usable(h.fixed.get(c.pane)![d]));
+    const net = !fixedSide && h.floors.get(node.a)![d].net && h.floors.get(node.b)![d].net;
+    return Math.max(own, fitExtentBySearch(specSide(h, node.a, d), specSide(h, node.b, d), gutterOf(h, node), net));
+  }
   return Math.max(own, specNeed(h, node.a, d, measured), specNeed(h, node.b, d, measured));
 }
 
@@ -276,7 +281,9 @@ describe("what a split needs, over seeded trees", () => {
           Math.abs(drawn[0]! - decided.a) > tol ||
           Math.abs(drawn[1]! - decided.b) > tol ||
           Math.abs(s.ratio - decided.ratio) > 1e-9 ||
-          JSON.stringify(s.needs) !== JSON.stringify([sa.need, sb.need])
+          s.needs === null ||
+          Math.abs(s.needs[0] - sa.need!) > 1e-6 * (1 + sa.need!) ||
+          Math.abs(s.needs[1] - sb.need!) > 1e-6 * (1 + sb.need!)
         ) {
           bad++;
           first ||= JSON.stringify({ E, g, ratio: n.ratio, sa, sb, decided, spec, drawn, needs: s.needs });
@@ -396,21 +403,28 @@ describe("what a split needs, over seeded trees", () => {
     expect(bad, "unequal shares").toBe(0);
   });
 
-  it("the need is tight: splitNeed is the spec need; at the need nothing is squeezed, 1 px under something is", () => {
-    let checked = 0;
-    for (const { t, h } of cases(8, 1500, { pins: false, nets: false, loose: false })) {
-      const o = optionsOf(h);
-      const W = splitNeed(t, "x", o);
-      const H = splitNeed(t, "y", o);
-      expect(W, "the need along x").toBeCloseTo(specNeed(h, t, "x", false), 9);
-      expect(H, "the need along y").toBeCloseTo(specNeed(h, t, "y", false), 9);
-      if (W < 2 || H < 2) continue;
-      checked++;
-      const squeezedAt = (width: number): boolean => [...layoutSplitTree(t, { x: 0, y: 0, width, height: H + 500 }, o).splits.values()].some((s) => s.step === "squeezed" || s.step === "no-room");
-      expect(squeezedAt(W), "at its need").toBe(false);
-      expect(squeezedAt(W - 1), "1 px under").toBe(true);
+  it("the need is tight, the net on or off: splitNeed is the spec need; at the need nothing is squeezed, 1 px under something is", () => {
+    for (const nets of [false, true]) {
+      let checked = 0;
+      let raised = 0;
+      for (const { t, h } of cases(nets ? 11 : 8, 1500, { pins: false, nets, loose: false })) {
+        const o = optionsOf(h);
+        const W = splitNeed(t, "x", o);
+        const H = splitNeed(t, "y", o);
+        expect(W, "the need along x").toBeCloseTo(specNeed(h, t, "x", false), 6);
+        expect(H, "the need along y").toBeCloseTo(specNeed(h, t, "y", false), 6);
+        if (W < 2 || H < 2) continue;
+        checked++;
+        const squeezedAt = (width: number): boolean => [...layoutSplitTree(t, { x: 0, y: 0, width, height: H + 500 }, o).splits.values()].some((s) => s.step === "squeezed" || s.step === "no-room");
+        expect(squeezedAt(W), `at its need, net ${nets}`).toBe(false);
+        expect(squeezedAt(W - 1), `1 px under, net ${nets}`).toBe(true);
+        // Count the trees where the net raised a need, so the net-on pass is not vacuous.
+        const netOff: SplitOptions<number> = { ...o, floor: (c, axis) => ({ ...h.floors.get(c)![axis], net: false }) };
+        if (nets && W > splitNeed(t, "x", netOff) + 1e-6) raised++;
+      }
+      expect(checked, `trees checked, net ${nets}`).toBeGreaterThan(800);
+      if (nets) expect(raised, "trees where the net raised a need").toBeGreaterThan(50);
     }
-    expect(checked, "trees checked").toBeGreaterThan(800);
   });
 
   it("floor is asked once per node, axis and measuring split, the nearest split above the node that runs along the axis", () => {

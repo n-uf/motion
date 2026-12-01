@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Rect } from "../index";
-import { layoutSplit, splitNeed, type Split, type SplitOptions } from "../src/tiling";
+import { layoutSplit, layoutSplitTree, splitNeed, type Split, type SplitOptions } from "../src/tiling";
 import { randomTree, seeded, unsound } from "./tiling-fixture";
 
 const leaf = <K>(pane: K): Split<K> => ({ pane });
@@ -118,6 +118,21 @@ describe("splitNeed: the least a tree lands at, laid out alone", () => {
     expect(splitNeed(loose, "x", { gap: 10, floor }), "no axis: its own floor only").toBe(40 + 10 + 300);
     const master: Split<string> = { a: leaf("a"), b: { a: leaf("b"), b: leaf("c"), axis: "x", master: { count: 1 } }, axis: "x" };
     expect(splitNeed(master, "x", { gap: 10, floor }), "master: its own floor only").toBe(40 + 10 + 300);
+  });
+
+  it("with the net on, a split's need leaves the net its 5 %: at the need nothing is squeezed and every floor lands", () => {
+    // L | (A | B), floors 100, 0 and 300, gap 10, nets on: the inner row needs (300 + 5) / 0.95, not 310.
+    const tree: Split<string> = { id: "root", a: leaf("L"), b: { id: "row", a: leaf("A"), b: leaf("B"), axis: "x" }, axis: "x", ratio: 0.5 };
+    const floors: Record<string, number> = { L: 100, A: 0, B: 300 };
+    const options: SplitOptions<string> = { gap: 10, floor: (c) => ({ min: "pane" in c ? floors[c.pane]! : 0 }) };
+    const need = splitNeed(tree, "x", options);
+    expect(need, "the need with the net").toBeCloseTo(100 + 10 + 305 / 0.95, 9);
+    for (const width of [need, need + 5, 631, 1000]) {
+      const laid = layoutSplitTree(tree, { x: 0, y: 0, width, height: 200 }, options);
+      expect([...laid.splits.values()].map((s) => s.step), `not squeezed at ${width}`).not.toContain("squeezed");
+      expect(laid.panes.get("B")!.width, `B at its floor at ${width}`).toBeGreaterThanOrEqual(300 - 1e-6);
+      expect(laid.panes.get("L")!.width, `L at its floor at ${width}`).toBeGreaterThanOrEqual(100 - 1e-6);
+    }
   });
 
   it("without floor there are no needs", () => {

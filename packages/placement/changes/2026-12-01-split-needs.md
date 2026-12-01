@@ -5,8 +5,9 @@
   up to half a gutter short of it. `SplitGeometry.ratio` is the ratio in effect, so the divider of a clamped split
   moves by up to half a gutter.
 - **Changed (breaking, behavior): a nested split's floor is what its panes need.** A side that is a split with an axis
-  needs both its sides and its gutter along that axis, and the larger of its sides across it, down to each pane's
-  floor; a floor the host reports for the split itself counts where it is larger. `floor(child, axis, split)` is asked
+  needs both its sides and its gutter along that axis (where a ratio decides it with its net on, room for the net's
+  5 % as well, so its parent never squeezes it at its need), and the larger of its sides across it, down to each
+  pane's floor; a floor the host reports for the split itself counts where it is larger. `floor(child, axis, split)` is asked
   of every node this reads, at most once per node, axis and split in a layout, `split` being the nearest split above
   the child that runs along `axis`; where no split above a node runs along `axis`, nothing is asked and its own floor
   is 0. A master split, and a split that takes its axis from its box, report their own floor and are not looked into.
