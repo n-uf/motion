@@ -40,11 +40,11 @@ What was weighed:
 
 ## Decision
 
-**The release velocity** is `releaseVelocity(samples, endedAt, { window, rest })`, in px per ms, signed like the
-samples' travel:
+**The release velocity** is `releaseVelocity(samples, endedAt, { lookback, rest })`, in px per ms, signed like the
+samples' travel (the window is named `lookback`: motion's core never names the host's `window`):
 
 - **Which samples count.** A sample whose time or travel is not a finite number doesn't count; nor does one stamped
-  earlier than the newest kept, or under 1 ms past it. Of the rest, those at most `window` ms (default 50) older than
+  earlier than the newest kept, or under 1 ms past it. Of the rest, those at most `lookback` ms (default 50) older than
   the newest count, at most the newest 64.
 - **When it is 0.** With fewer than two samples, when the end is more than `rest` ms (default 100) after the newest
   sample, or when the end is stamped before it.

@@ -62,7 +62,7 @@ function counted(samples: ReadonlyArray<ReleaseSample>, same: boolean): ReleaseS
 /** The oracle: the rule as the docs say it, with each part switchable (the switched-off parts are mutants). */
 function reference(reading: Reading): Estimator {
   return (samples, endedAt, rule = {}) => {
-    const window = rule.window ?? RELEASE_RULE.window;
+    const window = rule.lookback ?? RELEASE_RULE.lookback;
     const rest = rule.rest ?? RELEASE_RULE.rest;
     const kept = counted(samples, reading.same);
     const last = kept[kept.length - 1];
@@ -218,7 +218,7 @@ const PROPERTIES: Record<string, Property> = {
     const random = rng(61_705);
     for (let i = 0; i < 200; i += 1) {
       const samples = stream(random);
-      const rule = { window: 20 + random() * 60, rest: 30 + random() * 100 };
+      const rule = { lookback: 20 + random() * 60, rest: 30 + random() * 100 };
       const endedAt = samples[samples.length - 1]!.t + random() * 150;
       if (!close(estimate(samples, endedAt, rule), oracle(samples, endedAt, rule))) return `case ${i}`;
     }
@@ -256,7 +256,7 @@ describe("releaseVelocity: the rule", () => {
     const samples: ReleaseSample[] = [{ t: 0, travel: 0 }, { t: 30, travel: 30 }, { t: 60, travel: 90 }];
     for (const window of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
       const want = window === Number.POSITIVE_INFINITY ? 90 / 60 : 60 / 30;
-      expect(releaseVelocity(samples, 60, { window })).toBeCloseTo(want, 12);
+      expect(releaseVelocity(samples, 60, { lookback: window })).toBeCloseTo(want, 12);
     }
     expect(releaseVelocity(samples, 160, { rest: Number.NaN })).toBeCloseTo(2, 12);
     expect(releaseVelocity(samples, 161, { rest: Number.NaN })).toBe(0);
@@ -279,7 +279,7 @@ function run(events: ReadonlyArray<PagedSwipeInput>, config: PagedSwipeConfig = 
   return states;
 }
 const last = <T,>(xs: ReadonlyArray<T>): T => xs[xs.length - 1]!;
-const ruleOf = (config: PagedSwipeConfig): Partial<ReleaseRule> => ({ window: config.releaseWindow, rest: config.flickRest ?? 100 });
+const ruleOf = (config: PagedSwipeConfig): Partial<ReleaseRule> => ({ lookback: config.releaseWindow, rest: config.flickRest ?? 100 });
 const NO_MODS = { shift: false, ctrl: false, alt: false, meta: false };
 
 /** A finger's path or a wheel run, with give-way events, same-sample and behind stamps, and odd values sprinkled in. */
@@ -482,12 +482,12 @@ const MUTANTS: Record<string, Estimator> = {
     if (a === undefined || b === undefined || endedAt - b.t > (rule.rest ?? 100) || endedAt < b.t) return 0;
     return (b.travel - a.travel) / (b.t - a.t);
   },
-  "the average over the whole swipe": (samples, endedAt, rule = {}) => reference(RULE_WORDS)(samples, endedAt, { ...rule, window: Number.MAX_VALUE }),
+  "the average over the whole swipe": (samples, endedAt, rule = {}) => reference(RULE_WORDS)(samples, endedAt, { ...rule, lookback: Number.MAX_VALUE }),
   "the peak step in the window": (samples, endedAt, rule = {}) => {
     const kept = counted(samples, true);
     const b = kept[kept.length - 1];
     if (b === undefined || endedAt - b.t > (rule.rest ?? 100) || endedAt < b.t) return 0;
-    const recent = kept.filter((s) => b.t - s.t <= (rule.window ?? 50));
+    const recent = kept.filter((s) => b.t - s.t <= (rule.lookback ?? 50));
     let peak = 0;
     for (let i = 1; i < recent.length; i += 1) {
       const v = (recent[i]!.travel - recent[i - 1]!.travel) / (recent[i]!.t - recent[i - 1]!.t);

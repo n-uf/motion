@@ -108,9 +108,9 @@ function reach(a: number, speed: number, omega: number): number {
  * none) between the target and the bound on that side: `speed` when its reach fits, 0 when it already stands at the
  * bound or past it, else the largest speed whose reach is at most `room` less a margin (so the sampled values stay
  * inside despite rounding), by bisection (the reach grows steadily with the speed). `scale` is the size of the numbers
- * the drawn value is made of (the target's and the bound's), for the margin. Internal.
+ * the drawn value is made of (the target's and the bound's), for the margin.
  */
-export function rangedSpeed(a: number, speed: number, room: number, omega: number, scale: number): number {
+function rangedSpeed(a: number, speed: number, room: number, omega: number, scale: number): number {
   if (!(room < Infinity)) return speed;
   const inside = Math.max(0, room - Math.max(1e-9 * room, 4 * Number.EPSILON * scale));
   if (a >= inside) return 0;

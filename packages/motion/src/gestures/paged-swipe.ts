@@ -96,7 +96,7 @@ export const PAGED_SWIPE_DEFAULTS: PagedSwipeConfig = {
   along: "x",
   flickRest: FLICK_REST_DEFAULT,
   band: false,
-  releaseWindow: RELEASE_RULE.window,
+  releaseWindow: RELEASE_RULE.lookback,
 };
 
 /** What the host knows about the pages now. */
@@ -278,7 +278,7 @@ function end(s: Tracking, t: number, config: PagedSwipeConfig): PagedSwipeState 
     lastWheel: t,
     progress: s.progress,
     target: commit ? s.target : null,
-    releaseVelocity: releaseVelocity(samples, t, { window: config.releaseWindow, rest: config.flickRest ?? FLICK_REST_DEFAULT }),
+    releaseVelocity: releaseVelocity(samples, t, { lookback: config.releaseWindow, rest: config.flickRest ?? FLICK_REST_DEFAULT }),
     samples,
   };
 }
