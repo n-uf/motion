@@ -9,7 +9,7 @@
 const RELEASE_DAY = "2026-11-21";
 
 export const updated = {
-  "/": RELEASE_DAY, // home FAQ, description and hero for three libraries
+  "/": "2026-12-01", // the docking column points to hypr-tiling for a React component (before: home FAQ, description and hero for three libraries, 2026-11-21)
   "/window-motion/": "2026-11-12",
   "/drag-intent/": RELEASE_DAY, // the demo runs the library's intent; rules for band, touch lift, auto-scroll and keys corrected
   "/docking-layouts/": "2026-12-01", // new title, a React note and a FAQ item (before: renamed from /desk-layouts/, 2026-11-21)
