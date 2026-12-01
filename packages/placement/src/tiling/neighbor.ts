@@ -13,10 +13,9 @@ export type Direction = "left" | "right" | "up" | "down";
  * the lowest score wins, ties to the first in the map's order. A pane that is not in `rects` has no neighbor.
  *
  * The host chooses which rects to pass. One option: lay the tree out in a unit square (`{ x: 0, y: 0, width: 1,
- * height: 1 }`) with the host's px floors. A floor of tens of px cannot fit in a unit square, so a split's two floors
- * cannot both fit and it lays out at 0.5 whatever its ratio; fixed lengths in px along a split do not fit either, and
- * the area's size and the gap drop out. Fixed lengths across a split are not checked against the cross extent, so
- * they still apply in a unit square, and a host leaves `fixedAcross` out there. The rects of the real layout work too.
+ * height: 1 }`) with no `floor`, `fixed` or `fixedAcross`, and no gap, so the choice follows the tree's shape and its
+ * ratios. px floors cannot fit a unit square: every split would be squeezed by its floors, and a px fixed length would
+ * take the whole room. The rects of the real layout work too.
  */
 export function neighbor<K>(rects: ReadonlyMap<K, Rect>, from: K, direction: Direction): K | null {
   const origin = rects.get(from);

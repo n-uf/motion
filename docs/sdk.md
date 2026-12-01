@@ -867,6 +867,7 @@ Functions:
 canDropOnPane<K>(tree: Split<K> | null, dragged: K, at: K, region: PaneRegion, area: Rect, options: DropOptions<K>): DropVerdict
 canSplitPane(target: Rect, side: Side, options: SplitRoomOptions): DropVerdict
 columns<K>(panes: K[], area: Rect, options?: TileOptions): Map<K, Rect>
+decideSplit(extent: number, gutter: number, ratio: number | undefined, a: SplitSide, b: SplitSide): SplitDecision
 dropFits<K>(projected: ReadonlyMap<K, Rect>, dragged: K, at: K, area: Rect, options: DropFitsOptions): DropVerdict
 dropOnPane<K>(tree: Split<K> | null, dragged: K, at: K, region: PaneRegion): Split<K>
 giveWay<K>(panes: K[], layout: (kept: K[]) => ReadonlyMap<K, Rect>, min: (pane: K) => Size, age: (pane: K) => number): { kept: K[]; floats: K[]; }
@@ -885,6 +886,7 @@ panesOf<K>(tree: Split<K> | null): K[]
 paneTargets<K>(layout: ReadonlyMap<K, Rect>, options?: PaneTargetsOptions<K>): PaneTarget<K>[]
 removePane<K>(tree: Split<K> | null, pane: K): Split<K> | null
 splitFromOrder<K>(panes: K[]): Split<K> | null
+splitNeed<K>(tree: Split<K> | null, axis: Axis, options?: SplitOptions<K>): number
 splitPane<K>(tree: Split<K> | null, at: K | null, pane: K, side?: Side): Split<K>
 splitTreeOps<K>(options?: SplitTreeOpsOptions<K>): TilingTree<StackedSplit<K>, K>
 swapPanes<K>(tree: Split<K> | null, x: K, y: K): Split<K> | null
@@ -924,7 +926,8 @@ interface PaneTarget<K> extends Target { pane: K }
 interface PaneTargetsOptions<K> { except?: K; key?: (pane: K) => string }
 interface Rect { x: number; y: number; width: number; height: number }
 type Split<K> = { pane: K; } | { a: Split<K>; b: Split<K>; axis?: Axis; ratio?: number; gap?: number; id?: string; master?: MasterOptions; }
-interface SplitGeometry { rect: Rect; axis: "x" | "y"; ratio: number; divider: Rect | null }
+interface SplitDecision { a: number; b: number; ratio: number; step: SplitStep; divider: boolean }
+interface SplitGeometry { rect: Rect; axis: "x" | "y"; ratio: number; divider: Rect | null; step: SplitStep; needs: readonly [number, number] | null }
 interface SplitLayout<K> { panes: Map<K, Rect>; splits: Map<string, SplitGeometry> }
 interface SplitOptions<K> extends TileOptions {
   fixed?: (child: Split<K>, axis: Axis) => FixedLength | undefined;
@@ -932,6 +935,8 @@ interface SplitOptions<K> extends TileOptions {
   floor?: (child: Split<K>, axis: Axis, split: Split<K>) => MinLength;
 }
 interface SplitRoomOptions { min: number; gap?: number; handle?: number }
+interface SplitSide { need?: number; net?: boolean; fixed?: FixedLength }
+type SplitStep = "no-room" | "kept" | "fixed" | "ratio" | "squeezed"
 interface SplitTreeOpsOptions<K> { bar?: number; tab?: (member: K) => number }
 interface StackedSplit<K> { split: Split<K> | null; stacks?: TilingStack<K>[] }
 interface TileOptions { gap?: number; ratio?: number; handle?: number }

@@ -70,6 +70,9 @@ if (problems.length === 0) {
     const split = t.dropOnPane(t.splitFromOrder(["a", "b"]), "c", "b", "top");
     const tiles = t.layoutSplit(split, { x: 0, y: 0, width: 800, height: 400 });
     if (tiles.get("c")?.height !== 200 || tiles.get("c")?.x !== 400 || t.paneRegion(tiles.get("a"), { x: 5, y: 200 }) !== "left") problems.push("tiling.js: a drop on a pane's top didn't split it on top");
+    const decided = t.decideSplit(500, 20, 0.5, { fixed: { length: 100 } }, { need: 200, fixed: { length: 200, keep: true } });
+    if (decided.a !== 280 || decided.b !== 200 || decided.step !== "kept") problems.push("tiling.js: decideSplit didn't let the kept side decide");
+    if (t.splitNeed({ a: { pane: "a" }, b: { pane: "b" }, axis: "x" }, "x", { gap: 10, floor: () => ({ min: 40 }) }) !== 90) problems.push("tiling.js: splitNeed isn't both floors and the gutter");
   } catch (error) {
     problems.push(`import: ${error instanceof Error ? error.message : String(error)}`);
   }
