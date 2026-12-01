@@ -100,7 +100,7 @@ type Branch<K> = Exclude<Split<K>, { readonly pane: K }>;
 /** A map from node to a map of keys, made on first use. */
 const slot = <K, V>(maps: Map<Split<K>, Map<string, V>>, node: Split<K>): Map<string, V> => {
   let m = maps.get(node);
-  if (!m) maps.set(node, (m = new Map()));
+  if (!m) maps.set(node, (m = new Map<string, V>()));
   return m;
 };
 
