@@ -2,6 +2,7 @@
 import Site from "../layouts/Site.astro";
 import CaseRail from "../components/CaseRail.astro";
 import Chrome from "../components/Chrome.astro";
+import ExtLink from "../components/ExtLink.astro";
 import Playback from "../components/Playback.astro";
 import { arrangement } from "../demos/toolbar";
 import { pageOf } from "../data/pages";
@@ -60,6 +61,7 @@ const plain = (html: string) => html.replace(/<[^>]+>/g, "");
     </p>
   </div>
   <p class="aside lab-link"><a href="/lab/#/docwin">Drag panels in the lab's Document window</a>, a dock state of the same kind, and step through their drop targets from the keyboard.</p>
+  <p class="aside">Looking for a ready React component? <code>@n-uf/docking</code> has no React binding and draws nothing; your app draws the panels. For tiled panes users drag beside each other and into tabs, see hypr-tiling's <ExtLink href="https://hypr-tiling.n-uf.com/use-cases/react-dockable-panels">React dockable panels</ExtLink> guide (it has no floating windows).</p>
 
   <section class="section">
     <div class="section-head">

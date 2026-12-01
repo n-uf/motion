@@ -12,7 +12,7 @@ export const updated = {
   "/": RELEASE_DAY, // home FAQ, description and hero for three libraries
   "/window-motion/": "2026-11-12",
   "/drag-intent/": RELEASE_DAY, // the demo runs the library's intent; rules for band, touch lift, auto-scroll and keys corrected
-  "/docking-layouts/": RELEASE_DAY, // renamed from /desk-layouts/ (that page's last change was 2026-11-12); new title, description, copy and FAQ
+  "/docking-layouts/": "2026-12-01", // new title, a React note and a FAQ item (before: renamed from /desk-layouts/, 2026-11-21)
   "/toolbar-groups/": RELEASE_DAY, // built-with line, about and FAQ answers changed
   // the docs pages are rendered from the docs files: bump a date when that file's text changes in substance
   "/docs/": RELEASE_DAY, // index title, description and cells

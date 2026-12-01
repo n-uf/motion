@@ -108,6 +108,10 @@ export const FAQS: Record<string, QA[]> = {
       q: "What gives way when a docked window runs out of room?",
       a: "The least recently used section collapses to its header when a column runs short of height. Short of width (<code>contentMin</code>), columns narrow, then the least recently used collapses to its rail. A dock with <code>giveWay</code> shrinks, then collapses to a header bar. <code>solve</code> returns coded notes such as <code>column-folded</code>; your app supplies the wording.",
     },
+    {
+      q: "Can I use these docking layouts in React?",
+      a: "Yes, with your own rendering. <code>@n-uf/docking</code> has no React components and draws nothing: you keep a <code>DockState</code> in your state, draw the rects <code>solve</code> returns, and feed pointer samples to a drag. For a ready-made React component with tabs and splits but no floating windows, n-uf has a separate library, linked in the note under the demo.",
+    },
   ],
   "/toolbar-groups/": [
     {
