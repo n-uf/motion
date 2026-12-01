@@ -196,8 +196,8 @@ class Needs<K> {
  * The least length `tree` lands at along `axis`, laid out alone in an area with `options`: where the area is at
  * least this long (allowing 1e-9 of it) along `axis`, no split on the way is squeezed by its needs, the net on or
  * off (a split a ratio decides with its net on needs room for the net's 5 % of its extent too). Except where the host
- * gives a split node its own fixed, kept or across length shorter than its need: that length is taken as it is, and
- * the split inside it is squeezed at any size. It reads `floor`
+ * gives a split node its own fixed, kept or across length shorter than its need: that length is taken as it is, the
+ * splits inside it along that axis are squeezed at any size, and its panes may land under their floors. It reads `floor`
  * and `fixed` as the layout does; no split measures the root, so a pane alone needs 0, and a split's own floor
  * counts only where a split above it measures it. 0 without `floor`. Not a side's need inside a tree: that is
  * `SplitGeometry.needs`, measured by its split. Not `StackFit.need` (what a stack's forms need).

@@ -62,7 +62,8 @@ What follows, the contract hosts rely on:
 
 - Where every split fits, every pane lands at or above its floor along every axis a split above it runs along, except
   a pane at its own fixed length (a host's length under its floor is taken as it is) and the panes of a split node to
-  which the host gives its own fixed, kept or across length shorter than its need (that split is squeezed at any size).
+  which the host gives its own fixed, kept or across length shorter than its need (the splits inside it along that
+  axis are squeezed at any size).
 - With floors or fixed lengths, every pane lies inside the area at every size, panes under a master split aside.
 - No change of the area by d moves a pane's length by more than d. The layout is a function of the tree and the area.
 - Storing the ratio in effect and laying out again gives the same rects.
@@ -74,7 +75,8 @@ What follows, the contract hosts rely on:
   host that draws or stores a split itself calls `decideSplit` with those needs, and cannot disagree with the layout.
   `splitNeed(tree, axis, options)` is a tree's need laid out alone: where an area is that long, no split is squeezed by
   its needs, the net on or off, except a split node to which the host gives its own fixed, kept or across length
-  shorter than its need: that length is taken as it is, and the split inside it is squeezed at any size.
+  shorter than its need: that length is taken as it is, the splits inside it along that axis are squeezed at any
+  size, and its panes may land under their floors.
 - A divider stops where a pane reaches its floor, up to half a gutter from where it stopped before. A pinned pane
   narrows smoothly when the room runs out beside its neighbor and comes back when it returns.
 - With the net on, a need larger than the net leaves is squeezed instead of capped at 95 %.
