@@ -148,6 +148,24 @@ describe("record docking", () => {
       wins.push({ name: "off-middle: a tall toolbar in a bar", state: of(edge("top", ["tall", "wide"], 40, false), [tile("tall", 20, 32), tile("wide", 160, 32)]), dragged: "tall", play: true });
       return { windows: wins.length - before };
     });
+    out.attempt("corpus", "title bars that overflow", () => {
+      // A title bar whose fixed parts fill it (a title, a readout, the controls) with two toolbars that go into its »
+      // menu, a top bar below with one more: at widths from fitting to far too narrow (the menu set needs 292 px).
+      const before = wins.length;
+      const { bar, byId, controls, group, readout, title } = fixture ?? {};
+      need(title, "test/fixture title");
+      for (const width of [320, 292, 285, 270, 240, 160, 60]) {
+        const state = {
+          stage: { x: 0, y: 0, width, height: 400 },
+          edges: [bar("titlebar", "top", 0, ["title", "g1", "g2", "readout", "controls"]), bar("tools", "top", 1, ["g3"])],
+          items: byId([title(), group("g1", 1), group("g2", 2), readout(), controls(), group("g3", 3)]),
+          floats: [],
+          floatKinds: ["group"],
+        };
+        for (const dragged of ["g3", "g1"]) wins.push({ name: `title bar ${width}, ${dragged}`, state, dragged, options: { endReach: 24 }, play: false });
+      }
+      return { windows: wins.length - before };
+    });
     out.attempt("corpus", "random windows", () => {
       const before = wins.length;
       const { bar, byId, column, group, panel } = fixture ?? {};
