@@ -31,7 +31,7 @@
  *    steps, those whose form grows sharing first, then the others one at a time; (4) the gaps, all alike; (5) the
  *    padding, in proportion; (6) the » entry, cut to the length. "One at a time" is the give-way order of step 4, every
  *    key of it, read at the form the item is in: the lowest `rank` first, unkept before kept, the item used longest ago,
- *    and only then the later in the stack (a key an item doesn't have is skipped: a fixed item is never kept). Nothing
+ *    and only then the later in the stack (read for fixed items too: alike in all three, they go from the end). Nothing
  *    the user can act on goes out of reach while something else can still yield, and at most one rigid item is ever
  *    partly cut. A 0-long item keeps its gap; the »
  *    entry stays whole while the length allows it, at `length - pad.end - entry` while the padding is whole. A host
@@ -71,8 +71,9 @@ const rankOf = (f: StackForm): number => finite(f.rank ?? 0);
  * The give-way order, the one comparator every order of the solver reads: negative when item `a` (at index `a`, its form
  * ranked `ra`) gives way before item `b`. The lower rank first (of the form that counts: the one an item steps into
  * while it gives way, the one it is in when it is squeezed or grows back), then unkept before kept, then the item used
- * longest ago, and only then the later in the stack. A key an item doesn't have reads alike and is skipped: a fixed
- * item is never kept, and an age that isn't a number compares with none. Growing back reads it the other way round.
+ * longest ago, and only then the later in the stack. Every key is read for every item, fixed ones too: an item with no
+ * `kept` is unkept, and items alike in rank, `kept` and `used` (fixed parts a host gives one age) go from the end
+ * backward. Growing back reads it the other way round.
  */
 function givesWayBefore(items: readonly StackItem[], a: number, ra: number, b: number, rb: number): number {
   if (ra !== rb) return ra - rb;
@@ -81,7 +82,8 @@ function givesWayBefore(items: readonly StackItem[], a: number, ra: number, b: n
   if (ka !== kb) return ka - kb;
   const ua = items[a]!.used;
   const ub = items[b]!.used;
-  if (Number.isFinite(ua) && Number.isFinite(ub) && ua !== ub) return ua - ub;
+  // (as the step order always read it: an age that isn't a number never puts its item first)
+  if (ua !== ub) return ua < ub ? -1 : 1;
   return b - a;
 }
 
