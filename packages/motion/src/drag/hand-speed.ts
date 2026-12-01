@@ -1,3 +1,4 @@
+import { SAME_SAMPLE, sampleOrder } from "../samples";
 import type { Point } from "../shapes";
 
 /**
@@ -102,14 +103,6 @@ export const HAND_SPEED: HandSpeedOptions = { span: 48, steps: 5, gap: 40, slowS
 /** The most frames a lost stretch is filled with: the newest ones (more than the span and a half reads). */
 const FILL_MAX = 32;
 
-/**
- * The shortest interval between two samples that is two samples, ms. A sample under it past the newest one held (a
- * release read a fraction of a millisecond after the last frame, or two timestamps of one frame) is the same sample seen
- * twice: its distance over so short a time says nothing about how fast the hand moves, so it is left out, and a run of
- * them is read from the first one that lies this far past the newest sample held, over the whole interval.
- */
-const SAME_SAMPLE = 1;
-
 export function createHandSpeed(options: Partial<HandSpeedOptions> = {}): HandSpeed {
   const o = { ...HAND_SPEED, ...options };
   let samples: { p: Point; t: number }[] = [];
@@ -172,8 +165,10 @@ export function createHandSpeed(options: Partial<HandSpeedOptions> = {}): HandSp
       // frame's) is left out the same way, however far behind it lies: one late stamp is no clock step. Only two of
       // them, both `gap` ms or more behind (the first noted in `behind`) and `still` ms or more apart, with no in-order
       // sample or repeated frame between, are a clock that stepped back, and the hand starts again from the second. The
-      // two lie at least `SAME_SAMPLE` apart whatever `still` is: stamps closer than that are one sample.
-      if (dt < SAME_SAMPLE) {
+      // two lie at least `SAME_SAMPLE` apart whatever `still` is: stamps closer than that are one sample. A sample under
+      // it past the newest held is left out, and a run of them is read from the first one that lies this far past the
+      // newest sample held, over the whole interval (`sampleOrder`, shared with the release velocity).
+      if (sampleOrder(last.t, t) !== "next") {
         if (dt > -Math.max(o.gap, SAME_SAMPLE)) return;
         if (behind === null || t < behind) behind = t;
         if (t - behind < Math.max(o.still, SAME_SAMPLE)) return;
