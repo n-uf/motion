@@ -88,7 +88,7 @@ const MUTANTS = [
   {
     n: 11,
     what: "the need reads the layout's gap, not the split's own",
-    patches: [[layout, "this.side(node.a, axis, node) + this.gutter(node) + this.side(node.b, axis, node)", "this.side(node.a, axis, node) + this.gap + this.handle + this.side(node.b, axis, node)"]],
+    patches: [[layout, "return ratioFitExtent(a, b, this.gutter(split), net);", "return ratioFitExtent(a, b, this.gap + this.handle, net);"]],
     by: [NEED, /100 \+ 11 \+ \(40 \+ 3 \+ 40\)/],
   },
   {
@@ -128,16 +128,16 @@ const MUTANTS = [
     by: [NEED, /100 \+ 11 \+ \(40 \+ 3 \+ 40\)/],
   },
   {
-    n: 19,
-    what: "a split's need leaves the net no room (with the net on, a parent squeezes it at its need)",
-    patches: [[decision, "if (!net || NET_SHARE * plain - g / 2 <= lower) return plain;", "return plain;"]],
-    by: [NEED, /not squeezed at/],
-  },
-  {
     n: 18,
     what: "dropFits holds min exactly, with no tolerance",
     patches: [[drop, "r.width >= min - EPS && r.height >= min - EPS", "r.width >= min && r.height >= min"]],
     by: [DROP, /half an EPS under/],
+  },
+  {
+    n: 19,
+    what: "a split's need leaves the net no room (with the net on, a parent squeezes it at its need)",
+    patches: [[decision, "if (!net || NET_SHARE * plain - g / 2 <= lower) return plain;", "return plain;"]],
+    by: [NEED, /the need with the net/],
   },
 ];
 
