@@ -24,11 +24,11 @@ export const pages: PageInfo[] = [
     title: "Drag intent: a drop indicator only once you aim",
     description: "How a dragged panel finds its target: the indicator shows only once you aim, stays put at boundaries without flicker, and the drop lands where it showed." },
   { path: "/docking-layouts/", updated: updated["/docking-layouts/"], nav: "Docking layouts",
-    title: "Docking layouts: four docked windows and five page sketches",
+    title: "JavaScript docking layouts: four docked, five sketched",
     description: "Nine ways to lay out a JavaScript docking workspace: four docked windows solved live by @n-uf/docking and five page sketches, and what gives way first." },
   { path: "/toolbar-groups/", updated: updated["/toolbar-groups/"], nav: "Toolbar groups",
     title: "Toolbar groups: one grip per group",
-    description: "Toolbar groups on @n-uf/docking and @n-uf/motion: drag them between three bars and two side rails or float them, each led by one grip that is also its separator." },
+    description: "Toolbar groups in @n-uf/docking and @n-uf/motion: drag them between three bars and two side rails, or float them. One grip leads and separates each group." },
 ];
 export const pageOf = (path: string): PageInfo => {
   const p = pages.find((x) => x.path === path);
