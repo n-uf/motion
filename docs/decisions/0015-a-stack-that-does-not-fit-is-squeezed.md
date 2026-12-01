@@ -68,14 +68,17 @@ a host could draw an item's content unclipped; a squeezed part drawn that way ru
 
 **docking.** A drop never makes an edge lack more length than it did: on every edge the `over` after the drop is at most
 what it was with the item lifted (an edge that fits counts 0). A fixed item's floor for a drop stays its `main.min`, or
-its natural length for a title ([0005](0005-growth-is-spare-room.md)), read as the shorter of that and its length with
-the item lifted, so an edge that overflows before the drop doesn't refuse every drop. The end zone's line is read from
-the » entry's rect. A squeezed item is held at its form's least, the press clamped into it. A 0-long movable item has no
-hit area, and the drops beside it are refusals (each adds to `over`).
+its natural length for a title ([0005](0005-growth-is-spare-room.md)), read on every edge as the shorter of that and its
+length with the item lifted. So a fixed item that already lies under its floor (squeezed on an edge that overflows, or
+a title under its natural width in a crowded bar that fits) never refuses a drop that leaves it as it was, and no drop
+shortens it further. The end zone's line is read from the » entry's rect. A squeezed item is held at the length it
+lands at elsewhere (its least; a movable grower on a bar its natural), the press clamped into it, while its home
+landing stays where it is drawn. A 0-long movable item has no hit area, and the drops beside it are refusals (each adds
+to `over`).
 
 ## Consequences
 
-- dynia's title bar keeps its » key at its place, inside the bar; the name pays for the room the key used to stick out.
+- A host's title bar keeps its » key at its place, inside the bar; the name pays for the room the key used to stick out.
 - In a bar far too narrow the parts go in a set order: the name, the other fixed parts one at a time, the user's
   toolbars, the » key last. A toolbar with no menu form can reach 0 and comes back when the bar widens; nothing leaves
   the layout.
