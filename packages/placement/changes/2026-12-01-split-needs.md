@@ -33,7 +33,8 @@
   decision, the one the layout makes: both sides' lengths, the ratio in effect and the step that decided (`no-room`,
   `kept`, `fixed`, `ratio`, `squeezed`). `splitNeed(tree, axis, options)` is the least length a tree lands at along an
   axis, laid out alone: at an area that long no split is squeezed, the net on or off, except a split node to which
-  the host gives its own fixed, kept or across length shorter than its need (that length is taken as it is, and the
-  split inside it is squeezed at any size). `SplitGeometry` gains `step` and `needs` (the split's two side needs, what a host passes to
-  `decideSplit`; null without `floor` and for a master split).
+  the host gives its own fixed, kept or across length shorter than its need (that length is taken as it is, the
+  splits inside it along that axis are squeezed at any size, and its panes may land under their floors).
+  `SplitGeometry` gains `step` and `needs` (the split's two side needs, what a host passes to `decideSplit`; null
+  without `floor` and for a master split).
 - `dropFits` holds `min` to within `EPS`, so a pane that lands exactly at a floor equal to `min` passes.
