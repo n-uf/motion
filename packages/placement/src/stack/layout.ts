@@ -24,6 +24,16 @@
  *    same share of what it can give. A growing form whose item asks for a length (`StackItem.lengths`, for the stack's
  *    axis) is read at that length in place of its natural size, nothing else changes. With room, an ask is a weight and the
  *    least a floor on the drawn size: a form whose share would be under its least is drawn at its least, the others share the rest.
+ * 6. Squeezed: when no item can give more way and the stack is still too long (the `overflow` note, `over` px), the
+ *    stack is still drawn inside its length. Every drawn item starts at its least, and `over` comes off in one order,
+ *    each rung down to 0 before the next: (1) the items that take no steps (`itemSteps` false) whose form grows share
+ *    it, in proportion to their least; (2) the other items that take no steps, one at a time; (3) the items that take
+ *    steps, those whose form grows sharing first, then the others one at a time; (4) the gaps, all alike; (5) the
+ *    padding, in proportion; (6) the » entry, cut to the length. "One at a time" is the squeeze order: the lowest `rank`
+ *    of the form the item is in first, then the later in the stack. Nothing the user can act on goes out of reach while
+ *    something else can still yield, and at most one rigid item is ever partly cut. A 0-long item keeps its gap; the »
+ *    entry stays whole while the length allows it, at `length - pad.end - entry` while the padding is whole. A host
+ *    clips each item to its rect. A fit without `overflow` is never squeezed.
  *
  * A `fixed` item takes part in none of steps 1 to 4: it keeps its first allowed form, counts toward the length, and the
  * others give way around it. In step 5 it shrinks and grows like any item. A fixed item with `stepping` takes every step
@@ -476,6 +486,58 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
     for (const i of drawn) size.set(i, min(i) + (nat(i) - min(i)) * t);
   }
 
+  // Squeezed: a stack that still doesn't fit (`overflow`, every drawn item at its least) is drawn inside its length all the
+  // same. What it lacks comes off in one order, each rung to 0 before the next (step 6 above).
+  let gap = sp.gap;
+  let padStart = sp.start;
+  let padEnd = sp.end;
+  let entry = menuSize;
+  let short = overflow > EPS ? overflow : 0;
+  if (short > 0) {
+    /** Elastic parts share the loss, in proportion to their least (drawn at it now): an item at 0 has nothing to give. */
+    const share = (group: readonly number[]): void => {
+      const have = group.reduce((s, i) => s + size.get(i)!, 0);
+      if (short <= 0 || have <= EPS) return;
+      const take = Math.min(short, have);
+      for (const i of group) size.set(i, size.get(i)! * (1 - take / have));
+      short -= take;
+    };
+    /** Rigid parts take it one at a time, in the squeeze order: the lowest rank of the form they're in, then the later. */
+    const oneByOne = (group: readonly number[]): void => {
+      const order = [...group].sort((a, b) => rankOf(form(a)) - rankOf(form(b)) || b - a);
+      for (const i of order) {
+        if (short <= 0) return;
+        const take = Math.min(short, size.get(i)!);
+        size.set(i, size.get(i)! - take);
+        short -= take;
+      }
+    };
+    const grows = (i: number): boolean => form(i).main.grows === true;
+    // Nothing the user can act on goes out of reach while something else can yield: the items that take no steps (the
+    // host's reserved room) first, then the items that take steps; the spacing after them, the » entry last.
+    const reserved = drawn.filter((i) => !itemSteps(items[i]!));
+    const movable = drawn.filter((i) => itemSteps(items[i]!));
+    share(reserved.filter(grows));
+    oneByOne(reserved.filter((i) => !grows(i)));
+    share(movable.filter(grows));
+    oneByOne(movable.filter((i) => !grows(i)));
+    // The gaps between the drawn items and the » entry (one slot while any item is in the menu).
+    const gaps = Math.max(0, drawn.length + (inMenu() ? 1 : 0) - 1);
+    if (short > 0 && gaps > 0 && gap > 0) {
+      const take = Math.min(short, gaps * gap);
+      gap -= take / gaps;
+      short -= take;
+    }
+    if (short > 0 && padStart + padEnd > 0) {
+      const pads = padStart + padEnd;
+      const take = Math.min(short, pads);
+      padStart -= (take * padStart) / pads;
+      padEnd -= (take * padEnd) / pads;
+      short -= take;
+    }
+    if (short > 0 && inMenu()) entry = Math.max(0, entry - short);
+  }
+
   const rectAt = (from: number, main: number, across = cross): Rect => (input.axis === "column" ? { x: 0, y: from, width: across, height: main } : { x: from, y: 0, width: main, height: across });
   /**
    * The size across an item is drawn: the stack's, or with `ownCross` and a form drawn at its own size (`StackForm.ownCross`,
@@ -492,14 +554,15 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
     return Math.min(cross, Math.max(0, finite(f.cross.natural, cross)));
   };
   const rects = new Map<number, Rect>();
-  let cursor = sp.start;
+  let cursor = padStart;
   for (const i of drawn) {
     const s = size.get(i)!;
     rects.set(i, rectAt(cursor, s, acrossOf(i)));
-    cursor += s + sp.gap;
+    cursor += s + gap;
   }
-  // The » entry sits at the end of the stack, after the padding, or right after the last item when room is short.
-  const menuRect = rectAt(Math.max(drawn.length > 0 ? cursor : sp.start, length - sp.end - menuSize), menuSize);
+  // The » entry sits at the end of the stack, before the end padding. Squeezed, the items end exactly there; otherwise
+  // they end at or before it (by float noise, after: so the cursor counts, and a fit that fits is as it always was).
+  const menuRect = overflow > EPS ? rectAt(length - padEnd - entry, entry) : rectAt(Math.max(drawn.length > 0 ? cursor : sp.start, length - sp.end - menuSize), menuSize);
   const inside = idx.filter((i) => isMenu(form(i)));
   const menu: StackMenu | null = inside.length > 0 ? { rect: menuRect, items: inside.map((i) => items[i]!.id) } : null;
 
