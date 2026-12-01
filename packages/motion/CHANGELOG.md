@@ -5,6 +5,40 @@ within the month), the same scheme as `@n-uf/hypr-tiling`.
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.0
+
+- A paged swipe's `settling` state now has `releaseVelocity`: how fast the swipe was moving when it ended, in px per ms
+  (like `peak` and `commitVelocity`), positive towards `next` like `travel`. A value's velocity is per second, so pass
+  `releaseVelocity * 1000`; if you draw the page at `-travel`, pass `-releaseVelocity * 1000`, as in
+  `page.set(target, { velocity: -state.releaseVelocity * 1000 })`.
+- It is the travel over the swipe's last `releaseWindow` ms (new, default 50), and a window shorter than 16 ms counts as
+  16 ms. Samples less than 1 ms apart count once, a sample stamped earlier than the one before it is left out, and at
+  most the newest 64 are read. It is 0 when the pointer stood still for `flickRest` before the end; a wheel run ends
+  `idle` after its last sample, so with the default timings it ends at 0. It is also 0 when the swipe gives way to
+  something else (`block`, `scrolled`, `cancel`).
+- `tracking` and `settling` keep the samples as `samples`. The new `releaseVelocity(samples, endedAt, { lookback, rest })`
+  is the same rule for any gesture that ends in a throw (`lookback`: the window, in ms), and the state's field is that
+  function on the state's own samples. If you draw the page as some other function of `travel`, map each sample's `travel` through it and call
+  `releaseVelocity` on the result: you get the speed of what you draw. Also `RELEASE_RULE` (50 and 100 ms) and the types
+  `ReleaseSample` and `ReleaseRule`.
+- The new fields are optional, so states and configs written before them still compile; the reducer always sets
+  `samples` and `releaseVelocity`.
+- Every settle now takes a velocity that is not a finite number as 0. NaN used to make the value NaN, and an infinite
+  velocity away from the target made it infinite; an infinite velocity toward the target, which was capped at the
+  launch speed, is 0 now too.
+- A settle can be kept between two values: `within: { min, max }` in its config, in `settleValue`'s options and in
+  `configure`. It limits how far a set velocity can carry the value: with the value and the target inside `min`…`max`,
+  the value never leaves. It doesn't move the value or the target, and a target outside is still reached. It works per
+  component, in the value's shape; `-Infinity` or `Infinity` leaves a side open.
+- A settle never passes its target, but a speed set away from the target (`setVelocity`, or `set(target, { velocity })`)
+  makes the value go on, stop and come back. With `within`, that speed is lowered just enough for the value to stop
+  before the bound; a value already at the bound starts from rest. A speed toward the target, a new target, reduced
+  motion (the value goes to the target at once) and a settle without `within` work as before. Clearing `within` later
+  doesn't give back a speed it lowered. `Settle.within` reads the range back.
+- `SettleConfig` takes the value's type as an optional parameter (`SettleConfig<number>`, `SettleConfig<Rect>`). A plain
+  `SettleConfig` has no range, so code that creates, configures or drives a settle compiles as it is. A class or a test
+  double that implements the `Settle` interface itself gains the `within` member to add.
+
 ## 26.11.64
 
 - The landing model: no distance that reaches into a lane is more than a third of that lane's thickness. A new optional
