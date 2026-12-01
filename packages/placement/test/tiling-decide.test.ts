@@ -7,6 +7,8 @@ describe("one split's decision", () => {
     expect(decideSplit(1000, 10, 0.3, {}, {}), "the gap rule").toEqual({ a: 295, b: 695, ratio: 0.3, step: "ratio", divider: true });
     // A side too short for half the gutter is 0.
     expect(decideSplit(1000, 10, 0.002, {}, {}).a, "under half a gutter").toBe(0);
+    // On the extent as given: an infinite one stays infinite, as it always did.
+    expect(decideSplit(Number.POSITIVE_INFINITY, 10, 0.3, {}, {}).a, "an infinite extent").toBe(Number.POSITIVE_INFINITY);
   });
 
   it("no room: an extent under the gutter gives both sides 0", () => {

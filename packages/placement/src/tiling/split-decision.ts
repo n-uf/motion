@@ -38,7 +38,9 @@ export interface SplitSide {
   /**
    * The least length the side lands at where its split fits: a layout's own number is `SplitGeometry.needs` (the
    * side's floor as this split measures it, its kept length, or a nested split's need). Leave it out on both sides of
-   * a split with no floors. `splitNeed` is a tree's need laid out alone, which is not a side's.
+   * a split with no floors. `splitNeed` is a tree's need laid out alone, which is not a side's. A need that is not
+   * finite and above 0 counts as 0, but a side that has one (NaN included) makes the split one with floors: the gap
+   * rule no longer applies.
    */
   readonly need?: number;
   /** False where the side's floor said `net: false`; either side's false takes the net off the split. */
@@ -107,8 +109,9 @@ export function decideSplit(extent: number, gutter: number, ratio: number | unde
   const floors = a.need !== undefined || b.need !== undefined;
   const lead = fa?.keep ? fa : fb?.keep ? fb : (fa ?? fb);
   if (!lead && !floors) {
+    // The gap rule, exactly as it always was, on the extent as given (an infinite or NaN one included).
     const r = unit(ratio);
-    return { a: Math.max(0, E * r - g / 2), b: Math.max(0, E * (1 - r) - g / 2), ratio: r, step: "ratio", divider: true };
+    return { a: Math.max(0, extent * r - g / 2), b: Math.max(0, extent * (1 - r) - g / 2), ratio: r, step: "ratio", divider: true };
   }
   if (E < g * (1 - FIT)) return { a: 0, b: 0, ratio: 0.5, step: "no-room", divider: !lead };
   const needA = px(a.need);

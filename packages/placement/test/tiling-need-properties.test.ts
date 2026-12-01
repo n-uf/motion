@@ -127,7 +127,9 @@ function specLadder(E: number, g: number, ratio: number | undefined, a: SplitSid
     const la = Math.min(fa.length, room);
     return { a: la, b: Math.min(fb.length, room - la) };
   }
-  const lead = fa?.keep ? fa : fb?.keep ? fb : (fa ?? fb);
+  // Who decides, in the docs' words: the kept sides first, in order, then the usable ones, in order.
+  const usableSides = [fa, fb].filter((f): f is FixedLength => f !== undefined);
+  const lead = [...usableSides.filter((f) => f.keep), ...usableSides.filter((f) => !f.keep)][0];
   if (lead) {
     const first = lead === fa;
     let l: number;
@@ -456,6 +458,8 @@ describe("what a split needs, over seeded trees", () => {
             p = parent.get(p)!;
           }
           expect(p, "the split is above the node").toBe(split);
+          const measuring = split as Branch;
+          expect(!measuring.master && (measuring.axis === axis || measuring.axis === undefined), "the measuring split runs along the axis").toBe(true);
           return h.floors.get(c)![axis];
         },
       });
