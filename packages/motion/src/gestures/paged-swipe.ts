@@ -1,6 +1,7 @@
 import type { TimerSource } from "../clock/port";
 import { createMachine, type Deadline, type Machine } from "./machine";
 import { isHeld } from "./modifiers";
+import { addReleaseSample, RELEASE_RULE, releaseVelocity, releaseWindowOf, type ReleaseSample } from "./release-velocity";
 import type { ModifierKey, Modifiers } from "./types";
 
 /**
@@ -35,6 +36,11 @@ import type { ModifierKey, Modifiers } from "./types";
  *   ran a scroll to its end doesn't page on the next flick. A finger that rested `flickRest` before lifting isn't flicking. With `band`, a
  *   finger also tracks towards a side with no page (progress 0, never a commit), so the host can draw a rubber band
  *   from `travel` ({@link rubberBand}).
+ * - **The release velocity.** Every tracked sample is recorded in `samples`, and `settling` carries `releaseVelocity`:
+ *   {@link releaseVelocity} on those samples at `ended`, with `releaseWindow` as its window and `flickRest` as its rest
+ *   (a wheel run's too: it ends `idle` after its last sample, so with the default timings it ends at 0). A swipe that
+ *   gives way (`block`, `scrolled`, `cancel` while tracking) carries 0 and no samples: those events carry no time to
+ *   judge a rest by, and the pointer is no longer the swipe's.
  *
  * Pure and timer-free: {@link pagedSwipeDeadline} says when the next `tick` is due ({@link createPagedSwipe} arms it).
  * Signs: a wheel delta > 0 along the swipe heads to `next`; a finger moving towards smaller x (or y) heads to `next`.
@@ -67,6 +73,12 @@ export interface PagedSwipeConfig {
   readonly flickRest?: number;
   /** A finger may track towards a side with no page, never committing there (for a rubber band). Default false. */
   readonly band?: boolean;
+  /**
+   * ms: the release velocity reads the newest 64 samples within the swipe's last `releaseWindow` ms (see
+   * {@link releaseVelocity}). Default 50. A value that is not a number above 0 means the default; above 1000 (Infinity
+   * too) it is 1000.
+   */
+  readonly releaseWindow?: number;
 }
 
 const FLICK_REST_DEFAULT = 100;
@@ -84,6 +96,7 @@ export const PAGED_SWIPE_DEFAULTS: PagedSwipeConfig = {
   along: "x",
   flickRest: FLICK_REST_DEFAULT,
   band: false,
+  releaseWindow: RELEASE_RULE.window,
 };
 
 /** What the host knows about the pages now. */
@@ -138,8 +151,30 @@ export type PagedSwipeState =
       readonly peak: number;
       /** The context the swipe armed with: its pages and size hold until it ends (a `context` meanwhile waits). */
       readonly held: PagedSwipeContext;
+      /**
+       * The tracked samples the release velocity will read, oldest first: the newest 64 within the last
+       * `releaseWindow` ms (the newest is the one that set `last` and `travel`, unless it was the same sample as the one
+       * before). The reducer always sets it; it is optional only so that a state written by hand still compiles (one
+       * without it counts `{ last, travel }` as its first sample).
+       */
+      readonly samples?: ReadonlyArray<ReleaseSample>;
     })
-  | (Base & { readonly phase: "settling"; readonly input: Input; readonly outcome: "commit" | "cancel"; readonly ended: number; readonly lastWheel: number })
+  | (Base & {
+      readonly phase: "settling";
+      readonly input: Input;
+      readonly outcome: "commit" | "cancel";
+      readonly ended: number;
+      readonly lastWheel: number;
+      /**
+       * px per ms, like `peak` and `commitVelocity`, signed like `travel` (positive towards `next`): how fast the swipe
+       * moved when it ended, {@link releaseVelocity} on `samples` at `ended`; 0 when it gave way. A value's velocity is
+       * per second: for a page drawn at `-travel`, `set(target, { velocity: -releaseVelocity * 1000 })`. The reducer
+       * always sets it; it is optional only so that a state written by hand still compiles.
+       */
+      readonly releaseVelocity?: number;
+      /** The samples it was read from (empty when the swipe gave way). Always set by the reducer, like `releaseVelocity`. */
+      readonly samples?: ReadonlyArray<ReleaseSample>;
+    })
   | (Base & { readonly phase: "lockout"; readonly until: number; readonly lastWheel: number });
 
 /** Events of the paged swipe. `t` is the clock time in ms. */
@@ -214,18 +249,42 @@ const towards = (delta: number, dt: number, side: SwipeSide | null): number => {
   return v > 0 ? v : 0;
 };
 
-/** A tracking state: progress from the pages and size of `held` (the context the swipe armed with), not of `c`. */
-function track(c: PagedSwipeContext, held: PagedSwipeContext, input: Input, origin: { x: number; y: number }, travel: number, t: number, peak: number, sampleSize: number | undefined, config: PagedSwipeConfig): PagedSwipeState {
+type Tracking = Extract<PagedSwipeState, { phase: "tracking" }>;
+
+/** A tracking state's samples: its own, or (written by hand without them) its `{ last, travel }`. */
+const samplesOf = (s: Tracking, config: PagedSwipeConfig): ReadonlyArray<ReleaseSample> =>
+  s.samples ?? addReleaseSample([], { t: s.last, travel: s.travel }, releaseWindowOf(config.releaseWindow));
+
+/**
+ * A tracking state: progress from the pages and size of `held` (the context the swipe armed with), not of `c`. Every
+ * way into tracking, and every move while tracking, builds the state here, so each tracked sample is recorded once
+ * (`before`: the samples so far, none on the way in).
+ */
+function track(c: PagedSwipeContext, held: PagedSwipeContext, input: Input, origin: { x: number; y: number }, travel: number, t: number, peak: number, sampleSize: number | undefined, config: PagedSwipeConfig, before: ReadonlyArray<ReleaseSample> = []): PagedSwipeState {
   const progress = swipeProgress(travel, sizeOf(held, sampleSize, config), held, config.wrap);
-  return { phase: "tracking", context: c, held, input, origin, travel, last: t, peak, progress, target: sideOf(progress) };
+  const samples = addReleaseSample(before, { t, travel }, releaseWindowOf(config.releaseWindow));
+  return { phase: "tracking", context: c, held, input, origin, travel, last: t, peak, progress, target: sideOf(progress), samples };
 }
 
-function end(s: Extract<PagedSwipeState, { phase: "tracking" }>, t: number, config: PagedSwipeConfig): PagedSwipeState {
+function end(s: Tracking, t: number, config: PagedSwipeConfig): PagedSwipeState {
   const commit = s.target !== null && (Math.abs(s.progress) >= config.commitFraction || s.peak >= config.commitVelocity);
-  return { phase: "settling", context: s.context, input: s.input, outcome: commit ? "commit" : "cancel", ended: t, lastWheel: t, progress: s.progress, target: commit ? s.target : null };
+  const samples = samplesOf(s, config);
+  return {
+    phase: "settling",
+    context: s.context,
+    input: s.input,
+    outcome: commit ? "commit" : "cancel",
+    ended: t,
+    lastWheel: t,
+    progress: s.progress,
+    target: commit ? s.target : null,
+    releaseVelocity: releaseVelocity(samples, t, { window: config.releaseWindow, rest: config.flickRest ?? FLICK_REST_DEFAULT }),
+    samples,
+  };
 }
 
-const giveUp = (s: Extract<PagedSwipeState, { phase: "tracking" }>, c: PagedSwipeContext): PagedSwipeState => ({
+/** Something else took the pointer: the swipe settles back with nothing measured (no time to judge a rest by). */
+const giveUp = (s: Tracking, c: PagedSwipeContext): PagedSwipeState => ({
   phase: "settling",
   context: c,
   input: s.input,
@@ -234,6 +293,8 @@ const giveUp = (s: Extract<PagedSwipeState, { phase: "tracking" }>, c: PagedSwip
   lastWheel: s.last,
   progress: s.progress,
   target: null,
+  releaseVelocity: 0,
+  samples: [],
 });
 
 /** The paged swipe's pure transition function. Unmatched pairs return the state unchanged. */
@@ -331,7 +392,7 @@ export function pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput
         const step = event.type === "wheel" ? (y ? event.dy : event.dx) : travel - state.travel;
         const v = towards(step, event.t - state.last, side);
         const peak = side === sideOf(state.travel) ? Math.max(state.peak, v) : v;
-        return track(state.context, state.held, state.input, state.origin, travel, event.t, peak, event.size, config);
+        return track(state.context, state.held, state.input, state.origin, travel, event.t, peak, event.size, config, samplesOf(state, config));
       }
       if (event.type === "tick") return state.input === "wheel" && event.t - state.last >= config.idle ? end(state, event.t, config) : state;
       if (event.type === "touch-end") {

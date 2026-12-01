@@ -1,8 +1,9 @@
 /**
  * `@n-uf/motion/gestures`: the gesture recognizer (plain events in, one
  * gesture stream out), the double click, wheel rules, modifier keys (the
- * package's one `ModifierKey`), the machine runner, and the dwell,
- * touch-press and paged-swipe machines.
+ * package's one `ModifierKey`), the machine runner, the dwell,
+ * touch-press and paged-swipe machines, and the release velocity a
+ * gesture that ends in a throw hands on.
  *
  * See docs/motion.md, "Gestures".
  */
@@ -44,3 +45,5 @@ export {
   swipeProgress,
 } from "./paged-swipe";
 export type { PagedSwipeConfig, PagedSwipeContext, PagedSwipeInput, PagedSwipeOptions, PagedSwipeState, SwipeSide } from "./paged-swipe";
+export { RELEASE_RULE, releaseVelocity } from "./release-velocity";
+export type { ReleaseRule, ReleaseSample } from "./release-velocity";
