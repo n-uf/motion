@@ -105,8 +105,8 @@ function written(input: StackInput, fit: StackFit, all: readonly Grower[], to: R
  * The two items of the divider between `before` and `after` redrawn: `to(b, a)` is the length `before` is to be drawn at
  * (`after` takes the rest of their combined length). The same object when they aren't neighbors or `before` stays, and
  * while the stack is squeezed (`overflow`): no length is free to trade, and an ask written then would change the shares
- * once the stack grows. (A divider of a squeezed stack has no range either: in the squeeze order every movable grower is
- * at its least or under it, so `drawn - least` is never above 0.)
+ * once the stack grows. (A divider of a squeezed stack has no range either: every drawn item starts at its least and
+ * only loses length from there, so `drawn - least` is never above 0.)
  */
 function trade(input: StackInput, before: string, after: string, options: FitOptions, to: (b: Grower, a: Grower) => number): StackInput {
   const fit = fitStack(input, options);
