@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Rect } from "../index";
-import { layoutSplit, type Split, type SplitOptions } from "../src/tiling";
+import { layoutSplit, splitNeed, type Split, type SplitOptions } from "../src/tiling";
 import { randomTree, seeded, unsound } from "./tiling-fixture";
 
 const leaf = <K>(pane: K): Split<K> => ({ pane });
@@ -78,6 +78,50 @@ describe("a nested split's floor is its panes' need", () => {
     const tree: Split<string> = { a: leaf("a"), b: { a: leaf("b"), b: leaf("c"), axis: "x" }, axis: "x", ratio: 0.5 };
     const l = layoutSplit(tree, area, { gap: 10, floor: big });
     expect(l.get("b")!.width + 10 + l.get("c")!.width, "the nested row at the host's floor").toBeGreaterThanOrEqual(400 - 1e-6);
+  });
+});
+
+describe("splitNeed: the least a tree lands at, laid out alone", () => {
+  const floor: SplitOptions<string>["floor"] = (child) => ({ min: "pane" in child ? 40 : 300 });
+  const row: Split<string> = { a: leaf("a"), b: leaf("b"), axis: "x" };
+
+  it("a pane alone needs 0, and nothing is asked: no split measures it", () => {
+    const asked: string[] = [];
+    expect(splitNeed(leaf("a"), "x", { floor: (c) => (asked.push("asked"), floor(c, "x", row)) }), "a pane alone").toBe(0);
+    expect(asked, "no asks").toEqual([]);
+  });
+
+  it("a row: both panes' floors and the gutter along it; across it, the larger pane's floor is not measured at the root", () => {
+    expect(splitNeed(row, "x", { gap: 10, floor }), "along").toBe(90);
+    expect(splitNeed(row, "y", { gap: 10, floor }), "across, nothing measures it").toBe(0);
+  });
+
+  it("a nested split's own floor counts where a split above measures it, and the larger wins", () => {
+    const tree: Split<string> = { a: leaf("a"), b: { a: leaf("b"), b: leaf("c"), axis: "x" }, axis: "x" };
+    expect(splitNeed(tree, "x", { gap: 10, floor }), "40 + 10 + max(300, 90)").toBe(350);
+  });
+
+  it("a split's own gap, the handle, a kept length; a length across and a fixed length that is not kept never count", () => {
+    const tree: Split<string> = { a: leaf("a"), b: { a: leaf("b"), b: leaf("c"), axis: "x", gap: 2 }, axis: "x" };
+    const options: SplitOptions<string> = {
+      gap: 10,
+      handle: 1,
+      floor: (c) => ({ min: "pane" in c ? 40 : 0 }),
+      fixed: byPane({ a: { length: 100, keep: true }, b: { length: 500 } }),
+      fixedAcross: byPane({ c: 900 }),
+    };
+    expect(splitNeed(tree, "x", options), "100 + 11 + (40 + 3 + 40)").toBe(194);
+  });
+
+  it("a master split and a split with no axis are not looked into", () => {
+    const loose: Split<string> = { a: leaf("a"), b: { a: leaf("b"), b: leaf("c") }, axis: "x" };
+    expect(splitNeed(loose, "x", { gap: 10, floor }), "no axis: its own floor only").toBe(40 + 10 + 300);
+    const master: Split<string> = { a: leaf("a"), b: { a: leaf("b"), b: leaf("c"), axis: "x", master: { count: 1 } }, axis: "x" };
+    expect(splitNeed(master, "x", { gap: 10, floor }), "master: its own floor only").toBe(40 + 10 + 300);
+  });
+
+  it("without floor there are no needs", () => {
+    expect(splitNeed(row, "x", { gap: 10 }), "no floor").toBe(0);
   });
 });
 

@@ -28,7 +28,7 @@ export type { Rect } from "../geometry";
 export { columns, grid, masterCount, masterRatio, masterStack, type MasterOptions, type OrderLayout, type OrderOptions, type TileOptions } from "./order";
 export { dropOnPane, panesOf, removePane, splitFromOrder, splitPane, swapPanes, type Split } from "./split";
 export { canDropOnPane, canSplitPane, dropFits, type DropFitsOptions, type DropOptions, type DropVerdict, type SplitRoomOptions } from "./drop";
-export { layoutSplit, layoutSplitTree, type FixedLength, type MinLength, type SplitGeometry, type SplitLayout, type SplitOptions } from "./layout";
+export { layoutSplit, layoutSplitTree, splitNeed, type FixedLength, type MinLength, type SplitGeometry, type SplitLayout, type SplitOptions } from "./layout";
 export { decideSplit, type SplitDecision, type SplitSide, type SplitStep } from "./split-decision";
 export { PANE_REGION_DEFAULTS, PANE_SIDES, paneCenter, paneRegion, paneRegionShapes, type PaneCenter, type PaneRegion, type PaneRegionOptions } from "./regions";
 export {

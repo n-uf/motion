@@ -80,6 +80,106 @@ interface Ctx<K> {
   readonly panes: Map<K, Rect>;
   /** Where the geometry of the named splits goes; null for `layoutSplit`, which reports panes only and builds none. */
   readonly splits: Map<string, SplitGeometry> | null;
+  /** The host's answers and the needs, for this layout. */
+  readonly needs: Needs<K>;
+}
+
+type Branch<K> = Exclude<Split<K>, { readonly pane: K }>;
+
+/** A map from node to a map of keys, made on first use. */
+const slot = <K, V>(maps: Map<Split<K>, Map<string, V>>, node: Split<K>): Map<string, V> => {
+  let m = maps.get(node);
+  if (!m) maps.set(node, (m = new Map()));
+  return m;
+};
+
+/**
+ * The needs of one layout, and the host's answers they read: `floor` is asked at most once per node, axis and
+ * measuring split, `fixed` once per node and axis. A need reads what the layout reads, from where it reads it: a
+ * node's own floor as measured by the nearest split above it that runs along the axis (none: 0, not asked), a kept
+ * length of a split's direct child along its axis, and a nested split's sides, along it or across it. A master split
+ * and a split with no axis are not looked into. `fixedAcross` never enters a need.
+ */
+class Needs<K> {
+  private readonly options: SplitOptions<K>;
+  private readonly gap: number;
+  private readonly handle: number;
+  private readonly floors = new Map<Split<K>, Map<string, MinLength>>();
+  private readonly fixeds = new Map<Split<K>, Map<string, FixedLength | undefined>>();
+  private readonly found = new Map<Split<K>, Map<string, number>>();
+  private readonly ids = new Map<Split<K>, number>();
+
+  constructor(options: SplitOptions<K>, gap: number, handle: number) {
+    this.options = options;
+    this.gap = gap;
+    this.handle = handle;
+  }
+
+  /** The key of an axis and a measuring split. */
+  private key(axis: Axis, split: Split<K> | null): string {
+    if (split === null) return axis;
+    let id = this.ids.get(split);
+    if (id === undefined) this.ids.set(split, (id = this.ids.size));
+    return `${axis} ${id}`;
+  }
+
+  /** A split's gutter: its own gap, else the layout's, plus the handle. */
+  gutter(split: Branch<K>): number {
+    return (split.gap === undefined ? this.gap : px(split.gap)) + this.handle;
+  }
+
+  /** The host's floor of `node` along `axis`, as `split` measures it. */
+  floor(node: Split<K>, axis: Axis, split: Split<K>): MinLength {
+    const m = slot(this.floors, node);
+    const k = this.key(axis, split);
+    let f = m.get(k);
+    if (f === undefined) m.set(k, (f = this.options.floor!(node, axis, split)));
+    return f;
+  }
+
+  /** The host's fixed length of `child` along a split on `axis`. */
+  fixed(child: Split<K>, axis: Axis): FixedLength | undefined {
+    const m = slot(this.fixeds, child);
+    if (!m.has(axis)) m.set(axis, this.options.fixed?.(child, axis));
+    return m.get(axis);
+  }
+
+  /** The need of `child`, a direct child of `split`, which runs along `axis`: its kept length, or its own need. */
+  side(child: Split<K>, axis: Axis, split: Split<K>): number {
+    const f = this.fixed(child, axis);
+    if (f?.keep && usable(f.length)) return f.length;
+    return this.of(child, axis, split);
+  }
+
+  /** The need of `node` along `axis`, measured by `split` (null: no split above it runs along `axis`). */
+  of(node: Split<K>, axis: Axis, split: Split<K> | null): number {
+    const m = slot(this.found, node);
+    const k = this.key(axis, split);
+    const known = m.get(k);
+    if (known !== undefined) return known;
+    const own = split === null ? 0 : px(this.floor(node, axis, split).min);
+    let need = own;
+    if (!("pane" in node) && !node.master && node.axis !== undefined) {
+      need =
+        node.axis === axis
+          ? Math.max(own, this.side(node.a, axis, node) + this.gutter(node) + this.side(node.b, axis, node))
+          : Math.max(own, this.of(node.a, axis, split), this.of(node.b, axis, split));
+    }
+    m.set(k, need);
+    return need;
+  }
+}
+
+/**
+ * The least length `tree` lands at along `axis`, laid out alone in an area with `options`: where the area is at
+ * least this long (allowing 1e-9 of it) along `axis`, no split on the way is squeezed by its needs. It reads `floor`
+ * and `fixed` as the layout does; no split measures the root, so a pane alone needs 0, and a split's own floor
+ * counts only where a split above it measures it. 0 without `floor`. Not a side's need inside a tree: that is
+ * `SplitGeometry.needs`, measured by its split. Not `StackFit.need` (what a stack's forms need).
+ */
+export function splitNeed<K>(tree: Split<K> | null, axis: Axis, options: SplitOptions<K> = {}): number {
+  if (!tree || !options.floor) return 0;
+  return new Needs(options, px(options.gap), px(options.handle)).of(tree, axis, null);
 }
 
 /**
@@ -94,7 +194,9 @@ interface Ctx<K> {
  * is, so pass an area with no negative side.
  */
 export function layoutSplit<K>(tree: Split<K> | null, area: Rect, options: SplitOptions<K> = {}): Map<K, Rect> {
-  const ctx: Ctx<K> = { options, gap: px(options.gap), handle: px(options.handle), panes: new Map(), splits: null };
+  const gap = px(options.gap);
+  const handle = px(options.handle);
+  const ctx: Ctx<K> = { options, gap, handle, panes: new Map(), splits: null, needs: new Needs(options, gap, handle) };
   lay(tree, area, ctx, false);
   return ctx.panes;
 }
@@ -106,7 +208,9 @@ export function layoutSplit<K>(tree: Split<K> | null, area: Rect, options: Split
  */
 export function layoutSplitTree<K>(tree: Split<K> | null, area: Rect, options: SplitOptions<K> = {}): SplitLayout<K> {
   const splits = new Map<string, SplitGeometry>();
-  const ctx: Ctx<K> = { options, gap: px(options.gap), handle: px(options.handle), panes: new Map(), splits };
+  const gap = px(options.gap);
+  const handle = px(options.handle);
+  const ctx: Ctx<K> = { options, gap, handle, panes: new Map(), splits, needs: new Needs(options, gap, handle) };
   lay(tree, area, ctx, false);
   return { panes: ctx.panes, splits };
 }
