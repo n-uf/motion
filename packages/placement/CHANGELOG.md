@@ -5,6 +5,10 @@ Versions are calendar versions, `YY.M.R` (year, month of the release, counter wi
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.1
+
+No changes in `@n-uf/placement`. Released in step with `@n-uf/motion` and `@n-uf/docking`, which share the version.
+
 ## 26.12.0
 
 - **Changed (breaking, behavior):** `fitStack`: a stack that doesn't fit (the `overflow` note) is now drawn inside its length, so a drawn size can be
