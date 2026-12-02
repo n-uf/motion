@@ -5,6 +5,10 @@ within the month), the same scheme as `@n-uf/hypr-tiling`.
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.2
+
+No changes in `@n-uf/motion`. Released in step with `@n-uf/placement` and `@n-uf/docking`, which share the version.
+
 ## 26.12.1
 
 - `./clock`, **added: `loop.framesEnded`**, the frames a loop has finished since it was created, counted after the last phase. `resetStats()` leaves it, so two readings tell whether a frame ended between them; the layout motion reads it to tell when a jumped rect was seen. Additive for loops made by `createFrameLoop`; an object that implements `FrameLoop` by hand needs the member.

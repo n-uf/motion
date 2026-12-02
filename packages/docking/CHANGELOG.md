@@ -7,6 +7,32 @@ package, the docking model shipped as `@n-uf/placement/scene` and `/scene/cases`
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.2
+
+- **Changed (breaking, behavior): an item lifted from a bar's » is held at its last drawn form.** Lifting from any »
+  (a bar's, a column's or a rail's) now holds the item at the nearest form at or before its `form` that isn't a menu
+  form: its least length (a movable grower on a bar, its natural), as thick across as the » entry. It was held at the
+  entry's size. An item with no such form is still held at the entry's size.
+- **Added: a rail's ».** Tiles that don't fit in a rail go into a » at the rail's end, by the same give-way as a bar's
+  items, in both rail modes and for both kinds of rail (a side's rail strip and a column drawn as a rail). The tile that
+  gives way first goes in first: the lowest rank, then unkept before kept, then the item used longest ago; room that
+  comes back brings tiles out in exact reverse. In icons mode a side's rail used to run its tiles past its end; it now
+  fits them. A pin or a priority moves its own item and nothing else. A rail member's host form with a negative `rank`
+  is refused (`solve` throws a `RangeError`): a rank is its base, 0 or more, plus `RANK_LEVEL` per pin level.
+- **Added: `RailSpec.menu`** (`{ main }`), the size of a side's rail's » entry.
+- **Changed (breaking, type and behavior): `DockRailLayout.segments` lists only the drawn tiles.** A new
+  `DockRailLayout.menu` is `{ rect, items }` (the entry and the ids in the », in order) or null; a member is in one or
+  the other, never both. An item in a rail's » reports `inMenu: true`, its tile as its `form` and `formKind: "rail"`.
+- **Changed (breaking, type only): `DockRailLayout.stack` is required.** A host that builds a `DockRailLayout` by hand
+  (a test fixture) passes the rail's `StackFit`.
+- **Changed (behavior): a panel in a column drawn as a rail goes into the column's » at its tile.** Its `form` is its
+  tile and its `formKind` is `"rail"`, never its own menu form; panel tiles go into the » before the column's
+  toolbars, after their fold.
+- **Changed (behavior): drops at a rail with a ».** The rail's last stop lies after the last drawn tile and is last in
+  ring order (after a column wholly in the » too); a drop over the » takes it and lands drawn. Under
+  `foldedColumnDrop: "end"` the rail's one place has its line at the entry's start. A home drop changes nothing, the use
+  order included. A drop never adds to a rail's overflow.
+
 ## 26.12.1
 
 No changes in `@n-uf/docking`. Released in step with `@n-uf/motion` and `@n-uf/placement`, which share the version.
