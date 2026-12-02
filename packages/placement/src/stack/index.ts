@@ -18,13 +18,14 @@
  *
  * `controlLadder(spec)` generates a control group's forms from its controls (lengths per tier, a gap, a grip, its own »
  * cell): tier steps one control at a time, partial folds, then `fold` and `menu`, with `rank` and `hides` set, so a bar
- * runs short control by control with no new solver rule. Hosts that hand-write forms are unchanged.
+ * runs short control by control with no new solver rule. Hosts that hand-write forms are unchanged. A pin (`keep`) is a
+ * level of `RANK_LEVEL` added to a group's later forms.
  *
  * It never imports a window model. See docs/placement.md, Entry: stack.
  */
 export { cutEdges, type EdgeBand, type EdgeCut } from "./cut";
 export { fitStack } from "./layout";
-export { controlLadder, type ControlLadder, type ControlLadderSpec, type LadderControl } from "./ladder";
+export { controlLadder, RANK_LEVEL, type ControlLadder, type ControlLadderSpec, type LadderControl } from "./ladder";
 export {
   DEFAULT_MENU,
   DEFAULT_RAIL,
