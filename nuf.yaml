@@ -1,5 +1,5 @@
-# Settings for nuf (the agent-burst tool), which runs this repository's checks on a rented machine: the full test suite of the
-# three packages. A step starts with an empty environment, so the first step brings Node and pnpm, and the names below put them on
+# Settings for nuf (the agent-burst tool), which runs this repository's checks on a rented machine: the tests of the motion and
+# placement packages. A step starts with an empty environment, so the first step brings Node and pnpm, and the names below put them on
 # the path.
 version: 1
 
@@ -14,4 +14,6 @@ checks:
       timeout: 3m
       proving: false
     - { name: install, run: [pnpm, install, --frozen-lockfile], timeout: 4m, proving: false }
-    - { name: test, run: [pnpm, test], timeout: 13m, proving: true }
+    # The motion and placement packages' tests. Docking's own tests (about 11 minutes, plus the sweep, on a 4-core runner) do not fit
+    # the 20-minute job limit of a 2-core machine, so they stay with the repository's own CI.
+    - { name: test, run: [sh, -c, "pnpm --filter @n-uf/motion test && pnpm --filter @n-uf/placement test"], timeout: 13m, proving: true }
