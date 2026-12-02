@@ -259,12 +259,12 @@ describe("frame loop", () => {
     for (const phase of PHASES) loop.schedule(phase, () => void read.push(loop.framesEnded));
     expect(loop.framesEnded).toBe(0);
     clock.frame();
-    expect(read).toEqual([0, 0, 0, 0]);
-    expect(loop.framesEnded).toBe(1);
+    expect(read, "a frame counts as ended only after its last phase").toEqual([0, 0, 0, 0]);
+    expect(loop.framesEnded, "a frame ended").toBe(1);
     loop.schedule("write", () => loop.resetStats());
     clock.frame();
     loop.resetStats();
-    expect([loop.stats().frames, loop.framesEnded]).toEqual([0, 2]);
+    expect([loop.stats().frames, loop.framesEnded], "a reset of the stats leaves the frames ended").toEqual([0, 2]);
   });
 
   it("tells a task how much budget is left", () => {
