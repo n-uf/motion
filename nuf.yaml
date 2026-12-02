@@ -1,0 +1,17 @@
+# Settings for nuf (the agent-burst tool), which runs this repository's checks on a rented machine: the full test suite of the
+# three packages. A step starts with an empty environment, so the first step brings Node and pnpm, and the names below put them on
+# the path.
+version: 1
+
+env:
+  HOME: /tmp/nuf-home
+  PATH: /tmp/nuf-tools/bin:/bin
+
+checks:
+  full:
+    - name: tools
+      run: [sh, -c, 'set -eu; v=v22.23.5; f=node-$v-$(uname -s | tr A-Z a-z)-x64.tar.xz; mkdir -p /tmp/nuf-tools /tmp/nuf-home; cd /tmp/nuf-tools; curl -fsSLO https://nodejs.org/dist/$v/$f; curl -fsSL https://nodejs.org/dist/$v/SHASUMS256.txt | grep -F " $f" | sha256sum -c -; tar -xJf $f --strip-components=1; npm install --global --no-audit --no-fund pnpm@10.12.1']
+      timeout: 3m
+      proving: false
+    - { name: install, run: [pnpm, install, --frozen-lockfile], timeout: 4m, proving: false }
+    - { name: test, run: [pnpm, test], timeout: 13m, proving: true }
