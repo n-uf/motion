@@ -252,6 +252,21 @@ describe("frame loop", () => {
     expect(loop.stats().frames).toBe(0);
   });
 
+  it("counts a frame as ended after its last phase, and a reset of the stats leaves that count", () => {
+    const clock = createFakeClock();
+    const loop = createFrameLoop({ clock });
+    const read: number[] = [];
+    for (const phase of PHASES) loop.schedule(phase, () => void read.push(loop.framesEnded));
+    expect(loop.framesEnded).toBe(0);
+    clock.frame();
+    expect(read).toEqual([0, 0, 0, 0]);
+    expect(loop.framesEnded).toBe(1);
+    loop.schedule("write", () => loop.resetStats());
+    clock.frame();
+    loop.resetStats();
+    expect([loop.stats().frames, loop.framesEnded]).toEqual([0, 2]);
+  });
+
   it("tells a task how much budget is left", () => {
     const clock = createFakeClock();
     const loop = createFrameLoop({ clock, budget: 10 });

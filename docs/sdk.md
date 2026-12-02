@@ -94,6 +94,7 @@ interface FrameLoop {
   budget: number;
   active: boolean;
   phase: Phase | null;
+  framesEnded: number;
   schedule(phase: Phase, task: FrameTask, options?: ScheduleOptions): () => void;
   repeat(phase: Phase, task: RepeatingTask): () => void;
   scheduler(phase: Phase): (run: () => void) => void;

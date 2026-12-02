@@ -30,6 +30,7 @@ One frame loop that runs tasks in phases (input, update, layout, write) with a f
 | `loop.scheduler(phase)` | For `effect(fn, { schedule })`: the effect runs in `phase`, at most once per frame. |
 | `loop.frames(phase)` | A frame source in that phase (for a coalescer). |
 | `loop.stats()` / `resetStats()` | `frames`, `overBudget`, `deferred`, `errors`, `lastFrame`, `longestFrame`, `meanFrame` (ms), `perPhase` (ms per phase), `repeating`, `queued`. |
+| `loop.framesEnded` | Frames finished since the loop was created, counted after the last phase. `resetStats()` leaves it, so two readings tell whether a frame ended between them. |
 | `createFakeClock({ now?, frameInterval? })` | A clock that moves only when told: `tick(ms)`, `frame(dt?)`, `frames(n)`, `runUntilIdle()`, `spend(ms)` (work that takes time), `pendingFrames`, `pendingTimers`. |
 | `createFrameCoalescer(onFrame, frames, { merge? })` | `schedule(sample)`, `flush()`, `cancel()`, `pending`. One delivery per frame of `frames` (a clock, or `loop.frames(phase)`) with the latest sample (or the `merge` of them). |
 

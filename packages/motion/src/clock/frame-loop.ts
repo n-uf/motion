@@ -115,6 +115,12 @@ export interface FrameLoop {
   /** The phase running now, or `null` outside a frame. */
   readonly phase: Phase | null;
   /**
+   * Frames this loop has finished since it was created: a frame counts once
+   * all four phases have run. {@link FrameLoop.resetStats} leaves it, so two
+   * readings tell whether a frame ended between them.
+   */
+  readonly framesEnded: number;
+  /**
    * Run `task` once in `phase`: in this frame if that phase is still ahead,
    * otherwise in the next one. Scheduling the same function again before it
    * runs does nothing. Returns a cancel function.
@@ -171,6 +177,7 @@ export function createFrameLoop(options: FrameLoopOptions): FrameLoop {
   let frameStart = 0;
   let disposed = false;
   let frameError: { error: unknown } | null = null;
+  let framesEnded = 0;
 
   let frameCount = 0;
   let overBudget = 0;
@@ -306,6 +313,7 @@ export function createFrameLoop(options: FrameLoopOptions): FrameLoop {
     }
     restoreCarried();
     const took = clock.now() - frameStart;
+    framesEnded++;
     frameCount++;
     lastFrame = took;
     totalTime += took;
@@ -362,6 +370,9 @@ export function createFrameLoop(options: FrameLoopOptions): FrameLoop {
     },
     get phase() {
       return current < 0 ? null : PHASES[current]!;
+    },
+    get framesEnded() {
+      return framesEnded;
     },
     schedule,
     repeat(phase, task) {
