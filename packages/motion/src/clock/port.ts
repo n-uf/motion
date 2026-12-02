@@ -6,11 +6,19 @@
  * port built for one is a valid port for the other. Use
  * `createBrowserClock()` from `@n-uf/motion/browser` in an app and
  * {@link createFakeClock} in tests.
+ *
+ * A frame is the clock's statement that what was drawn before it ended is now presented. The browser clock keeps
+ * that: the browser paints right after its animation-frame callbacks. A clock that cannot present anything (timers in
+ * a worker or on a server, a host's own scheduler) still ends frames, and the layout motion then treats a rect as
+ * seen after one of them.
  */
 export interface ClockPort {
   /** Monotonic time in milliseconds. */
   now(): number;
-  /** Run `callback` on the next frame; returns a handle for {@link ClockPort.cancelFrame}. */
+  /**
+   * Run `callback` on the next frame; returns a handle for {@link ClockPort.cancelFrame}. What was drawn before the
+   * frame's callbacks end counts as presented once they have.
+   */
   requestFrame(callback: () => void): number;
   /** Cancel a frame requested with {@link ClockPort.requestFrame}. */
   cancelFrame(handle: number): void;
