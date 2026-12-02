@@ -120,6 +120,8 @@ if (problems.length === 0) {
     const motion = modules.layout.createLayoutMotion({ loop, onActiveChange: (on) => active.push(on) });
     const drawn = [];
     const item = motion.add("a", { layOut: () => {}, draw: (f) => drawn.push(f.drawn.x) }, { x: 0, y: 0, width: 100, height: 100 });
+    // A frame shows it where it was added; from there the target glides.
+    clock.frame();
     item.moveTo({ x: 200, y: 0, width: 100, height: 100 });
     clock.runUntilIdle();
     if (item.drawn.x !== 200 || drawn[0] !== 0 || active.join() !== "true,false" || loop.active) problems.push(`layout.js: an item didn't settle (x ${item.drawn.x})`);
