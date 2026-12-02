@@ -23,8 +23,12 @@ const stackItemOf =(item: DockItem, forms: readonly StackForm[], edge: DockEdge,
 
 /** The input each edge stack `solveEdge` made was solved from: what a divider verb re-solves to move a length. */
 const inputs = new WeakMap<StackFit, StackInput>();
-/** The input `stack` (an edge's drawn stack from `solve`) was solved from, or undefined for a fit `solve` didn't make. */
+/** The input `stack` (an edge's or a side rail's drawn stack from `solve`) was solved from, or undefined for a fit `solve` didn't make. */
 export const inputOf = (stack: StackFit): StackInput | undefined => inputs.get(stack);
+/** Records `input` as the input of `fit` (a side rail's stack: `layRail`), for `inputOf`. */
+export const keepInput = (fit: StackFit, input: StackInput): void => {
+  inputs.set(fit, input);
+};
 
 /** Whether anything drawn in the fit sets its cross size. */
 function hasSetter(fit: StackFit, forms: (id: string) => readonly StackForm[]): boolean {
