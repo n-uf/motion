@@ -101,6 +101,24 @@ const MUTANTS = [
     patches: [[motion, "    for (const [other, at] of unseen) if (at !== null && at !== now) unseen.delete(other);\n", ""]],
     by: [SEEN, /P10 removing the first motion's last jumped item/],
   },
+  {
+    n: 15,
+    what: "frames are read from the stats, which a reset zeroes",
+    patches: [[motion, "const ended = (): number => loop.framesEnded;", "const ended = (): number => loop.stats().frames;"]],
+    by: [SEEN, /P11 once a frame has ended, a reset leaves the jump seen/],
+  },
+  {
+    n: 16,
+    what: "hold marks the jump seen but leaves its frame asked for",
+    patches: [[motion, "so a drop right after it glides.\n        seen(id);", "so a drop right after it glides.\n        unseen.delete(id);"]],
+    by: [SEEN, /P7 holding the last jumped item cancels the frame/],
+  },
+  {
+    n: 17,
+    what: "glideFrom marks the jump seen but leaves its frame asked for",
+    patches: [[motion, "`from` is on screen.\n        seen(id);", "`from` is on screen.\n        unseen.delete(id);"]],
+    by: [SEEN, /P7 gliding from the last jumped item cancels the frame/],
+  },
 ];
 
 // No early stop: the file's tests are quick, and a mutant has to fail the assertion it names, not the first one.
