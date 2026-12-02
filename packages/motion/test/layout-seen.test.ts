@@ -43,7 +43,7 @@ function world(options: { batched?: boolean; reduced?: boolean } = {}) {
   const active: boolean[] = [];
   const written: { frame: number; ids: string[] }[] = [];
   const extra: Partial<LayoutMotionOptions> = options.batched
-    ? { onDraw: (batch: readonly DrawEntry[]) => void written.push({ frame: loop.stats().frames, ids: batch.map((e) => e.id) }) }
+    ? { onDraw: (batch: readonly DrawEntry[]) => void written.push({ frame: loop.framesEnded, ids: batch.map((e) => e.id) }) }
     : {};
   const motion = createLayoutMotion({ loop, reducedMotion: options.reduced === true, onActiveChange: (on) => void active.push(on), ...extra });
   const draws: { id: string; drawn: Rect }[] = [];
@@ -228,7 +228,7 @@ describe("P5: a random walk against the rule", () => {
       // Per item: the count of ended frames when its jumped rect reached the screen, null until a batch writes it,
       // "seen" once a frame has ended since (or the caller said so).
       const model = new Map<string, number | null | "seen">();
-      const ended = (): number => w.loop.stats().frames;
+      const ended = (): number => w.loop.framesEnded;
       const reached = (id: string): void => void model.set(id, batched ? null : ended());
       let noted = 0;
       const noteBatches = (): void => {
@@ -338,6 +338,45 @@ describe("the frame that sees a jump is a task, not a movement", () => {
     item.moveTo(rect(300, 0, 100, 50));
     expect(item.drawn.x, "P9 a target right after idle() is still a jump").toBe(300);
     expect(item.settled, "P9 at rest").toBe(true);
+  });
+
+  it("P11: a reset of the loop's stats, before, inside or after the frame, changes nothing: no frame, a jump; after one, a glide", () => {
+    for (const batched of [false, true]) {
+      for (let before = 0; before <= 5; before++) {
+        for (const reset of ["before the frame", "inside the frame", "after the frame, the count coming round"] as const) {
+          const w = world({ batched });
+          const noop = (): void => {};
+          // One frame of the loop, kept busy so it runs even with nothing moving.
+          const tick = (): void => {
+            w.loop.schedule("input", noop);
+            w.clock.frame();
+          };
+          const item = w.motion.add("a", w.drawable("a"), rect(0, 0, 100, 50));
+          w.clock.runUntilIdle();
+          w.loop.resetStats();
+          for (let i = 0; i < before; i++) tick();
+          item.jumpTo(rect(50, 0, 100, 50));
+          const where = `(${reset}, ${before} frames before, batched ${batched})`;
+          if (reset === "before the frame") {
+            w.loop.resetStats();
+            item.moveTo(rect(300, 0, 100, 50));
+            expect(item.drawn.x, `P11 a reset is not a frame: the target is a jump ${where}`).toBe(300);
+            continue;
+          }
+          if (reset === "inside the frame") {
+            w.loop.schedule("write", () => w.loop.resetStats());
+            tick();
+          } else {
+            tick();
+            w.loop.resetStats();
+            for (let i = 0; i < before; i++) tick();
+          }
+          item.moveTo(rect(300, 0, 100, 50));
+          expect(item.drawn.x, `P11 once a frame has ended, a reset leaves the jump seen: it glides ${where}`).toBe(50);
+          expect(item.settled, `P11 it glides ${where}`).toBe(false);
+        }
+      }
+    }
   });
 
   it("P10: two layout motions on one loop: one's jump is its own", () => {
