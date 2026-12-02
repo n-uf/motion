@@ -222,13 +222,13 @@ export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
    * Items whose drawn rect was placed by a jump and is not seen yet: the count of the loop's ended frames when the
    * rect reached the screen (unbatched: drawn at the jump; batched: written by a batch), or null while no batch has
    * written it. The loop counts a frame only after all of its phases ran, so the rect is seen once that count has
-   * changed, and a target later in the same frame, in any phase or order, still jumps. "Changed", not "grew": a reset
-   * of the loop's counters between frames never leaves an item unseen.
+   * grown, and a target later in the same frame, in any phase or order, still jumps. The count is `framesEnded`,
+   * which `resetStats()` never touches.
    */
   const unseen = new Map<string, number | null>();
   /** Cancels the frame asked for to see the unbatched jumps, while it is pending. */
   let seeing: (() => void) | null = null;
-  const ended = (): number => loop.stats().frames;
+  const ended = (): number => loop.framesEnded;
   /** The one function the frame to see jumps runs, so a burst of jumps queues one task. */
   const sawFrame = (): void => {
     seeing = null;
