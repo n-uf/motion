@@ -117,7 +117,9 @@ describe("README examples", () => {
     const loop = createFrameLoop({ clock });
     const motion = createLayoutMotion({ loop });
     const panel = motion.add("panel", { layOut: () => {}, draw: () => {} }, { x: 0, y: 0, width: 200, height: 100 });
+    clock.frame();
     panel.moveTo({ x: 300, y: 0, width: 240, height: 100 });
+    expect(panel.settled).toBe(false);
     clock.runUntilIdle();
     const held = holdItem(panel, { x: 20, y: 10 });
     held.move({ x: 120, y: 60 });
