@@ -35,11 +35,16 @@ export interface Drawable {
 }
 
 /**
- * One item the layout motion moves: give it a new place and it settles there from wherever it is drawn.
+ * One item the layout motion moves: give it a new place and it settles there from wherever it is drawn, once a frame
+ * has shown it there.
  *
  * - {@link LayoutItem.moveTo}: a settle to the new place, retargeted from the drawn rect (no jump, no overshoot);
  *   the content is laid out at the new box at once and the item redrawn at once, so no frame shows the old offset
  *   from the new box.
+ * - Seen: a rect placed by a jump ({@link LayoutMotion.add}, {@link LayoutItem.jumpTo}) is seen once a frame of the
+ *   loop has ended after it reached the screen (drawn; batched, written). A new target before that is a jump too: no
+ *   frame showed the rect a glide would start from, so the first frame shows the final place. `jumpTo` and `add` say
+ *   "be here", and motion checks them; `hold` and `glideFrom` say "it is on screen here", and motion believes them.
  * - A size change is revealed: the content is laid out at the target size and the frame clipped, never scaled.
  * - {@link LayoutItem.show}: appear or disappear with a uniform-scale fade.
  */
@@ -58,21 +63,35 @@ export interface LayoutItem {
   readonly showing: boolean;
   /** Its appearance is at rest (fully shown, or gone). */
   readonly shownSettled: boolean;
-  /** Settle to `to` from where it is drawn; lays the content out at `to` and redraws at once. */
+  /**
+   * Settle to `to` from where it is drawn; lays the content out at `to` and redraws at once. While the drawn rect was
+   * placed by a jump and is not seen yet, this is a jump to `to` instead.
+   */
   moveTo(to: Rect): void;
   /**
    * Settle to `to` from where it is drawn, like {@link LayoutItem.moveTo}, but keep the content laid out in its box
    * while `to` is the box's size: for chasing a moving point (a pointer), which would otherwise lay the content out
    * again on every frame. A new size lays it out at `to`, as `moveTo` does. Optional, so an item from before it (or
    * a test double) still works where it is used: {@link holdItem} falls back to `moveTo`. `createLayoutMotion`'s
-   * items always have it.
+   * items always have it. Before a jumped rect is seen, a jump, as for `moveTo`.
    */
   retarget?(to: Rect): void;
-  /** Be at `to` now, at rest: no glide. */
+  /**
+   * Be at `to` now, at rest: no glide. It says "be here": `to` is seen once a frame has ended after it, and a target
+   * given before that jumps too.
+   */
   jumpTo(to: Rect): void;
-  /** Drawn at `from` now, then settle to `to` (a FLIP's invert and play: `from` in the item's own coordinates). */
+  /**
+   * Drawn at `from` now, then settle to `to` (a FLIP's invert and play: `from` in the item's own coordinates). It says
+   * "it is on screen at `from`": motion believes it and checks nothing, so `from` counts as seen and a new target
+   * glides on from the drawn rect. The way to animate an entrance.
+   */
   glideFrom(from: Rect, to: Rect): void;
-  /** Exactly at `r`, at rest (what a pointer holds); the content stays laid out in its box, moved with it. */
+  /**
+   * Exactly at `r`, at rest (what a pointer holds); the content stays laid out in its box, moved with it. It says "it
+   * is on screen at `r`": motion believes it and checks nothing, so `r` counts as seen and a drop right after it
+   * glides. Never hold a rect that was not on screen to get a glide.
+   */
   hold(r: Rect): void;
   /** Appear (true) or disappear (false) with a uniform-scale fade; `now`: without the fade. */
   show(on: boolean, options?: { readonly now?: boolean }): void;
@@ -125,10 +144,20 @@ export interface LayoutMotionOptions {
  * motion rules of `values/` (settle, reveal, popIn) applied to every item at once. The loop runs only while
  * something moves, or a task asks for frames, and stops by itself.
  *
+ * A rect placed by a jump glides on only once it is seen: a frame of the loop has ended after it reached the screen
+ * (see {@link LayoutItem}). An unbatched jump asks the loop for that one frame as a task, once per burst of jumps:
+ * `loop.active` and the loop's queue count show it, as they show any scheduled task, but it is not a movement, so
+ * `onActiveChange` is not called and {@link LayoutMotion.idle} does not wait for it. "Seen" is the clock's word: a
+ * frame is the clock's statement that what was drawn before it ended is now presented (`ClockPort.requestFrame`).
+ *
  * It only animates the rects it is given: which items move where, and when, is the caller's layout.
  */
 export interface LayoutMotion {
-  /** Add an item drawn by `drawable`, at `at`, shown (or gone: `{ shown: false }`). Its content is laid out at once. */
+  /**
+   * Add an item drawn by `drawable`, at `at`, shown (or gone: `{ shown: false }`). Its content is laid out at once.
+   * Like {@link LayoutItem.jumpTo} it says "be here": a target given before a frame has seen `at` is a jump. To
+   * animate an entrance, add it at its place and {@link LayoutItem.glideFrom} where it comes from.
+   */
   add(id: string, drawable: Drawable, at: Rect, options?: { readonly shown?: boolean }): LayoutItem;
   get(id: string): LayoutItem | undefined;
   /** Stop moving an item (its drawable is not touched again). */
@@ -138,7 +167,8 @@ export interface LayoutMotion {
   /**
    * With {@link LayoutMotionOptions.onDraw}: draw the items changed since the last frame now, outside the loop. A
    * host calls it right after it commits a new layout, so the next paint shows every item where it is drawn, not a
-   * frame at its new box. Without batching each item is already drawn as it changes, and it does nothing.
+   * frame at its new box. Without batching each item is already drawn as it changes, and it does nothing. It hands
+   * the batch to the host but ends no frame: a jump flushed and then given a target still jumps.
    */
   flush(): void;
   readonly items: ReadonlyMap<string, LayoutItem>;
@@ -152,7 +182,8 @@ export interface LayoutMotion {
   configure(config: { readonly omega?: number }): void;
   /**
    * Resolves once nothing moves (at once if nothing does): for a test. A host learns it from
-   * {@link LayoutMotionOptions.onActiveChange}.
+   * {@link LayoutMotionOptions.onActiveChange}. Right after a jump it resolves at once, before the frame that sees the
+   * jump: a target given then is still a jump. A test that means "drawn and seen" runs a frame (`clock.frame()`).
    */
   idle(): Promise<void>;
   /** Stop the frames and forget every item. */
@@ -187,6 +218,48 @@ export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
   /** Batched drawing: how to draw each item, and the ones that changed since the last batch. */
   const drawers = new Map<string, () => DrawEntry>();
   const dirty = new Set<string>();
+  /**
+   * Items whose drawn rect was placed by a jump and is not seen yet: the count of the loop's ended frames when the
+   * rect reached the screen (unbatched: drawn at the jump; batched: written by a batch), or null while no batch has
+   * written it. The loop counts a frame only after all of its phases ran, so the rect is seen once that count has
+   * changed, and a target later in the same frame, in any phase or order, still jumps. "Changed", not "grew": a reset
+   * of the loop's counters between frames never leaves an item unseen.
+   */
+  const unseen = new Map<string, number | null>();
+  /** Cancels the frame asked for to see the unbatched jumps, while it is pending. */
+  let seeing: (() => void) | null = null;
+  const ended = (): number => loop.stats().frames;
+  /** The one function the frame to see jumps runs, so a burst of jumps queues one task. */
+  const sawFrame = (): void => {
+    seeing = null;
+  };
+  /** A rect placed by a jump ("be here"). Under reduced motion every target is a jump already: nothing to record. */
+  const jumped = (id: string): void => {
+    if (reduced()) return;
+    unseen.set(id, onDraw ? null : ended());
+    if (!onDraw && !seeing) seeing = loop.schedule("write", sawFrame);
+  };
+  const isUnseen = (id: string): boolean => {
+    const at = unseen.get(id);
+    if (at === undefined) return false;
+    if (at === null || at === ended()) return true;
+    unseen.delete(id);
+    return false;
+  };
+  /**
+   * The caller says it is on screen (`hold`, `glideFrom`), or it left. When no jump is left to see, the frame asked
+   * for them is cancelled, so a loop shared with other work isn't kept busy by this one.
+   */
+  const seen = (id: string): void => {
+    unseen.delete(id);
+    if (!seeing) return;
+    const now = ended();
+    for (const [other, at] of unseen) if (at !== null && at !== now) unseen.delete(other);
+    if (unseen.size === 0) {
+      seeing();
+      seeing = null;
+    }
+  };
 
   const setActive = (on: boolean): void => {
     if (on === active) return;
@@ -208,6 +281,8 @@ export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
     for (const id of dirty) {
       const entry = drawers.get(id)?.();
       if (entry) batch.push(entry);
+      // A jumped rect reaches the screen when a batch writes it.
+      if (unseen.get(id) === null) unseen.set(id, ended());
     }
     dirty.clear();
     if (batch.length > 0) onDraw(batch);
@@ -300,6 +375,11 @@ export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
       },
       moveTo(to) {
         if (same(box, to) && same(rect.target, to)) return;
+        // Placed by a jump and not seen yet: no frame showed where a glide would start, so this is a jump too.
+        if (isUnseen(id)) {
+          item.jumpTo(to);
+          return;
+        }
         layOut(to);
         // Laid out in the new box now: draw it at once at the drawn rect, else until the next frame it would show
         // the old offset from the new box (a dropped item would flash a frame away from where it was let go).
@@ -313,22 +393,34 @@ export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
           return;
         }
         if (same(rect.target, to)) return;
+        // Not seen yet: a jump, keeping the content laid out in its box as a retarget does.
+        if (isUnseen(id)) {
+          rect.jumpTo(copy(to));
+          draw();
+          jumped(id);
+          return;
+        }
         aim(to);
       },
       jumpTo(to) {
         layOut(to);
         rect.jumpTo(copy(to));
         draw();
+        jumped(id);
       },
       glideFrom(from, to) {
         rect.jumpTo(copy(from));
         layOut(to);
         draw();
         aim(to);
+        // The caller's word: `from` is on screen.
+        seen(id);
       },
       hold(r) {
         rect.jumpTo(copy(r));
         draw();
+        // The caller's word: `r` is on screen (where the pointer holds it), so a drop right after it glides.
+        seen(id);
       },
       show(on, o = {}) {
         const want = on ? 1 : 0;
@@ -345,6 +437,8 @@ export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
     drawable.layOut(box);
     draw();
     items.set(id, item);
+    // Placed at once: an add says "be here", like a jump.
+    jumped(id);
     tempos.add(tempo);
     steps.set(id, (dt) => {
       const a = rect.step(dt);
@@ -367,6 +461,7 @@ export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
     steps.delete(id);
     removers.get(id)?.();
     removers.delete(id);
+    seen(id);
   }
 
   return {
@@ -406,6 +501,9 @@ export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
       frames.clear();
       tempos.clear();
       removers.clear();
+      unseen.clear();
+      seeing?.();
+      seeing = null;
       const resolve = waiters;
       waiters = [];
       for (const r of resolve) r();
