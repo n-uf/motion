@@ -8,6 +8,7 @@ import { fitStack, type StackForm, type StackInput } from "@n-uf/placement/stack
 import { controlsOf, formsOf, railModeOf, startOf, zoneOf } from "../helpers";
 import type { Col, GiveWay } from "./columns";
 import type { Draft } from "./draft";
+import { keepInput } from "./edge";
 import { finite, px, zoneSorted } from "./order";
 import { railMenuForm, railMenuRank, tileFrom } from "./rail-menu";
 
@@ -89,6 +90,7 @@ export function layRail(d: Draft, side: "left" | "right", railRect: Rect, railed
   const fresh = members.some((m) => d.fresh.has(m.id) || d.fresh.has(m.c.edge.id));
   const previous = d.previous && !fresh ? d.previous.rails[side]?.stack : undefined;
   const fit = fitStack(input, previous ? { previous } : {});
+  keepInput(fit, input);
   const toStage = (r: Rect): Rect => rect(railRect.x, railRect.y + r.y, w, r.height);
   const menuRect = fit.menu ? toStage(fit.menu.rect) : null;
   const inMenu = new Set(fit.menu?.items ?? []);

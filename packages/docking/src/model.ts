@@ -580,7 +580,9 @@ export interface DockItemLayout {
    * The form it took: an index into the forms of its axis, always one of the host's forms, the one the host draws the
    * item in. In an edge's » that is the item's own menu form; in a rail's » (a side's rail strip, or a column drawn as a
    * rail) its tile, the form it is drawn in once out of the », since the » form there is docking's own; a rail member with
-   * no tile reports the form it starts in. `formKind` is that form's kind.
+   * no tile reports the form it starts in. `formKind` is that form's kind, with one exception: a side's rail member with
+   * no tile is drawn as a square of the rail's width (a tile docking makes for it, not a host form), and reports
+   * `formKind: "rail"` beside the `form` it starts in.
    */
   readonly form: number;
   readonly formKind: StackFormKind;

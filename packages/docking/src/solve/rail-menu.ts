@@ -7,10 +7,15 @@
 import { RANK_LEVEL, formMenu, type StackForm } from "@n-uf/placement/stack";
 import { finite } from "./order";
 
-/** A rank within its level: the pins (`RANK_LEVEL` per level) left out. */
+/**
+ * A rank within its level: the pins left out. The contract: a rank is its base, 0 or more, plus RANK_LEVEL per level
+ * (`controlLadder`'s `keep`). Placement adds the level before docking sees the form, so docking reads it back as the
+ * rank's multiple of `RANK_LEVEL`. A negative rank has no such reading and is refused.
+ */
 const withinLevel = (rank: number | undefined): number => {
   const r = finite(rank ?? 0, 0);
-  return ((r % RANK_LEVEL) + RANK_LEVEL) % RANK_LEVEL;
+  if (r < 0) throw new RangeError(`a rail member's form has rank ${r}: a host form's rank is 0 or more (its base, plus RANK_LEVEL per pin level)`);
+  return r % RANK_LEVEL;
 };
 
 /**
@@ -18,6 +23,11 @@ const withinLevel = (rank: number | undefined): number => {
  * that isn't a menu form among `forms` (every item of the stack, as the host gives them). With no ranks set it is 1, so
  * every title steps down to its tile first; in a column drawn as a rail with toolbars at the control ladder's ranks it is
  * 501, after their fold (500) and before their own menu form (600): panel tiles go into the » before toolbars.
+ *
+ * `forms` carry no priority: docking adds an item's priority itself, so it passes the forms without it (a side's rail the
+ * host's forms, a column drawn as a rail its forms less the priority it added), and adds the item's own priority to its
+ * » form after. A pin's level is left out by `withinLevel`. So pinning or prioritising one item changes no other item's
+ * » rank.
  */
 export function railMenuRank(forms: Iterable<readonly StackForm[]>): number {
   let top = 0;

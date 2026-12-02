@@ -246,10 +246,11 @@ export function railStops(c: Ctx, side: "left" | "right"): EdgeSpec | null {
   // Every stop is home while the item is folded here already. A rail that shows (occupied) offers its stops wherever the
   // item ends up collapsed at this side (`collapsesAt`: its tile, or a rider bar when the lifted item's column reopens
   // over it). With no rail shown, a stop is only the item folded into the rail: a thin band that would otherwise take
-  // the side's edge from the column line for a panel that rides.
+  // the side's edge from the column line for a panel that rides. Either way a stop lands drawn: never in the rail's »
+  // (a rail too short to show one tile beside its entry draws none, and its stops are refusals).
   const ownRail = now.items[dragged]?.rail === side;
   const shown = !!rail && rail.segments.length > 0;
-  const lands = (r: DropResult): boolean => (shown ? collapsesAt(c, r, side) : r.layout.items[dragged]!.rail === side && r.state !== c.state);
+  const lands = (r: DropResult): boolean => (shown ? collapsesAt(c, r, side) : r.layout.items[dragged]!.rail === side && !r.layout.items[dragged]!.inMenu && r.state !== c.state);
   const at = zone;
   // `foldedColumnDrop`: no stop changes the state of an item arriving here. A shown rail is one place, the end of its last
   // folded column; with none shown, only an item already collapsed has a stop.

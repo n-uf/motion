@@ -15,7 +15,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { contains, type Rect } from "@n-uf/placement";
-import { formMain, formMenu, type StackForm } from "@n-uf/placement/stack";
+import { formMain, formMenu, type StackFit, type StackForm } from "@n-uf/placement/stack";
+import { inputOf } from "../src/solve/edge";
 import { foldItem, solve, stops, targets, type DockItem, type DockLayout, type DockState, type RailMode } from "../src";
 import { liftItem, markUsed } from "../src/changes";
 import { grabOf } from "../src/grab";
@@ -468,6 +469,21 @@ describe("drops at a crowded rail", () => {
     expect(over, "rails with a » to drop over").toBeGreaterThan(3);
   });
 
+  it("a rail too short for one tile beside its entry: no rail stop is offered, none lands in the »", () => {
+    let short = 0;
+    for (const h of [40, 60, 80, 85]) {
+      const s = crowdedRail(h, { extra: true });
+      const l = solve(s);
+      if (segmentIds(l, "left").length > 0) continue;
+      short++;
+      for (const t of [...targets(s, "z", { previous: l }), ...stops(s, "z", { previous: l })]) {
+        if (t.place.kind !== "rail") continue;
+        expect(t.after(ORIGIN).layout.items.z?.inMenu, `${h}: ${t.id} lands in the »`).not.toBe(true);
+      }
+    }
+    expect(short, "rails with every member in the »").toBeGreaterThan(1);
+  });
+
   it("a member in the » whose column has drawn tiles: its home is the », and no drop leaves it there", () => {
     let checked = 0;
     for (const h of [400, 300]) {
@@ -514,6 +530,48 @@ describe("drops at a crowded rail", () => {
       }
     }
     expect(checked).toBeGreaterThan(3);
+  });
+});
+
+describe("a pin or a priority moves its own item and nothing else", () => {
+  /** Each member's » form rank (its last form, when that is a menu form) in the input `fit` was solved from. */
+  const menuRanks = (fit: StackFit | undefined): Map<string, number> => {
+    const m = new Map<string, number>();
+    for (const it of (fit ? inputOf(fit) : undefined)?.items ?? []) {
+      const f = it.forms[it.forms.length - 1]!;
+      if (formMenu(f)) m.set(it.id, f.rank ?? 0);
+    }
+    return m;
+  };
+  const others = (a: Map<string, number>, b: Map<string, number>, moved: string, ids: readonly string[], label: string): void => {
+    let n = 0;
+    for (const id of ids) {
+      if (id === moved || !a.has(id)) continue;
+      n++;
+      expect(b.get(id), `${label}: ${id}'s » rank`).toBe(a.get(id));
+    }
+    expect(n, `${label}: members compared`).toBeGreaterThan(3);
+  };
+  const withPriority = (s: DockState, id: string, priority: number): DockState => ({ ...s, items: { ...s.items, [id]: { ...s.items[id]!, priority } } });
+
+  it("prioritising one member changes no other member's » rank: a side's rail and a column drawn as a rail", () => {
+    for (const p of [600, 5, -5]) {
+      const s = crowdedRail(400);
+      others(menuRanks(solve(s).rails.left!.stack), menuRanks(solve(withPriority(s, "c", p)).rails.left!.stack), "c", CROWD, `side rail, c at ${p}`);
+      const col = crowdedColumnRail(400);
+      others(menuRanks(solve(col).edges.left!.stack), menuRanks(solve(withPriority(col, "c", p)).edges.left!.stack), "c", CROWD, `column rail, c at ${p}`);
+    }
+  });
+
+  it("pinning the toolbar changes no panel's » rank", () => {
+    for (const h of [400, 300]) others(menuRanks(solve(crowdedColumnRail(h)).edges.left!.stack), menuRanks(solve(crowdedColumnRail(h, { pinned: true })).edges.left!.stack), "tools", CROWD, `${h} pinned`);
+  });
+
+  it("a negative host rank in a rail is refused: it reads as no base and no level", () => {
+    const s = crowdedRail(400);
+    const a = s.items.a!;
+    const bad: DockState = { ...s, items: { ...s.items, a: { ...a, forms: { column: a.forms.column!.map((f, k) => (k === 3 ? { ...f, rank: -1 } : f)) } } } };
+    expect(() => solve(bad), "a negative rank").toThrow(/rank -1/);
   });
 });
 
