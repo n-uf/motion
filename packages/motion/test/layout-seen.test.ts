@@ -296,8 +296,8 @@ describe("the frame that sees a jump is a task, not a movement", () => {
   it("P6: fifty jumps between frames ask for one frame, and no movement is reported", () => {
     const w = world();
     for (let i = 0; i < 50; i++) w.motion.add(`i${i}`, w.drawable(`i${i}`), rect(i * 10, 0, 100, 50));
-    expect(w.loop.stats().queued, "P6 one frame for a burst of jumps").toBe(1);
     expect(w.active, "P6 a jump is not a movement").toEqual([]);
+    expect(w.loop.stats().queued, "P6 one frame for a burst of jumps").toBe(1);
     w.clock.frame();
     expect(w.loop.active, "P6 the frame ran and the loop is idle").toBe(false);
   });
