@@ -5,6 +5,11 @@ Versions are calendar versions, `YY.M.R` (year, month of the release, counter wi
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.2
+
+- **Added: `RANK_LEVEL`** (`@n-uf/placement/stack`, 1000), the rank a pin (`keep`) adds per level to a group's later
+  forms in `controlLadder`. A caller that ranks its own forms reads a rank within its level as `rank % RANK_LEVEL`.
+
 ## 26.12.1
 
 No changes in `@n-uf/placement`. Released in step with `@n-uf/motion` and `@n-uf/docking`, which share the version.
