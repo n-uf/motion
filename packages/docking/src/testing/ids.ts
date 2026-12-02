@@ -93,7 +93,7 @@ export function mapLayout(l: DockLayout, f: Rename): DockLayout {
   const rails: Partial<Record<"left" | "right", NonNullable<DockLayout["rails"]["left"]>>> = {};
   for (const side of ["left", "right"] as const) {
     const r = l.rails[side];
-    if (r) rails[side] = { ...r, segments: r.segments.map((s) => ({ ...s, id: f(s.id), edge: f(s.edge) })) };
+    if (r) rails[side] = { ...r, segments: r.segments.map((s) => ({ ...s, id: f(s.id), edge: f(s.edge) })), menu: r.menu ? { ...r.menu, items: r.menu.items.map(f) } : null, stack: mapFit(r.stack, f) };
   }
   return {
     ...l,

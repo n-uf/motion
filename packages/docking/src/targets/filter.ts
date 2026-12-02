@@ -3,7 +3,7 @@
  * settles, when a drop puts the item back (home), and filter (ii), whether a drop's layout fits the window.
  */
 import { EPS, overlaps, type Rect } from "@n-uf/placement";
-import { formMain, itemSteps } from "@n-uf/placement/stack";
+import { formMain, formMenu, itemSteps } from "@n-uf/placement/stack";
 import { aimSlack } from "../aim";
 import { grabOf, liftOf, type Lift } from "../grab";
 import { liftItem, prune } from "../changes";
@@ -31,8 +31,8 @@ function placeKey(s: DockState, id: string): string {
 
 /**
  * Filter (ii), fit, read against `base` (the layout with the dragged item lifted). A drop never makes an edge lack more
- * length than it did: on every edge the `overflow` note's `over` after the drop is at most what it was in `base` (an
- * edge that fits counts 0, so a drop that makes it overflow is refused). It may not add a `too-wide` note, change a
+ * length than it did: on every edge, and on each side's rail (its `stack`'s notes), the `overflow` note's `over` after
+ * the drop is at most what it was in `base` (an edge that fits counts 0, so a drop that makes it overflow is refused). It may not add a `too-wide` note, change a
  * fixed item's form (unless it is `stepping`), or draw a fixed item shorter than its floor: the shorter of its least
  * (for one that grows and takes no steps, a title, its natural length: for target room its `grows` caps there, so a drop
  * beside it lands as beside a fixed item of that length) and its length in `base`. So a drop never shortens a fixed item
@@ -47,6 +47,8 @@ function soundness(state: DockState, base: DockLayout, dragged: string): (after:
   const overOf = (l: DockLayout): Map<string, number> => {
     const m = new Map<string, number>();
     for (const n of l.notes) if ("edge" in n && n.code === "overflow") m.set(n.edge, (m.get(n.edge) ?? 0) + n.over);
+    // A side's rail counts as an edge of its own: its stack's overflow (a rail too short for its » entry).
+    for (const side of ["left", "right"] as const) for (const n of l.rails[side]?.stack.notes ?? []) if (n.code === "overflow") m.set(`rail:${side}`, (m.get(`rail:${side}`) ?? 0) + n.over);
     return m;
   };
   const overBefore = overOf(base);
@@ -104,9 +106,14 @@ export function liftIn(state: DockState, now: DockLayout, dragged: string, prev:
   return { own, lift: liftOf(state, now, dragged, heldRect(state, landed, dragged)) };
 }
 
-/** The rect `dragged` is held at: as `l` lays it, or, where it is squeezed there, as long as it lands elsewhere. */
+/**
+ * The rect `dragged` is held at: as `l` lays it, or, where it is squeezed there, as long as it lands elsewhere. An item in
+ * any » (an edge's or a rail's) is held at the nearest form at or before its `form` that isn't a menu form, as long as
+ * it lands elsewhere, as thick across as the » entry; one with no such form, at the entry's size.
+ */
 function heldRect(state: DockState, l: DockLayout, dragged: string): Rect | undefined {
   const laid = l.items[dragged];
+  if (laid?.inMenu) return heldInMenu(state, l, dragged, laid);
   const edge = laid?.edge && !laid.inMenu && !laid.floating ? state.edges.find((x) => x.id === laid.edge) : undefined;
   const e = edge ? l.edges[edge.id] : undefined;
   const f = e ? formsOf(state.items[dragged]!, axisOf(e.side))[laid!.form] : undefined;
@@ -116,6 +123,18 @@ function heldRect(state: DockState, l: DockLayout, dragged: string): Rect | unde
   if ((column ? laid.rect.height : laid.rect.width) >= least - EPS) return laid.rect;
   const held = Math.max(least, growsOnBar(state, edge, dragged, laid.form) ? formMain(f, "natural", e.cross) : least);
   return column ? { ...laid.rect, height: held } : { ...laid.rect, width: held };
+}
+
+/** `heldRect` for an item in a » (`laid.inMenu`): its last drawn form's length, the entry's thickness. */
+function heldInMenu(state: DockState, l: DockLayout, dragged: string, laid: DockItemLayout): Rect {
+  const forms = formsOf(state.items[dragged]!, laid.axis);
+  let j = Math.min(laid.form, forms.length - 1);
+  while (j >= 0 && formMenu(forms[j]!)) j--;
+  if (j < 0) return laid.rect;
+  const edge = laid.edge ? state.edges.find((x) => x.id === laid.edge) : undefined;
+  const cross = laid.rail ? (l.rails[laid.rail]?.rect.width ?? 0) : laid.edge ? (l.edges[laid.edge]?.cross ?? 0) : 0;
+  const held = formMain(forms[j]!, !laid.rail && edge && growsOnBar(state, edge, dragged, j) ? "natural" : "min", cross);
+  return laid.axis === "column" ? { ...laid.rect, height: held } : { ...laid.rect, width: held };
 }
 
 /**

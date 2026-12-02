@@ -7,6 +7,7 @@ import { fitStack, formCompact, formCrossMin, formMenu, formSetsCross, itemSteps
 import { axisOf, formsOf, pastWrap, railModeOf, startOf, zoneOf } from "../helpers";
 import type { DockEdge, DockState, DockEdgeLayout, DockItem } from "../model";
 import { finite, px, zoneSorted } from "./order";
+import { railMenuForm, railMenuRank, tileFrom } from "./rail-menu";
 
 const stackItemOf =(item: DockItem, forms: readonly StackForm[], edge: DockEdge, from?: number): StackItem => ({
   id: item.id,
@@ -42,6 +43,11 @@ export interface EdgeSolve {
   readonly leftOut?: readonly string[];
   /** Items left out of a compact edge: they have no `icons` form (`no-icons-form`). */
   readonly leftOutIcons?: readonly string[];
+  /**
+   * In a column drawn as a rail, each panel's tile (an index into its host forms): docking appends its own » form after
+   * it, and a panel in the » is reported at its tile.
+   */
+  readonly railTiles?: ReadonlyMap<string, number>;
 }
 
 /** How far a tray toolbar's steps rank after the panels' (its forms' `rank` plus this). */
@@ -54,6 +60,8 @@ interface EdgeFrame {
   readonly column: boolean;
   readonly ordered: readonly string[];
   readonly formsById: (id: string) => readonly StackForm[];
+  /** An item's give-way priority: its own, else its edge's default. */
+  readonly priorityOf: (id: string) => number;
   readonly base: Omit<StackInput, "items">;
   readonly previous: DockEdgeLayout | undefined;
 }
@@ -78,7 +86,11 @@ function compactEdge(f: EdgeFrame): EdgeSolve {
 
 /**
  * A rail (a column in which nothing sets the width): the items with a rail form take it (closed ones too, with
- * `railShowsClosed`); null when no item shown has one.
+ * `railShowsClosed`); null when no item shown has one. A panel's tile that doesn't fit goes into the edge's » by the
+ * same give-way as a bar's items: within one level after every drawn form, a toolbar's fold too, and before a toolbar's
+ own menu form, so panel tiles go into the » before toolbars. Fixed members keep the edge's rules (a fixed
+ * member steps only when it is `stepping`, so a column drawn as a rail still squeezes when its fixed members that don't
+ * step alone don't fit).
  */
 function railEdge(f: EdgeFrame, free: StackFit, asStackItem: (id: string) => StackItem, starts: ReadonlyMap<string, number>): EdgeSolve | null {
   const { state, edge, formsById } = f;
@@ -97,6 +109,21 @@ function railEdge(f: EdgeFrame, free: StackFit, asStackItem: (id: string) => Sta
   const leftOut = f.ordered.filter((id) => !state.items[id]!.closed && wrapOnly(id));
   const anyRail = shown.some((id) => railIndex(state.items[id]!, formsById(id)) >= 0);
   if (!anyRail) return null;
+  // A panel with a rail form offers its forms up to its tile, then the rail's » form (`railMenuForm`); a toolbar keeps its
+  // own forms. The » ranks after every drawn form any item offers, within one level and before priority.
+  const offered = (id: string): readonly StackForm[] => {
+    const p = f.priorityOf(id);
+    const forms = asStackItem(id).forms;
+    return p === 0 ? forms : forms.map((x) => ({ ...x, rank: finite(x.rank ?? 0, 0) - p }));
+  };
+  const railTiles = new Map<string, number>();
+  for (const id of shown) {
+    const j = railIndex(state.items[id]!, formsById(id));
+    if (j < 0) continue;
+    const t = tileFrom(formsById(id), j);
+    railTiles.set(id, t >= 0 ? t : j);
+  }
+  const menuRank = railMenuRank(shown.map((id) => (railTiles.has(id) ? offered(id).slice(0, railTiles.get(id)! + 1) : offered(id))));
   const railInput: StackInput = {
     ...f.base,
     // The side's rail mode: a title rail form is offered only while the side shows titles.
@@ -106,13 +133,15 @@ function railEdge(f: EdgeFrame, free: StackFit, asStackItem: (id: string) => Sta
       const j = railIndex(it, formsById(id));
       // Vertical means icons: in a rail a group skips its `wrap` forms (a tray toolbar keeps its tray forms, no menu).
       const forms = asStackItem(id).forms;
-      return stackItemOf(it, forms, edge, j >= 0 ? j : pastWrap(forms, startOf(it, forms, edge)));
+      if (j < 0) return stackItemOf(it, forms, edge, pastWrap(forms, startOf(it, forms, edge)));
+      const tile = railTiles.get(id)!;
+      return stackItemOf(it, [...forms.slice(0, tile + 1), railMenuForm(menuRank + f.priorityOf(id))], edge, j);
     }),
   };
   const stack = fitStack(railInput, f.previous ? { previous: f.previous.stack } : {});
   const tabs = stack.items.filter((p) => p.kind === "rail").map((p) => p.id);
   const closedTabs = new Set(shown.filter((id) => state.items[id]!.closed));
-  return { stack, free, tabs, closedTabs, input: railInput, starts, leftOut };
+  return { stack, free, tabs, closedTabs, input: railInput, starts, leftOut, railTiles };
 }
 
 /** One edge's stack along `length`: the free fit, then the rail or the user's size. */
@@ -145,7 +174,7 @@ function solveEdgeStack(state: DockState, edge: DockEdge, ids: readonly string[]
     ...(edge.pad ? { pad: edge.pad } : {}),
     ...(column ? { ownCross: true } : {}),
   };
-  const frame: EdgeFrame = { state, edge, column, ordered, formsById, base, previous };
+  const frame: EdgeFrame = { state, edge, column, ordered, formsById, priorityOf, base, previous };
   if (edge.compact) return compactEdge(frame);
   const open = ordered.filter((id) => !state.items[id]!.closed);
   /**
