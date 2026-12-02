@@ -149,6 +149,8 @@ describe("README examples", () => {
     host.add("b", noop, { x: 0, y: 200, width: 100, height: 100 });
     host.flush();
     expect(batches).toEqual([["a", "b"]]);
+    clock.frame();
+    expect(batches).toEqual([["a", "b"]]);
     a.moveTo({ x: 300, y: 0, width: 100, height: 100 });
     host.flush();
     expect(batches[1]).toEqual(["a"]);
