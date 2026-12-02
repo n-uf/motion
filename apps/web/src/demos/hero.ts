@@ -98,6 +98,8 @@ export function simulateRun(from: Rect, to: Rect, omega: number): { samples: Rec
   const loop = createFrameLoop({ clock });
   const motion = createLayoutMotion({ loop, omega });
   const item = motion.add("panel", { layOut: () => {}, draw: () => {} }, from);
+  // A frame shows it where it was added; from there the target glides.
+  clock.frame();
   const samples: RectSample[] = [{ t: 0, rect: { ...item.drawn } }];
   let t = 0;
   motion.onFrame((frame) => {
