@@ -104,7 +104,9 @@ describe("rail titles in a side's rail strip", () => {
         expect(l.items[id]!.rect, `seed ${seed}: ${id}`).toEqual(lp.items[id]!.rect);
         expect(l.items[id]!.railTitle).toBeUndefined();
       }
-      expect(l.rails.left?.stack).toBeUndefined();
+      // Every rail has its fit, icons too: no member of it is drawn in a title form.
+      const fit = l.rails.left?.stack;
+      for (const p of fit?.items ?? []) expect(s.items[p.id]!.forms.column![p.form]?.title, `seed ${seed}: ${p.id} in its tile`).not.toBe(true);
     }
   });
 });

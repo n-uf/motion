@@ -329,12 +329,17 @@ export type ZoneAccepts = Readonly<Partial<Record<Zone, readonly Kind[]>>>;
 export type RailMode = "titles" | "icons";
 export const RAIL_MODES: readonly RailMode[] = ["titles", "icons"];
 
-/** A side's one rail strip: folded columns show in it as segments, in ring order. */
+/**
+ * A side's one rail strip: folded columns show in it as segments, in ring order. When their tiles don't fit, the tiles
+ * that give way first go into a » at its end, as on a bar (`DockRailLayout.menu`).
+ */
 export interface RailSpec {
   /** Its width, px. */
   readonly width: number;
   /** The kinds a drop on the rail may bring (it docks folded). */
   readonly accepts: readonly Kind[];
+  /** The » entry's size along the rail, px (default `@n-uf/placement`'s `DEFAULT_MENU`, 28, as for an edge). */
+  readonly menu?: { readonly main: number };
 }
 
 /** When a host draws a side's rail drop strip: while an item of the kind is held (the default), always, or never. */
@@ -571,13 +576,23 @@ export interface DockItemLayout {
    * forms of this axis. Hosts read it here, never from `formKind`.
    */
   readonly axis: Orient;
-  /** The form it took: an index into the forms of its axis. */
+  /**
+   * The form it took: an index into the forms of its axis, always one of the host's forms, the one the host draws the
+   * item in. In an edge's » that is the item's own menu form; in a rail's » (a side's rail strip, or a column drawn as a
+   * rail) its tile, the form it is drawn in once out of the », since the » form there is docking's own; a rail member with
+   * no tile reports the form it starts in. `formKind` is that form's kind.
+   */
   readonly form: number;
   readonly formKind: StackFormKind;
   /** Docked: its edge and zone. */
   readonly edge?: string;
   readonly zone?: Zone;
   readonly floating?: boolean;
+  /**
+   * It lies in a » (an edge's or a rail's), at the » entry's rect. A host tells "in a »" by this, never by
+   * `formKind === "menu"`: a rail's » member reports its tile. Lifted, it is held at the nearest form at or before `form`
+   * that isn't a menu form, and its home is the » entry.
+   */
   readonly inMenu?: boolean;
   /** A rail tab (its column is a rail). */
   readonly tab?: boolean;
@@ -657,16 +672,23 @@ export interface DockEdgeLayout {
   readonly rides?: string;
 }
 
-/** A side's rail as laid out. */
+/**
+ * A side's rail as laid out. Its members (each folded column's items) are one stack along the rail: titles step down to
+ * tiles first; then, within one level, the tiles that give way first go into a » at its end, as on a bar, and come back
+ * in exact reverse. Every drawn tile is whole. Every member is in `segments` or in `menu.items`, never both.
+ */
 export interface DockRailLayout {
   readonly rect: Rect;
-  /** One per member of each folded column, in ring order. */
+  /** The members drawn on the rail, one each, in ring order (each folded column's in zone order). A member in the » has none. */
   readonly segments: readonly { readonly id: string; readonly edge: string; readonly rect: Rect }[];
   /**
-   * The segments' fit along the rail, in rail-local px, while any of them offers a title form (titles step down to
-   * tiles by the ladder and come back in exact reverse): `solve`'s `previous` reads it; a host needs it not.
+   * Its » entry (stage px: the rail's width, `RailSpec.menu.main` long, flush with the rail's end) and the members in it
+   * in rail order, or null while every member is drawn: the same shape as an edge's `menu`. A host draws the key at
+   * `rect` and lists `items`, each like its tile.
    */
-  readonly stack?: StackFit;
+  readonly menu: { readonly rect: Rect; readonly items: readonly string[] } | null;
+  /** The members' fit along the rail, in rail-local px: `solve`'s `previous` reads it; a host needs it not. */
+  readonly stack: StackFit;
 }
 
 /**

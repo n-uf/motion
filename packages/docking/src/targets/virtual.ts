@@ -142,13 +142,24 @@ export function columnLines(c: Ctx, side: "left" | "right", railLands: boolean):
   });
 }
 
+/** The columns on the side's rail in ring order, each once: those with a drawn tile and those wholly in its ». */
+function railColumns(c: Ctx, side: "left" | "right"): string[] {
+  const out: string[] = [];
+  for (const p of c.now.rails[side]?.stack.items ?? []) {
+    const e = c.now.items[p.id]?.edge;
+    if (e !== undefined && !out.includes(e)) out.push(e);
+  }
+  return out;
+}
+
 /**
- * A declared rail's one place under `foldedColumnDrop`: the end of its last folded column. The item keeps its state: a
- * collapsed one lands as the rail's last tile, an open one opens that column, or there is no place.
+ * A declared rail's one place under `foldedColumnDrop`: the end of its last folded column in ring order (one wholly in
+ * the » too), its line at `y`. The item keeps its state: a collapsed one lands as the rail's last tile, an open one
+ * opens that column, or there is no place.
  */
-function railEnd(c: Ctx, side: "left" | "right", segments: readonly { readonly edge: string }[], y: number): Slot | null {
+function railEnd(c: Ctx, side: "left" | "right", columns: readonly string[], y: number): Slot | null {
   const { state, rest, dragged } = c;
-  const edge = [...segments].reverse().map((s) => rest.edges.find((e) => e.id === s.edge)).find((e) => !!e);
+  const edge = [...columns].reverse().map((id) => rest.edges.find((e) => e.id === id)).find((e) => !!e);
   if (!edge) return null;
   const at = edge.items.filter((id) => zoneOf(rest.items[id]) === "start").length;
   const place = { kind: "gap" as const, edge: edge.id, zone: "start" as const, at };
@@ -169,7 +180,7 @@ function railEnd(c: Ctx, side: "left" | "right", segments: readonly { readonly e
  * (the halves of the run's tiles beside the held one, which are home's as in any column) take the id of the rail's own
  * home stop (`rail`): the one home of the tile in the rail. The held tile's own interval is home's tile (`home:<id>`)
  * as everywhere, so the edge has no interval of its own (`own`, `holds`). Null where the tile is not in the side's rail,
- * or its column offers nothing.
+ * or its column offers nothing. For a tile in the rail's » the gaps are refusals: an edge's slot never lands in a ».
  */
 export function ownColumnRun(c: Ctx, side: "left" | "right", rail: EdgeSpec): EdgeSpec | null {
   const { state, now, dragged } = c;
@@ -220,8 +231,10 @@ export function railStops(c: Ctx, side: "left" | "right"): EdgeSpec | null {
       else groups.push({ edge: s.edge, y0: s.rect.y, y1: s.rect.y + s.rect.height });
     }
     for (const g of groups) stops.push({ y: g.y0, ring: ringBefore(g.edge) });
+    // The end stop is drawn after the last drawn tile and is last in ring order: after the last column, one wholly in
+    // the » too.
     const last = groups[groups.length - 1]!;
-    stops.push({ y: last.y1, ring: ringAfter(last.edge) });
+    stops.push({ y: last.y1, ring: ringAfter(railColumns(c, side).at(-1) ?? last.edge) });
   } else {
     const firstCol = mine.find((e) => e.column === true);
     // The outer `RAIL_EDGE` px from the side's outer edge: the window's (an inset's strip included), or flush after the
@@ -241,7 +254,8 @@ export function railStops(c: Ctx, side: "left" | "right"): EdgeSpec | null {
   // `foldedColumnDrop`: no stop changes the state of an item arriving here. A shown rail is one place, the end of its last
   // folded column; with none shown, only an item already collapsed has a stop.
   const arriving = state.foldedColumnDrop === "end" && !ownRail;
-  const end = arriving && shown ? railEnd(c, side, rail.segments, at.y + at.height) : null;
+  // Its line: the » entry's start where the rail has one, else the rail's end.
+  const end = arriving && shown ? railEnd(c, side, railColumns(c, side), rail.menu ? rail.menu.rect.y : at.y + at.height) : null;
   if (arriving && (shown ? !end : !isHandFolded(state, dragged))) return null;
   // No form of the item fits across the rail (its `width`): a refusal on a stop is for thickness, as on a real edge.
   const width = state.rails?.[side]?.width;

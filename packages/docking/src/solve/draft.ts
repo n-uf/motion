@@ -262,17 +262,21 @@ export function emit(d: Draft, edge: DockEdge, r: Rect, solved: EdgeSolve, extra
     const it = state.items[p.id]!;
     const inMenu = !!stack.menu?.items.includes(p.id);
     const drawnRect = toStage(p.rect, inMenu ? undefined : p.id);
-    const f = formsOf(it, column ? "column" : "row")[p.form];
+    // Always one of the host's forms: a panel past its tile in a column drawn as a rail lies in the », at its tile.
+    const tile = solved.railTiles?.get(p.id);
+    const past = tile !== undefined && p.form > tile;
+    const form = past ? tile : p.form;
+    const f = formsOf(it, column ? "column" : "row")[form];
     const shape = inMenu ? {} : shapeOf(f, drawnRect, column ? "column" : "row", stack.cross);
-    const foldedBy = foldedByOf(it, formsOf(it, column ? "column" : "row"), p.form, solved.starts.get(p.id), edge);
+    const foldedBy = foldedByOf(it, formsOf(it, column ? "column" : "row"), form, solved.starts.get(p.id), edge);
     items[p.id] = {
       ...shape,
       ...controlsOf(inMenu ? undefined : f),
       rect: drawnRect,
       kind: it.kind,
       axis: column ? "column" : "row",
-      form: p.form,
-      formKind: p.kind,
+      form,
+      formKind: past ? "rail" : p.kind,
       edge: edge.id,
       zone: zoneOf(it),
       ...(inMenu ? { inMenu: true } : {}),
