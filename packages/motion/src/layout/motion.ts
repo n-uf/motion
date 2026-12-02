@@ -77,20 +77,22 @@ export interface LayoutItem {
    */
   retarget?(to: Rect): void;
   /**
-   * Be at `to` now, at rest: no glide. It says "be here": `to` is seen once a frame has ended after it, and a target
-   * given before that jumps too.
+   * Be at `to` now, at rest: no glide. `jumpTo` and `add` say "be here", and motion checks them; `hold` and
+   * `glideFrom` say "it is on screen here", and motion believes them: `to` is seen once a frame has ended after it,
+   * and a target given before that jumps too.
    */
   jumpTo(to: Rect): void;
   /**
-   * Drawn at `from` now, then settle to `to` (a FLIP's invert and play: `from` in the item's own coordinates). It says
-   * "it is on screen at `from`": motion believes it and checks nothing, so `from` counts as seen and a new target
-   * glides on from the drawn rect. The way to animate an entrance.
+   * Drawn at `from` now, then settle to `to` (a FLIP's invert and play: `from` in the item's own coordinates). The way
+   * to animate an entrance. `jumpTo` and `add` say "be here", and motion checks them; `hold` and `glideFrom` say "it
+   * is on screen here", and motion believes them: `from` counts as seen, and a new target glides on from the drawn
+   * rect.
    */
   glideFrom(from: Rect, to: Rect): void;
   /**
-   * Exactly at `r`, at rest (what a pointer holds); the content stays laid out in its box, moved with it. It says "it
-   * is on screen at `r`": motion believes it and checks nothing, so `r` counts as seen and a drop right after it
-   * glides. Never hold a rect that was not on screen to get a glide.
+   * Exactly at `r`, at rest (what a pointer holds); the content stays laid out in its box, moved with it. `jumpTo` and
+   * `add` say "be here", and motion checks them; `hold` and `glideFrom` say "it is on screen here", and motion believes
+   * them: `r` counts as seen, and a drop right after it glides. Never hold a rect that was not on screen to get a glide.
    */
   hold(r: Rect): void;
   /** Appear (true) or disappear (false) with a uniform-scale fade; `now`: without the fade. */
@@ -155,8 +157,9 @@ export interface LayoutMotionOptions {
 export interface LayoutMotion {
   /**
    * Add an item drawn by `drawable`, at `at`, shown (or gone: `{ shown: false }`). Its content is laid out at once.
-   * Like {@link LayoutItem.jumpTo} it says "be here": a target given before a frame has seen `at` is a jump. To
-   * animate an entrance, add it at its place and {@link LayoutItem.glideFrom} where it comes from.
+   * `jumpTo` and `add` say "be here", and motion checks them; `hold` and `glideFrom` say "it is on screen here", and
+   * motion believes them: a target given before a frame has seen `at` is a jump. To animate an entrance, add it at its
+   * place and {@link LayoutItem.glideFrom} where it comes from.
    */
   add(id: string, drawable: Drawable, at: Rect, options?: { readonly shown?: boolean }): LayoutItem;
   get(id: string): LayoutItem | undefined;
