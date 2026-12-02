@@ -5,6 +5,14 @@ within the month), the same scheme as `@n-uf/hypr-tiling`.
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.1
+
+- `./clock`, **added: `loop.framesEnded`**, the frames a loop has finished since it was created, counted after the last phase. `resetStats()` leaves it, so two readings tell whether a frame ended between them; the layout motion reads it to tell when a jumped rect was seen. Additive for loops made by `createFrameLoop`; an object that implements `FrameLoop` by hand needs the member.
+- `./layout`, **changed (breaking, behavior): "jump, then target, before a frame" no longer animates.** An item placed by `add` or `jumpTo` that gets a new target (`moveTo`, `retarget`) before a frame of the loop has shown it now goes straight to the target, instead of gliding from a rect that was never on screen: the first frame shows the final place. Glides that started that way stop. Once a frame has ended with the item drawn (batched: written by a batch; `flush()` ends no frame), targets glide from where it is drawn, as before. `jumpTo` and `add` say "be here", and motion checks them; `hold` and `glideFrom` say "it is on screen here", and motion believes them, so a drop right after a pointer move and a FLIP still glide. To animate an entrance, use `glideFrom`.
+  - **For tests:** one that changes a layout with no frame after the first draw now sees a jump: run a frame (`clock.frame()`) first. `idle()` right after a jump resolves at once, and a target then is still a jump.
+  - **How:** an unbatched jump asks its loop for one frame, through `schedule`, once per burst of jumps. `loop.active`, `loop.stats().queued` and a fake clock's `pendingFrames` show it; it is not a movement, so `onActiveChange` and `idle()` don't. Under reduced motion nothing changes.
+  - **The clock's contract**, now on `ClockPort`: a frame is the clock's statement that what was drawn before it ended is now presented. The browser clock keeps it; a timer clock or a host's own scheduler still ends frames, and a rect then counts as seen after one of them. Decision record 0018.
+
 ## 26.12.0
 
 - A paged swipe's `settling` state now has `releaseVelocity`: how fast the swipe was moving when it ended, in px per ms
