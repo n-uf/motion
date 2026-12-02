@@ -44,6 +44,8 @@ describe("layout motion: settle to every new target", () => {
   it("retargets from the drawn rect: the redraw at the retarget is where it was drawn, then no jump", () => {
     const s = layout();
     const item = s.motion.add("a", s.drawable, rect(0, 0, 100, 50));
+    // A frame shows it where it was added; from there a new target glides.
+    s.clock.frame();
     item.moveTo(rect(300, 0, 100, 50));
     for (let i = 0; i < 5; i++) s.clock.frame();
     const mid = { ...item.drawn };
@@ -112,6 +114,8 @@ describe("layout motion: settle to every new target", () => {
     const s = layout();
     const item = s.motion.add("a", domDrawable(nodes), rect(10, 20, 200, 100));
     expect([nodes.node.style.left, nodes.node.style.width]).toEqual(["10px", "200px"]);
+    // A frame shows it where it was added; from there a new target glides.
+    s.clock.frame();
     item.moveTo(rect(10, 20, 400, 100));
     s.clock.frame();
     const d = item.drawn;
