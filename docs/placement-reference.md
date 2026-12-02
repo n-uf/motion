@@ -335,8 +335,8 @@ console.log(row.map((f) => [f.kind, f.main.min, f.rank ?? 0, f.hides ?? []]));
   that step.
 - **The room left.** Growth undoes the last step first, so the room left over is always less than that step needs back;
   it is not the cheapest step of the bar, because a cheaper step of another group sits earlier in the history.
-- **A pinned primary.** `keep: 1` adds 1000 to the ranks of the partial folds, `fold` and `menu` (and of the column's
-  menu), so every group of a lower level gives way entirely before it folds a control; its tier steps are unchanged.
+- **A pinned primary.** `keep: 1` adds `RANK_LEVEL` (1000, exported) to the ranks of the partial folds, `fold` and
+  `menu` (and of the column's menu), so every group of a lower level gives way entirely before it folds a control; its tier steps are unchanged.
   `@n-uf/docking`'s `DockItem.priority` still adds to every form's rank. It keeps a step inside its step type only while the items of a
   bar differ in priority by less than 99 (so `|priority| < 99` around 0): the `i / n` and `k / n` parts reach up to
   `(n - 1) / n`, so with a gap of 99 or more a step of one type can pass a step of the next.

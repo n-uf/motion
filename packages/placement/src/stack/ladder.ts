@@ -80,11 +80,17 @@ export interface ControlLadder {
 
 const nonNeg = (x: number | undefined): number => (typeof x === "number" && Number.isFinite(x) ? Math.max(0, x) : 0);
 const RANK_TIER = 100;
-const RANK_KEEP = 1000;
+/**
+ * One level of give-way ranks: a pin (`ControlLadderSpec.keep`) raises a group's later forms by this much per level, so a
+ * form's rank is its level times `RANK_LEVEL` plus its rank within the level (`rank % RANK_LEVEL`, under `RANK_LEVEL`).
+ * A consumer that ranks a step of its own after "every shorter drawn form" of a stack reads the forms' ranks within their
+ * level, so a pin moves its own item and nothing else.
+ */
+export const RANK_LEVEL = 1000;
 
 /** `spec`'s forms: the row ladder, and the column ladder when `spec.column` is given. Pure. */
 export function controlLadder(spec: ControlLadderSpec): ControlLadder {
-  const keep = Math.max(0, Number.isFinite(spec.keep) ? spec.keep! : 0) * RANK_KEEP;
+  const keep = Math.max(0, Number.isFinite(spec.keep) ? spec.keep! : 0) * RANK_LEVEL;
   const cross = nonNeg(spec.cross);
   const grip = nonNeg(spec.grip);
   const gap = nonNeg(spec.gap);
