@@ -302,7 +302,7 @@ describe("the frame that sees a jump is a task, not a movement", () => {
     expect(w.loop.active, "P6 the frame ran and the loop is idle").toBe(false);
   });
 
-  it("P7: dispose, or removing the last jumped item, leaves the loop with no work", () => {
+  it("P7: dispose, or removing, holding or gliding from the last jumped item, leaves the loop with no work from it", () => {
     const w = world();
     w.motion.add("a", w.drawable("a"), rect(0, 0, 100, 50));
     w.motion.dispose();
@@ -312,6 +312,15 @@ describe("the frame that sees a jump is a task, not a movement", () => {
     v.motion.add("a", v.drawable("a"), rect(0, 0, 100, 50));
     v.motion.remove("a");
     expect(v.loop.stats().queued, "P7 removing the last jumped item cancels the frame").toBe(0);
+    const h = world();
+    const held = h.motion.add("a", h.drawable("a"), rect(0, 0, 100, 50));
+    held.hold(rect(0, 0, 100, 50));
+    expect(h.loop.stats().queued, "P7 holding the last jumped item cancels the frame").toBe(0);
+    const g = world();
+    const glides = g.motion.add("a", g.drawable("a"), rect(0, 0, 100, 50));
+    glides.glideFrom(rect(200, 0, 100, 50), rect(0, 0, 100, 50));
+    expect(g.loop.stats().queued, "P7 gliding from the last jumped item cancels the frame (the glide is a movement)").toBe(0);
+    expect(g.active, "P7 the glide is reported as a movement").toEqual([true]);
   });
 
   it("P8: under reduced motion a jump asks for no frame (every target is a jump anyway)", () => {
