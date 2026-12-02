@@ -95,6 +95,7 @@ describe("record docking", () => {
     const rails: Any = await load(tst("rail-entry-windows.ts"));
     const fixture: Any = await load(tst("fixture.ts"));
     const landing: Any = await load(tst("landing-model.ts"));
+    const crowded: Any = await load(tst("crowded-rail-windows.ts"));
     const api = (name: string): Any => need(lib?.[name], `@n-uf/docking ${name}`);
     try {
       const { column, panel, byId } = need(fixture, "test/fixture");
@@ -164,6 +165,20 @@ describe("record docking", () => {
         };
         for (const dragged of ["g3", "g1"]) wins.push({ name: `title bar ${width}, ${dragged}`, state, dragged, options: { endReach: 24 }, play: false });
       }
+      return { windows: wins.length - before };
+    });
+    out.attempt("corpus", "crowded rails", () => {
+      // More folded panels than a rail holds: the side's rail strip in both modes, and a column drawn as a rail with a
+      // toolbar, at heights from roomy to under one » entry; drags of a ninth panel onto the rail and of the panel that
+      // gives way first.
+      const before = wins.length;
+      const crowd: Any = need(crowded?.crowdedRail, "test/crowded-rail-windows crowdedRail") && crowded;
+      for (const height of [1400, 800, 500, 400, 300, 40])
+        for (const mode of ["titles", "icons"]) wins.push({ name: `crowded rail ${mode} ${height}`, state: crowd.crowdedRail(height, { mode }), dragged: "h", play: false });
+      for (const endDrop of [false, true]) wins.push({ name: `crowded rail drop${endDrop ? " end" : ""} 400`, state: crowd.crowdedRail(400, { extra: true, endDrop }), dragged: "z", play: true });
+      wins.push({ name: "crowded rail lift 400", state: crowd.crowdedRail(400, { mode: "icons" }), dragged: "a", play: false });
+      for (const height of [1400, 800, 500, 400, 300, 40]) wins.push({ name: `crowded rail column ${height}`, state: crowd.crowdedColumnRail(height), dragged: "a", play: false });
+      wins.push({ name: "crowded rail column pinned 400", state: crowd.crowdedColumnRail(400, { pinned: true }), dragged: "a", play: false });
       return { windows: wins.length - before };
     });
     out.attempt("corpus", "random windows", () => {
