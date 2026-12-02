@@ -171,8 +171,11 @@ in both modes and for both kinds of rail: a side's rail strip and a column drawn
 forms up to its tile (a member with no tile, on a side's rail, gets a square of the rail's width) and appends its own
 » form, ranked one after the largest rank, within one level, of any other form in the stack, plus the item's priority.
 So within a level nothing goes into the » while something can still take a shorter drawn form (titles step down to
-tiles first, a toolbar in a column drawn as a rail takes its fold first), and a pin (`kept`) or a priority moves its
-own item and nothing else. Who goes in first is the stack's usual give-way: the lowest rank, then unkept before kept,
+tiles first, a toolbar in a column drawn as a rail takes its fold first), and a pin or a priority moves its own item
+and nothing else: docking reads the rank without the priorities it adds, and a pin's level (`RANK_LEVEL` per level,
+added by `controlLadder`'s `keep`) as the rank's multiple of `RANK_LEVEL`, so pinning or prioritising one item changes
+no other item's » rank. A host form's rank is its base, from 0 up to `RANK_LEVEL`, plus its levels: a negative rank on
+a rail member is refused (`solve` throws a `RangeError`). Who goes in first is the stack's usual give-way: the lowest rank, then unkept before kept,
 then the item used longest ago; room that comes back brings tiles out in exact reverse (`previous`). On a side's rail
 every member steps; in a column drawn as a rail a fixed member steps only when it is `stepping`, so such a column still
 squeezes when its fixed members that don't step alone don't fit. A side's rail declares its entry with
