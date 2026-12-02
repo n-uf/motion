@@ -107,7 +107,7 @@ A `DockState` has a `stage` (the window's inner rect, px) and these parts.
 
 - A bar is `reserved` (it shortens the content) or `overlay` (it lies over the content), and spans the `full` width or lies `between` the side columns.
 - A **dynamic column** (`column: true`) is made by a drop on a column line from the side's `DockState.columns` template, and deleted, its side's rings closed up, when it holds no item. A static column is the host's own.
-- A **rail** (`DockState.rails[side]`) is a side's strip where folded columns show as segments. Without a declared rail, a column in which nothing sets the width is drawn as a rail. `DockState.railModes` says whether rails show item titles or tiles; `DockState.railDrop` gives each kind a drop strip with a dwell and a magnet.
+- A **rail** (`DockState.rails[side]`) is a side's strip where folded columns show as segments. Without a declared rail, a column in which nothing sets the width is drawn as a rail. `DockState.railModes` says whether rails show item titles or tiles; `DockState.railDrop` gives each kind a drop strip with a dwell and a magnet. Tiles that don't fit in a rail go into a » at its end, by the same give-way as a bar's items (`layout.rails[side].menu`; an item in it reports `inMenu`).
 - A **compact edge** (`compact: true`) is an icons-only thin rail of vertical toolbars along a window side.
 - An **anchor** is an edge that takes nothing and holds a fixed item (a page-thumbnail strip); with `moves: "side"` the fixed item may be dragged to the other side of its axis.
 - `giveWay` lets a static column or a bar shrink and fold as the content runs short; `hidden` and `showIn` keep an edge in the state without drawing it, or lend its items to another edge.

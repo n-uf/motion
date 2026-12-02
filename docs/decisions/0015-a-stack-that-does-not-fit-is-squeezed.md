@@ -76,9 +76,11 @@ what it was with the item lifted (an edge that fits counts 0). A fixed item's fl
 its natural length for a title ([0005](0005-growth-is-spare-room.md)), read on every edge as the shorter of that and its
 length with the item lifted. So a fixed item that already lies under its floor (squeezed on an edge that overflows, or
 a title under its natural width in a crowded bar that fits) never refuses a drop that leaves it as it was, and no drop
-shortens it further. The end zone's line is read from the » entry's rect. A squeezed item is held at the length it
-lands at elsewhere (its least; a movable grower on a bar its natural), the press clamped into it, while its home
-landing stays where it is drawn. A 0-long movable item has no hit area, and the drops beside it are refusals (each adds
+shortens it further. A side's rail counts as an edge here, its `over` read from its stack's notes. The end zone's line
+is read from the » entry's rect. A squeezed item is held at the length it lands at elsewhere (its least; a movable
+grower on a bar its natural), the press clamped into it, while its home landing stays where it is drawn. So is an
+item lifted from any », a bar's, a column's or a rail's: it is held at the nearest form at or before its `form` that
+isn't a menu form, and one with no such form at the entry's size. A 0-long movable item has no hit area, and the drops beside it are refusals (each adds
 to `over`).
 
 ## Consequences
@@ -91,7 +93,9 @@ to `over`).
   `tight` is 0. A divider of a squeezed stack has no range, and a drag or reset on it writes nothing.
 - `stackGaps` is unchanged: a gap whose fit overflows is refused (`overflow`) before `squeezes-fixed` is asked.
 - docking has no drop into the » menu: a gap target must land drawn. On a bar squeezed to 0, the places on that bar are
-  refusals, and the item's drops lie elsewhere.
+  refusals, and the item's drops lie elsewhere. A rail's tiles that don't fit go into the rail's » by give-way before
+  any squeeze, so a rail squeezes only when it is too short for its » entry, or, for a column drawn as a rail, when its
+  fixed members that don't step alone don't fit.
 - A title's natural floor for a drop ([0005](0005-growth-is-spare-room.md)) does not follow from "a drop never adds to
   `over`": on a bar that fits, a drop may take a title from its natural toward its least without any overflow. The
   filter keeps that floor; the squeeze floor (the least, or the length before) does follow, and a property holds it.
