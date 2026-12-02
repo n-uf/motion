@@ -165,6 +165,33 @@ with `StackInput.titles`), and an item with no title form shows its tile in eith
 titles sees no change. An item drawn in its title reports `railTitle: "left" | "right"`; the host turns it to read
 toward the content: on the left bottom to top (−90°), on the right top to bottom (+90°), the count at the title's end.
 Hits, clicks, drags and `after()` work as for the tile, at the title's length.
+
+**A rail's ».** Tiles that don't fit in a rail go into a » at the rail's end, by the rule a bar's items go into its »,
+in both modes and for both kinds of rail: a side's rail strip and a column drawn as a rail. Docking takes each panel's
+forms up to its tile (a member with no tile, on a side's rail, gets a square of the rail's width) and appends its own
+» form, ranked one after the largest rank, within one level, of any other form in the stack, plus the item's priority.
+So within a level nothing goes into the » while something can still take a shorter drawn form (titles step down to
+tiles first, a toolbar in a column drawn as a rail takes its fold first), and a pin (`kept`) or a priority moves its
+own item and nothing else. Who goes in first is the stack's usual give-way: the lowest rank, then unkept before kept,
+then the item used longest ago; room that comes back brings tiles out in exact reverse (`previous`). On a side's rail
+every member steps; in a column drawn as a rail a fixed member steps only when it is `stepping`, so such a column still
+squeezes when its fixed members that don't step alone don't fit. A side's rail declares its entry with
+`state.rails[side].menu` (`{ main }`); a column uses its edge's `menu`.
+
+What a host reads: `layout.rails[side].segments` lists only the drawn tiles, and `layout.rails[side].menu` is
+`{ rect, items }` (the entry and the ids in it, in order) or null; a member is in one or the other, never both.
+`layout.rails[side].stack` is the rail's fit. An item in any » reports `inMenu: true`; its `form` is always one of the
+host's forms, the one drawn: a rail member reports its tile (one with no tile, the form it starts in), with `formKind`
+`"rail"`, and an item in a bar's or column's own » reports its own menu form. A host tells "in a »" by `inMenu`,
+never by `formKind === "menu"`.
+
+Lifting from a » holds the item at the nearest form at or before its `form` that isn't a menu form (its least length;
+a movable grower on a bar, its natural), as thick across as the entry; an item with no such form is held at the
+entry's size. That holds for every », a bar's too. Its home is the » it lies in: a home drop changes nothing, the use
+order included, and on a rail every target over the entry is home. A drop on a rail lands drawn: the stops lie before
+each drawn column's tiles and after the last drawn tile; that last stop is last in ring order (after every column,
+one wholly in the » too), and a drop over the » takes it. Under `foldedColumnDrop: "end"` the rail's one place has
+its line at the entry's start. A drop never adds to a rail's overflow (its `stack`'s notes), as on any edge.
 `DockEdge.size` is the user's size across, clamped to the widest open setter's `cross.min` (and the edge's `cross.min`) at
 least and `cross.max` at most; `resizeEdge` sets it.
 
@@ -875,8 +902,9 @@ facing halves is home's, and is no target of its own. The slot is where the item
   outermost open column, between two, inside the innermost, or at the content's edge), 22 px each way. Column lines
   about the item's own column when it is alone in it are the same move as home, so their pieces join home's hits
   (`home:<id>`), leaving no sliver beside it.
-- `rail:<side>:<ring>` (1): docking folded into the side's rail, before each folded column's segments and after the
-  last, or, while no rail shows, the outer 10 px from the side's outer edge (the window's, an inset's strip included;
+- `rail:<side>:<ring>` (1): docking folded into the side's rail, before each folded column's drawn segments and after
+  the last drawn one (that stop is last in ring order, after a column wholly in the rail's » too, and takes a drop over
+  the »), or, while no rail shows, the outer 10 px from the side's outer edge (the window's, an inset's strip included;
   flush after the side's outside toolbar bars), landing where the rail lands. The outermost column line starts where
   it ends. A rail that shows offers its stops wherever the item ends up collapsed at that side (the same rule as the
   strip's below): its tile in the rail, or a rider bar over the side's open column when lifting the item lets a column
