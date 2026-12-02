@@ -126,6 +126,36 @@ const MUTANTS = [
     patches: [[virtual, "ringAfter(railColumns(c, side).at(-1) ?? last.edge)", "ringAfter(last.edge)"]],
     by: [RAIL, /in ring order/, /a drop lands drawn/],
   },
+  {
+    n: 19,
+    what: "a rail with no drawn tile offers a stop that lands in its »",
+    patches: [[virtual, "r.layout.items[dragged]!.rail === side && !r.layout.items[dragged]!.inMenu && r.state !== c.state", "r.layout.items[dragged]!.rail === side && r.state !== c.state"]],
+    by: [RAIL, /lands in the »/, /too short for one tile/],
+  },
+  {
+    n: 16,
+    what: "a column drawn as a rail reads its » rank with the priorities docking added",
+    patches: [[edge, "return p === 0 ? forms : forms.map((x) => ({ ...x, rank: finite(x.rank ?? 0, 0) - p }));", "return forms;"]],
+    by: [RAIL, /column rail, c at 600: \w's » rank/],
+  },
+  {
+    n: 17,
+    what: "a side's rail reads its » rank with each member's priority",
+    patches: [
+      [
+        rails,
+        "const menuRank = railMenuRank(members.map((m) => own(m.id)));",
+        "const menuRank = railMenuRank(members.map((m) => own(m.id).map((f) => ({ ...f, rank: finite(f.rank ?? 0, 0) + finite(state.items[m.id]!.priority ?? 0, 0) }))));",
+      ],
+    ],
+    by: [RAIL, /side rail, c at \d+: \w's » rank/],
+  },
+  {
+    n: 18,
+    what: "a negative host rank is read as a level and a base",
+    patches: [[menu, "  if (r < 0) throw new RangeError(", "  if (false) throw new RangeError("]],
+    by: [RAIL, /a negative rank/],
+  },
 ];
 
 // Every test of the file runs on each mutant (no bail): a mutant is named by the test that has to fail, wherever it is.
