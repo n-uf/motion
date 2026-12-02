@@ -1,7 +1,8 @@
 /**
  * Layout motion's "settle from where it is drawn, once a frame has seen it" (src/layout/motion.ts) and its red
  * controls: each mutant breaks one part of the rule, and a named assertion of test/layout-seen.test.ts has to fail on
- * it. Run with the repository's mutant runner (scripts/mutants.mjs):
+ * it. The rule reads the loop's count of frames ended (src/clock/frame-loop.ts); mutants of that count fail a named
+ * assertion of test/clock.test.ts. Run with the repository's mutant runner (scripts/mutants.mjs):
  *
  *   node scripts/seen-mutants.mjs            every mutant (in the package's folder)
  *   node scripts/seen-mutants.mjs 2 9        these
@@ -11,7 +12,10 @@ import { startVitest } from "vitest/node";
 import { runMutants } from "../../../scripts/mutants.mjs";
 
 const SEEN = "test/layout-seen.test.ts";
+const CLOCK = "test/clock.test.ts";
 const motion = "src/layout/motion.ts";
+/** The loop's count of frames ended, which the rule reads. */
+const loopFile = "src/clock/frame-loop.ts";
 
 const ASK = 'if (!onDraw && !seeing) seeing = loop.schedule("write", sawFrame);';
 const STAMP = "unseen.set(id, onDraw ? null : ended());";
@@ -118,6 +122,21 @@ const MUTANTS = [
     what: "glideFrom marks the jump seen but leaves its frame asked for",
     patches: [[motion, "`from` is on screen.\n        seen(id);", "`from` is on screen.\n        unseen.delete(id);"]],
     by: [SEEN, /P7 gliding from the last jumped item cancels the frame/],
+  },
+  {
+    n: 18,
+    what: "the loop's reset of its stats zeroes the frames ended too",
+    patches: [[loopFile, "    resetStats() {\n      frameCount = 0;", "    resetStats() {\n      framesEnded = 0;\n      frameCount = 0;"]],
+    by: [CLOCK, /a reset of the stats leaves the frames ended/],
+  },
+  {
+    n: 19,
+    what: "the loop counts a frame as ended when it starts",
+    patches: [
+      [loopFile, "    running = true;\n", "    framesEnded++;\n    running = true;\n"],
+      [loopFile, "    framesEnded++;\n    frameCount++;", "    frameCount++;"],
+    ],
+    by: [CLOCK, /a frame counts as ended only after its last phase/],
   },
 ];
 

@@ -93,7 +93,8 @@ What was weighed:
   - two layout motions on one loop don't mark each other;
   - a reset of the loop's stats, before, inside or after the frame, changes nothing.
 
-  `scripts/seen-mutants.mjs` runs seventeen mutants, each failing the assertion it names.
+  `scripts/seen-mutants.mjs` runs nineteen mutants, each failing the assertion it names: seventeen of the layout
+  motion, two of the loop's count of frames ended (`test/clock.test.ts`).
 
 ## Date
 
