@@ -1,0 +1,50 @@
+[
+ {
+  "package": "docking",
+  "kind": "solve|targets|stops|drops|refusals|lanes|after|after-rest|release-after|guides|landing-frames|drag",
+  "case": "crowded rail *",
+  "reason": "the rail's »: tiles that don't fit in a rail go into a » at its end by the stack's give-way (both rail modes, the side's rail strip and a column drawn as a rail), so the crowded rails' layouts, stops, drops, refusals, lanes and landings move: segments list only the drawn tiles, the » members report their tile with inMenu, the last stop is last in ring order and takes a drop over the », and under foldedColumnDrop \"end\" the one place's line is the » entry"
+ },
+ {
+  "package": "docking",
+  "kind": "drops|lanes|stops",
+  "case": "title bar *, g*",
+  "reason": "an item lifted from a bar's » is held at its last drawn form (its least length), as thick as the entry, where it was held at the entry's size: g1 is held 84 px long instead of 28, so its drops, lanes and stops read the longer held rect"
+ },
+ {
+  "package": "docking",
+  "kind": "solve|stops|drops|after|after-rest|release-after|case-solve|case-layout",
+  "case": "columns per side free*",
+  "reason": "new fields only: every side's rail layout now has its menu (null with nothing in it) and its stack (required, now also in icons mode and for rails with no titles); no rect, form or place moves"
+ },
+ {
+  "package": "docking",
+  "kind": "solve|stops|drops|after|after-rest|release-after|case-solve|case-layout",
+  "case": "two *column*",
+  "reason": "new fields only: every side's rail layout now has its menu (null with nothing in it) and its stack (required, now also in icons mode and for rails with no titles); no rect, form or place moves"
+ },
+ {
+  "package": "docking",
+  "kind": "solve|stops|drops|after|after-rest|release-after|case-solve|case-layout",
+  "case": "P9-*",
+  "reason": "new fields only: every side's rail layout now has its menu (null with nothing in it) and its stack (required, now also in icons mode and for rails with no titles); no rect, form or place moves"
+ },
+ {
+  "package": "docking",
+  "kind": "solve|stops|drops|after|after-rest|release-after|case-solve|case-layout",
+  "case": "P12b-*",
+  "reason": "new fields only: every side's rail layout now has its menu (null with nothing in it) and its stack (required, now also in icons mode and for rails with no titles); no rect, form or place moves"
+ },
+ {
+  "package": "docking",
+  "kind": "solve|stops|drops|after|after-rest|release-after|case-solve|case-layout",
+  "case": "window-a-*",
+  "reason": "new fields only: every side's rail layout now has its menu (null with nothing in it) and its stack (required, now also in icons mode and for rails with no titles); no rect, form or place moves"
+ },
+ {
+  "package": "docking",
+  "kind": "solve|stops|drops|after|after-rest|release-after|case-solve|case-layout",
+  "case": "window-b-*",
+  "reason": "new fields only: every side's rail layout now has its menu (null with nothing in it) and its stack (required, now also in icons mode and for rails with no titles); no rect, form or place moves"
+ }
+]
