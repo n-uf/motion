@@ -174,6 +174,21 @@ describe("landing model: a rest no frame drew counts for nothing at the release"
     expect(verdict(m.release({ x: 14, y: 301 }, end + 35)), "P1 landing example: 35 ms unseen with a 30 ms pause").toBe("home");
   });
 
+  // A slow slide up a rail beside open content (no column), from the bar it touches: too shallow for the still gate
+  // (5 px deep), short of the 40 px path and slide. A crawl over the gap at about the hand's speed reads as frames the
+  // host lost (the hand stays steady), so only the rule keeps it out of the slide's count.
+  it("a crawl after an unseen rest adds nothing to a slide into a touching lane", () => {
+    const open = (): LandingRegions => ({ ...regions(), blocked: [] });
+    const make = () => {
+      const m = createLandingModel({ ...listed(open()), home: { lane: "bottom", spot: "bottom/home" }, lift: START });
+      m.update(START, 0);
+      for (let i = 1; i <= 28; i++) m.update({ x: 25, y: 614 - 1.92 * i }, 16 * i);
+      return m;
+    };
+    expect(make().frame.lane, "the slide's last frame still holds the bar").toBe("bottom");
+    expect(verdict(make().release({ x: 25, y: 614 - 1.92 * 28 - 3 }, 448 + GAP)), "P1 landing example: a crawl into the slide's count").not.toBe("rail-left|rail-left/start");
+  });
+
   // A bar of two spots that reflow (their `others` differ), the first the item's own and wide enough that its landing
   // never trails by `trail` near the boundary: a fast slide past the boundary keeps it until a slow step.
   it("a crawl after an unseen rest is no slow step along a held lane: a reflowing spot change waits", () => {
