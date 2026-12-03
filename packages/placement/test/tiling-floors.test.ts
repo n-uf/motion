@@ -142,9 +142,11 @@ describe("fixed lengths along a split", () => {
     expect([fell.ratio, fell.divider, fell.step]).toEqual([0.3, { x: 295, y: 0, width: 10, height: 600 }, "ratio"]);
   });
 
-  it("a fixed length that leaves its sibling its need is taken: its own floor does not raise it", () => {
-    const l = layoutSplit(pair(), AREA, { gap: 10, fixed: fixedBy({ a: { length: 20 } }), floor: () => ({ min: 300 }) });
-    expect(l.get("a")!.width).toBe(20);
+  it("a fixed length under its pane's floor is raised to the floor; a host that wants it kept reports a floor no larger", () => {
+    const raised = layoutSplit(pair(), AREA, { gap: 10, fixed: fixedBy({ a: { length: 20 } }), floor: () => ({ min: 300 }) });
+    expect(raised.get("a")!.width, "raised to its floor").toBe(300);
+    const kept = layoutSplit(pair(), AREA, { gap: 10, fixed: fixedBy({ a: { length: 20 } }), floor: (c) => ({ min: "pane" in c && c.pane === "a" ? 20 : 300 }) });
+    expect(kept.get("a")!.width, "the host's floor at most its length").toBe(20);
   });
 });
 

@@ -34,8 +34,10 @@ export interface MinLength {
  *   length (`keep`) is exact: cut only by its box (the extent less the gutter), it decides over a length that is not
  *   kept, and it is its pane's need; two kept lengths keep their own and the room left stays empty, the second cut at
  *   the split's end. Else the first side with a usable length (above 0, finite; an unusable first lets the second
- *   decide) takes it as far as its box allows, the extent less the gutter and its sibling's need, and returns with the
- *   room; where the needs don't fit, the split is squeezed. A split a fixed length decides has no divider; its stored
+ *   decide) takes it held between the two needs: no shorter than its own need, no longer than the extent less the
+ *   gutter and its sibling's need; where the needs don't fit, the split is squeezed by them. A pane's need is the host's
+ *   floor, so a host that wants a length under that floor honoured gives the pane a floor no larger than the length; a
+ *   split node's need is its panes' need. A split a fixed length decides has no divider; its stored
  *   ratio is never read.
  * - `fixedAcross(child, axis)`: the child's fixed length across the split; the child takes it, when positive, finite
  *   and shorter than the cross extent, from the start of the cross axis instead of the whole cross extent; a longer
@@ -196,8 +198,9 @@ class Needs<K> {
  * The least length `tree` lands at along `axis`, laid out alone in an area with `options`: where the area is at
  * least this long (allowing 1e-9 of it) along `axis`, no split on the way is squeezed by its needs, the net on or
  * off (a split a ratio decides with its net on needs room for the net's 5 % of its extent too). Except where the host
- * gives a split node its own fixed, kept or across length shorter than its need: that length is taken as it is, the
- * splits inside it along that axis are squeezed at any size, and its panes may land under their floors. It reads `floor`
+ * gives a split node its own kept or across length shorter than its need: that length is taken as it is, the splits
+ * inside it along that axis are squeezed at any size, and its panes may land under their floors. A fixed length that
+ * is not kept is no exception: a split node pinned shorter than its need lands at that need. It reads `floor`
  * and `fixed` as the layout does; no split measures the root, so a pane alone needs 0, and a split's own floor
  * counts only where a split above it measures it. 0 without `floor`. Not a side's need inside a tree: that is
  * `SplitGeometry.needs`, measured by its split. Not `StackFit.need` (what a stack's forms need).

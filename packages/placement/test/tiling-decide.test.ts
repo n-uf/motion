@@ -1,6 +1,7 @@
 /** ./tiling, one split's decision (`decideSplit`): the ladder, step by step. */
 import { describe, expect, it } from "vitest";
 import { decideSplit } from "../src/tiling";
+import { seeded } from "./stack-fixture";
 
 describe("one split's decision", () => {
   it("no floors and no fixed length: the gap rule", () => {
@@ -54,9 +55,34 @@ describe("one split's decision", () => {
       expect(d.b, `the sibling at ${extent}`).toBeCloseTo(extent - 20 - d.a, 9);
       expect(d.step, `step at ${extent}`).toBe("fixed");
     }
-    // A fixed side whose own need and its sibling's don't fit is squeezed with its need at most its length.
+    // A fixed side whose own need and its sibling's don't fit is squeezed by the two needs, whatever its length.
     const s = decideSplit(150, 20, 0.5, { need: 100, fixed: { length: 60 } }, { need: 150 });
-    expect([s.a, s.step], "squeezed fixed side").toEqual([expect.closeTo((130 * 60) / 210, 9), "squeezed"]);
+    expect([s.a, s.step], "squeezed fixed side").toEqual([expect.closeTo((130 * 100) / 250, 9), "squeezed"]);
+  });
+
+  it("a fixed length is honoured between the two needs: no shorter than its own, no longer than its sibling's leaves", () => {
+    // A length under its own need lands at the need, with room to spare.
+    expect(decideSplit(1000, 20, 0.5, { need: 300, fixed: { length: 120 } }, { need: 150 }), "raised to its need").toMatchObject({ a: 300, b: 680, step: "fixed" });
+    expect(decideSplit(1000, 20, 0.5, { need: 150 }, { need: 300, fixed: { length: 120 } }), "raised to its need, second").toMatchObject({ a: 680, b: 300, step: "fixed" });
+    const rand = seeded(19);
+    for (let i = 0; i < 2000; i += 1) {
+      const E = 50 + rand() * 1500;
+      const g = rand() * 30;
+      const own = rand() < 0.2 ? 0 : rand() * 600;
+      const other = rand() < 0.2 ? 0 : rand() * 600;
+      const length = 1 + rand() * 900;
+      const second = rand() < 0.5;
+      const fixedSide = { need: own, fixed: { length } };
+      const d = second ? decideSplit(E, g, rand(), { need: other }, fixedSide) : decideSplit(E, g, rand(), fixedSide, { need: other });
+      const room = Math.max(0, E - g);
+      if (own + other > room) continue;
+      const mine = second ? d.b : d.a;
+      const theirs = second ? d.a : d.b;
+      const label = `between the needs: E ${E} g ${g} own ${own} other ${other} length ${length} ${second ? "second" : "first"}`;
+      expect(mine, label).toBeCloseTo(Math.min(Math.max(length, own), room - other), 6);
+      expect(mine, label).toBeGreaterThanOrEqual(own - 1e-6);
+      expect(theirs, label).toBeGreaterThanOrEqual(other - 1e-6);
+    }
   });
 
   it("a kept length is exact: cut only by its box, whatever its sibling needs", () => {
