@@ -68,7 +68,10 @@ What was weighed:
 - **Tests and the loop.** After an unbatched jump, `loop.active`, `loop.stats().queued` and a fake clock's
   `pendingFrames` show one frame, as they show any scheduled task. `idle()` right after a jump resolves at once, and a
   target given then is still a jump. A test that changes a layout with no frame after the first draw now sees a jump:
-  run a frame first (`clock.frame()`). The published examples do.
+  run a frame first (`clock.frame()`). The published examples do, and so do the scripted runs: the old-vs-new
+  recorder's layout runs (`packages/motion/record/layout-runs.ts`, held by `test/record-runs.test.ts`) and the site
+  hero's recorded run (`apps/web/src/demos/hero.ts`, held by `apps/web/scripts/hero.test.mjs`); each test fails when
+  its run records a jump.
 - **Limits.**
   - **A host change after the frame, before the paint.** A host change made after the loop's frame, in a microtask or
     in another animation-frame callback, but before the paint, sees the rect as seen. Its glide shows the jumped rect
