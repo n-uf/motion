@@ -223,6 +223,12 @@ const MUTANTS = [
     patches: [[virtual, "  const shown = railDrawn(rail);", "  const shown = !!rail && rail.segments.length > 0;"]],
     by: [RAIL, /all in the »: (its stops are a drawn rail's|its stops span the rail)/],
   },
+  {
+    n: 31,
+    what: "an all-in-» rail's one stop takes the first place in ring order, not the place after its folded columns",
+    patches: [[virtual, "ring: lastCol ? ringAfter(lastCol) : rings.count });", "ring: 0 });"]],
+    by: [RAIL, /all in the »: the stop is last in ring order/],
+  },
 ];
 
 // Every test of the file runs on each mutant (no bail): a mutant is named by the test that has to fail, wherever it is.
