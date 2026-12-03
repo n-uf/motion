@@ -98,6 +98,12 @@ const MUTANTS = [
     patches: [[layout, "if (!previous || previous.need === undefined) return fresh;", "if (!previous || previous.need === undefined || input.items.some((it) => it.forms.some((f) => f.level !== undefined))) return fresh;"]],
     by: [LEVEL, /seed \d+: (a level change alone keeps every form|and with no overflow, the whole fit)/],
   },
+  {
+    n: 25,
+    what: "growing back with no history reads the order by rank only",
+    patches: [[layout, "const comesBefore = (a: number, b: number): boolean => givesWayBefore(items, b, items[b]!.forms[at[b]!]!, a, items[a]!.forms[at[a]!]!) < 0;", "const comesBefore = (a: number, b: number): boolean => formRank(items[b]!.forms[at[b]!]!) - formRank(items[a]!.forms[at[a]!]!) < 0;"]],
+    by: [LEVEL, /the higher level grows back first, with no history/],
+  },
 ];
 
 await runMutants({ startVitest, packagePath: "packages/placement", mutants: MUTANTS, property: LEVEL });
