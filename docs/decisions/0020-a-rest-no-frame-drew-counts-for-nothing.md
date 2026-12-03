@@ -34,8 +34,9 @@ What was weighed:
   with it (a crawl over the gap may read as frames the host lost, the hand steady). Geometry still answers: within the
   held lane the point picks its spot, though a change that reflows the window then waits for `trail`; a jump out lets
   the lane go; the lift zone is home. The drag intent stamps the sample at the last frame's time: every time gate stops
-  at once, and the move still picks the target under it. Its speed reads high (a jump in no time), which can only hide
-  a shown target; its gap grace stays as the last frame left it.
+  at once, and the move still picks the target under it. It keeps the speed the last frame read: read over no time,
+  its move would read fast, end the aim, hide the shown target and land the one under the pointer that no frame
+  showed (a 1 px crawl from a target shown into its neighbour did). Its gap grace stays as the last frame left it.
 - **The consumer's own sample.** A host that calls `update` itself at the release time, right before `release`, makes a
   frame the model cannot tell from a drawn one. That host must not: the release is `release`'s to sample.
 
@@ -43,7 +44,8 @@ What was weighed:
 
 `release(point, time, …)` at a point that differs from the last `update`'s takes it as one more sample, as before. When
 `time` is the hand's rest gap or more after the last `update`, that sample counts none of the time between: the landing
-model reads its step as unknown and adds nothing to a slide; the drag intent stamps it at the last `update`'s time.
+model reads its step as unknown and adds nothing to a slide; the drag intent stamps it at the last `update`'s time and
+keeps the speed that update read.
 
 ## Consequences
 
