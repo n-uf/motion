@@ -4,23 +4,10 @@
 // arrangement stored before the chrome ran on docking is migrated or dropped (run: npm test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
-import { registerHooks } from "node:module";
-import { fileURLToPath } from "node:url";
+import { registerTsHooks } from "../../../scripts/ts-hooks.mjs";
 
-// The packages and the site are TypeScript with extensionless relative imports (as the bundler takes them): node strips
-// the types, and this resolves `./x` to `./x.ts` or `./x/index.ts`.
-registerHooks({
-  resolve(spec, ctx, next) {
-    if (spec.startsWith(".") && !/\.[cm]?[jt]s$/.test(spec) && ctx.parentURL?.endsWith(".ts")) {
-      for (const ext of [".ts", "/index.ts"]) {
-        const u = new URL(spec + ext, ctx.parentURL);
-        if (existsSync(fileURLToPath(u))) return next(u.href, ctx);
-      }
-    }
-    return next(spec, ctx);
-  },
-});
+// The packages and the site are TypeScript with extensionless relative imports (as the bundler takes them).
+registerTsHooks();
 const { dockStateOf, arrangementOf, readStored, withSizes, LIGHTS, CONTROLS } = await import("../src/demos/chrome-dock.ts");
 const { arrangement } = await import("../src/demos/toolbar.ts");
 const { solve, foldItem, markUsed, moveTo, stops, storeDockState, readDockState, targets } = await import("@n-uf/docking");
