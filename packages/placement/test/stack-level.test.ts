@@ -130,6 +130,26 @@ describe("a level comes before the rank", () => {
     expect(fit.items.map((p) => Math.round(p.rect.width)), "squeezed level by level").toEqual([100, 50]);
   });
 
+  it("without a history, the item whose step was of the higher level grows back first, whatever the ranks", () => {
+    const row = (length: number, more: Partial<StackForm> = {}): StackForm => ({ kind: "row", main: { min: length, natural: length }, cross: { natural: 28 }, ...more });
+    // c's step is last when the fit is made, first after (so a fresh fit is no pure gain, and the kept forms grow back)
+    const input = (length: number, cLevel: number): StackInput => ({
+      axis: "row",
+      length,
+      cross: { min: 20, max: 60 },
+      gap: 4,
+      items: [
+        { id: "a", used: 0, forms: [row(100), row(40, { rank: 900 })] },
+        { id: "b", used: 0, forms: [row(100), row(40, { rank: 0, level: 1 })] },
+        { id: "c", used: 0, forms: [row(60), row(30, { rank: -5, level: cLevel })] },
+      ],
+    });
+    const shrunk = fitStack(input(148, 2));
+    expect(shrunk.items.map((p) => p.form), "the hand case shrinks as meant").toEqual([1, 1, 0]);
+    const { steps: _, ...handBuilt } = shrunk;
+    expect(fitStack(input(208, 0), { previous: handBuilt }).items.map((p) => p.form), "the higher level grows back first, with no history").toEqual([1, 0, 0]);
+  });
+
   it("without a history, an item leaves the » only after a later step of a higher level came back, at the same rank too", () => {
     const row = (length: number, more: Partial<StackForm> = {}): StackForm => ({ kind: "row", main: { min: length, natural: length }, cross: { natural: 28 }, ...more });
     const input = (length: number): StackInput => ({
