@@ -80,12 +80,21 @@ export interface StackForm {
   /** Icons only. Default: true for the kind `icons`. A window model's compact (icons-only) edge takes it. */
   readonly compact?: boolean;
   /**
-   * Give-way order (default 0). When the stack is too long, the step taken is the one into the lowest-ranked next
-   * form across all items (the form the item would take, not the one it leaves); ties go unkept before kept, then the
-   * item used longest ago, then the later in the stack. A pinned primary's last forms get a higher rank, so every
-   * other group collapses before it does.
+   * Give-way order within the form's `level` (default 0): any finite number, negative included; anything else reads 0
+   * (`formRank`). When the stack is too long, the step taken is the one into the next form of the lowest level, then of
+   * the lowest rank, across all items (the form the item would take, not the one it leaves); ties go unkept before kept,
+   * then the item used longest ago, then the later in the stack. Adding one number to every rank of a stack changes
+   * nothing.
    */
   readonly rank?: number;
+  /**
+   * The form's level (default 0): a whole number, 0 or more; anything else reads 0 (`formLevel`). A level comes before
+   * the rank in the order: every step into a form of a lower level is taken before any step into a form of a higher
+   * level, whatever their ranks. It is a pin: `controlLadder` sets it from `keep` on a pinned group's partial folds, fold
+   * and menu, so every group of a lower level gives way entirely before the pinned one folds a control. Room coming back
+   * reads the same order backwards.
+   */
+  readonly level?: number;
   /**
    * A form whose length depends on the cross size it gets (meant for a column of words). With it, `main` and `cross` are
    * computed and the given ones ignored: the rows are laid once the stack's cross size is known (beside the lead, a
@@ -149,6 +158,11 @@ export interface StackForm {
 
 /** Whether an item takes give-way steps: a movable one, or a fixed one with `stepping`. */
 export const itemSteps = (item: { readonly fixed?: boolean; readonly stepping?: boolean }): boolean => item.fixed !== true || item.stepping === true;
+
+/** A form's rank as the solver reads it: `rank` when it is a finite number, else 0. */
+export const formRank = (f: StackForm): number => (typeof f.rank === "number" && Number.isFinite(f.rank) ? f.rank : 0);
+/** A form's level as the solver reads it: `level` when it is a whole number, 0 or more, else 0. */
+export const formLevel = (f: StackForm): number => (typeof f.level === "number" && Number.isInteger(f.level) && f.level > 0 ? f.level : 0);
 
 /** Whether a form has no room of its own, the » entry standing for it (`menu`, default: the kind `menu`). */
 export const formMenu = (f: StackForm): boolean => f.menu ?? f.kind === "menu";

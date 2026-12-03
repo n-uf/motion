@@ -30,8 +30,11 @@
  * Ranks are spaced by step type in fixed bands whatever a group's tier count: tier steps in [100, 400), partial folds
  * 400 + k / n, fold 500, menu 600. So the same-tier steps of several groups interleave, and a partial fold never comes
  * before another group's tier step, even when the groups have different tier counts.
+ *
+ * A pin (`keep`) is a level, not a rank: the pinned group's partial folds, fold and menu carry `level: keep`, so they come
+ * after every step of a lower level, and their ranks stay the same.
  */
-import type { StackForm } from "./model";
+import { formLevel, type StackForm } from "./model";
 
 /** One control of a group: an id and its length along the stack per tier. */
 export interface LadderControl {
@@ -66,8 +69,10 @@ export interface ControlLadderSpec {
    */
   readonly column?: { readonly icons: number; readonly cross?: number };
   /**
-   * A pinned primary's level (default 0): its partial folds, fold and menu rank `keep * 1000` higher, so every group of a
-   * lower level gives way entirely before it folds a control. Tier steps are unchanged.
+   * A pinned primary's level (default 0; a whole number, 0 or more, anything else reads 0, as `StackForm.level`): its
+   * partial folds, fold and menu (and the column's menu) carry it as their `level`, so every group of a lower level gives
+   * way entirely before it folds a control, whatever the ranks and priorities. Tier steps and the first row stay at level
+   * 0, and the ranks are the same at every level.
    */
   readonly keep?: number;
 }
@@ -80,17 +85,12 @@ export interface ControlLadder {
 
 const nonNeg = (x: number | undefined): number => (typeof x === "number" && Number.isFinite(x) ? Math.max(0, x) : 0);
 const RANK_TIER = 100;
-/**
- * One level of give-way ranks: a pin (`ControlLadderSpec.keep`) raises a group's later forms by this much per level, so a
- * form's rank is its level times `RANK_LEVEL` plus its rank within the level (`rank % RANK_LEVEL`, under `RANK_LEVEL`).
- * A consumer that ranks a step of its own after "every shorter drawn form" of a stack reads the forms' ranks within their
- * level, so a pin moves its own item and nothing else.
- */
-export const RANK_LEVEL = 1000;
 
 /** `spec`'s forms: the row ladder, and the column ladder when `spec.column` is given. Pure. */
 export function controlLadder(spec: ControlLadderSpec): ControlLadder {
-  const keep = Math.max(0, Number.isFinite(spec.keep) ? spec.keep! : 0) * RANK_LEVEL;
+  // The pin, read as a form's level is, and set only on the forms it lifts: a ladder with no pin carries no `level`.
+  const level = formLevel({ kind: "row", main: { min: 0, natural: 0 }, cross: { natural: 0 }, ...(spec.keep !== undefined ? { level: spec.keep } : {}) });
+  const pin: Pick<StackForm, "level"> = level > 0 ? { level } : {};
   const cross = nonNeg(spec.cross);
   const grip = nonNeg(spec.grip);
   const gap = nonNeg(spec.gap);
@@ -98,7 +98,7 @@ export function controlLadder(spec: ControlLadderSpec): ControlLadder {
   const column: StackForm[] | undefined = spec.column
     ? [
         { kind: "icons", main: { min: nonNeg(spec.column.icons), natural: nonNeg(spec.column.icons) }, cross: { natural: nonNeg(spec.column.cross ?? spec.cross) }, ...(grip > 0 ? { grip } : {}) },
-        { kind: "menu", main: { min: 0, natural: 0 }, cross: { natural: 0 }, ...(keep > 0 ? { rank: keep } : {}) },
+        { kind: "menu", main: { min: 0, natural: 0 }, cross: { natural: 0 }, ...pin },
       ]
     : undefined;
 
@@ -134,9 +134,9 @@ export function controlLadder(spec: ControlLadderSpec): ControlLadder {
   for (let k = 1; k < n; k++) {
     const hidden = new Set(order.slice(0, k));
     const shown = all.filter((i) => !hidden.has(i));
-    row.push(form(rowLength(shown, more), { kind: "row", rank: 4 * RANK_TIER + k / n + keep, hides: ids(hidden), tiers: tiersOf(shown) }));
+    row.push(form(rowLength(shown, more), { kind: "row", rank: 4 * RANK_TIER + k / n, ...pin, hides: ids(hidden), tiers: tiersOf(shown) }));
   }
-  row.push(form(grip + more, { kind: "fold", rank: 5 * RANK_TIER + keep, hides: ids(new Set(all)) }));
-  row.push({ kind: "menu", main: { min: 0, natural: 0 }, cross: { natural: 0 }, rank: 6 * RANK_TIER + keep });
+  row.push(form(grip + more, { kind: "fold", rank: 5 * RANK_TIER, ...pin, hides: ids(new Set(all)) }));
+  row.push({ kind: "menu", main: { min: 0, natural: 0 }, cross: { natural: 0 }, rank: 6 * RANK_TIER, ...pin });
   return { row, ...(column ? { column } : {}) };
 }

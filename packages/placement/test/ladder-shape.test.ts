@@ -80,10 +80,11 @@ describe("the generated ladder", () => {
     expect(folded([3, 3, 1])).toEqual(["b"]);
   });
 
-  it("keep lifts the partial folds, the fold and the menu above every group of a lower level; tier steps stay", () => {
+  it("keep puts the partial folds, the fold and the menu at its level, above every group of a lower level; tier steps stay", () => {
     const kept = controlLadder({ ...hand, keep: 1 }).row;
-    expect(kept.map((f) => f.rank ?? 0).slice(0, 4)).toEqual(row.map((f) => f.rank ?? 0).slice(0, 4));
-    expect(kept.slice(4).map((f) => f.rank)).toEqual(row.slice(4).map((f) => 1000 + f.rank!));
+    expect(kept.map((f) => f.rank ?? 0), "the ranks are the same at every level").toEqual(row.map((f) => f.rank ?? 0));
+    expect(kept.map((f) => f.level), "the pin is the level of the later forms").toEqual(row.map((_, i) => (i < 4 ? undefined : 1)));
+    expect(controlLadder({ ...hand, keep: 1 }).column!.map((f) => f.level), "the column's menu too").toEqual([undefined, 1]);
     // Another group of the bar gives way entirely before the kept one folds a control.
     const loose = (id: string, used: number) => groupItem({ id, spec: hand }, used);
     const pinned = { id: "p", used: 0, forms: kept };
@@ -134,13 +135,15 @@ describe("fixed rank bands for any tier count", () => {
     }
   });
 
-  it("the same bands under keep, with the lift on top", () => {
+  it("the same bands under keep, the pin as the level of the later forms", () => {
     const spec = randomSpec(seeded(3), { strict: true, n: 3, tiers: 8 });
-    const plain = controlLadder(spec).row.map((f) => f.rank ?? 0);
-    const kept = controlLadder({ ...spec, keep: 2 }).row.map((f) => f.rank ?? 0);
+    const plain = controlLadder(spec).row;
+    const kept = controlLadder({ ...spec, keep: 2 }).row;
     const s = shapeOf(spec);
-    expect(kept.slice(0, tierEnd(s) + 1)).toEqual(plain.slice(0, tierEnd(s) + 1));
-    expect(kept.slice(tierEnd(s) + 1)).toEqual(plain.slice(tierEnd(s) + 1).map((r) => r + 2000));
+    expect(kept.map((f) => f.rank ?? 0)).toEqual(plain.map((f) => f.rank ?? 0));
+    expect(kept.map((f) => f.level ?? 0)).toEqual(plain.map((_, i) => (i <= tierEnd(s) ? 0 : 2)));
+    // A pin that isn't a whole number 0 or more reads 0, as a form's level does: no level anywhere.
+    for (const keep of [0.5, -1, Number.NaN, Infinity]) expect(controlLadder({ ...spec, keep }).row.every((f) => f.level === undefined), `keep ${keep}`).toBe(true);
   });
 });
 
