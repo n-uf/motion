@@ -380,7 +380,7 @@ export interface DragIntent<T extends DragTarget> {
    * does nothing. With a modifier key held (`keys`), the target the key picks, even over home. A point that differs
    * from the last `update`'s is that update's sample first, so a last jump of the pointer counts. That sample is no
    * frame: `HAND_SPEED.gap` (40) ms or more after the last `update` it is stamped at that update's time, so no dwell,
-   * arm, switch hold, room or gap grace runs on through time no frame drew (its speed reads high, a jump in no time).
+   * arm, switch hold, room or gap grace runs on through time no frame drew, and it keeps the speed that update read.
    * Call it with the pointer-up point and time, with no `update` of your own first.
    */
   release(point: Point, time: number, targets: readonly T[], keys?: DragKeys): T | null;
@@ -463,6 +463,8 @@ export function createDragIntent<T extends DragTarget>(options: DragIntentOption
   let lastPoint: Point | null = null;
   /** The time of the last `update` (the last frame). */
   let lastT = 0;
+  /** The sample being taken is the release's own, `HAND_SPEED.gap` ms or more after the last frame (see `release`). */
+  let unseen = false;
   const clampInto = (p: Point): Point =>
     bounds ? { x: Math.min(Math.max(p.x, bounds.x), bounds.x + bounds.width), y: Math.min(Math.max(p.y, bounds.y), bounds.y + bounds.height) } : p;
   // Spring-loading: the target armed (by id), and the one the pointer dwells on and since when.
@@ -548,7 +550,9 @@ export function createDragIntent<T extends DragTarget>(options: DragIntentOption
       samples.push({ x: p.x, y: p.y, t });
       while (samples.length > 2 && t - samples[0]!.t > tuning.speedWindow) samples.shift();
       const a = samples[0]!;
-      speed = speed * 0.5 + (Math.hypot(p.x - a.x, p.y - a.y) / Math.max(1, t - a.t)) * 0.5;
+      // (The release's own sample after time no frame drew keeps the speed the last frame read: stamped at that frame's
+      // time, its move would read as one made in no time, end the aim and land a target no frame showed.)
+      if (!unseen) speed = speed * 0.5 + (Math.hypot(p.x - a.x, p.y - a.y) / Math.max(1, t - a.t)) * 0.5;
       if (!anchor || Math.hypot(p.x - anchor.x, p.y - anchor.y) > tuning.still) {
         anchor = { x: p.x, y: p.y };
         stillSince = t;
@@ -685,9 +689,17 @@ export function createDragIntent<T extends DragTarget>(options: DragIntentOption
     release(point, time, given, keys) {
       // The last update's sample is the release's: a point that differs from it is one more sample first. That sample is
       // no frame: `HAND_SPEED.gap` ms or more after the last one, it is stamped at the last frame's time, so it counts
-      // where the pointer went and none of the time no frame drew (no dwell, arm, switch, room or grace runs on).
+      // where the pointer went and none of the time no frame drew (no dwell, arm, switch, room or grace runs on), with the
+      // speed the last frame read (no aim ended by a move read as made in no time).
       const p = clampInto(point);
-      if (!lastPoint || lastPoint.x !== p.x || lastPoint.y !== p.y) update(p, lastPoint && time - lastT >= HAND_SPEED.gap ? lastT : time, given, keys);
+      if (!lastPoint || lastPoint.x !== p.x || lastPoint.y !== p.y) {
+        unseen = !!lastPoint && time - lastT >= HAND_SPEED.gap;
+        try {
+          update(p, unseen ? lastT : time, given, keys);
+        } finally {
+          unseen = false;
+        }
+      }
       return landAt(p, given, keys);
     },
     setBounds(next) {

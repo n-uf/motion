@@ -146,6 +146,15 @@ describe("landing model: a rest no frame drew counts for nothing at the release"
       expect(verdict(flick().release({ x: 14, y: 301 }, 271)), "a still release after it").toBe("home");
     });
 
+  it("a release with no frame before it is the lift's own sample", () => {
+    expect(verdict(landingModel().release({ x: 14, y: 301 }, 500)), "P1 landing example: a release before any frame").toBe("home");
+  });
+  it("after a blind release sample the model reads samples again", () => {
+    const m = flick();
+    m.release({ x: 14, y: 302 }, 271);
+    expect(m.update({ x: 14, y: 303 }, 341).lane, "P1 landing example: a crawl frame after the release enters the rail").toBe("rail-left");
+  });
+
   it("a rest a frame drew docks: the frame shows the rail, and a release 1 px away lands there", () => {
     const m = flick();
     expect(m.update({ x: 14, y: 301 }, 192).lane, "P2 landing example: the frame 80 ms into the rest enters the rail").toBe("rail-left");
@@ -270,6 +279,26 @@ describe("drag intent: a rest no frame drew counts for nothing at the release", 
       const r = i.release(crawl(rnd, last.p), last.t + u, TARGETS);
       expect(r?.arm !== "dwell" || landing?.id === r.id, `P4b intent seed ${seed}: frame at ${k} lands ${landing?.id ?? "none"}, released on ${r?.id ?? "none"} at ${u}`).toBe(true);
     }
+  });
+
+  // A slow slide from the target above into the one below, frames 60 ms apart (a slow page): the last frame still shows
+  // the one above, the pointer past its band in the one below. A crawl after an unseen rest keeps the last frame's aim,
+  // so it lands where a still release does: never on a target no frame showed because its move read as made in no time.
+  it("a crawl after an unseen rest keeps the last frame's aim: it lands the target shown, as a still release does", () => {
+    const slide = () => {
+      const i = intent();
+      let t = 0;
+      i.update(from, t, TARGETS);
+      for (let k = 1; k <= 8; k++) i.update({ x: 425 - (225 * k) / 8, y: 425 - (225 * k) / 8 }, (t += 16), TARGETS);
+      for (let k = 0; k < 10; k++) i.update({ x: 200, y: 200 }, (t += 16), TARGETS);
+      let last = i.update({ x: 200, y: 200 }, (t += 16), TARGETS);
+      for (let y = 212; y <= 320; y += 12) last = i.update({ x: 200, y }, (t += 60), TARGETS);
+      return { i, last, t };
+    };
+    const { i, last, t } = slide();
+    expect([last.shown?.id, i.state.current?.id], "the last frame shows the target above, the one below current").toEqual(["above", "below"]);
+    expect(slide().i.release({ x: 200, y: 320 }, t + 300, TARGETS)?.id, "a still release lands the target shown").toBe("above");
+    expect(i.release({ x: 200, y: 321 }, t + 300, TARGETS)?.id, "P5 intent example: a 1 px crawl after an unseen rest").toBe("above");
   });
 
   // Into the strip from home, the last frame at 176 ms inside it, not armed (200 ms of dwell).

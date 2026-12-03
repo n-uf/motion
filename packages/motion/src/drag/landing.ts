@@ -114,7 +114,8 @@ import type { LandingRegion } from "./region";
  * sees is told from frames the host lost only by how far the pointer moved across it), and again with the same point
  * when a key changes. `release(point, time)` takes the release point as one more sample when it differs from the last;
  * that sample is no frame, and the hand's rest gap or more after the last `update` it counts none of the time between,
- * so a rest no frame drew counts for nothing (a slow page docks late, never falsely). When the state under the drag changes (a resize, a store change), hand the new geometry whole to `setGeometry`.
+ * so a rest no frame drew counts for nothing (a slow page docks late, never falsely).
+ * When the state under the drag changes (a resize, a store change), hand the new geometry whole to `setGeometry`.
  */
 
 /** A place a drop in a lane lands: its stretch of the lane and its listed landing rect. Ids are stable across solves. */

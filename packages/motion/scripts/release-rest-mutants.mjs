@@ -18,7 +18,9 @@ const FLAG = "unseen = !!last && time - last.t >= handGap;";
 const STEP = "step = unseen ? Infinity : hand.step;";
 const COUNTS = "const counts = !unseen && hand.steady && hand.speed <= gates.slideSpeed;";
 const ALONG = "const s = far ? null : along(held, p, step);";
-const STAMP = "lastPoint && time - lastT >= HAND_SPEED.gap ? lastT : time";
+const STAMP = "unseen = !!lastPoint && time - lastT >= HAND_SPEED.gap;";
+const SPEED = "if (!unseen) speed = speed * 0.5";
+const RESET = "        } finally {\n          unseen = false;\n        }";
 
 const MUTANTS = [
   {
@@ -78,20 +80,38 @@ const MUTANTS = [
   {
     n: 10,
     what: "intent: the release's sample stamped at its own time (the old rule)",
-    patches: [[intent, STAMP, "time"]],
+    patches: [[intent, STAMP, "unseen = false;"]],
     by: [TEST, /P3 intent/],
   },
   {
     n: 11,
     what: "intent: every release sample stamped at the last frame's time, under the gap too",
-    patches: [[intent, STAMP, "lastPoint ? lastT : time"]],
+    patches: [[intent, STAMP, "unseen = !!lastPoint;"]],
     by: [TEST, /P4 intent/],
   },
   {
     n: 12,
     what: "intent: exactly the gap is no unseen rest",
-    patches: [[intent, STAMP, "lastPoint && time - lastT > HAND_SPEED.gap ? lastT : time"]],
+    patches: [[intent, STAMP, "unseen = !!lastPoint && time - lastT > HAND_SPEED.gap;"]],
     by: [TEST, /P3 intent example: exactly the gap/],
+  },
+  {
+    n: 13,
+    what: "intent: the stamped sample reads its move as made in no time (the aim ends, a target no frame showed lands)",
+    patches: [[intent, SPEED, "speed = speed * 0.5"]],
+    by: [TEST, /P5 intent example/],
+  },
+  {
+    n: 14,
+    what: "landing: a release with no frame before it reads the last frame's time",
+    patches: [[landing, FLAG, "unseen = time - last!.t >= handGap;"]],
+    by: [TEST, /Cannot read properties of null/, /a release with no frame before it/],
+  },
+  {
+    n: 15,
+    what: "landing: the blind flag outlives the release's sample",
+    patches: [[landing, RESET, "        } finally {\n        }"]],
+    by: [TEST, /P1 landing example: a crawl frame after the release/],
   },
 ];
 
