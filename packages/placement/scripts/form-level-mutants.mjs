@@ -96,7 +96,7 @@ const MUTANTS = [
     n: 24,
     what: "a previous fit is dropped once any form has a level",
     patches: [[layout, "if (!previous || previous.need === undefined) return fresh;", "if (!previous || previous.need === undefined || input.items.some((it) => it.forms.some((f) => f.level !== undefined))) return fresh;"]],
-    by: [LEVEL, /seed \d+: (a level change alone keeps every form|and with no overflow, the whole fit)/],
+    by: [LEVEL, /seed \d+: (a level change alone keeps every form|and with no overflow, the whole fit)|the higher level grows back first, with no history/],
   },
   {
     n: 25,
@@ -111,25 +111,41 @@ const MUTANTS = [
     by: [LEVEL, /pin first: the title shrank before|seed \d+: level by level/],
   },
   {
-    n: 27,
-    what: "growing back reads a same-kind step of a higher level as one taken while the title held",
-    patches: [[layout, "(level <= top && formStepGroup(", "(formStepGroup("]],
-    by: [LEVEL, /exact reverse, with levels/],
-  },
-  {
     n: 28,
     what: "a title's hold ends at its level's first kind change: a levelled title shrinks before a step of a lower level that changes a form's kind",
-    patches: [[layout, "      if (low >= holdLevel()) {\n        hold = false;\n        continue;\n      }", "      hold = false;\n      continue;"]],
+    patches: [[layout, "if (low >= top && menuBatch(below) === null) {", "if (menuBatch(below) === null) {"]],
     by: [LEVEL, /the title \(level \d\) shrank while/],
   },
+  // (27 and 29 read the hold of a step from its level; a step records its hold now, and an older history has no levels)
   {
-    n: 29,
-    what: "growing back reads a kind-changing step of a lower level than the title's as one taken after the title shrank",
-    patches: [[layout, "return level < top || (level <= top", "return (level <= top"]],
-    by: [LEVEL, /growing back beside a levelled title: as fresh/],
-    // Such an undo lets the title shrink too early, so it is over-eager, never stuck: the give-way pass that follows the
-    // growth takes the step again, at the title's natural length. The guard stays named by the hand test.
-    equivalent: true,
+    n: 30,
+    what: "a fit starts with the title held whatever its history: a walk down holds a title that has shrunk again",
+    patches: [[layout, "hold = idx.some(holds) && !hist.some((s) => s.held === false);", "hold = idx.some(holds);"]],
+    by: [LEVEL, /exact reverse beside a title|at 70, from 85: as fresh/],
+  },
+  {
+    n: 31,
+    what: "growing back reads a step's kind, not its recorded hold: a step taken after the shrink is tried with the title held",
+    patches: [[layout, "s.held ?? formStepGroup(", "formStepGroup("]],
+    by: [LEVEL, /exact reverse(, with levels| beside a title)|at 85, from 70: the icons|out of the », as fresh/],
+  },
+  {
+    n: 32,
+    what: "a step records no hold",
+    patches: [[layout, ", ...(idx.some(holds) ? { held: hold } : {}) });", " });"]],
+    by: [LEVEL, /exact reverse(, with levels| beside a title)|at 85, from 70: the icons|out of the », as fresh/],
+  },
+  {
+    n: 33,
+    what: "a title shrinks before a batch into the » of a lower level",
+    patches: [[layout, "if (low >= top && menuBatch(below) === null) {", "if (low >= top) {"]],
+    by: [LEVEL, /the level-0 batch went into the » before the level-1 title shrank/],
+  },
+  {
+    n: 34,
+    what: "a history without holds (an older version's) reads every step as taken while the title held",
+    patches: [[layout, "s.held ?? formStepGroup(forms(s)[s.from]!) === formStepGroup(forms(s)[s.to]!);", "s.held ?? true;"]],
+    by: [LEVEL, /from an older history/],
   },
 ];
 

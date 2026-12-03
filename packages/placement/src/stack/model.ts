@@ -527,6 +527,13 @@ export interface StackStep {
   readonly from: number;
   readonly to: number;
   readonly batch?: number;
+  /**
+   * Set on a stack with a growing fixed item (a title): `true` when the step was taken while it held its natural length,
+   * `false` when it came after its shrink. Growing back undoes a step under the same hold, and a fit whose history still
+   * holds a step taken after the shrink starts with the title shrunk. Without it (a history from an older version) the
+   * step's level and kind stand in.
+   */
+  readonly held?: boolean;
 }
 
 /** What `fitStack` takes besides the input. */

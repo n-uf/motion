@@ -857,7 +857,7 @@ type StackNote =
   | { code: "no-forms"; id: string; }
   | { code: "overflow"; over: number; }
 type StackNoteCode = StackNote["code"]
-interface StackStep { id: string; from: number; to: number; batch?: number }
+interface StackStep { id: string; from: number; to: number; batch?: number; held?: boolean }
 interface WrapSpec { widths: number[]; row: number; gap?: number; lead?: number }
 ```
 
