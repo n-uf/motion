@@ -71,8 +71,9 @@ export interface ControlLadderSpec {
   /**
    * A pinned primary's level (default 0; a whole number, 0 or more, anything else reads 0, as `StackForm.level`): its
    * partial folds, fold and menu (and the column's menu) carry it as their `level`, so every group of a lower level gives
-   * way entirely before it folds a control, whatever the ranks and priorities. Tier steps and the first row stay at level
-   * 0, and the ranks are the same at every level.
+   * way entirely before it folds a control, and a growing title of a lower level shrinks first, whatever the ranks and
+   * priorities. Tier steps and the first row stay at level 0 (they shorten its controls before a title shrinks), and the
+   * ranks are the same at every level.
    */
   readonly keep?: number;
 }

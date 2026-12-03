@@ -3,11 +3,12 @@
  *
  * - the two readings: `formRank` is any finite rank, else 0; `formLevel` a whole number 0 or more, else 0;
  * - steps are taken level by level: no step into a form that isn't a menu form follows a step into a higher level, and a
- *   batch into the » never takes a higher level while a step of a lower one is open;
+ *   batch into the » never takes a higher level while a step of a lower one is open, a growing title's hold included;
  * - ranks are relative: adding one number to every rank changes no fit; a junk level is no level;
  * - the ladder's pin is its level, and its ranks are the same at every level;
  * - the promise, as drawn: while a pinned group hides a control, every group of a lower level is at its last form,
- *   whatever the priorities (here: a number added to all of a group's ranks);
+ *   whatever the priorities (here: a number added to all of a group's ranks), and beside a growing title, the title is
+ *   at its least;
  * - growing back is the exact reverse with levels too, and a change of levels alone takes no step under `previous`.
  */
 import { describe, expect, it } from "vitest";
@@ -22,9 +23,10 @@ const JUNK = [-1, 0.5, Number.NaN, Infinity, -Infinity, 2.5] as const;
 /**
  * A random bar of hand-written items: 2 to 5 forms each, shorter one after another, levels that never go down along an
  * item's forms (a pin lifts its later forms), ranks from -2000 to 3000, random ages and kept flags; most items end in a
- * menu form, and some forms are shorter than the » entry, so batches happen.
+ * menu form, and some forms are shorter than the » entry, so batches happen. With `title`, a growing title (fixed, least
+ * 20, natural 120) stands at a random place.
  */
-function randomBar(rnd: () => number): StackInput {
+function randomBar(rnd: () => number, o: { title?: boolean } = {}): StackInput {
   const n = int(rnd, 2, 10);
   const items: StackItem[] = [];
   for (let i = 0; i < n; i++) {
@@ -45,6 +47,7 @@ function randomBar(rnd: () => number): StackInput {
     }
     items.push({ id: `i${i}`, used: int(rnd, 0, 9), ...(rnd() < 0.2 ? { kept: true } : {}), forms });
   }
+  if (o.title) items.splice(int(rnd, 0, items.length), 0, { id: "title", used: 0, fixed: true, forms: [{ kind: "header", main: { min: 20, natural: 120, grows: true }, cross: { natural: 28 } }] });
   const need = items.reduce((s, it) => s + it.forms[0]!.main.min, 0) + (n - 1) * 4;
   return { axis: "row", length: int(rnd, 0, need), cross: { min: 20, max: 60 }, items, gap: 4, menu: { main: 24 } };
 }
@@ -65,13 +68,13 @@ describe("the two readings", () => {
 });
 
 describe("a level comes before the rank", () => {
-  it("steps are taken level by level: no step into a form that isn't a menu form follows a step into a higher level (batches included)", () => {
+  it("steps are taken level by level: no step into a form that isn't a menu form follows a step into a higher level (batches and a growing title's hold included)", () => {
     const rnd = seeded(8030);
     let levelled = 0;
     let batches = 0;
     let mixed = 0;
     for (let k = 0; k < 1500; k++) {
-      const input = randomBar(rnd);
+      const input = randomBar(rnd, { title: k % 2 === 1 });
       const fit = fitStack(input);
       const byId = new Map(input.items.map((it) => [it.id, it]));
       let top = 0;
@@ -221,6 +224,9 @@ function pinnedBar(rnd: () => number): { items: StackItem[]; pinned: string } {
   }
   return { items, pinned };
 }
+/** A growing title of a bar (fixed, natural 180, least 40): it holds its natural length while it can. */
+const TITLE_NATURAL = 180;
+const titleItem: StackItem = { id: "title", used: 0, fixed: true, forms: [{ kind: "header", main: { min: 40, natural: TITLE_NATURAL, grows: true }, cross: { natural: 28 } }] };
 const widthOf = (items: readonly StackItem[]): number => Math.ceil(items.reduce((s, it) => s + it.forms[0]!.main.natural, 0) + (items.length - 1) * GAP + 10);
 
 describe("the promise, as drawn", () => {
@@ -248,10 +254,38 @@ describe("the promise, as drawn", () => {
     expect(hiding, "fits where the pinned group hides a control").toBeGreaterThan(200);
   });
 
-  it("exact reverse, with levels: shrinking then growing step by step gives the same fits on the way back", () => {
+  it("a pin is absolute beside a growing title: while the pinned group hides a control, the title is at its least and no lower-level group has a step left", () => {
+    const rnd = seeded(8039);
+    let hiding = 0;
+    for (let k = 0; k < 60; k++) {
+      const bar = pinnedBar(rnd);
+      const items = rnd() < 0.5 ? [titleItem, ...bar.items] : [...bar.items, titleItem];
+      const lengths = down(widthOf(items), 0).filter((_, i) => i % 3 === 0);
+      const walked = walk(items, lengths);
+      lengths.forEach((length, j) => {
+        for (const fit of [walked[j]!, fitStack(barAt(items, length))]) {
+          const p = fit.items.find((x) => x.id === bar.pinned)!;
+          const pf = items.find((x) => x.id === bar.pinned)!.forms[p.form]!;
+          if (!((pf.hides?.length ?? 0) > 0 || formMenu(pf))) continue;
+          hiding++;
+          // (at its least: it has given up its natural length; the room no step can use still goes to it, as it grows)
+          const t = fit.items.find((x) => x.id === "title")!.rect;
+          expect(t.width, `bar ${k} at ${length}: pin first: the title shrank before ${bar.pinned} hides a control`).toBeLessThan(TITLE_NATURAL - 0.5);
+          for (const it of bar.items) {
+            if (it.id === bar.pinned) continue;
+            expect(fit.items.find((x) => x.id === it.id)!.form, `bar ${k} at ${length}: pin first: ${it.id} has no step left while ${bar.pinned} hides a control`).toBe(it.forms.length - 1);
+          }
+        }
+      });
+    }
+    expect(hiding, "fits where the pinned group hides a control beside a title").toBeGreaterThan(200);
+  });
+
+  it("exact reverse, with levels: shrinking then growing step by step gives the same fits on the way back, beside a title too", () => {
     const rnd = seeded(8036);
-    for (let k = 0; k < 40; k++) {
-      const { items } = pinnedBar(rnd);
+    for (let k = 0; k < 60; k++) {
+      const { items: bar } = pinnedBar(rnd);
+      const items = k % 2 === 0 ? bar : [titleItem, ...bar];
       const relevelled = items.map((it) => (rnd() < 0.4 ? { ...it, forms: it.forms.map((f, j) => (j > 1 ? { ...f, level: formLevel(f) + 1 } : f)) } : it));
       const top = widthOf(relevelled);
       const lengths = down(top, 0).filter((_, i) => i % 2 === 0);

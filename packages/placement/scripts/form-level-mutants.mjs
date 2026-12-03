@@ -104,6 +104,18 @@ const MUTANTS = [
     patches: [[layout, "const comesBefore = (a: number, b: number): boolean => givesWayBefore(items, b, items[b]!.forms[at[b]!]!, a, items[a]!.forms[at[a]!]!) < 0;", "const comesBefore = (a: number, b: number): boolean => formRank(items[b]!.forms[at[b]!]!) - formRank(items[a]!.forms[at[a]!]!) < 0;"]],
     by: [LEVEL, /the higher level grows back first, with no history/],
   },
+  {
+    n: 26,
+    what: "a growing title's hold takes same-kind steps of every level (hold first): a pinned group folds a control before the title shrinks",
+    patches: [[layout, "sameKind(i, to[i]!) && formLevel(items[i]!.forms[to[i]!]!) <= low ? to[i]! : -1", "sameKind(i, to[i]!) ? to[i]! : -1"]],
+    by: [LEVEL, /pin first: the title shrank before|seed \d+: level by level/],
+  },
+  {
+    n: 27,
+    what: "growing back reads a same-kind step of a higher level as one taken while the title held",
+    patches: [[layout, " && formLevel(forms(s)[s.to]!) <= top) && idx.some(holds);", ") && idx.some(holds);"]],
+    by: [LEVEL, /exact reverse, with levels/],
+  },
 ];
 
 await runMutants({ startVitest, packagePath: "packages/placement", mutants: MUTANTS, property: LEVEL });
