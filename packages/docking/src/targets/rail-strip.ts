@@ -14,7 +14,7 @@
 import { EPS, overlaps, rect, subtract, type Point, type Rect } from "@n-uf/placement";
 import { markUsed, moveAmong, type RailPlace } from "../changes";
 import type { DockGrab } from "../grab";
-import { isHandFolded, railColumnOf, railPolicyOf, zoneTakes } from "../helpers";
+import { isHandFolded, railColumnOf, railDrawn, railPolicyOf, zoneTakes } from "../helpers";
 import { RAIL_STRIP_MIN } from "../model";
 import { targetId, virtualEdgeId } from "./ids";
 import type { Ctx, DropResult, DockRefusal, DockDrop } from "./model";
@@ -66,7 +66,7 @@ function declaredStrip(c: Ctx, side: "left" | "right", policy: Policy): Strip | 
   const a = Math.min(...stops.zones.map((z) => z.a));
   const b = Math.max(...stops.zones.map((z) => z.b));
   const drawn = c.now.rails[side];
-  const outer = drawn && drawn.segments.length > 0 ? (side === "left" ? drawn.rect.x : drawn.rect.x + drawn.rect.width) : railOuter(c, side);
+  const outer = railDrawn(drawn) ? (side === "left" ? drawn.rect.x : drawn.rect.x + drawn.rect.width) : railOuter(c, side);
   const [x, w] = across(side, outer, policy.railStripWidth ?? Math.max(RAIL_STRIP_MIN, spec.width));
   const cuts = [a, ...slots.slice(1).map((s, i) => (slots[i]!.line + s.line) / 2), b];
   return {

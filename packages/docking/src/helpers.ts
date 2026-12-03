@@ -4,7 +4,7 @@
  */
 import { clampInto, type Point, type Rect, type Size } from "@n-uf/placement";
 import { formBody, formFolded, formMenu, type StackForm } from "@n-uf/placement/stack";
-import { DEFAULT_FLOAT_SIZE, DEFAULT_HIT_BAND, DEFAULT_RAIL_MAGNET, RAIL_STRIP_MIN, ZONES, type AnchoredKeepClear, type DockLayout, type KeepClear, type ColumnTemplate, type DockEdge, type FloatAnchor, type FloatAnchorAt, type Kind, type Orient, type RailMode, type RailVisibility, type DockState, type DockItem, type Side, type Zone, type ZoneAccepts } from "./model";
+import { DEFAULT_FLOAT_SIZE, DEFAULT_HIT_BAND, DEFAULT_RAIL_MAGNET, RAIL_STRIP_MIN, ZONES, type AnchoredKeepClear, type DockLayout, type DockRailLayout, type KeepClear, type ColumnTemplate, type DockEdge, type FloatAnchor, type FloatAnchorAt, type Kind, type Orient, type RailMode, type RailVisibility, type DockState, type DockItem, type Side, type Zone, type ZoneAccepts } from "./model";
 
 const insetPx = (v: number | undefined): number => (Number.isFinite(v) ? Math.max(0, v!) : 0);
 
@@ -95,6 +95,13 @@ export const columnFromTemplate = (t: ColumnTemplate, id: string, side: "left" |
   ...(t.hitBand !== undefined ? { hitBand: t.hitBand } : {}),
   column: true,
 });
+
+/**
+ * Whether a side's rail is drawn: it shows a tile or its » (every member in the », no tile beside it, still draws the
+ * rail and its » key). The one reading of "a rail shows" for a host and every reader of the layout: `segments` alone is
+ * empty while every member is in the ».
+ */
+export const railDrawn = (rail: DockRailLayout | null | undefined): rail is DockRailLayout => !!rail && (rail.segments.length > 0 || rail.menu !== null);
 
 /** How the rails of `side` show their items (`DockState.railModes`, default `"titles"`); top and bottom have no rails. */
 export const railModeOf = (state: DockState, side: Side): RailMode => (side === "left" || side === "right" ? (state.railModes?.[side] === "icons" ? "icons" : "titles") : "icons");

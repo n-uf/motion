@@ -20,7 +20,7 @@ import { inputOf } from "../src/solve/edge";
 import { foldItem, solve, stops, targets, type DockItem, type DockLayout, type DockState, type RailMode } from "../src";
 import { liftItem, markUsed } from "../src/changes";
 import { grabOf } from "../src/grab";
-import { axisOf, formsOf, growsOnBar } from "../src/helpers";
+import { axisOf, formsOf, growsOnBar, railDrawn } from "../src/helpers";
 import { context, liftIn } from "../src/targets/filter";
 import { railStops } from "../src/targets/virtual";
 import { CROWD, TILE, crowdPanel, crowdedColumnRail, crowdedRail } from "./crowded-rail-windows";
@@ -482,6 +482,40 @@ describe("drops at a crowded rail", () => {
       }
     }
     expect(short, "rails with every member in the »").toBeGreaterThan(1);
+  });
+
+  it("every member in the »: the rail is drawn, offers one stop at the » entry's start, and a drop on it lands drawn or is refused", () => {
+    let allIn = 0;
+    let landed = 0;
+    // (the dragged panel z as the crowd's, or with a 20 px tile, which fits beside the entry where the crowd's don't)
+    const small = (s: DockState): DockState => {
+      const z = s.items.z!;
+      const column = z.forms.column!.map((f, k) => (k === 2 ? { ...f, main: { min: 30, natural: 30 } } : k === 3 ? { ...f, main: { min: 20, natural: 20 } } : f));
+      return { ...s, items: { ...s.items, z: { ...z, forms: { ...z.forms, column } } } };
+    };
+    for (const h of [40, 60, 80, 85, 100, 120])
+      for (const entry of [undefined, 20])
+      for (const tiny of [false, true]) {
+        const s0 = crowdedRail(h, { extra: true, ...(entry !== undefined ? { entry } : {}) });
+        const s = tiny ? small(s0) : s0;
+        const l = solve(s);
+        const rail = l.rails.left;
+        if (!rail || rail.segments.length > 0 || rail.menu === null) continue;
+        allIn++;
+        expect(railDrawn(rail), `${h}: all in the »: the rail is drawn`).toBe(true);
+        const spec = railStops(context(s, "z", { previous: l })!.c, "left");
+        expect(spec?.drawn, `${h}: all in the »: its stops are a drawn rail's`).toBe(true);
+        expect(spec?.across(), `${h}: all in the »: its stops span the rail`).toEqual([rail.rect.x, rail.rect.x + rail.rect.width]);
+        expect(spec!.slots.map((x) => x.line), `${h}: all in the »: one stop, at the » entry's start`).toEqual([rail.menu.rect.y]);
+        for (const t of [...targets(s, "z", { previous: l }), ...stops(s, "z", { previous: l })]) {
+          if (t.place.kind !== "rail") continue;
+          const after = t.after(ORIGIN).layout;
+          expect(after.items.z?.inMenu, `${h}: all in the »: ${t.id} lands in the »`).not.toBe(true);
+          if (after.items.z?.rail === "left") landed++;
+        }
+      }
+    expect(allIn, "rails with every member in the »").toBeGreaterThan(2);
+    expect(landed, "drops onto an all-in-» rail that land drawn").toBeGreaterThan(0);
   });
 
   it("a member in the » whose column has drawn tiles: its home is the », and no drop leaves it there", () => {

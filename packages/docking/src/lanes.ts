@@ -26,7 +26,7 @@ import { liftItem, type DockPlace } from "./changes";
 import { SNAP_DISTANCE, SPOT_PITCH, aimCut, aimSlack, crossFreeCuts, cutsByHalves, len, lo, zoneIn } from "./aim";
 import { aimOnce, grabKey, grabOf, grabResolver, readerOf, sizeOf, type DockGrab, type Grab } from "./grab";
 import { givesWay, landsAt, neighbors, onEdge, slideRange, slideRoom, type SlideEdge, type SlideRoom } from "./slide";
-import { axisOf, keepClearFor, floatRegion } from "./helpers";
+import { axisOf, keepClearFor, floatRegion, railDrawn } from "./helpers";
 import type { DockState, DockLayout, DockItemLayout, Zone } from "./model";
 import { solve } from "./solve";
 import { parseTargetId, targetsAndRefusals, withGrab } from "./targets";
@@ -563,7 +563,7 @@ function build(state: DockState, dragged: string, options: DockLaneOptions): Bas
 function clearOfRail(lane: DockLane, seen: DockLayout, raws: readonly Raw[] | undefined): DockLane {
   const place = raws?.[0]?.target.place;
   const rail = place?.kind === "column" ? seen.rails[place.side] : undefined;
-  if (!rail || rail.segments.length === 0) return lane;
+  if (!railDrawn(rail)) return lane;
   const pieces = subtract(lane.rect, rail.rect);
   if (pieces.length === 0) return lane;
   const largest = pieces.reduce((m, p) => (area(p) > area(m) ? p : m));
