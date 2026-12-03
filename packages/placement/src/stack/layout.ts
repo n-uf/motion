@@ -12,11 +12,12 @@
  * 4. Give-way: while the smallest sizes (`main.min`, plus the gaps and the padding) don't fit the length, one item
  *    steps down. Each item's next step goes to the first later form that shortens the stack (a smaller total: the
  *    form's `main.min`, the » entry when the form is the menu, the gaps gained or lost); forms that don't are skipped,
- *    and an item with none stays. Of those steps the one into the lowest `rank` is taken; ties go unkept before kept,
- *    then the item used longest ago, then the later in the stack. A `menu` form takes no room; the » entry does, while
- *    any item is in it. The first item into the menu opens the entry: when it is stuck (no shorter form but the
- *    menu) and alone is shorter than the entry, the stuck items go in as one batch, in give-way order, as few as
- *    together shorten the stack; if all of them together don't, they stay. A `fold` form is an ordinary form with its
+ *    and an item with none stays. Of those steps the one into the lowest `level`, then the lowest `rank`, is taken; ties
+ *    go unkept before kept, then the item used longest ago, then the later in the stack. A `menu` form takes no room;
+ *    the » entry does, while any item is in it. The first item into the menu opens the entry: when it is stuck (no
+ *    shorter form but the menu) and alone is shorter than the entry, the stuck items go in as one batch, in give-way
+ *    order, as few as together shorten the stack, never one whose menu form is of a higher level than another item's
+ *    open step; if all of them together don't, they stay. A `fold` form is an ordinary form with its
  *    own length. Steps 2 to 4 repeat until nothing changes: a panel folding can narrow the column, which asks more of
  *    the groups.
  * 5. The room the items leave goes to the forms that grow, shared by their natural sizes. With none, the items keep
@@ -55,7 +56,7 @@
  * same input, same fit.
  */
 import { EPS, type Rect } from "../geometry";
-import { askedLength, formCrossMin, formFitsCross, formMain, formMenu, formOwnCross, formSetsCross, formStepGroup, itemSteps, limitsOf, menuMain, spacingOf, wrapCross, wrapRows, type FitOptions, type PlacedStackItem, type StackFit, type StackForm, type StackInput, type StackItem, type StackMenu, type StackNote, type StackStep } from "./model";
+import { askedLength, formCrossMin, formFitsCross, formLevel, formMain, formMenu, formOwnCross, formRank, formSetsCross, formStepGroup, itemSteps, limitsOf, menuMain, spacingOf, wrapCross, wrapRows, type FitOptions, type PlacedStackItem, type StackFit, type StackForm, type StackInput, type StackItem, type StackMenu, type StackNote, type StackStep } from "./model";
 const isMenu = formMenu;
 const finite = (x: number, fallback = 0): number => (Number.isFinite(x) ? x : fallback);
 /** A form's length along the stack; a `wrap` form's is its rows at cross size `cross` times the row height. */
@@ -65,18 +66,20 @@ const crossMin = formCrossMin;
 /** What a form asks for across (a `wrap` form: its one-row width). */
 const crossNatural = (f: StackForm): number => (f.wrap ? wrapCross(f.wrap).natural : finite(f.cross.natural));
 
-const rankOf = (f: StackForm): number => finite(f.rank ?? 0);
+/** Two forms in the give-way order by level, then rank: negative when a step into `fa` comes before one into `fb`. */
+const formOrder = (fa: StackForm, fb: StackForm): number => formLevel(fa) - formLevel(fb) || formRank(fa) - formRank(fb);
 
 /**
- * The give-way order, the one comparator every order of the solver reads: negative when item `a` (at index `a`, its form
- * ranked `ra`) gives way before item `b`. The lower rank first (of the form that counts: the one an item steps into
- * while it gives way, the one it is in when it is squeezed or grows back), then unkept before kept, then the item used
- * longest ago, and only then the later in the stack. Every key is read for every item, fixed ones too: an item with no
- * `kept` is unkept, and items alike in rank, `kept` and `used` (fixed parts a host gives one age) go from the end
- * backward. Growing back reads it the other way round.
+ * The give-way order, the one comparator every order of the solver reads: negative when item `a` (at index `a`, in or
+ * stepping into form `fa`) gives way before item `b`. The lower level first, then the lower rank (of the form that
+ * counts: the one an item steps into while it gives way, the one it is in when it is squeezed or grows back), then
+ * unkept before kept, then the item used longest ago, and only then the later in the stack. Every key is read for every
+ * item, fixed ones too: an item with no `kept` is unkept, and items alike in level, rank, `kept` and `used` (fixed parts
+ * a host gives one age) go from the end backward. Growing back reads it the other way round.
  */
-function givesWayBefore(items: readonly StackItem[], a: number, ra: number, b: number, rb: number): number {
-  if (ra !== rb) return ra - rb;
+function givesWayBefore(items: readonly StackItem[], a: number, fa: StackForm, b: number, fb: StackForm): number {
+  const order = formOrder(fa, fb);
+  if (order !== 0) return order;
   const ka = items[a]!.kept ? 1 : 0;
   const kb = items[b]!.kept ? 1 : 0;
   if (ka !== kb) return ka - kb;
@@ -89,13 +92,13 @@ function givesWayBefore(items: readonly StackItem[], a: number, ra: number, b: n
 
 /**
  * The item that gives way next, among those with a step (`to[i]`, the form it would take, or -1): first in the give-way
- * order by the rank of the form it steps into.
+ * order by the level and rank of the form it steps into.
  */
 function victim(items: readonly StackItem[], to: readonly number[]): number {
   let best = -1;
   for (let i = 0; i < items.length; i++) {
     if (to[i]! < 0 || !itemSteps(items[i]!)) continue;
-    if (best < 0 || givesWayBefore(items, i, rankOf(items[i]!.forms[to[i]!]!), best, rankOf(items[best]!.forms[to[best]!]!)) < 0) best = i;
+    if (best < 0 || givesWayBefore(items, i, items[i]!.forms[to[i]!]!, best, items[best]!.forms[to[best]!]!) < 0) best = i;
   }
   return best;
 }
@@ -298,7 +301,7 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
     // the newest used, the earlier in the stack). An item goes back to the nearest earlier form the stack still fits
     // with, the cross size unchanged: a larger form is what counts, not a longer stack (the last item leaving the menu
     // takes the » entry with it).
-    const comesBefore = (a: number, b: number): boolean => givesWayBefore(items, b, rankOf(items[b]!.forms[at[b]!]!), a, rankOf(items[a]!.forms[at[a]!]!)) < 0;
+    const comesBefore = (a: number, b: number): boolean => givesWayBefore(items, b, items[b]!.forms[at[b]!]!, a, items[a]!.forms[at[a]!]!) < 0;
     // With the give-way history: undo it from the last step (a batch into the menu comes out together) while the stack
     // still fits; the first step that can't be undone stops all growth. Exactly the reverse of giving way.
     const index = new Map(items.map((it, i) => [it.id, i]));
@@ -369,7 +372,7 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
       for (const [q, i] of queue.entries()) {
         if (!isMenu(form(i))) continue;
         const ahead = queue.slice(0, q);
-        if (!ahead.every((j) => isMenu(form(j)) || (at[i]! - 1 - start[i]! >= at[j]! - start[j]! && rankOf(form(i)) >= rankOf(form(j))))) break;
+        if (!ahead.every((j) => isMenu(form(j)) || (at[i]! - 1 - start[i]! >= at[j]! - start[j]! && formOrder(form(i), form(j)) >= 0))) break;
         inside.push(i);
       }
       let out = false;
@@ -422,7 +425,10 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
       idx.map((i) => (to[i]! >= 0 ? to[i]! : pool[i]!)),
     );
     if (v >= 0 && to[v]! < 0) {
-      const batch = menuBatch(pool);
+      // (a batch never takes a step into a level above an open step's: a stuck item of a higher level joins it only while
+      // no other item has a step of a lower level left, the batch's own level first by the give-way order)
+      const open = idx.reduce((m, i) => (to[i]! >= 0 && itemSteps(items[i]!) ? Math.min(m, formLevel(items[i]!.forms[to[i]!]!)) : m), Infinity);
+      const batch = menuBatch(pool.map((j, i) => (j >= 0 && formLevel(items[i]!.forms[j]!) <= open ? j : -1)));
       if (batch) {
         const id = batches++;
         for (const [i, j] of batch) step(i, j, id);
@@ -513,7 +519,7 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
     };
     /** Rigid parts take it one at a time, in the give-way order by the rank of the form each is in. */
     const oneByOne = (group: readonly number[]): void => {
-      const order = [...group].sort((a, b) => givesWayBefore(items, a, rankOf(form(a)), b, rankOf(form(b))));
+      const order = [...group].sort((a, b) => givesWayBefore(items, a, form(a), b, form(b)));
       for (const i of order) {
         if (short <= 0) return;
         const take = Math.min(short, size.get(i)!);
