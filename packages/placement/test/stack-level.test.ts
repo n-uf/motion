@@ -26,7 +26,7 @@ const JUNK = [-1, 0.5, Number.NaN, Infinity, -Infinity, 2.5] as const;
  * menu form, and some forms are shorter than the » entry, so batches happen. With `title`, a growing title (fixed, least
  * 20, natural 120) stands at a random place.
  */
-function randomBar(rnd: () => number, o: { title?: boolean } = {}): StackInput {
+function randomBar(rnd: () => number, o: { title?: boolean; titleLevel?: number } = {}): StackInput {
   const n = int(rnd, 2, 10);
   const items: StackItem[] = [];
   for (let i = 0; i < n; i++) {
@@ -47,7 +47,7 @@ function randomBar(rnd: () => number, o: { title?: boolean } = {}): StackInput {
     }
     items.push({ id: `i${i}`, used: int(rnd, 0, 9), ...(rnd() < 0.2 ? { kept: true } : {}), forms });
   }
-  if (o.title) items.splice(int(rnd, 0, items.length), 0, { id: "title", used: 0, fixed: true, forms: [{ kind: "header", main: { min: 20, natural: 120, grows: true }, cross: { natural: 28 } }] });
+  if (o.title) items.splice(int(rnd, 0, items.length), 0, { id: "title", used: 0, fixed: true, forms: [{ kind: "header", main: { min: 20, natural: 120, grows: true }, cross: { natural: 28 }, ...(o.titleLevel ? { level: o.titleLevel } : {}) }] });
   const need = items.reduce((s, it) => s + it.forms[0]!.main.min, 0) + (n - 1) * 4;
   return { axis: "row", length: int(rnd, 0, need), cross: { min: 20, max: 60 }, items, gap: 4, menu: { main: 24 } };
 }
@@ -97,6 +97,40 @@ describe("a level comes before the rank", () => {
     expect(levelled, "fits whose steps span levels").toBeGreaterThan(200);
     expect(batches, "batches into the »").toBeGreaterThan(20);
     expect(mixed, "batches that span levels (no lower step open)").toBeGreaterThan(5);
+  });
+
+  it("a title's shrink is a step of its level: a growing title below its natural length leaves no item a step of a lower level, whatever its kind", () => {
+    const rnd = seeded(8040);
+    let shrunk = 0;
+    for (let k = 0; k < 1500; k++) {
+      const titleLevel = int(rnd, 1, 2);
+      const input = randomBar(rnd, { title: true, titleLevel });
+      const fit = fitStack(input);
+      if (fit.items.find((x) => x.id === "title")!.rect.width >= 120 - 0.5) continue;
+      shrunk++;
+      for (const p of fit.items) {
+        const forms = input.items.find((it) => it.id === p.id)!.forms;
+        const next = forms[p.form + 1];
+        // (a step into the » alone may not shorten the bar: the entry costs its length, so it waits for a batch; a form
+        // no shorter is no step)
+        if (!next || formMenu(next) || next.main.min >= forms[p.form]!.main.min) continue;
+        expect(formLevel(next), `seed ${k}: the title (level ${titleLevel}) shrank while ${p.id} had a step of level ${formLevel(next)} left`).toBeGreaterThanOrEqual(titleLevel);
+      }
+    }
+    expect(shrunk, "fits where a levelled title shrank").toBeGreaterThan(200);
+  });
+
+  it("growing back beside a levelled title: a step of a lower level, whatever its kind, comes back only while the title holds", () => {
+    const title: StackItem = { id: "title", used: 0, fixed: true, forms: [{ kind: "header", main: { min: 20, natural: 120, grows: true }, cross: { natural: 28 }, level: 1 }] };
+    const a: StackItem = { id: "a", used: 0, forms: [{ kind: "row", main: { min: 100, natural: 100 }, cross: { natural: 28 } }, { kind: "icons", main: { min: 50, natural: 50 }, cross: { natural: 28 } }] };
+    const bar = (length: number): StackInput => ({ axis: "row", length, cross: { min: 20, max: 60 }, items: [a, title], gap: 4 });
+    // At 174 the icons and the title's natural length fit (50 + 4 + 120); at 200 the row and the title's do not (224).
+    const down = fitStack(bar(174), { previous: fitStack(bar(240)) });
+    expect(down.items.map((p) => p.form), "the level-0 icons step before the level-1 title shrinks").toEqual([1, 0]);
+    expect(down.items[1]!.rect.width).toBe(120);
+    const back = fitStack(bar(200), { previous: down });
+    expect(back.items.map((p) => p.form), "growing back beside a levelled title: as fresh, the icons stay while the title holds").toEqual(fitStack(bar(200)).items.map((p) => p.form));
+    expect(back.items[0]!.form).toBe(1);
   });
 
   it("ranks are relative: adding one number to every rank changes no fit, fresh or along a walk", () => {
@@ -285,7 +319,9 @@ describe("the promise, as drawn", () => {
     const rnd = seeded(8036);
     for (let k = 0; k < 60; k++) {
       const { items: bar } = pinnedBar(rnd);
-      const items = k % 2 === 0 ? bar : [titleItem, ...bar];
+      // (on every fourth bar the title's shrink is of level 1, after the steps of level 0 whatever their kind)
+      const title = k % 4 === 3 ? { ...titleItem, forms: [{ ...titleItem.forms[0]!, level: 1 }] } : titleItem;
+      const items = k % 2 === 0 ? bar : [title, ...bar];
       const relevelled = items.map((it) => (rnd() < 0.4 ? { ...it, forms: it.forms.map((f, j) => (j > 1 ? { ...f, level: formLevel(f) + 1 } : f)) } : it));
       const top = widthOf(relevelled);
       const lengths = down(top, 0).filter((_, i) => i % 2 === 0);
