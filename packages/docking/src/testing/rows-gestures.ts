@@ -308,7 +308,8 @@ export const GESTURE_ROWS: readonly CaseRow[] = [
     title: "A press is no use, by the stored ages",
     expect: "A press on Pages' header, with no drag, changes no age: after a reload Pages is still the oldest, so in a narrow window it is the column that folds first, and the stored ages are as they began.",
     group: "gestures",
-    state: win({ width: 700, columns: { left: [["pages"]], right: [["findings"]] } }),
+    // (624 px: narrow enough that a host whose Pages column has a smaller floor than this row's still needs the fold)
+    state: win({ width: 624, columns: { left: [["pages"]], right: [["findings"]] } }),
     gestures: [g.press("pages"), g.release(), g.key("Reload")],
     expectLayout: { items: { pages: { rail: "left" }, findings: { formKind: "open", edge: "right-0" } }, rails: { left: ["pages"], right: [] } },
     expectStored: { items: { pages: { used: 1 }, findings: { used: 3 } } },
