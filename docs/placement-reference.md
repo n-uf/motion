@@ -73,11 +73,11 @@ places them; nothing in it is a word.
   the entry, they stay. A batch takes only items whose menu form is of a level no higher than the lowest level of any
   other step still open, so it never takes a step into a higher level while a lower one is open.
 - A growing fixed item that takes no steps (a title: `fixed`, not `stepping`, with a form that `grows`) holds its
-  natural length first. While the other items can still step to a form of the step group they are in (`stepGroup`,
-  default the kind: a toolbar's compact variants, a row to a smaller row) at the title's level or lower, and no step of
-  a lower level is open, they do so before the title gives up any of its natural length; then the title shrinks toward
-  its `main.min` (a step of its form's level), and after it come the steps that change a form's step group (icons, fold,
-  the » menu) and every step of a higher level, by level and rank, then age. So a pin holds beside a title too: a
+  natural length first. Its shrink is a step of its form's level: every step of a lower level, whatever its kind, comes
+  before it, and so does every step to a form of the step group an item is in (`stepGroup`, default the kind: a
+  toolbar's compact variants, a row to a smaller row) at the title's level, level by level; then the title shrinks
+  toward its `main.min`, and after it come the steps of its level that change a form's step group (icons, fold, the »
+  menu) and every step of a higher level, by level and rank, then age. So a pin holds beside a title too: a
   pinned group's steps come only after the title has shrunk. Room coming back is the exact reverse. `StackFit.need` is
   the forms' least with every growing fixed item at its minimum.
 - `StackForm.level` and `StackForm.rank` order the steps, the level first: the step into the form of the lowest level

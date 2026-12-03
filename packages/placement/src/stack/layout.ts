@@ -222,10 +222,11 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
     return slots > 1 ? (slots - 1) * sp.gap : 0;
   };
   /**
-   * A fixed item whose form grows (a title) holds its natural length while the other items can still step to a form of
-   * the kind they are in (a toolbar's compact variants: row to a smaller row) at its own level or lower: its shrink below
-   * natural is a give-way step of its form's level that ranks after every such step and before every step that changes
-   * a form's kind (icons, fold, the menu) and every step of a higher level. `hold` is on while those steps come first.
+   * A fixed item whose form grows (a title) holds its natural length while the other items can still take a step of a
+   * lower level than its form's, or step to a form of the kind they are in (a toolbar's compact variants: row to a
+   * smaller row) at its level: its shrink below natural is a give-way step of its form's level that ranks after every
+   * such step and before every step of its level that changes a form's kind (icons, fold, the menu) and every step of a
+   * higher level. `hold` is on while those steps come first.
    */
   const holds = (i: number): boolean => !itemSteps(items[i]!) && form(i).main.grows === true;
   let hold = idx.some(holds);
@@ -313,12 +314,16 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
       const group = hist.slice(hist.length - n);
       const changed = [...new Set(group.map((s) => index.get(s.id)!))];
       const was = changed.map((i) => at[i]!);
-      // A step to a form of the same kind (a compact variant) at the title's level or lower was taken while the growing
-      // fixed items held their natural length: it comes back only when they still do. Every other step came after their
-      // shrink.
+      // A step of a lower level than the title's, or to a form of the same kind (a compact variant) at its level, was
+      // taken while the growing fixed items held their natural length: it comes back only when they still do. Every
+      // other step came after their shrink.
       const forms = (s: StackStep) => items[index.get(s.id)!]!.forms;
       const top = holdLevel();
-      hold = group.every((s) => formStepGroup(forms(s)[s.from]!) === formStepGroup(forms(s)[s.to]!) && formLevel(forms(s)[s.to]!) <= top) && idx.some(holds);
+      const held = (s: StackStep): boolean => {
+        const level = formLevel(forms(s)[s.to]!);
+        return level < top || (level <= top && formStepGroup(forms(s)[s.from]!) === formStepGroup(forms(s)[s.to]!));
+      };
+      hold = group.every(held) && idx.some(holds);
       for (const s of [...group].reverse()) at[index.get(s.id)!] = s.from;
       if (minSum() <= length + EPS && crossOf() === c0 && changed.every((j) => !tooWide(j, c0))) return true;
       changed.forEach((i, k) => (at[i] = was[k]!));
@@ -420,9 +425,16 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
         items,
         idx.map((i) => (to[i]! >= 0 && sameKind(i, to[i]!) && formLevel(items[i]!.forms[to[i]!]!) <= low ? to[i]! : -1)),
       );
-      if (variant >= 0) step(variant, to[variant]!);
-      else hold = false;
-      continue;
+      if (variant >= 0) {
+        step(variant, to[variant]!);
+        continue;
+      }
+      // A step of a lower level than the title's shrink comes before it whatever its kind: it is taken below, the
+      // title still held. With none, the title may shrink.
+      if (low >= holdLevel()) {
+        hold = false;
+        continue;
+      }
     }
     // Items that can't shorten the stack on their own but have the menu ahead: while the » entry doesn't exist, the
     // first one in costs the entry, so they go in together or not at all.

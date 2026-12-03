@@ -113,8 +113,23 @@ const MUTANTS = [
   {
     n: 27,
     what: "growing back reads a same-kind step of a higher level as one taken while the title held",
-    patches: [[layout, " && formLevel(forms(s)[s.to]!) <= top) && idx.some(holds);", ") && idx.some(holds);"]],
+    patches: [[layout, "(level <= top && formStepGroup(", "(formStepGroup("]],
     by: [LEVEL, /exact reverse, with levels/],
+  },
+  {
+    n: 28,
+    what: "a title's hold ends at its level's first kind change: a levelled title shrinks before a step of a lower level that changes a form's kind",
+    patches: [[layout, "      if (low >= holdLevel()) {\n        hold = false;\n        continue;\n      }", "      hold = false;\n      continue;"]],
+    by: [LEVEL, /the title \(level \d\) shrank while/],
+  },
+  {
+    n: 29,
+    what: "growing back reads a kind-changing step of a lower level than the title's as one taken after the title shrank",
+    patches: [[layout, "return level < top || (level <= top", "return (level <= top"]],
+    by: [LEVEL, /growing back beside a levelled title: as fresh/],
+    // Such an undo lets the title shrink too early, so it is over-eager, never stuck: the give-way pass that follows the
+    // growth takes the step again, at the title's natural length. The guard stays named by the hand test.
+    equivalent: true,
   },
 ];
 
