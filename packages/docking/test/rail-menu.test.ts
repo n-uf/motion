@@ -507,6 +507,8 @@ describe("drops at a crowded rail", () => {
         expect(spec?.drawn, `${h}: all in the »: its stops are a drawn rail's`).toBe(true);
         expect(spec?.across(), `${h}: all in the »: its stops span the rail`).toEqual([rail.rect.x, rail.rect.x + rail.rect.width]);
         expect(spec!.slots.map((x) => x.line), `${h}: all in the »: one stop, at the » entry's start`).toEqual([rail.menu.rect.y]);
+        // (last in ring order: after the eight folded columns of the crowd)
+        expect(spec!.slots.map((x) => (x.place as { ring?: number }).ring), `${h}: all in the »: the stop is last in ring order`).toEqual([CROWD.length]);
         for (const t of [...targets(s, "z", { previous: l }), ...stops(s, "z", { previous: l })]) {
           if (t.place.kind !== "rail") continue;
           const after = t.after(ORIGIN).layout;
