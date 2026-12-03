@@ -14,7 +14,7 @@
 import { describe, expect, it } from "vitest";
 import { controlLadder, fitStack, formLevel, formMenu, formRank, type ControlLadderSpec, type StackFit, type StackForm, type StackInput, type StackItem } from "../src/stack";
 import { seeded } from "./stack-fixture";
-import { GAP, barAt, down, randomSpec, shapeOf, tierEnd, up, walk } from "./ladder-fixture";
+import { GAP, barAt, down, randomSpec, shapeOf, tierEnd, up, walk, wide } from "./ladder-fixture";
 
 const int = (rnd: () => number, lo: number, hi: number): number => lo + Math.floor(rnd() * (hi - lo + 1));
 const KINDS = ["row", "icons", "fold"] as const;
@@ -131,6 +131,28 @@ describe("a level comes before the rank", () => {
     const back = fitStack(bar(200), { previous: down });
     expect(back.items.map((p) => p.form), "growing back beside a levelled title: as fresh, the icons stay while the title holds").toEqual(fitStack(bar(200)).items.map((p) => p.form));
     expect(back.items[0]!.form).toBe(1);
+  });
+
+  it("a batch into the » of a lower level than a title's comes before the title shrinks", () => {
+    const title: StackItem = { id: "title", used: 0, fixed: true, forms: [{ kind: "header", main: { min: 20, natural: 120, grows: true }, cross: { natural: 28 }, level: 1 }] };
+    const item = (id: string): StackItem => ({ id, used: 0, forms: [{ kind: "row", main: { min: 20, natural: 20 }, cross: { natural: 28 } }, { kind: "menu", main: { min: 0, natural: 0 }, cross: { natural: 0 } }] });
+    // Neither row goes into the » alone (the entry costs 24 + a gap), both together do: a level-0 batch.
+    const fit = fitStack({ axis: "row", length: 120, cross: { min: 20, max: 60 }, items: [item("a"), item("b"), title], gap: 4, menu: { main: 24 } });
+    expect(fit.menu?.items, "the level-0 batch went into the » before the level-1 title shrank").toEqual(["a", "b"]);
+    expect(fit.items.find((p) => p.id === "title")!.rect.width).toBeCloseTo(120 - 24 - 4, 6);
+  });
+
+  it("a step into the » that opens only after the title shrank comes back with the title at its least", () => {
+    const form = (kind: StackForm["kind"], min: number, more: Partial<StackForm> = {}): StackForm => ({ kind, main: { min, natural: min }, cross: { natural: kind === "menu" ? 0 : 28 }, ...more });
+    const items: StackItem[] = [
+      { id: "i0", used: 0, forms: [form("row", 51, { rank: 522 }), form("icons", 44, { level: 1, rank: -656 }), form("menu", 0, { level: 1, rank: -523 })] },
+      { id: "title", used: 0, fixed: true, forms: [{ kind: "header", main: { min: 20, natural: 120, grows: true }, cross: { natural: 28 }, level: 1 }] },
+      { id: "i1", used: 0, forms: [form("row", 31, { rank: 1185 }), form("icons", 2, { rank: 1756 }), form("fold", 2, { rank: -652 }), form("menu", 0, { rank: 2571 })] },
+    ];
+    const bar = (length: number): StackInput => ({ axis: "row", length, cross: { min: 20, max: 60 }, items, gap: 4, menu: { main: 24 } });
+    const back = fitStack(bar(131), { previous: fitStack(bar(33)) });
+    expect(back.items.map((p) => p.form), "from 33 to 131: out of the », as fresh").toEqual(fitStack(bar(131)).items.map((p) => p.form));
+    expect(back.menu, "nothing left in the »").toBeNull();
   });
 
   it("ranks are relative: adding one number to every rank changes no fit, fresh or along a walk", () => {
@@ -330,5 +352,68 @@ describe("the promise, as drawn", () => {
       const back = new Map(grow.map((f) => [f.length, f.items.map((p) => p.form)]));
       for (const f of shrink) expect(back.get(f.length), `bar ${k} at ${f.length}: exact reverse, with levels`).toEqual(f.items.map((p) => p.form));
     }
+  });
+
+  it("exact reverse from a history without holds (an older version's, so no levels): a step's kind stands in", () => {
+    const rnd = seeded(8036);
+    /** A walk whose every fit is handed on as an older version's: its steps carry no `held`. */
+    const older = (items: readonly StackItem[], lengths: readonly number[], first?: StackFit): StackFit[] => {
+      const out: StackFit[] = [];
+      let previous = first;
+      for (const length of lengths) {
+        const fit = fitStack(barAt(items, length), previous ? { previous } : {});
+        out.push(fit);
+        previous = { ...fit, steps: fit.steps?.map(({ held: _, ...s }) => s) };
+      }
+      return out;
+    };
+    for (let k = 0; k < 60; k++) {
+      const { items: bar } = pinnedBar(rnd);
+      const unlevelled = bar.map((it) => ({ ...it, forms: it.forms.map(({ level: _, ...f }) => f) }));
+      const items = k % 2 === 0 ? unlevelled : [titleItem, ...unlevelled];
+      const top = widthOf(items);
+      const lengths = down(top, 0).filter((_, i) => i % 2 === 0);
+      const shrink = older(items, lengths);
+      const last = shrink.at(-1)!;
+      const grow = older(items, up(0, top).filter((x) => lengths.includes(x)), { ...last, steps: last.steps?.map(({ held: _, ...s }) => s) });
+      const back = new Map(grow.map((f) => [f.length, f.items.map((p) => p.form)]));
+      for (const f of shrink) expect(back.get(f.length), `bar ${k} at ${f.length}: exact reverse from an older history`).toEqual(f.items.map((p) => p.form));
+    }
+  });
+});
+
+describe("growing back beside a title is the exact reverse", () => {
+  it("a random bar with a growing title of any level, walked down and back up: the same forms at every length", () => {
+    const rnd = seeded(9040);
+    let titled = 0;
+    // (150 bars, every 5th px: a few seconds on an idle machine, well inside the timeout under load)
+    for (let k = 0; k < 150; k++) {
+      const { items } = randomBar(rnd, { title: true, titleLevel: int(rnd, 0, 2) });
+      const top = wide(items);
+      const lengths = down(top, 0).filter((_, i) => i % 5 === 0);
+      const shrink = walk(items, lengths);
+      if (shrink.some((f) => f.items.find((p) => p.id === "title")!.rect.width < 120 - 0.5)) titled++;
+      const grow = walk(items, up(0, top).filter((x) => lengths.includes(x)), shrink.at(-1));
+      const back = new Map(grow.map((f) => [f.length, f.items.map((p) => p.form)]));
+      for (const f of shrink) expect(back.get(f.length), `seed ${k} at ${f.length}: exact reverse beside a title`).toEqual(f.items.map((p) => p.form));
+    }
+    expect(titled, "walks where the title shrank").toBeGreaterThan(75);
+  });
+
+  it("a step taken after the title shrank comes back once it fits with the title at its least, as a fresh fit has it", () => {
+    const title: StackItem = { id: "title", used: 0, fixed: true, forms: [{ kind: "header", main: { min: 20, natural: 120, grows: true }, cross: { natural: 28 } }] };
+    const form = (kind: StackForm["kind"], main: number): StackForm => ({ kind, main: { min: main, natural: main }, cross: { natural: 28 } });
+    // Row to icons changes the kind, so the title shrinks first; icons to the smaller icons is the same kind, but it
+    // comes after the shrink too.
+    const a: StackItem = { id: "a", used: 0, forms: [form("row", 100), form("icons", 60), form("icons", 40)] };
+    const bar = (length: number): StackInput => ({ axis: "row", length, cross: { min: 20, max: 60 }, items: [a, title] });
+    const at70 = fitStack(bar(70));
+    expect(at70.items[0]!.form, "at 70: the smaller icons").toBe(2);
+    const at85 = fitStack(bar(85), { previous: at70 });
+    expect(at85.items.map((p) => p.form), "at 85, from 70: the icons, as fresh, never stalled").toEqual(fitStack(bar(85)).items.map((p) => p.form));
+    expect(at85.items[0]!.form).toBe(1);
+    // And on the way down: from the icons at 85, a fit at 70 takes the smaller icons with the title at its least, as fresh.
+    const back70 = fitStack(bar(70), { previous: at85 });
+    expect(back70.items.map((p) => p.rect.width), "at 70, from 85: as fresh").toEqual(at70.items.map((p) => p.rect.width));
   });
 });

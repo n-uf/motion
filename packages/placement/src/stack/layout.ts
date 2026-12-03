@@ -197,7 +197,7 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
   const menuOrder: number[] = [];
   const step = (i: number, j: number, batch?: number): void => {
     if (!firstStep.includes(i)) firstStep.push(i);
-    hist.push({ id: items[i]!.id, from: at[i]!, to: j, ...(batch !== undefined ? { batch } : {}) });
+    hist.push({ id: items[i]!.id, from: at[i]!, to: j, ...(batch !== undefined ? { batch } : {}), ...(idx.some(holds) ? { held: hold } : {}) });
     withHistory.add(items[i]!.id);
     at[i] = j;
     if (isMenu(form(i)) && !menuOrder.includes(i)) menuOrder.push(i);
@@ -314,15 +314,11 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
       const group = hist.slice(hist.length - n);
       const changed = [...new Set(group.map((s) => index.get(s.id)!))];
       const was = changed.map((i) => at[i]!);
-      // A step of a lower level than the title's, or to a form of the same kind (a compact variant) at its level, was
-      // taken while the growing fixed items held their natural length: it comes back only when they still do. Every
-      // other step came after their shrink.
+      // A step taken while the growing fixed items held their natural length (its `held`) comes back only when they still
+      // do; a step taken after their shrink, with them at their least. A step from an older history (no levels then, and
+      // no `held`) is read as that version did: a step to a form of the same kind (a compact variant) was held.
       const forms = (s: StackStep) => items[index.get(s.id)!]!.forms;
-      const top = holdLevel();
-      const held = (s: StackStep): boolean => {
-        const level = formLevel(forms(s)[s.to]!);
-        return level < top || (level <= top && formStepGroup(forms(s)[s.from]!) === formStepGroup(forms(s)[s.to]!));
-      };
+      const held = (s: StackStep): boolean => s.held ?? formStepGroup(forms(s)[s.from]!) === formStepGroup(forms(s)[s.to]!);
       hold = group.every(held) && idx.some(holds);
       for (const s of [...group].reverse()) at[index.get(s.id)!] = s.from;
       if (minSum() <= length + EPS && crossOf() === c0 && changed.every((j) => !tooWide(j, c0))) return true;
@@ -396,7 +392,9 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
       if (!out) break;
     }
   }
-  hold = idx.some(holds);
+  // The title holds unless the history it keeps has a step taken after its shrink: then it has shrunk already, and the
+  // steps go on from there, as they did on the way down.
+  hold = idx.some(holds) && !hist.some((s) => s.held === false);
   let cross = crossOf();
   let overflow = 0;
   // Every pass steps at least one item one form (by cross size or by length), so twice the forms is more than enough.
@@ -429,9 +427,14 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
         step(variant, to[variant]!);
         continue;
       }
-      // A step of a lower level than the title's shrink comes before it whatever its kind: it is taken below, the
-      // title still held. With none, the title may shrink.
-      if (low >= holdLevel()) {
+      // A step of a lower level than the title's shrink comes before it whatever its kind, a batch into the » included:
+      // it is taken below, the title still held. With none, the title may shrink.
+      const top = holdLevel();
+      const below = idx.map((i) => {
+        const j = to[i]! < 0 && !inMenu() && itemSteps(items[i]!) ? menuFormAfter(i) : -1;
+        return j >= 0 && formLevel(items[i]!.forms[j]!) < top ? j : -1;
+      });
+      if (low >= top && menuBatch(below) === null) {
         hold = false;
         continue;
       }

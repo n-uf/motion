@@ -43,7 +43,7 @@ Weighed:
 - Nothing is refused: no reader throws for any rank or level.
 - A pin holds beside a growing title too. While a title holds its natural length, steps are taken only at the lowest
   open level, the title's own shrink counted as a step of its form's level: every step of a lower level comes first,
-  whatever its kind, then the same-group steps at the title's level, then the title shrinks, and only then the other
+  whatever its kind (a batch into the » included), then the same-group steps at the title's level, then the title shrinks, and only then the other
   steps of its level and every step of a higher level. A pinned group hides a control only after the title
   is at its least and no lower-level group has a step left. Its tier steps carry no level, so its controls still
   shorten before the title does.

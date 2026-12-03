@@ -73,8 +73,8 @@ places them; nothing in it is a word.
   the entry, they stay. A batch takes only items whose menu form is of a level no higher than the lowest level of any
   other step still open, so it never takes a step into a higher level while a lower one is open.
 - A growing fixed item that takes no steps (a title: `fixed`, not `stepping`, with a form that `grows`) holds its
-  natural length first. Its shrink is a step of its form's level: every step of a lower level, whatever its kind, comes
-  before it, and so does every step to a form of the step group an item is in (`stepGroup`, default the kind: a
+  natural length first. Its shrink is a step of its form's level: every step of a lower level, whatever its kind (a
+  batch into the » included), comes before it, and so does every step to a form of the step group an item is in (`stepGroup`, default the kind: a
   toolbar's compact variants, a row to a smaller row) at the title's level, level by level; then the title shrinks
   toward its `main.min`, and after it come the steps of its level that change a form's step group (icons, fold, the »
   menu) and every step of a higher level, by level and rank, then age. So a pin holds beside a title too: a
@@ -146,8 +146,11 @@ places them; nothing in it is a word.
   wider across (a group's stacked form returns to its row, a header folded to a rail icon by its `cross.min` to its
   header) the largest forms are tried again, as without `previous`. When the fit's `need` (the length its forms need) left
   more spare length than before (the length grew, a gap or size shrank), room comes back by undoing the give-way history
-  exactly in reverse. A fit carries that history as `StackFit.steps`, each step a `StackStep` (`{ id, from, to, batch? }`:
-  item `id` went from form `from` to form `to`), in the order taken, and the next fit with that `previous` carries it on.
+  exactly in reverse. A fit carries that history as `StackFit.steps`, each step a `StackStep` (`{ id, from, to, batch?,
+  held? }`: item `id` went from form `from` to form `to`; on a stack with a growing fixed item, `held` says whether that
+  item still held its natural length when the step was taken), in the order taken, and the next fit with that
+  `previous` carries it on. A step comes back under the hold it was taken with, and a fit whose history still has a
+  step taken after the title's shrink starts with the title shrunk, as the way down left it.
   Room coming back undoes the steps from the last one: an item goes back to the nearest earlier form the stack fits with
   (the last item out of the menu takes the » entry along), a batch that went into the menu together (steps sharing a
   `batch`) comes out together, and the first step that can't be undone stops all growth, so a leading group never opens

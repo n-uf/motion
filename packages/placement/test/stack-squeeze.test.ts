@@ -195,7 +195,8 @@ function clamped(fit: StackFit): StackFit {
   return { ...fit, menu: { ...fit.menu, rect }, items: fit.items.map((p) => (fit.menu!.items.includes(p.id) ? { ...p, rect } : p)) };
 }
 
-const plain = (fit: StackFit): unknown => JSON.parse(JSON.stringify(fit));
+/** A fit as data, its steps without `held` (newer than the 26.11.64 fit it is compared with). */
+const plain = (fit: StackFit): unknown => JSON.parse(JSON.stringify({ ...fit, ...(fit.steps ? { steps: fit.steps.map(({ held: _, ...s }) => s) } : {}) }));
 
 describe("a stack that doesn't fit is squeezed, inside its length", () => {
   it("holds every rule over a seeded sweep, which is not vacuous", () => {
@@ -215,14 +216,15 @@ describe("a stack that doesn't fit is squeezed, inside its length", () => {
         if (r.frame) count.frame++;
       }
       count.rung[r.rung]!++;
-      // Outside overflow, the 26.11.64 fit exactly; with it, the same forms, notes, need and history.
+      // Outside overflow, the 26.11.64 fit exactly; with it, the same forms, notes, need and history. A previous fit
+      // whose history has a step taken after a title's shrink starts with the title shrunk (that fit held it again), so
+      // there the growers may share the room as a fresh fit has them: the same forms, notes, need and history.
       const base = baseFit(input, options);
-      if (overOf(fit) <= EPS) {
+      const keep = (f: StackFit) => JSON.stringify({ forms: f.items.map((p) => [p.id, p.form, p.kind]), notes: f.notes, need: f.need, steps: (plain(f) as StackFit).steps, cross: f.cross, menu: f.menu?.items });
+      const shrank = options.previous?.steps?.some((x) => x.held === false) === true;
+      if (overOf(fit) <= EPS && !shrank) {
         if (JSON.stringify(plain(fit)) !== JSON.stringify(plain(base))) bad.push(`${s}: a fit without overflow moved`);
-      } else {
-        const keep = (f: StackFit) => JSON.stringify({ forms: f.items.map((p) => [p.id, p.form, p.kind]), notes: f.notes, need: f.need, steps: f.steps, cross: f.cross, menu: f.menu?.items });
-        if (keep(fit) !== keep(base)) bad.push(`${s}: forms, notes, need or history moved`);
-      }
+      } else if (keep(fit) !== keep(base)) bad.push(`${s}: forms, notes, need or history moved`);
     }
     expect(bad.slice(0, 10)).toEqual([]);
     expect(count.overflowMenu).toBeGreaterThan(50);
