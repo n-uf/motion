@@ -24,13 +24,13 @@ const MUTANTS = [
   {
     n: 1,
     what: "a side's rail appends no » form: its tiles squeeze instead",
-    patches: [[rails, "const forms = [...own(id), railMenuForm(menuRank)].map(", "const forms = [...own(id)].map("]],
+    patches: [[rails, "const forms = [...own(id), railMenuForm(menuRank, tile)].map(", "const forms = [...own(id)].map("]],
     by: [RAIL, /whole|inside/, /every tile whole/],
   },
   {
     n: 2,
     what: "the » form ranks 0: tiles go into the » before titles step down",
-    patches: [[menu, "cross: { natural: 0 }, rank });", "cross: { natural: 0 }, rank: 0 });"]],
+    patches: [[menu, "cross: { natural: 0 }, rank, ...(level > 0", "cross: { natural: 0 }, rank: 0, ...(level > 0"]],
     by: [RAIL, /shows its title/, /comes last within a level/],
   },
   {
@@ -39,17 +39,17 @@ const MUTANTS = [
     patches: [
       [
         rails,
-        "const forms = [...own(id), railMenuForm(menuRank)].map((f) => (p === 0 ? f : { ...f, rank: finite(f.rank ?? 0, 0) + p }));",
-        "const forms = [...own(id).map((f) => (p === 0 ? f : { ...f, rank: finite(f.rank ?? 0, 0) + p })), railMenuForm(menuRank)];",
+        "const forms = [...own(id), railMenuForm(menuRank, tile)].map((f) => (p === 0 ? f : { ...f, rank: finite(f.rank ?? 0, 0) + p }));",
+        "const forms = [...own(id).map((f) => (p === 0 ? f : { ...f, rank: finite(f.rank ?? 0, 0) + p })), railMenuForm(menuRank, tile)];",
       ],
     ],
     by: [RAIL, /step before/, /with priorities/],
   },
   {
     n: 4,
-    what: "the » rank counts levels: a pinned toolbar's fold puts the panels' » after it",
-    patches: [[menu, "top = Math.max(top, withinLevel(f.rank));", "top = Math.max(top, finite(f.rank ?? 0, 0));"]],
-    by: [RAIL, /a pinned toolbar keeps its icons/],
+    what: "the » reads a rank of 1000 or more as a level and a base",
+    patches: [[menu, "top = Math.max(top ?? -Infinity, formRank(f));", "top = Math.max(top ?? -Infinity, formRank(f) % 1000);"]],
+    by: [RAIL, /the » reads the base/],
   },
   {
     n: 5,
@@ -144,17 +144,65 @@ const MUTANTS = [
     patches: [
       [
         rails,
-        "const menuRank = railMenuRank(members.map((m) => own(m.id)));",
-        "const menuRank = railMenuRank(members.map((m) => own(m.id).map((f) => ({ ...f, rank: finite(f.rank ?? 0, 0) + finite(state.items[m.id]!.priority ?? 0, 0) }))));",
+        "const menuRank = railMenuRank(members.filter((m) => tileOf(m.id) >= 0).map((m) => own(m.id)));",
+        "const menuRank = railMenuRank(members.filter((m) => tileOf(m.id) >= 0).map((m) => own(m.id).map((f) => ({ ...f, rank: finite(f.rank ?? 0, 0) + finite(state.items[m.id]!.priority ?? 0, 0) }))));",
       ],
     ],
     by: [RAIL, /side rail, c at \d+: \w's » rank/],
   },
   {
     n: 18,
-    what: "a negative host rank is read as a level and a base",
-    patches: [[menu, "  if (r < 0) throw new RangeError(", "  if (false) throw new RangeError("]],
-    by: [RAIL, /a negative rank/],
+    what: "a negative host rank is refused, as 26.12.2 did",
+    patches: [[menu, "for (const f of list) if (!formMenu(f)) top =", "for (const f of list) if (formRank(f) < 0) throw new RangeError(\"a negative rank\"); else if (!formMenu(f)) top ="]],
+    by: [RAIL, /never refused/],
+  },
+  {
+    n: 20,
+    what: "the » rank has a floor of 1: shifting every rank down moves the » after its members",
+    patches: [[menu, "return (top ?? 0) + 1;", "return Math.max(1, (top ?? 0) + 1);"]],
+    by: [RAIL, /ranks are relative on/],
+  },
+  {
+    n: 21,
+    what: "the » form stays at level 0 under a pinned member",
+    patches: [[menu, "const level = tile ? formLevel(tile) : 0;", "const level = 0;"]],
+    by: [RAIL, /the » follows its member|at its tile's level/],
+  },
+  {
+    n: 22,
+    what: "the » rank counts only level-0 forms: a pin reaches it",
+    patches: [[menu, "if (!formMenu(f)) top =", "if (!formMenu(f) && formLevel(f) === 0) top ="]],
+    by: [RAIL, /a pin cannot reach the »'s rank/],
+  },
+  {
+    n: 23,
+    what: "a side's rail drops a level on the priority path",
+    patches: [[rails, "{ ...f, rank: finite(f.rank ?? 0, 0) + p }", "{ ...f, level: undefined, rank: finite(f.rank ?? 0, 0) + p }"]],
+    by: [RAIL, /a side's rail, with priorities: levels survive docking/],
+  },
+  {
+    n: 24,
+    what: "an edge drops a level on the priority path",
+    patches: [[edge, "return p === 0 ? forms : forms.map((f) => ({ ...f, rank: finite(f.rank ?? 0, 0) + p }));", "return p === 0 ? forms : forms.map((f) => ({ ...f, level: undefined, rank: finite(f.rank ?? 0, 0) + p }));"]],
+    by: [RAIL, /with priorities: levels survive docking/],
+  },
+  {
+    n: 25,
+    what: "a column's tray drops a level",
+    patches: [[edge, "forms.slice(0, last + 1).map((f) => ({ ...f, rank:", "forms.slice(0, last + 1).map((f) => ({ ...f, level: undefined, rank:"]],
+    by: [RAIL, /a column's tray: levels survive docking/],
+  },
+  {
+    n: 26,
+    what: "a column drawn as a rail drops a level when it slices a member's forms at its tile",
+    patches: [[edge, "[...forms.slice(0, tile + 1), railMenuForm(", "[...forms.slice(0, tile + 1).map((x) => ({ ...x, level: undefined })), railMenuForm("]],
+    by: [RAIL, /a column drawn as a rail, with priorities: levels survive docking/],
+  },
+  {
+    n: 27,
+    what: "the » rank reads a host rank raw: a junk rank makes it junk",
+    patches: [[menu, "top = Math.max(top ?? -Infinity, formRank(f));", "top = Math.max(top ?? -Infinity, f.rank ?? 0);"]],
+    by: [RAIL, /one reading on a/],
   },
 ];
 
