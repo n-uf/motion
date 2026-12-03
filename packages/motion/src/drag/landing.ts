@@ -471,7 +471,13 @@ export function createLandingModel(options: LandingOptions): LandingModel {
   let slowFrom: number | null = null;
   let lastStep = 0;
   /** The hand's speed (`createHandSpeed`): the one estimate every gate that asks "fast or slow" reads. */
-  const hand = createHandSpeed({ gap: Math.min(HAND_SPEED.gap, gates.pause), still: Math.min(HAND_SPEED.still, gates.rest) });
+  const handGap = Math.min(HAND_SPEED.gap, gates.pause);
+  const hand = createHandSpeed({ gap: handGap, still: Math.min(HAND_SPEED.still, gates.rest) });
+  /**
+   * The sample being taken is the release's own, `handGap` ms or more after the last frame: no frame drew the time
+   * between, so it counts none of it (its step is unknown, and it adds nothing to a slide).
+   */
+  let unseen = false;
   /** The keys the last `update` had: a release at a new point samples with them unless it names its own. */
   let lastKeys: DragKeys | undefined;
   /** Path inside each lane since the pointer last entered its rect. */
@@ -633,8 +639,9 @@ export function createLandingModel(options: LandingOptions): LandingModel {
       // The step across a gap (40 ms or `pause`, the smaller) may end a rest, so it says nothing about how the hand moves
       // now: unknown, never a slow step (a fling out of a rest docks nowhere on its first frame), unless it is no longer
       // than `HAND_SPEED.slowStep` (3) px (a hand creeping a pixel at a time, which is slow). The hand's speed reads
-      // across a gap the pointer moved on through (frames the host lost), so a slide through it counts on.
-      step = hand.step;
+      // across a gap the pointer moved on through (frames the host lost), so a slide through it counts on. The release's
+      // own sample after a time no frame drew (`unseen`) is unknown even as a crawl: a rest no frame drew counts nothing.
+      step = unseen ? Infinity : hand.step;
       lastStep = step;
       // A fling (the hand reading faster than `slideSpeed`) unsettles it; it is slow again from the last sample before it
       // reads slow (at most `stepSpeed`). A step the hand's speed can't read yet (the first after a rest) is neither.
@@ -697,7 +704,8 @@ export function createLandingModel(options: LandingOptions): LandingModel {
       // where its timestamps jitter, while a steady slide whose timestamps jitter keeps its count. It counts from where
       // the pointer crossed into the lane: the step that enters adds its part inside it, so a step the host lost frames
       // of across the lane's edge counts what those frames would have.
-      const counts = hand.steady && hand.speed <= gates.slideSpeed;
+      // (Nor does the release's own sample after a time no frame drew: a crawl over it may read as frames the host lost.)
+      const counts = !unseen && hand.steady && hand.speed <= gates.slideSpeed;
       const u = !was && inL && from && fromRaw ? entryOf(l.rect, from, p) : 0;
       const by =
         was ? { along: go, across: over }
@@ -859,8 +867,17 @@ export function createLandingModel(options: LandingOptions): LandingModel {
   return {
     update,
     release(point: Point, time: number, keys?: DragKeys): LandingRelease {
-      // The last update's sample is the release's: a point that differs from it is one more sample first.
-      if (!last || last.raw.x !== point.x || last.raw.y !== point.y) update(point, time, keys ?? lastKeys);
+      // The last update's sample is the release's: a point that differs from it is one more sample first. That sample is
+      // no frame: `handGap` ms or more after the last one, the time between counts nothing (a slow page docks late, on
+      // the next frame it draws, never on a rest no frame drew).
+      if (!last || last.raw.x !== point.x || last.raw.y !== point.y) {
+        unseen = !!last && time - last.t >= handGap;
+        try {
+          update(point, time, keys ?? lastKeys);
+        } finally {
+          unseen = false;
+        }
+      }
       const s = frame.held;
       if (s?.kind === "spot" && frame.region === "lane") {
         // Home only at the item's own place: its own spot, landing where it lies (a sliding spot anywhere else on its
