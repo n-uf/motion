@@ -41,3 +41,49 @@ test("release.yml: every checkout names the run's own commit", () => {
   for (const step of all) assert.match(step, /\n {10}ref: \$\{\{ github\.sha \}\}\n/);
   assert.doesNotMatch(text, /ref: main/);
 });
+
+test("ci.yml: each check job outputs the tree read right after its checkout, on the trial merge", () => {
+  const text = read("ci.yml");
+  for (const id of ["verify", "sweep"]) {
+    const block = job(text, id);
+    assert.match(block, /\n {4}outputs:\n {6}tree: \$\{\{ steps\.tree\.outputs\.tree \}\}\n/, `${id} outputs tree`);
+    const s = steps(block);
+    assert.match(s[0], /uses: actions\/checkout@/, `${id} starts with its checkout`);
+    assert.doesNotMatch(s[0], /ref:/, `${id} checks out what the event gives (a PR's trial merge)`);
+    assert.match(s[1], /id: tree\n/, `${id}'s second step reads the tree`);
+    assert.match(s[1], /run: echo "tree=\$\(git rev-parse 'HEAD\^\{tree\}'\)" >> "\$GITHUB_OUTPUT"/);
+  }
+});
+
+test("ci.yml: record needs both jobs, runs only when both passed on a PR, has no checkout, refuses a bad tree", () => {
+  const block = job(read("ci.yml"), "record");
+  assert.match(block, /\n {4}needs: \[verify, sweep\]\n/);
+  assert.match(block, /\n {4}if: github\.event_name == 'pull_request'\n/);
+  assert.doesNotMatch(block, /always\(\)|failure\(\)|cancelled\(\)|continue-on-error/);
+  assert.doesNotMatch(block, /actions\/checkout@/);
+  // The trees reach the shell through env, never pasted into the script.
+  for (const s of steps(block).filter((x) => /\n {8}run: /.test(x))) {
+    assert.doesNotMatch(s.slice(s.indexOf("run: ")), /\$\{\{/);
+  }
+  assert.match(block, /grep -qE '\^\[0-9a-f\]\{40\}\$'/);
+  assert.match(block, /\[ "\$VERIFY_TREE" != "\$SWEEP_TREE" \]/);
+  const upload = steps(block).find((s) => /actions\/upload-artifact@[0-9a-f]{40} /.test(s));
+  assert.ok(upload, "the upload action is pinned by commit");
+  assert.match(upload, /name: tested-tree-\$\{\{ needs\.verify\.outputs\.tree \}\}\n/);
+  assert.match(upload, /retention-days: 1\n/);
+  assert.match(upload, /overwrite: true\n/);
+});
+
+test("ci.yml: the two check jobs run the whole `check` script, unweakened", () => {
+  const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  const parts = pkg.scripts.check.split(" && ");
+  assert.deepEqual(parts, ["pnpm check:quick", "pnpm --filter @n-uf/docking test:sweep"]);
+  const text = read("ci.yml");
+  const runs = ["verify", "sweep"].flatMap((id) => {
+    const block = job(text, id);
+    assert.doesNotMatch(block, /continue-on-error/, `${id}: no continue-on-error`);
+    for (const s of steps(block)) assert.doesNotMatch(s, /^ {8}if:/m, `${id}: no step-level if`);
+    return [...block.matchAll(/^ {8}run: (.+)$/gm)].map((m) => m[1]);
+  });
+  for (const part of parts) assert.ok(runs.includes(part), `CI runs "${part}"`);
+});
