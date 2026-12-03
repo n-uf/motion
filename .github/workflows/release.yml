@@ -19,6 +19,23 @@ name: Release
 # published by its own run, and re-running an old run publishes that run's
 # commit, not today's main.
 #
+# Reusing CI's check: `verify` first asks scripts/release-reuse.mjs whether CI
+# already passed on this exact tree. CI (ci.yml) records each tree both its
+# check jobs passed on; a hit needs that record, under a day old, made by the
+# newest ci.yml run of a pull request from this repository, and this run to
+# be the first attempt of a push to main. Anything else, and every doubt,
+# runs the full `pnpm check`. REUSE_MODE `report` (now) only prints "would
+# reuse" or "would run the full check, and why" in the job summary; the check
+# always runs. It becomes `act` (a hit skips the setup, install and check) in
+# one commit, once:
+#   1. two releases print a record traced to a same-repo, green, newest
+#      ci.yml pull-request run, with "would reuse";
+#   2. at least one release prints "would run the full check" for the right
+#      reason (for example, main moved after the pull request's CI);
+#   3. the first `act` release is watched to its end, post steps included.
+# The publish job is the same either way. A re-run never reuses CI, so a
+# reuse that went wrong is one "Re-run" away from the full check.
+#
 # Two jobs: `verify` is read-only; `publish` has write access and only runs
 # after `verify` passed, once per package (one at a time). It packs one
 # tarball with pnpm (which applies publishConfig: the published exports point
@@ -61,17 +78,22 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read # CI's records and runs (see the header)
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
+      # Did CI already check this exact tree? Runs on the runner's own Node, before any setup. Every doubt is a miss,
+      # and this step never fails the job: a failure or a timeout leaves `skip` unset, which runs the full check.
+      - name: Did CI already check this tree
+        id: reuse
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REUSE_MODE: report
+        run: node scripts/release-reuse.mjs
 
       - name: One version for the three packages
         run: |
@@ -83,10 +105,23 @@ jobs:
             exit 1
           fi
 
+      # The setup, the install and the check share one condition: a skip runs none of them, so none leaves a step
+      # behind that expects the others (a skipped setup has no post step).
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        if: steps.reuse.outputs.skip != 'true'
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.reuse.outputs.skip != 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
       - name: Install
+        if: steps.reuse.outputs.skip != 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Check types, test, build the package
+        if: steps.reuse.outputs.skip != 'true'
         run: pnpm check
 
   publish:

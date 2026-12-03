@@ -249,5 +249,11 @@ the headless run and the pre-render work is [lab-checks.md](./lab-checks.md).
   it, and may notify a downstream repository. A version already on a registry is skipped, so a re-run is safe. Every
   checkout names the run's own commit (`github.sha`), so the commit `verify` checked is the one published, and a
   re-run of an old run publishes that run's commit (`pnpm workflows` keeps it so).
+- **Reusing CI's check.** CI's `record` job leaves an artifact `tested-tree-<tree>` when both check jobs passed on one
+  tree (on a pull request, GitHub's trial merge). `verify` first asks `scripts/release-reuse.mjs` whether such a
+  record exists for the tree it is about to publish, made under a day ago by the newest `ci.yml` run of a pull request
+  from this repository, on the first attempt of a push to main; every doubt is a miss. For now it only reports
+  (`REUSE_MODE: report`): the job summary says "would reuse" or "would run the full check" and why, and the full check
+  always runs. When it becomes `act` is in `release.yml`'s header.
 - **Branches.** Work lands on `live/motion`, the integration branch the labs and hosts run from source; a release is a
   pull request to `main` that carries the bump.

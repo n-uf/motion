@@ -42,6 +42,45 @@ test("release.yml: every checkout names the run's own commit", () => {
   assert.doesNotMatch(text, /ref: main/);
 });
 
+test("release.yml verify: the reuse decision first, reporting only, and one condition over setup, install and check", () => {
+  const block = job(read("release.yml"), "verify");
+  assert.match(block, /\n {4}permissions:\n {6}contents: read\n {6}actions: read[^\n]*\n {4}steps:/);
+  const s = steps(block);
+  const names = s.map((x) => (/uses: ([\w-]+\/[\w-]+)@/.exec(x) ?? /name: (.+)/.exec(x))[1]);
+  assert.deepEqual(names, [
+    "actions/checkout",
+    "Did CI already check this tree",
+    "One version for the three packages",
+    "pnpm/action-setup",
+    "actions/setup-node",
+    "Install",
+    "Check types, test, build the package",
+  ]);
+  const reuse = s[1];
+  assert.match(reuse, /\n {8}id: reuse\n/);
+  assert.match(reuse, /\n {8}continue-on-error: true\n/);
+  assert.match(reuse, /\n {8}timeout-minutes: 2\n/);
+  assert.match(reuse, /\n {10}REUSE_MODE: report\n/, "report only until the switch is flipped (see the header)");
+  assert.match(reuse, /\n {8}run: node scripts\/release-reuse\.mjs\n/);
+  assert.doesNotMatch(s[2], /\n {8}if:/, "the version check always runs");
+  for (const gated of s.slice(3)) assert.match(gated, /\n {8}if: steps\.reuse\.outputs\.skip != 'true'\n/);
+  assert.match(s[6], /\n {8}run: pnpm check\n/);
+});
+
+test("release.yml publish: needs, environment and rights as they were", () => {
+  const block = job(read("release.yml"), "publish");
+  assert.match(block, /\n {4}needs: verify\n/);
+  assert.match(block, /\n {4}environment: npm\n/);
+  assert.match(
+    block,
+    /\n {4}permissions:\n {6}contents: write\n {6}packages: write\n {6}id-token: write[^\n]*\n {4}env:\n/,
+  );
+  assert.match(block, /\n {6}max-parallel: 1\n/);
+  assert.doesNotMatch(block, /steps\.reuse/, "publishing never depends on the reuse decision");
+  // Only the downstream notice may fail without failing the release.
+  assert.equal(block.match(/continue-on-error/g)?.length, 1);
+});
+
 test("ci.yml: each check job outputs the tree read right after its checkout, on the trial merge", () => {
   const text = read("ci.yml");
   for (const id of ["verify", "sweep"]) {
