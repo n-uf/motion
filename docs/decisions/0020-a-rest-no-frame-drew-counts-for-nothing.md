@@ -36,7 +36,7 @@ What was weighed:
   the lane go; the lift zone is home. The drag intent stamps the sample at the last frame's time: every time gate stops
   at once, and the move still picks the target under it. It keeps the speed the last frame read: read over no time,
   its move would read fast, end the aim, hide the shown target and land the one under the pointer that no frame
-  showed (a 1 px crawl from a target shown into its neighbour did). Its gap grace stays as the last frame left it.
+  showed (a 1 px crawl from a target shown into its neighbor did). Its gap grace stays as the last frame left it.
 - **The consumer's own sample.** A host that calls `update` itself at the release time, right before `release`, makes a
   frame the model cannot tell from a drawn one. That host must not: the release is `release`'s to sample.
 
