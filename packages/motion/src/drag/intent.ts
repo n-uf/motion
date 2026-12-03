@@ -1,5 +1,6 @@
 import { isHeld, type ModifierKey, type Modifiers } from "../keys";
 import type { Point, Rect } from "../shapes";
+import { HAND_SPEED } from "./hand-speed";
 
 /**
  * The drag intent model's tuning. Distances in px, speeds in px/ms, times in
@@ -457,6 +458,8 @@ export function createDragIntent<T extends DragTarget>(options: DragIntentOption
   // The drawn space every point is clamped onto (`bounds`), and the last point `update` took (after the clamp).
   let bounds: Rect | undefined = options.bounds ? { ...options.bounds } : undefined;
   let lastPoint: Point | null = null;
+  /** The time of the last `update` (the last frame). */
+  let lastT = 0;
   const clampInto = (p: Point): Point =>
     bounds ? { x: Math.min(Math.max(p.x, bounds.x), bounds.x + bounds.width), y: Math.min(Math.max(p.y, bounds.y), bounds.y + bounds.height) } : p;
   // Spring-loading: the target armed (by id), and the one the pointer dwells on and since when.
@@ -538,6 +541,7 @@ export function createDragIntent<T extends DragTarget>(options: DragIntentOption
       const p = clampInto(point);
       lastPoint = p;
       const t = time;
+      lastT = t;
       samples.push({ x: p.x, y: p.y, t });
       while (samples.length > 2 && t - samples[0]!.t > tuning.speedWindow) samples.shift();
       const a = samples[0]!;
@@ -676,9 +680,11 @@ export function createDragIntent<T extends DragTarget>(options: DragIntentOption
     },
     update,
     release(point, time, given, keys) {
-      // The last update's sample is the release's: a point that differs from it is one more sample first.
+      // The last update's sample is the release's: a point that differs from it is one more sample first. That sample is
+      // no frame: `HAND_SPEED.gap` ms or more after the last one, it is stamped at the last frame's time, so it counts
+      // where the pointer went and none of the time no frame drew (no dwell, arm, switch, room or grace runs on).
       const p = clampInto(point);
-      if (!lastPoint || lastPoint.x !== p.x || lastPoint.y !== p.y) update(p, time, given, keys);
+      if (!lastPoint || lastPoint.x !== p.x || lastPoint.y !== p.y) update(p, lastPoint && time - lastT >= HAND_SPEED.gap ? lastT : time, given, keys);
       return landAt(p, given, keys);
     },
     setBounds(next) {
