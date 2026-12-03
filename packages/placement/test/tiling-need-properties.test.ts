@@ -135,9 +135,10 @@ function specLadder(E: number, g: number, ratio: number | undefined, a: SplitSid
     let l: number;
     if (lead.keep) l = Math.min(lead.length, room);
     else {
-      const own = Math.min(lead.length, (first ? a.need : b.need) ?? 0);
+      // Held between the two needs; squeezed by them where they don't fit.
+      const own = (first ? a.need : b.need) ?? 0;
       const other = (first ? b.need : a.need) ?? 0;
-      l = own + other > room ? (room * own) / (own + other) : Math.min(lead.length, room - other);
+      l = own + other > room ? (room * own) / (own + other) : Math.min(Math.max(lead.length, own), room - other);
     }
     return first ? { a: l, b: room - l } : { a: room - l, b: l };
   }
@@ -357,8 +358,9 @@ describe("what a split needs, over seeded trees", () => {
             const r = laid.panes.get(n.pane)!;
             for (const d of measured) {
               const length = d === "x" ? r.width : r.height;
-              const own = [h.fixed.get(n.pane)![d]?.length, h.across.get(n.pane)![d]].filter((v): v is number => v !== undefined);
-              if (own.some((p) => Math.abs(length - p) < 1e-6)) continue; // at its own fixed length
+              const fixed = h.fixed.get(n.pane)![d];
+              const own = [fixed?.keep ? fixed.length : undefined, h.across.get(n.pane)![d]].filter((v): v is number => v !== undefined);
+              if (own.some((p) => Math.abs(length - p) < 1e-6)) continue; // at its own kept or across length
               if (length < h.floors.get(n)![d].min - 1e-6) {
                 bad++;
                 first ||= `pane ${n.pane} ${d}: ${length} under ${h.floors.get(n)![d].min}`;

@@ -28,7 +28,7 @@ const MUTANTS = [
   {
     n: 2,
     what: "a fixed length ignores its sibling's need",
-    patches: [[decision, "const length = Math.min(lead.length, room - other);", "const length = Math.min(lead.length, room);"]],
+    patches: [[decision, "const length = Math.min(Math.max(lead.length, own), room - other);", "const length = Math.min(Math.max(lead.length, own), room);"]],
     by: [DECIDE, /the pin at/],
   },
   {
@@ -73,8 +73,8 @@ const MUTANTS = [
     patches: [
       [
         decision,
-        "    const length = Math.min(lead.length, room - other);\n",
-        '    if (lead.length > room - other) return { a: Math.max(0, E * unit(ratio) - g / 2), b: Math.max(0, E * (1 - unit(ratio)) - g / 2), ratio: unit(ratio), step: "ratio", divider: true };\n    const length = lead.length;\n',
+        "    const length = Math.min(Math.max(lead.length, own), room - other);\n",
+        '    if (Math.max(lead.length, own) > room - other) return { a: Math.max(0, E * unit(ratio) - g / 2), b: Math.max(0, E * (1 - unit(ratio)) - g / 2), ratio: unit(ratio), step: "ratio", divider: true };\n    const length = Math.max(lead.length, own);\n',
       ],
     ],
     by: [DECIDE, /the pin at/],
@@ -117,8 +117,14 @@ const MUTANTS = [
   },
   {
     n: 16,
-    what: "a fixed side's own need in the squeeze is not capped by its length",
-    patches: [[decision, "const own = Math.min(lead.length, first ? needA : needB);", "const own = first ? needA : needB;"]],
+    what: "a fixed side's own need in the squeeze is capped by its length (the withdrawn rule)",
+    patches: [
+      [
+        decision,
+        "return first ? squeeze(own, other, false) : squeeze(other, own, false);",
+        "return first ? squeeze(Math.min(lead.length, own), other, false) : squeeze(other, Math.min(lead.length, own), false);",
+      ],
+    ],
     by: [DECIDE, /squeezed fixed side/],
   },
   {
@@ -138,6 +144,24 @@ const MUTANTS = [
     what: "a split's need leaves the net no room (with the net on, a parent squeezes it at its need)",
     patches: [[decision, "if (!net || NET_SHARE * plain - g / 2 <= lower) return plain;", "return plain;"]],
     by: [NEED, /the need with the net/],
+  },
+  {
+    n: 20,
+    what: "a fixed length under its side's need is taken as it is (the withdrawn rule)",
+    patches: [[decision, "const own = first ? needA : needB;", "const own = Math.min(lead.length, first ? needA : needB);"]],
+    by: [DECIDE, /raised to its need/],
+  },
+  {
+    n: 21,
+    what: "a fixed length is not held under what its sibling's need leaves",
+    patches: [[decision, "const length = Math.min(Math.max(lead.length, own), room - other);", "const length = Math.max(lead.length, own);"]],
+    by: [DECIDE, /the pin at/],
+  },
+  {
+    n: 22,
+    what: "a fixed length is raised to its need on the first side only",
+    patches: [[decision, "const length = Math.min(Math.max(lead.length, own), room - other);", "const length = Math.min(first ? Math.max(lead.length, own) : lead.length, room - other);"]],
+    by: [DECIDE, /raised to its need, second/],
   },
 ];
 

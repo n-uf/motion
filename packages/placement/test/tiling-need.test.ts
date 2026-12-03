@@ -135,16 +135,16 @@ describe("splitNeed: the least a tree lands at, laid out alone", () => {
     }
   });
 
-  it("the exception: a split node the host gives its own length shorter than its need is squeezed at any size", () => {
-    // L | (A | B), floors 50, 200 and 200, gap 10: the row needs 410, the host gives it 150.
-    const floors: Record<string, number> = { L: 50, A: 200, B: 200 };
-    const floor: SplitOptions<string>["floor"] = (c) => ({ min: "pane" in c ? floors[c.pane]! : 0 });
-    const row: Split<string> = { id: "row", a: leaf("A"), b: leaf("B"), axis: "x" };
-    const rowLength = (length: number, keep: boolean) => (c: Split<string>) => (c === row ? { length, keep } : undefined);
+  // L | (A | B), floors 50, 200 and 200, gap 10: the row needs 410, the host gives it 150.
+  const shortFloors: Record<string, number> = { L: 50, A: 200, B: 200 };
+  const shortFloor: SplitOptions<string>["floor"] = (c) => ({ min: "pane" in c ? shortFloors[c.pane]! : 0 });
+  const shortRow: Split<string> = { id: "row", a: leaf("A"), b: leaf("B"), axis: "x" };
+  const rowLength = (length: number, keep: boolean) => (c: Split<string>) => (c === shortRow ? { length, keep } : undefined);
+
+  it("the exception: a split node the host gives its own kept or across length shorter than its need is squeezed at any size", () => {
     const cases: [string, Split<string>, SplitOptions<string>][] = [
-      ["kept", { id: "root", a: leaf("L"), b: row, axis: "x" }, { gap: 10, floor, fixed: rowLength(150, true) }],
-      ["fixed", { id: "root", a: leaf("L"), b: row, axis: "x" }, { gap: 10, floor, fixed: rowLength(150, false) }],
-      ["across", { id: "root", a: leaf("L"), b: row, axis: "y" }, { gap: 10, floor, fixedAcross: (c) => (c === row ? 150 : undefined) }],
+      ["kept", { id: "root", a: leaf("L"), b: shortRow, axis: "x" }, { gap: 10, floor: shortFloor, fixed: rowLength(150, true) }],
+      ["across", { id: "root", a: leaf("L"), b: shortRow, axis: "y" }, { gap: 10, floor: shortFloor, fixedAcross: (c) => (c === shortRow ? 150 : undefined) }],
     ];
     for (const [what, tree, options] of cases) {
       const need = splitNeed(tree, "x", options);
@@ -153,6 +153,18 @@ describe("splitNeed: the least a tree lands at, laid out alone", () => {
         expect(laid.splits.get("row")!.step, `${what}: the row is squeezed at ${width}`).toBe("squeezed");
         expect(laid.splits.get("row")!.rect.width, `${what}: the host's length is taken at ${width}`).toBe(150);
       }
+    }
+  });
+
+  it("no exception for a fixed length that is not kept: a split node pinned shorter than its need lands at that need", () => {
+    const tree: Split<string> = { id: "root", a: leaf("L"), b: shortRow, axis: "x" };
+    const options: SplitOptions<string> = { gap: 10, floor: shortFloor, fixed: rowLength(150, false) };
+    const need = splitNeed(tree, "x", options);
+    expect(need, "the need counts the row's panes").toBe(50 + 10 + 410);
+    for (const width of [need, need + 100, 2000]) {
+      const laid = layoutSplitTree(tree, { x: 0, y: 0, width, height: 400 }, options);
+      expect(laid.splits.get("row")!.step, `the row fits at ${width}`).not.toBe("squeezed");
+      expect(laid.splits.get("row")!.rect.width, `the pinned row at its need at ${width}`).toBeCloseTo(410, 9);
     }
   });
 

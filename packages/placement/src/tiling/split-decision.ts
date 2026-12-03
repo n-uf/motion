@@ -22,8 +22,9 @@ const FIT = 1e-9;
 /**
  * A side's fixed length along its split. A **kept** length (`keep`) is exact: it is cut only by its box, the extent
  * less the gutter, never by its sibling's need, it decides its split over a fixed length that is not kept, and it is
- * its pane's need. A fixed length that is not kept is taken as far as its box allows: the extent less the gutter and
- * its sibling's need.
+ * its pane's need. A fixed length that is not kept is honoured between the two needs: no shorter than its own side's
+ * need, no longer than what its sibling's need leaves (the extent less the gutter and that need). A host that wants a
+ * length under a pane's floor honoured reports the pane's need as at most the length.
  */
 export interface FixedLength {
   readonly length: number;
@@ -89,9 +90,9 @@ export function ratioFitExtent(needA: number, needB: number, gutter: number, net
  *    `min(length, room)`, whatever its sibling needs; the other side takes the rest. Two kept lengths take
  *    `min(first, room)` and `min(second, room − first)`, and what is left stays empty.
  * 3. **Fixed**: else the first side with a usable fixed length (above 0, finite; an unusable first lets the second
- *    decide) takes `min(length, room − need of its sibling)`; the sibling takes the rest. Where its own need (at most
- *    its length) and its sibling's don't fit the room, both are squeezed in proportion (step 5). The stored ratio is
- *    never read.
+ *    decide) takes its length held between the two needs, `min(max(length, own need), room − need of its sibling)`;
+ *    the sibling takes the rest. Where the two needs don't fit the room, both are squeezed in proportion to them
+ *    (step 5), whatever the length. The stored ratio is never read.
  * 4. **Ratio**: else the ratio is clamped so each side lands at its need: within
  *    `[(needA + g/2) / E, 1 − (needB + g/2) / E]`. Where the net is on (neither side's `net` is false), each need is
  *    first raised to `0.05 × E − g/2`, which is the 0.05..0.95 bound while the needs fit.
@@ -137,10 +138,10 @@ export function decideSplit(extent: number, gutter: number, ratio: number | unde
       const length = Math.min(lead.length, room);
       return sides(first ? length : room - length, "kept", false);
     }
-    const own = Math.min(lead.length, first ? needA : needB);
+    const own = first ? needA : needB;
     const other = first ? needB : needA;
     if (own + other > room + FIT * E) return first ? squeeze(own, other, false) : squeeze(other, own, false);
-    const length = Math.min(lead.length, room - other);
+    const length = Math.min(Math.max(lead.length, own), room - other);
     return sides(first ? length : room - length, "fixed", false);
   }
   const net = a.net !== false && b.net !== false ? Math.max(0, NET_SHARE * E - g / 2) : 0;
