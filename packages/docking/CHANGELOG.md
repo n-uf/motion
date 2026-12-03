@@ -7,6 +7,24 @@ package, the docking model shipped as `@n-uf/placement/scene` and `/scene/cases`
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.4
+
+- **Changed (behavior):** a rail's » reads each form's rank and level through placement's `formRank` and `formLevel`.
+  A negative rank on a rail member is no longer refused (`solve` no longer throws a `RangeError`), and a rank of 1000
+  or more is a rank, no longer read as a pin. The » form takes its member tile's level, so a pinned member goes into
+  the » only after the members of a lower level; it ranks one after the largest rank of any form in the stack that
+  isn't a menu form, at every level, so a pin or a priority still moves only its own item. Every form docking hands
+  the solver (with a priority added, in a column's tray, or sliced at a rail tile) keeps the host's level. A host that
+  pinned a form by adding 1000 to its rank moves the pin to `level` (see placement's changelog).
+- **Added:** `railDrawn(rail)`, whether a side's rail is drawn: it shows a tile or its ». A host that hides a rail when
+  `segments` is empty hides its » key while every member is in the »; read `railDrawn` instead.
+- **Fixed:** a rail with every member in its » was taken for no rail by the drop readers (the rail stops, their
+  ownership, a new column's lane and the rail strip), so its » key was no drop band. It is now a drawn rail: one stop
+  at the » entry's start, last in ring order, whose drop lands drawn or is refused, never into the ».
+- **Changed (conformance):** the row `P12b-a-press-is-no-use-by-the-stored-ages` plays in a window 624 px wide, not
+  700 px, so a host whose columns have smaller floors than the row's own still needs the fold it checks. A host suite
+  that restated the row at a narrower width can play it as it is.
+
 ## 26.12.3
 
 No changes in `@n-uf/docking`. Released in step with `@n-uf/motion` and `@n-uf/placement`, which share the version.
