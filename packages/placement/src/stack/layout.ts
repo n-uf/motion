@@ -31,7 +31,7 @@
  *    it, in proportion to their least; (2) the other items that take no steps, one at a time; (3) the items that take
  *    steps, those whose form grows sharing first, then the others one at a time; (4) the gaps, all alike; (5) the
  *    padding, in proportion; (6) the » entry, cut to the length. "One at a time" is the give-way order of step 4, every
- *    key of it, read at the form the item is in: the lowest `rank` first, unkept before kept, the item used longest ago,
+ *    key of it, read at the form the item is in: the lowest `level`, then `rank`, first, unkept before kept, the item used longest ago,
  *    and only then the later in the stack (read for fixed items too: alike in all three, they go from the end). Nothing
  *    the user can act on goes out of reach while something else can still yield, and at most one rigid item is ever
  *    partly cut. A 0-long item keeps its gap; the »
@@ -115,7 +115,7 @@ function victim(items: readonly StackItem[], to: readonly number[]): number {
  * step that can't be undone stops all growth. So growing back is exactly the reverse of giving way: at every length the
  * way back holds what the way down held. A `previous` without a history (built by hand, or by an older version) grows
  * the old way: a fresh fit that is a pure gain over the kept one, else the item that gave way most recently by its
- * rank, `kept` and age first, one at a time, menu items out only when that keeps the order. A `previous` with no `need`
+ * level, rank, `kept` and age first, one at a time, menu items out only when that keeps the order. A `previous` with no `need`
  * (one an app built by hand) is no help and the fresh fit is returned.
  */
 export function fitStack(input: StackInput, options: FitOptions = {}): StackFit {
@@ -297,7 +297,8 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
   if (seed) seed.need = minSumWith(false);
   if (grow) {
     // Room came back and the kept forms fit: they grow back one at a time, the reverse of how they gave way (the form an
-    // item is in now was stepped into at its rank, so the give-way order backwards: the highest rank first, then `kept`,
+    // item is in now was stepped into at its level and rank, so the give-way order backwards: the highest level, then
+    // the highest rank first, then `kept`,
     // the newest used, the earlier in the stack). An item goes back to the nearest earlier form the stack still fits
     // with, the cross size unchanged: a larger form is what counts, not a longer stack (the last item leaving the menu
     // takes the » entry with it).
@@ -517,7 +518,7 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
       for (const i of group) size.set(i, size.get(i)! * (1 - take / have));
       short -= take;
     };
-    /** Rigid parts take it one at a time, in the give-way order by the rank of the form each is in. */
+    /** Rigid parts take it one at a time, in the give-way order by the level and rank of the form each is in. */
     const oneByOne = (group: readonly number[]): void => {
       const order = [...group].sort((a, b) => givesWayBefore(items, a, form(a), b, form(b)));
       for (const i of order) {
