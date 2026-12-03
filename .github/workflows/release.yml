@@ -13,6 +13,12 @@ name: Release
 # its own: a run publishes only where a version is missing, so re-runs are
 # safe, and a push whose versions are everywhere already does nothing.
 #
+# One commit per run: every checkout names the run's own commit
+# (`github.sha`), never `main`. So the commit `verify` checked is the commit
+# each `publish` job packs and tags, a version bump that lands mid-run is
+# published by its own run, and re-running an old run publishes that run's
+# commit, not today's main.
+#
 # Two jobs: `verify` is read-only; `publish` has write access and only runs
 # after `verify` passed, once per package (one at a time). It packs one
 # tarball with pnpm (which applies publishConfig: the published exports point
@@ -58,7 +64,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
 
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
 
@@ -118,7 +124,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
 
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
 

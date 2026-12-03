@@ -246,6 +246,8 @@ the headless run and the pre-render work is [lab-checks.md](./lab-checks.md).
   then `publish`, once per package and one at a time (`@n-uf/motion` tagged `v<version>`, `@n-uf/placement`
   `placement-v<version>`, `@n-uf/docking` `docking-v<version>`, docking after placement). Each packs one tarball and
   publishes it to npmjs first, by trusted publishing (no stored token, with provenance), then to GitHub Packages, tags
-  it, and may notify a downstream repository. A version already on a registry is skipped, so a re-run is safe.
+  it, and may notify a downstream repository. A version already on a registry is skipped, so a re-run is safe. Every
+  checkout names the run's own commit (`github.sha`), so the commit `verify` checked is the one published, and a
+  re-run of an old run publishes that run's commit (`pnpm workflows` keeps it so).
 - **Branches.** Work lands on `live/motion`, the integration branch the labs and hosts run from source; a release is a
   pull request to `main` that carries the bump.
