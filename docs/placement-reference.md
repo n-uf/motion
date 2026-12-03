@@ -539,9 +539,10 @@ layout when panes only reorder, and the split tree when a drop splits a pane on 
   is 40 long and the second starts at 50; floors of 180 and 40 in 100 px: the sides are 73.6 and 16.4. The net (on
   unless a side says `net: false`) raises each need to 5 % of the extent less half the gutter where a ratio decides
   the split. `fixed(child, axis)` gives `{ length, keep? }`: a kept length is exact, cut only by the extent less the
-  gutter, and decides over one that is not kept; else the first usable length is taken as far as the extent less the
-  gutter and its sibling's need allow (300 px beside a sibling that needs 150, gutter 20: 300 from 470 px up, 230 at
-  400); two kept lengths keep their own and the leftover stays empty, the second cut at the split's end.
+  gutter, and decides over one that is not kept; else the first usable length is held between the two needs, no
+  shorter than its own side's need and no longer than the extent less the gutter and its sibling's need allow (300 px
+  beside a sibling that needs 150, gutter 20: 300 from 470 px up, 230 at 400; 120 px on a side that needs 300 lands at
+  300), and where the two needs don't fit both sides are squeezed by them (decision 0019); two kept lengths keep their own and the leftover stays empty, the second cut at the split's end.
   `fixedAcross(child, axis)` gives a length across the split, taken when shorter than the cross extent (a longer one
   takes the cross extent). `decideSplit` is one split's decision, for a host that draws or stores a split itself; its
   sides' needs are `SplitGeometry.needs`. A negative or non-finite `gap` or `handle` is
