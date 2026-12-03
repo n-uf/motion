@@ -2,7 +2,9 @@ name: CI
 
 # Type checks, tests and the build (with its dist check) on every PR, and docking's heavy sweep tests as their own
 # job beside it (they take the longest, so run in parallel: the wall time is the longer of the two, not the sum).
-# Pushes to main run the full `pnpm check` (both) in release.yml before publishing.
+# Each job reads the tree it checks right after its checkout (on a PR, GitHub's trial merge of the head into the base);
+# when both pass on one tree, `record` leaves an artifact named `tested-tree-<tree>`: CI's own statement of which bytes
+# passed. release.yml looks that record up for the tree it is about to publish (scripts/release-reuse.mjs).
 
 on:
   pull_request:
@@ -26,8 +28,15 @@ jobs:
     name: typecheck / test / build
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
+    outputs:
+      tree: ${{ steps.tree.outputs.tree }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # Right after the checkout, before anything could change the working tree.
+      - name: Tree under test
+        id: tree
+        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
 
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
 
@@ -56,8 +65,15 @@ jobs:
     name: docking sweep tests
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
+    outputs:
+      tree: ${{ steps.tree.outputs.tree }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # Right after the checkout, before anything could change the working tree.
+      - name: Tree under test
+        id: tree
+        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
 
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
 
@@ -71,3 +87,34 @@ jobs:
 
       - name: Docking sweep tests
         run: pnpm --filter @n-uf/docking test:sweep
+
+  # The record that both jobs passed on one tree: an artifact named tested-tree-<tree>. It runs only when both passed
+  # (a failed or skipped job, a draft, skips it) and only on PRs. No checkout: it reads the two jobs' outputs and
+  # nothing else, and fails when they are not one well-formed tree (a renamed output would otherwise record nothing
+  # useful, silently).
+  record:
+    name: record the tested tree
+    needs: [verify, sweep]
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Both jobs tested one tree
+        env:
+          VERIFY_TREE: ${{ needs.verify.outputs.tree }}
+          SWEEP_TREE: ${{ needs.sweep.outputs.tree }}
+        run: |
+          if ! echo "$VERIFY_TREE" | grep -qE '^[0-9a-f]{40}$' || [ "$VERIFY_TREE" != "$SWEEP_TREE" ]; then
+            echo "::error::verify tested tree '$VERIFY_TREE', sweep tested '$SWEEP_TREE': not one tree, so no record."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/record"
+          echo "$VERIFY_TREE" > "$RUNNER_TEMP/record/tree"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: tested-tree-${{ needs.verify.outputs.tree }}
+          path: ${{ runner.temp }}/record/tree
+          if-no-files-found: error
+          retention-days: 1
+          # A re-run of a passed run records the same name again.
+          overwrite: true
