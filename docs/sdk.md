@@ -1068,6 +1068,7 @@ openItem(state: DockState, id: string): DockState
 orientFloat(state: DockState, id: string, to: Orient): DockState
 parseTargetId(id: string): TargetIdParts | null
 placeTargetId(place: PlaceLike, item: string): string | null
+railDrawn(rail: DockRailLayout | null | undefined): rail is DockRailLayout
 railModeOf(state: DockState, side: Side): RailMode
 raiseFloat(state: DockState, id: string): DockState
 readDockState(data: unknown, base: DockState): DockStateRead
