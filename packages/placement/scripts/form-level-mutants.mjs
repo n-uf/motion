@@ -1,0 +1,103 @@
+/**
+ * A form's level and rank (src/stack/model.ts, src/stack/layout.ts, src/stack/ladder.ts) and their red controls: each
+ * mutant breaks one part of the rule, and a named assertion has to fail on it. Run with the repository's mutant runner
+ * (scripts/mutants.mjs):
+ *
+ *   node scripts/form-level-mutants.mjs            every mutant (in the package's folder)
+ *   node scripts/form-level-mutants.mjs 2 9        these
+ *   node scripts/form-level-mutants.mjs control    none: the tests as they are, all green
+ */
+import { startVitest } from "vitest/node";
+import { runMutants } from "../../../scripts/mutants.mjs";
+
+const LEVEL = "test/stack-level.test.ts";
+const model = "src/stack/model.ts";
+const layout = "src/stack/layout.ts";
+const ladder = "src/stack/ladder.ts";
+
+const ORDER = "const formOrder = (fa: StackForm, fb: StackForm): number => formLevel(fa) - formLevel(fb) || formRank(fa) - formRank(fb);";
+const KEPT_AFTER = "  const order = formOrder(fa, fb);\n  if (order !== 0) return order;\n  const ka = items[a]!.kept ? 1 : 0;\n  const kb = items[b]!.kept ? 1 : 0;\n  if (ka !== kb) return ka - kb;\n";
+
+const MUTANTS = [
+  {
+    n: 1,
+    what: "the order ignores the level",
+    patches: [[layout, ORDER, "const formOrder = (fa: StackForm, fb: StackForm): number => formRank(fa) - formRank(fb);"]],
+    by: [LEVEL, /seed \d+: level by level/],
+  },
+  {
+    n: 2,
+    what: "a level is 1000 added to the rank (a priority of 1000 or more carries a step past a pin)",
+    patches: [[layout, ORDER, "const formOrder = (fa: StackForm, fb: StackForm): number => formRank(fa) + 1000 * formLevel(fa) - formRank(fb) - 1000 * formLevel(fb);"]],
+    // (killed first by the order itself; "the promise, as drawn" is red on it too)
+    by: [LEVEL, /seed \d+: level by level/],
+  },
+  {
+    n: 3,
+    what: "kept comes before the level",
+    patches: [[layout, KEPT_AFTER, "  const ka = items[a]!.kept ? 1 : 0;\n  const kb = items[b]!.kept ? 1 : 0;\n  if (ka !== kb) return ka - kb;\n  const order = formOrder(fa, fb);\n  if (order !== 0) return order;\n"]],
+    by: [LEVEL, /seed \d+: level by level/],
+  },
+  {
+    n: 4,
+    what: "a negative level is read as it is",
+    patches: [[model, "Number.isInteger(f.level) && f.level > 0 ? f.level : 0", "Number.isInteger(f.level) ? f.level : 0"]],
+    by: [LEVEL, /one reading: level -1/],
+  },
+  {
+    n: 5,
+    what: "a fraction is read as a level",
+    patches: [[model, "Number.isInteger(f.level) && f.level > 0 ? f.level : 0", "Number.isFinite(f.level) && f.level > 0 ? f.level : 0"]],
+    by: [LEVEL, /one reading: level 0\.5/],
+  },
+  {
+    n: 8,
+    what: "the ladder's tier steps carry the pin too",
+    patches: [[ladder, "{ kind: \"row\", rank: tierRank(t, i), tiers: tiersOf(all) }", "{ kind: \"row\", rank: tierRank(t, i), ...pin, tiers: tiersOf(all) }"]],
+    by: [LEVEL, /the ladder's pin is its level|tier steps carry no level/],
+  },
+  {
+    n: 9,
+    what: "the ladder still adds the pin to the rank, as 26.12.2 did",
+    patches: [[ladder, "rank: 4 * RANK_TIER + k / n, ...pin", "rank: 4 * RANK_TIER + k / n + level * 1000, ...pin"]],
+    by: [LEVEL, /the ladder's ranks at every level/],
+  },
+  {
+    n: 10,
+    what: "the column's menu is not pinned",
+    patches: [[ladder, "{ kind: \"menu\", main: { min: 0, natural: 0 }, cross: { natural: 0 }, ...pin },", "{ kind: \"menu\", main: { min: 0, natural: 0 }, cross: { natural: 0 } },"]],
+    by: [LEVEL, /the ladder's column menu/],
+  },
+  {
+    n: 11,
+    what: "the menu's grow-back check reads the rank only",
+    patches: [[layout, "formOrder(form(i), form(j)) >= 0", "formRank(form(i)) - formRank(form(j)) >= 0"]],
+    by: [LEVEL, /grows back level by level, with no history/],
+  },
+  {
+    n: 12,
+    what: "an overflowed bar squeezes by rank only",
+    patches: [[layout, "const order = [...group].sort((a, b) => givesWayBefore(items, a, form(a), b, form(b)));", "const order = [...group].sort((a, b) => formRank(form(a)) - formRank(form(b)));"]],
+    by: [LEVEL, /squeezed level by level/],
+  },
+  {
+    n: 18,
+    what: "the rank comes before the level",
+    patches: [[layout, ORDER, "const formOrder = (fa: StackForm, fb: StackForm): number => formRank(fa) - formRank(fb) || formLevel(fa) - formLevel(fb);"]],
+    by: [LEVEL, /seed \d+: level by level/],
+  },
+  {
+    n: 20,
+    what: "a batch into the » takes any stuck item, whatever its level",
+    patches: [[layout, "(j >= 0 && formLevel(items[i]!.forms[j]!) <= open ? j : -1)", "j"]],
+    by: [LEVEL, /seed \d+: level by level/],
+  },
+  {
+    n: 24,
+    what: "a previous fit is dropped once any form has a level",
+    patches: [[layout, "if (!previous || previous.need === undefined) return fresh;", "if (!previous || previous.need === undefined || input.items.some((it) => it.forms.some((f) => f.level !== undefined))) return fresh;"]],
+    by: [LEVEL, /seed \d+: (a level change alone keeps every form|and with no overflow, the whole fit)/],
+  },
+];
+
+await runMutants({ startVitest, packagePath: "packages/placement", mutants: MUTANTS, property: LEVEL });
