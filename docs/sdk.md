@@ -767,9 +767,11 @@ formCompact(f: StackForm): boolean
 formCrossMin(f: StackForm): number
 formFitsCross(f: StackForm, cross: number): boolean
 formFolded(f: StackForm): boolean
+formLevel(f: StackForm): number
 formMain(f: StackForm, which: "min" | "natural", cross: number): number
 formMenu(f: StackForm): boolean
 formOwnCross(f: StackForm): boolean
+formRank(f: StackForm): number
 formSetsCross(f: StackForm): boolean
 formStepGroup(f: StackForm): string
 itemSteps(item: { fixed?: boolean; stepping?: boolean; }): boolean
@@ -818,6 +820,7 @@ interface StackForm {
   folded?: boolean;
   compact?: boolean;
   rank?: number;
+  level?: number;
   wrap?: WrapSpec;
   grip?: number;
   hides?: string[];

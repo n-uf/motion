@@ -61,7 +61,7 @@ places them; nothing in it is a word.
 
 - Every item starts in its largest form, or at `from` (an index into its forms; a panel the user folded by hand
   starts at its header). While the smallest sizes don't fit the `length`, one item takes a smaller form: the step into
-  the lowest `rank` (below), and among equals the least recently used item (`used`: the smaller, the longer ago), unkept
+  the lowest `level`, then the lowest `rank` (below), and among equals the least recently used item (`used`: the smaller, the longer ago), unkept
   before `kept`, the later in the stack first on a tie. A `menu` form takes no room: the » entry does (`menu.main`,
   default 28 px), while any item is in it.
 - A give-way step goes only to a later form that shortens the stack: its `main.min` is smaller, counting the » entry
@@ -70,16 +70,23 @@ places them; nothing in it is a word.
   much (`over`), and the stack is drawn **squeezed** (below). The first item into the menu opens the » entry, so one shorter than the entry (a 24 px icon, a 28 px entry)
   can't go in alone: the items stuck that way go in together, in give-way order, as few as shorten the stack (two
   icons, 48 px, for one entry, 28 px); each item after that saves its whole size. If all of them together don't beat
-  the entry, they stay.
+  the entry, they stay. A batch takes only items whose menu form is of a level no higher than the lowest level of any
+  other step still open, so it never takes a step into a higher level while a lower one is open.
 - A growing fixed item that takes no steps (a title: `fixed`, not `stepping`, with a form that `grows`) holds its
   natural length first. While the other items can still step to a form of the step group they are in (`stepGroup`,
   default the kind: a toolbar's compact variants, a row to a smaller row) or shrink toward their least, they do so
   before the title gives up any of its natural length; then the title shrinks toward its `main.min`, and after it come
-  the steps that change a form's step group (icons, fold, the » menu), by rank, then age. Room
+  the steps that change a form's step group (icons, fold, the » menu), by level and rank, then age. Room
   coming back is the exact reverse. `StackFit.need` is the forms' least with every growing fixed item at its minimum.
-- `StackForm.rank` (default 0) orders the steps: the lowest rank of the form an item would step into goes first, then
-  unkept before kept, then the oldest, then the later in the stack. Give a pinned primary's last forms a higher rank
-  and every other group gives way before it does.
+  (While the title holds its length, its rule comes first: a same-group step of a higher level may be taken before a
+  lower-level step that changes the group.)
+- `StackForm.level` and `StackForm.rank` order the steps, the level first: the step into the form of the lowest level
+  goes first, then of the lowest rank, then unkept before kept, then the oldest, then the later in the stack. A level
+  (default 0) is a whole number, 0 or more; anything else reads 0 (`formLevel`). A rank (default 0) is any finite
+  number, negative included; anything else reads 0 (`formRank`). Ranks are relative: adding one number to every rank
+  of a stack changes nothing. A level is a pin: give a pinned primary's last forms `level: 1` and every group of
+  level 0 gives way entirely before it does, whatever the ranks and priorities. The solver reads every rank and level
+  through `formRank` and `formLevel`, and never refuses one.
 - **Squeezed** ([0015](decisions/0015-a-stack-that-does-not-fit-is-squeezed.md)): a stack with the `overflow` note is
   still drawn inside its length. Its drawn items are drawn shorter than their `main.min`, and the length it lacks
   (`over`) is taken in one order, each rung down to 0 before the next starts:
@@ -90,9 +97,9 @@ places them; nothing in it is a word.
   5. the padding, in proportion;
   6. the » entry, cut to the length.
 
-  "One at a time" goes in the give-way order, every key of it, read at the form the item is in: the lowest `rank`
-  first, then unkept before `kept`, then the item used longest ago (`used`), and only then the later in the stack. The
-  keys are read for fixed items too: fixed items alike in rank, `kept` and `used` (a host that gives its fixed parts one
+  "One at a time" goes in the give-way order, every key of it, read at the form the item is in: the lowest `level`,
+  then the lowest `rank` first, then unkept before `kept`, then the item used longest ago (`used`), and only then the
+  later in the stack. The keys are read for fixed items too: fixed items alike in level, rank, `kept` and `used` (a host that gives its fixed parts one
   age) go from the end backward. At most one rigid item is ever partly cut. A 0-long item keeps its
   gap. The » entry is whole while the length is at least its size, and starts at `length − pad.end − menu.main` while
   the padding is whole. A fit without `overflow` is never squeezed: `main.min` is the least a form is drawn while the
@@ -147,7 +154,7 @@ places them; nothing in it is a word.
   while a trailing one that gave way after it stays folded. At every length the way back holds what the way down held,
   whatever presses changed the ages since, the menu included. A `previous` without `steps` (built by hand, or after a
   reload: a stored form keeps no steps) grows by this rule: a fresh fit that is a pure gain over the kept forms, else the
-  item that gave way most recently (highest rank, then `kept`, then the newest used, then the earlier in the stack)
+  item that gave way most recently (highest level, then highest rank, then `kept`, then the newest used, then the earlier in the stack)
   first, one at a time, menu items out only while that keeps the order. One px of room, or a badge losing a digit after
   a press, moves nothing. Results under `previous` depend on history: a shrink then a grow can end at another
   arrangement than a fresh solve, and more room never undoes a growth along successive solves. Growing back is meant
@@ -335,9 +342,12 @@ console.log(row.map((f) => [f.kind, f.main.min, f.rank ?? 0, f.hides ?? []]));
   that step.
 - **The room left.** Growth undoes the last step first, so the room left over is always less than that step needs back;
   it is not the cheapest step of the bar, because a cheaper step of another group sits earlier in the history.
-- **A pinned primary.** `keep: 1` adds `RANK_LEVEL` (1000, exported) to the ranks of the partial folds, `fold` and
-  `menu` (and of the column's menu), so every group of a lower level gives way entirely before it folds a control; its tier steps are unchanged.
-  `@n-uf/docking`'s `DockItem.priority` still adds to every form's rank. It keeps a step inside its step type only while the items of a
+- **A pinned primary.** `keep: 1` sets `level: 1` on the partial folds, `fold` and `menu` (and on the column's menu),
+  so every group of a lower level gives way entirely before it folds a control, whatever the ranks and priorities. Its
+  tier steps carry no level, and its ranks are the same at every `keep`. (Until 26.12.2 a pin was 1000 added to the
+  rank; a host that pinned a form that way moves the pin to `level`.)
+  `@n-uf/docking`'s `DockItem.priority` still adds to every form's rank, never to its level, so it can't carry a step
+  past a pin. Within one level it keeps a step inside its step type only while the items of a
   bar differ in priority by less than 99 (so `|priority| < 99` around 0): the `i / n` and `k / n` parts reach up to
   `(n - 1) / n`, so with a gap of 99 or more a step of one type can pass a step of the next.
 - **In a dock state.** `controlLadder(spec)` is a `DockItem.forms` (`@n-uf/docking`): `{ id, kind: "group", used, forms: controlLadder(spec) }`.

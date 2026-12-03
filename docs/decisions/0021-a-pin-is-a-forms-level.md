@@ -1,0 +1,57 @@
+# 0021: A pin is a form's level
+
+*In progress: built on a branch, not yet on `live/motion`.*
+
+A form carries two numbers for the give-way order: `level`, a pin, and `rank`, the order within a level. The solver
+compares the level first, then the rank. Neither is validated: `formLevel` and `formRank` read every value, and the
+solver and every host read them through those two. `RANK_LEVEL` goes.
+
+## Context
+
+26.12.2 (published 12-01) pinned a form by adding `RANK_LEVEL` (1000) to its rank, and docking decoded the pin back
+out of the rank as its multiple of 1000 to rank a rail's » after every drawn form of one level. That made one number
+carry two meanings, so:
+
+- a priority of 1000 or more carried a step past a pin, though a pin promises every lower level gives way first;
+- a host rank of 1000 or more read as a level, and a negative one could not be decoded at all, so docking refused it
+  (`solve` threw a `RangeError` for a negative rank on a rail member);
+- docking had to know the encoding: a library rule living in a consumer's arithmetic.
+
+`RANK_LEVEL` was a stand-in for a field the form did not have yet, published in 26.12.2 and removed in the next
+release, not a pattern to repeat.
+
+Weighed:
+- **Keep one number, validate it** (bands of 1000, a range check). Every reader still decodes, a priority still crosses
+  a band, and a host's out-of-band rank becomes an error at run time.
+- **One field per meaning, read one way** (chosen). The pin cannot be reached by a rank or a priority, ranks are free,
+  and docking reads both without decoding.
+
+## Decision
+
+- `StackForm.level` (default 0): a whole number, 0 or more; anything else reads 0 (`formLevel`). `StackForm.rank`
+  (default 0): any finite number, negative included; anything else reads 0 (`formRank`). Ranks are relative: adding
+  one number to every rank of a stack changes nothing.
+- The give-way order is level, then rank, then unkept before kept, then the item used longest ago, then the later in
+  the stack, everywhere the solver orders steps: giving way, a batch into the », growing back, and the squeeze.
+- A batch into the » takes only items whose menu form is of a level no higher than the lowest level of another step
+  still open.
+- `controlLadder`'s `keep` sets `level` on the partial folds, the fold, the menu and the column's menu; its ranks are
+  the same at every `keep`.
+- Docking adds a priority to the rank, never to the level. A rail's » form takes its member tile's level and ranks one
+  after the largest rank of any form in the stack that isn't a menu form, at every level, plus the item's priority:
+  no floor, and a pin cannot move it. Every path docking hands forms to the solver on keeps the host's level.
+- Nothing is refused: no reader throws for any rank or level.
+
+What stays: a stack with no level anywhere orders as before, at every rank. While a growing title holds its natural
+length, its own rule (same-group steps first) still comes before the level.
+
+## Consequences
+
+- A host that pinned a form by adding 1000 to its rank moves that pin to `level`. On a bar its form orders as before;
+  in a column drawn as a rail, a rank of 1000 or more is now a rank, so panel tiles go into the » after such a form
+  steps, not before.
+- A priority can no longer carry a step past a pin, and a pinned rail member's tile goes into the » only after the
+  members of a lower level.
+- Proven by `packages/placement/test/stack-level.test.ts` and the level rows of `packages/docking/test/rail-menu.test.ts`,
+  each rule with mutants in `packages/placement/scripts/form-level-mutants.mjs` and
+  `packages/docking/scripts/rail-menu-mutants.mjs`.
