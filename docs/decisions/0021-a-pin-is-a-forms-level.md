@@ -41,15 +41,26 @@ Weighed:
   after the largest rank of any form in the stack that isn't a menu form, at every level, plus the item's priority:
   no floor, and a pin cannot move it. Every path docking hands forms to the solver on keeps the host's level.
 - Nothing is refused: no reader throws for any rank or level.
+- A pin holds beside a growing title too. While a title holds its natural length, steps are taken only at the lowest
+  open level, the title's own shrink counted as a step of its form's level: same-group steps at that level come first,
+  then the title shrinks, and only then a step of a higher level. A pinned group hides a control only after the title
+  is at its least and no lower-level group has a step left. Its tier steps carry no level, so its controls still
+  shorten before the title does.
 
-What stays: a stack with no level anywhere orders as before, at every rank. While a growing title holds its natural
-length, its own rule (same-group steps first) still comes before the level.
+  Weighed: **the title's rule first** (its same-group steps at every level, as before levels: a pinned group's partial
+  folds are `row` steps, so it hid controls while the title kept its natural length, as in a window title bar whose
+  name grows beside a pinned zoom group) and **the pin first** (chosen): a pin is a promise about every lower step, and
+  the title's shrink is one of them.
+
+What stays: a stack with no level anywhere orders as before, at every rank, a title's hold included.
 
 ## Consequences
 
 - A host that pinned a form by adding 1000 to its rank moves that pin to `level`. On a bar its form orders as before;
   in a column drawn as a rail, a rank of 1000 or more is now a rank, so panel tiles go into the » after such a form
   steps, not before.
+- A bar with a growing title and a pinned group now shrinks the title before the pinned group hides a control: a
+  visible change wherever a host pins a group beside a title.
 - A priority can no longer carry a step past a pin, and a pinned rail member's tile goes into the » only after the
   members of a lower level.
 - Proven by `packages/placement/test/stack-level.test.ts` and the level rows of `packages/docking/test/rail-menu.test.ts`,

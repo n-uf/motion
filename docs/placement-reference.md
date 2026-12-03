@@ -74,12 +74,12 @@ places them; nothing in it is a word.
   other step still open, so it never takes a step into a higher level while a lower one is open.
 - A growing fixed item that takes no steps (a title: `fixed`, not `stepping`, with a form that `grows`) holds its
   natural length first. While the other items can still step to a form of the step group they are in (`stepGroup`,
-  default the kind: a toolbar's compact variants, a row to a smaller row) or shrink toward their least, they do so
-  before the title gives up any of its natural length; then the title shrinks toward its `main.min`, and after it come
-  the steps that change a form's step group (icons, fold, the » menu), by level and rank, then age. Room
-  coming back is the exact reverse. `StackFit.need` is the forms' least with every growing fixed item at its minimum.
-  (While the title holds its length, its rule comes first: a same-group step of a higher level may be taken before a
-  lower-level step that changes the group.)
+  default the kind: a toolbar's compact variants, a row to a smaller row) at the title's level or lower, and no step of
+  a lower level is open, they do so before the title gives up any of its natural length; then the title shrinks toward
+  its `main.min` (a step of its form's level), and after it come the steps that change a form's step group (icons, fold,
+  the » menu) and every step of a higher level, by level and rank, then age. So a pin holds beside a title too: a
+  pinned group's steps come only after the title has shrunk. Room coming back is the exact reverse. `StackFit.need` is
+  the forms' least with every growing fixed item at its minimum.
 - `StackForm.level` and `StackForm.rank` order the steps, the level first: the step into the form of the lowest level
   goes first, then of the lowest rank, then unkept before kept, then the oldest, then the later in the stack. A level
   (default 0) is a whole number, 0 or more; anything else reads 0 (`formLevel`). A rank (default 0) is any finite
@@ -337,14 +337,15 @@ console.log(row.map((f) => [f.kind, f.main.min, f.rank ?? 0, f.hides ?? []]));
 - **Order across a bar.** Ranks are spaced by step type, so every group's tier steps come before any group's partial fold,
   every partial fold before any `fold`, and `fold` before `menu`; within a step type the usual tie-breaks decide. Two
   like groups never differ by more than one form. A growing fixed item (a title) keeps its natural length while any group
-  has a `row` step left: the generated forms are all `row` kind until `fold`, so it gives way only after every group is
-  down to its last partial fold. Growing back is the exact reverse, and a 1 px wobble around a step boundary flips only
+  of its level has a `row` step left: the generated forms are all `row` kind until `fold`, so it gives way only after
+  every unpinned group is down to its last partial fold, and before a pinned group folds a control. Growing back is the exact reverse, and a 1 px wobble around a step boundary flips only
   that step.
 - **The room left.** Growth undoes the last step first, so the room left over is always less than that step needs back;
   it is not the cheapest step of the bar, because a cheaper step of another group sits earlier in the history.
 - **A pinned primary.** `keep: 1` sets `level: 1` on the partial folds, `fold` and `menu` (and on the column's menu),
-  so every group of a lower level gives way entirely before it folds a control, whatever the ranks and priorities. Its
-  tier steps carry no level, and its ranks are the same at every `keep`. (Until 26.12.2 a pin was 1000 added to the
+  so every group of a lower level gives way entirely before it folds a control, and a growing title beside it shrinks
+  first, whatever the ranks and priorities. Its tier steps carry no level (they shorten its controls before a title
+  shrinks), and its ranks are the same at every `keep`. (Until 26.12.2 a pin was 1000 added to the
   rank; a host that pinned a form that way moves the pin to `level`.)
   `@n-uf/docking`'s `DockItem.priority` still adds to every form's rank, never to its level, so it can't carry a step
   past a pin. Within one level it keeps a step inside its step type only while the items of a

@@ -223,12 +223,14 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
   };
   /**
    * A fixed item whose form grows (a title) holds its natural length while the other items can still step to a form of
-   * the kind they are in (a toolbar's compact variants: row to a smaller row): its shrink below natural is a give-way
-   * step that ranks after every such step and before every step that changes a form's kind (icons, fold, the menu).
-   * `hold` is on while those steps come first.
+   * the kind they are in (a toolbar's compact variants: row to a smaller row) at its own level or lower: its shrink below
+   * natural is a give-way step of its form's level that ranks after every such step and before every step that changes
+   * a form's kind (icons, fold, the menu) and every step of a higher level. `hold` is on while those steps come first.
    */
   const holds = (i: number): boolean => !itemSteps(items[i]!) && form(i).main.grows === true;
   let hold = idx.some(holds);
+  /** The level of the title's shrink: the lowest level of a holding item's form (none: no level caps the hold). */
+  const holdLevel = (): number => idx.reduce((m, i) => (holds(i) ? Math.min(m, formLevel(form(i))) : m), Infinity);
   /** The shortest the stack can be drawn now: the smallest sizes, the » entry, the gaps and the padding. */
   const minSumWith = (held: boolean): number => {
     // A wrap form's length follows the cross size the forms make now.
@@ -311,10 +313,12 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
       const group = hist.slice(hist.length - n);
       const changed = [...new Set(group.map((s) => index.get(s.id)!))];
       const was = changed.map((i) => at[i]!);
-      // A step to a form of the same kind (a compact variant) was taken while the growing fixed items held their natural
-      // length: it comes back only when they still do. Every other step came after their shrink.
+      // A step to a form of the same kind (a compact variant) at the title's level or lower was taken while the growing
+      // fixed items held their natural length: it comes back only when they still do. Every other step came after their
+      // shrink.
       const forms = (s: StackStep) => items[index.get(s.id)!]!.forms;
-      hold = group.every((s) => formStepGroup(forms(s)[s.from]!) === formStepGroup(forms(s)[s.to]!)) && idx.some(holds);
+      const top = holdLevel();
+      hold = group.every((s) => formStepGroup(forms(s)[s.from]!) === formStepGroup(forms(s)[s.to]!) && formLevel(forms(s)[s.to]!) <= top) && idx.some(holds);
       for (const s of [...group].reverse()) at[index.get(s.id)!] = s.from;
       if (minSum() <= length + EPS && crossOf() === c0 && changed.every((j) => !tooWide(j, c0))) return true;
       changed.forEach((i, k) => (at[i] = was[k]!));
@@ -408,11 +412,13 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
     // A fixed item never gives way (it has no step), unless it is `stepping`.
     const to = idx.map((i) => (itemSteps(items[i]!) ? stepTo(i) : -1));
     if (hold) {
-      // First the steps that keep a form's kind (compact variants), the growing fixed items at their natural length;
-      // with none left, they may shrink (`hold` off) and the other steps follow.
+      // First the steps that keep a form's kind (compact variants) at the lowest open level, the title's shrink counted
+      // at its own level, the growing fixed items at their natural length; with none left, they may shrink (`hold` off)
+      // and the other steps follow. So a step of a higher level (a pinned group's) comes only after the title shrank.
+      const low = idx.reduce((m, i) => (to[i]! >= 0 ? Math.min(m, formLevel(items[i]!.forms[to[i]!]!)) : m), holdLevel());
       const variant = victim(
         items,
-        idx.map((i) => (to[i]! >= 0 && sameKind(i, to[i]!) ? to[i]! : -1)),
+        idx.map((i) => (to[i]! >= 0 && sameKind(i, to[i]!) && formLevel(items[i]!.forms[to[i]!]!) <= low ? to[i]! : -1)),
       );
       if (variant >= 0) step(variant, to[variant]!);
       else hold = false;
