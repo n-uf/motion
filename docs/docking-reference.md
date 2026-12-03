@@ -184,6 +184,10 @@ squeezes when its fixed members that don't step alone don't fit. A side's rail d
 
 What a host reads: `layout.rails[side].segments` lists only the drawn tiles, and `layout.rails[side].menu` is
 `{ rect, items }` (the entry and the ids in it, in order) or null; a member is in one or the other, never both.
+A rail is drawn while it shows a tile or its »: `railDrawn(layout.rails[side])`, the one reading every drop reader and
+host uses. With every member in the » (a rail too short for one tile beside its entry) `segments` is empty and the rail
+is still drawn, its » key at `menu.rect`; its one stop lies at the entry's start, last in ring order, and a drop there
+lands drawn or is refused, never into the ».
 `layout.rails[side].stack` is the rail's fit. An item in any » reports `inMenu: true`; its `form` is always one of the
 host's forms, the one drawn: a rail member reports its tile (one with no tile, the form it starts in), with `formKind`
 `"rail"`, and an item in a bar's or column's own » reports its own menu form. A host tells "in a »" by `inMenu`,
