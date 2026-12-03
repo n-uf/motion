@@ -11,7 +11,7 @@ import { checkNoJumps } from "../src/testing";
 import { SETTLE_DEFAULTS } from "../src/values";
 import { drawnSamples, LAYOUT_RUNS, OMEGAS, playLayoutRun } from "../record/layout-runs";
 
-type Box = { x: number; y: number; width: number; height: number };
+type Box = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
 const same = (a: Box, b: Box): boolean => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 
 describe("the recorder's layout runs glide", () => {
