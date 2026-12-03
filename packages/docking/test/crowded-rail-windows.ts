@@ -79,12 +79,13 @@ export function crowdedRail(height: number, o: CrowdOptions = {}): DockState {
 /**
  * Eight crowd panels and a toolbar in one left column drawn as a rail (every panel folded by hand to its header, so
  * nothing sets the width), the stage `height` px tall. The toolbar's forms are icons, a fold and its own menu form, at the
- * control ladder's ranks (icons 300, fold 500, menu 600); `pinned` raises its fold and menu a level (1000).
+ * control ladder's ranks (icons 300, fold 500, menu 600); `pinned` puts its fold and menu at level 1, as the ladder's
+ * `keep: 1` does.
  */
 export function crowdedColumnRail(height: number, o: { readonly pinned?: boolean; readonly mode?: RailMode } = {}): DockState {
   const items: Record<string, DockItem> = {};
   CROWD.forEach((id, i) => (items[id] = crowdPanel(id, i, { from: 1 })));
-  const keep = o.pinned ? 1000 : 0;
+  const pin = o.pinned ? { level: 1 } : {};
   items.tools = {
     id: "tools",
     kind: "group",
@@ -92,8 +93,8 @@ export function crowdedColumnRail(height: number, o: { readonly pinned?: boolean
     forms: {
       column: [
         { kind: "icons", main: { min: 84, natural: 84 }, cross: { natural: 28 }, rank: 300 },
-        { kind: "fold", main: { min: 40, natural: 40 }, cross: { natural: 28 }, rank: 500 + keep },
-        { kind: "menu", main: { min: 0, natural: 0 }, cross: { natural: 0 }, rank: 600 + keep },
+        { kind: "fold", main: { min: 40, natural: 40 }, cross: { natural: 28 }, rank: 500, ...pin },
+        { kind: "menu", main: { min: 0, natural: 0 }, cross: { natural: 0 }, rank: 600, ...pin },
       ],
     },
   } as DockItem;
