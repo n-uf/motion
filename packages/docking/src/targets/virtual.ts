@@ -4,7 +4,7 @@
  */
 import { EPS, clamp, rect, type Rect } from "@n-uf/placement";
 import { sideRings } from "../changes";
-import { formsOf, isHandFolded, isSideColumn, zoneOf } from "../helpers";
+import { formsOf, isHandFolded, isSideColumn, railDrawn, zoneOf } from "../helpers";
 import type { DockEdge } from "../model";
 import { railColumnSpec, slotAt, thickerThan } from "./edges";
 import { targetId, virtualEdgeId } from "./ids";
@@ -98,7 +98,7 @@ export function columnLines(c: Ctx, side: "left" | "right", railLands: boolean):
     Object.values(now.edges).some((e) => e.side === side && e.rect.width > 0 && e.rect.height > 0 && (side === "left" ? e.rect.x + e.rect.width <= x + EPS : e.rect.x >= x - EPS));
   // The rail stop takes its place only when one of its slots lands (`railLands`): a virtual edge with no landing slot
   // owns nothing, so the line is laid from the window's edge then (a panel that would ride over an open column).
-  const railFirst = railLands && !!c.state.rails?.[side]?.accepts.includes(c.kind) && !!now.railPlaces[side] && !(now.rails[side]?.segments.length ?? 0);
+  const railFirst = railLands && !!c.state.rails?.[side]?.accepts.includes(c.kind) && !!now.railPlaces[side] && !railDrawn(now.rails[side]);
   const placeOf = (l: { x: number }, i: number): { line: number; zone: Span; owned: Span } => {
     const atEdge = side === "left" ? l.x <= stage.x + EPS : l.x >= stage.x + stage.width - EPS;
     if (i > 0 || outside(l.x) || !(atEdge || railFirst)) return { line: l.x, zone: [l.x - reach, l.x + reach], owned: [l.x - place / 2, l.x + place / 2] };
@@ -222,7 +222,13 @@ export function railStops(c: Ctx, side: "left" | "right"): EdgeSpec | null {
   };
   const stops: { y: number; ring: number }[] = [];
   let zone: Rect;
-  if (rail && rail.segments.length > 0) {
+  if (railDrawn(rail) && rail.segments.length === 0) {
+    // Every member in the »: the rail is drawn all the same (its » key), and its one stop lies at the » entry's start,
+    // last in ring order, as the end stop of a rail with tiles does.
+    zone = rail.rect;
+    const lastCol = railColumns(c, side).at(-1);
+    stops.push({ y: rail.menu!.rect.y, ring: lastCol ? ringAfter(lastCol) : rings.count });
+  } else if (railDrawn(rail)) {
     zone = rail.rect;
     const groups: { edge: string; y0: number; y1: number }[] = [];
     for (const s of rail.segments) {
@@ -247,9 +253,9 @@ export function railStops(c: Ctx, side: "left" | "right"): EdgeSpec | null {
   // item ends up collapsed at this side (`collapsesAt`: its tile, or a rider bar when the lifted item's column reopens
   // over it). With no rail shown, a stop is only the item folded into the rail: a thin band that would otherwise take
   // the side's edge from the column line for a panel that rides. Either way a stop lands drawn: never in the rail's »
-  // (a rail too short to show one tile beside its entry draws none, and its stops are refusals).
+  // (a rail too short to show one tile beside its entry draws only its », and its stop is a refusal).
   const ownRail = now.items[dragged]?.rail === side;
-  const shown = !!rail && rail.segments.length > 0;
+  const shown = railDrawn(rail);
   const lands = (r: DropResult): boolean => (shown ? collapsesAt(c, r, side) : r.layout.items[dragged]!.rail === side && !r.layout.items[dragged]!.inMenu && r.state !== c.state);
   const at = zone;
   // `foldedColumnDrop`: no stop changes the state of an item arriving here. A shown rail is one place, the end of its last
@@ -277,9 +283,9 @@ export function railStops(c: Ctx, side: "left" | "right"): EdgeSpec | null {
     cards: [],
     across: () => [at.x, at.x + at.width],
     // A drawn rail owns its rect; where none shows, a thin band of its place at the side's outer boundary.
-    owned: rail && rail.segments.length > 0 ? [at.x, at.x + at.width] : side === "left" ? [at.x, at.x + Math.min(at.width, EDGE_KINDS.railStop.place)] : [at.x + at.width - Math.min(at.width, EDGE_KINDS.railStop.place), at.x + at.width],
+    owned: shown ? [at.x, at.x + at.width] : side === "left" ? [at.x, at.x + Math.min(at.width, EDGE_KINDS.railStop.place)] : [at.x + at.width - Math.min(at.width, EDGE_KINDS.railStop.place), at.x + at.width],
     ownedAlong: null,
-    drawn: !!rail && rail.segments.length > 0,
+    drawn: shown,
     marker: (s) => rect(at.x, s.result.layout.items[dragged]!.rect.y, at.width, 0),
   };
 }

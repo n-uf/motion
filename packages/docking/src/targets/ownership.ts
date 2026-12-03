@@ -10,7 +10,7 @@
  */
 import { EPS, area, overlaps, rect, subtract, type Rect } from "@n-uf/placement";
 import { formBody, itemSteps, type StackForm } from "@n-uf/placement/stack";
-import { axisOf, formsOf, hitBandOf } from "../helpers";
+import { axisOf, formsOf, hitBandOf, railDrawn } from "../helpers";
 import { DEFAULT_HIT_BAND, type DockEdge } from "../model";
 import { pushes, type LayKey } from "../solve";
 import { EDGE_KINDS } from "./kinds";
@@ -87,7 +87,7 @@ function drawnOf(c: Ctx, live: readonly EdgeSpec[]): { spec: EdgeSpec | null; re
     .map(([id, e]) => ({ spec: live.find((s) => s.edge?.id === id) ?? null, rect: e.rect, lay: c.lay.get(id)! }));
   const rails = (["left", "right"] as const).flatMap((side) => {
     const rail = c.now.rails[side];
-    if (!rail || rail.segments.length === 0 || area(rail.rect) <= EPS) return [];
+    if (!railDrawn(rail) || area(rail.rect) <= EPS) return [];
     const spec = live.find((s) => s.kind === "railStop" && s.lay.side === side) ?? null;
     const lay = spec?.lay ?? { phase: EDGE_KINDS.railStop.phase, side, at: -1 };
     const me = c.now.items[c.dragged];
