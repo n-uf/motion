@@ -68,7 +68,8 @@ export function layRail(d: Draft, side: "left" | "right", railRect: Rect, railed
   /** A member with no tile is drawn as a square of the rail's width: a tile docking makes for it (not a host form). */
   const square: StackForm = { kind: "rail", main: { min: w, natural: w }, cross: { natural: w } };
   const own = (id: string): readonly StackForm[] => (tileOf(id) >= 0 ? formsById(id).slice(0, tileOf(id) + 1) : [square]);
-  const menuRank = railMenuRank(members.map((m) => own(m.id)));
+  // (the square docking makes for a member with no tile has no rank of the host's: it counts for nothing here)
+  const menuRank = railMenuRank(members.filter((m) => tileOf(m.id) >= 0).map((m) => own(m.id)));
   const spec = state.rails?.[side];
   const input: StackInput = {
     axis: "column",
@@ -79,8 +80,10 @@ export function layRail(d: Draft, side: "left" | "right", railRect: Rect, railed
     items: members.map(({ id }) => {
       const it = state.items[id]!;
       const p = finite(it.priority ?? 0, 0);
-      // Its rail forms, then the rail's »; its priority adds to every rank, the »'s too.
-      const forms = [...own(id), railMenuForm(menuRank)].map((f) => (p === 0 ? f : { ...f, rank: finite(f.rank ?? 0, 0) + p }));
+      // Its rail forms, then the rail's » at its tile's level; its priority adds to every rank, the »'s too (each form
+      // spread, so its level stays).
+      const tile = own(id).at(-1);
+      const forms = [...own(id), railMenuForm(menuRank, tile)].map((f) => (p === 0 ? f : { ...f, rank: finite(f.rank ?? 0, 0) + p }));
       const t = tileOf(id);
       const from = t < 0 ? 0 : titles && titleOf(id) >= 0 ? titleOf(id) : t;
       return { id, forms, used: finite(it.used, 0), ...(it.kept ? { kept: true } : {}), from };

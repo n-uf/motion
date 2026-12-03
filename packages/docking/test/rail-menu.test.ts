@@ -15,7 +15,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { contains, type Rect } from "@n-uf/placement";
-import { formMain, formMenu, type StackFit, type StackForm } from "@n-uf/placement/stack";
+import { formLevel, formMain, formMenu, type StackFit, type StackForm } from "@n-uf/placement/stack";
 import { inputOf } from "../src/solve/edge";
 import { foldItem, solve, stops, targets, type DockItem, type DockLayout, type DockState, type RailMode } from "../src";
 import { liftItem, markUsed } from "../src/changes";
@@ -24,7 +24,7 @@ import { axisOf, formsOf, growsOnBar } from "../src/helpers";
 import { context, liftIn } from "../src/targets/filter";
 import { railStops } from "../src/targets/virtual";
 import { CROWD, TILE, crowdPanel, crowdedColumnRail, crowdedRail } from "./crowded-rail-windows";
-import { byId, column, panel, seeded, windowState } from "./fixture";
+import { byId, column, group, panel, seeded, windowState } from "./fixture";
 
 const EPS = 1e-6;
 const ORIGIN = { x: 0, y: 0 };
@@ -567,11 +567,176 @@ describe("a pin or a priority moves its own item and nothing else", () => {
     for (const h of [400, 300]) others(menuRanks(solve(crowdedColumnRail(h)).edges.left!.stack), menuRanks(solve(crowdedColumnRail(h, { pinned: true })).edges.left!.stack), "tools", CROWD, `${h} pinned`);
   });
 
-  it("a negative host rank in a rail is refused: it reads as no base and no level", () => {
+  it("a rank is never refused: a negative or junk rank and a junk level on a rail member lay out, before and after a fold", () => {
     const s = crowdedRail(400);
     const a = s.items.a!;
-    const bad: DockState = { ...s, items: { ...s.items, a: { ...a, forms: { column: a.forms.column!.map((f, k) => (k === 3 ? { ...f, rank: -1 } : f)) } } } };
-    expect(() => solve(bad), "a negative rank").toThrow(/rank -1/);
+    const col = crowdedColumnRail(300);
+    const p = col.items.a!;
+    for (const more of [{ rank: -1 }, { rank: -5000 }, { rank: Number.NaN }, { rank: 2000 }, { level: -1 }, { level: 0.5 }, { level: Number.NaN }]) {
+      const odd: DockState = { ...s, items: { ...s.items, a: { ...a, forms: { column: a.forms.column!.map((f, k) => (k >= 2 ? { ...f, ...more } : f)) } } } };
+      expect(() => solve(odd), `never refused: a side's rail with ${JSON.stringify(more)}`).not.toThrow();
+      const oddCol: DockState = { ...col, items: { ...col.items, a: { ...p, forms: { column: p.forms.column!.map((f, k) => (k >= 1 ? { ...f, ...more } : f)) } } } };
+      expect(() => solve(oddCol), `never refused: a column drawn as a rail with ${JSON.stringify(more)}`).not.toThrow();
+      expect(() => solve(foldItem(oddCol, "b", true)), `never refused: after a fold, ${JSON.stringify(more)}`).not.toThrow();
+    }
+  });
+});
+
+describe("a form's level and rank on a rail", () => {
+  /** `s` with `f` applied to every column form of every item `pick` takes (every item by default). */
+  const mapColumn = (s: DockState, f: (form: StackForm, k: number, id: string) => StackForm, pick: (id: string) => boolean = () => true): DockState => ({
+    ...s,
+    items: Object.fromEntries(Object.entries(s.items).map(([id, it]) => [id, pick(id) && it.forms.column ? { ...it, forms: { ...it.forms, column: it.forms.column.map((x, k) => f(x, k, id)) } } : it])),
+  });
+  /** What a layout draws on its rails and edges: each item's place and form, each rail's segments and ». */
+  const drawnOf = (l: DockLayout) => ({ items: l.items, rails: Object.fromEntries(Object.entries(l.rails).map(([side, r]) => [side, r ? { segments: r.segments, menu: r.menu } : r])) });
+  /** Each member's » form rank in the input `fit` was solved from. */
+  const menuRanks = (fit: StackFit | undefined): Map<string, number> => {
+    const m = new Map<string, number>();
+    for (const it of (fit ? inputOf(fit) : undefined)?.items ?? []) {
+      const f = it.forms[it.forms.length - 1]!;
+      if (formMenu(f)) m.set(it.id, f.rank ?? 0);
+    }
+    return m;
+  };
+
+  it("the » reads the base: one above the highest rank of any drawn form, a rank of 1000 or more included", () => {
+    for (const top of [1500, 2000, 1000]) {
+      const s = mapColumn(crowdedRail(400), (f, k) => (k === 3 ? { ...f, rank: top } : f), (id) => id === "a");
+      for (const [id, r] of menuRanks(solve(s).rails.left!.stack)) expect(r, `the » reads the base: ${id} at ${top}`).toBe(top + 1);
+    }
+    const col = menuRanks(solve(crowdedColumnRail(300)).edges.left!.stack);
+    for (const id of CROWD) expect(col.get(id), `the » reads the base: ${id}, a toolbar's fold at 500`).toBe(501);
+  });
+
+  it("one reading: a junk rank or level on a rail member lays out as the rank or level it reads as", () => {
+    for (const [junk, read] of [
+      [{ rank: Number.NaN }, { rank: 0 }],
+      [{ rank: Infinity }, { rank: 0 }],
+      [{ level: -1 }, {}],
+      [{ level: 0.5 }, {}],
+    ] as const)
+      for (const h of [400, 300, 200]) {
+        const at = (s: DockState, more: Partial<StackForm>): DockState => mapColumn(s, (f, k) => (k >= 2 ? { ...f, ...more } : f), (id) => id === "a");
+        expect(drawnOf(solve(at(crowdedRail(h), junk))), `${h}: one reading on a side's rail: ${JSON.stringify(junk)}`).toEqual(drawnOf(solve(at(crowdedRail(h), read))));
+        const col = (more: Partial<StackForm>): DockState => mapColumn(crowdedColumnRail(h), (f, k) => (k >= 1 ? { ...f, ...more } : f), (id) => id === "tools");
+        expect(drawnOf(solve(col(junk))), `${h}: one reading on a column drawn as a rail: ${JSON.stringify(junk)}`).toEqual(drawnOf(solve(col(read))));
+      }
+  });
+
+  it("ranks are relative on rails: adding one number to every host rank changes no rail layout, priorities and pins included", () => {
+    const rnd = seeded(8037);
+    let withMenu = 0;
+    for (let k = 0; k < 300; k++) {
+      const { state: s0 } = randomRail(rnd, { levels: true });
+      const s = mapColumn(s0, (f, j) => (j >= 2 && rnd() < 0.2 ? { ...f, level: 1 } : f));
+      const base = drawnOf(solve(s));
+      if (menuOf(solve(s), "left").length > 0) withMenu++;
+      for (const c of [-5000, -3, 1500]) {
+        const shifted = mapColumn(s, (f) => ({ ...f, rank: (f.rank ?? 0) + c }));
+        expect(drawnOf(solve(shifted)), `seed ${k}: ranks are relative on a side's rail, ${c}`).toEqual(base);
+      }
+    }
+    expect(withMenu, "rails with a »").toBeGreaterThan(50);
+    for (let h = 1000; h >= 60; h -= 37)
+      for (const pinned of [false, true]) {
+        const col = { ...crowdedColumnRail(h, { pinned }) };
+        const s: DockState = { ...col, items: { ...col.items, tools: { ...col.items.tools!, priority: 40 }, c: { ...col.items.c!, priority: 3 } } };
+        for (const c of [-5000, -3, 1500]) expect(drawnOf(solve(mapColumn(s, (f) => ({ ...f, rank: (f.rank ?? 0) + c })))), `${h}${pinned ? " pinned" : ""}: ranks are relative on a column drawn as a rail, ${c}`).toEqual(drawnOf(solve(s)));
+      }
+  });
+
+  it("the » follows its member: no member is in the » while a member of the same level and priority shows its title", () => {
+    const rnd = seeded(8038);
+    let checked = 0;
+    let pinnedIn = 0;
+    for (let k = 0; k < 500; k++) {
+      const { state: s0 } = randomRail(rnd, { levels: true, mode: "titles" });
+      const pins = new Set(Object.keys(s0.items).filter(() => rnd() < 0.4));
+      const s = mapColumn(s0, (f, j) => (j >= 2 ? { ...f, level: 1 } : f), (id) => pins.has(id));
+      const l = solve(s);
+      const menu = menuOf(l, "left");
+      for (const m of menu) if (pins.has(m)) pinnedIn++;
+      for (const id of segmentIds(l, "left")) {
+        if (l.items[id]!.railTitle !== "left") continue;
+        for (const m of menu) {
+          if (pins.has(m) !== pins.has(id) || (s.items[m]!.priority ?? 0) !== (s.items[id]!.priority ?? 0)) continue;
+          checked++;
+          expect(false, `seed ${k}: the » follows its member: ${m} in the » while ${id} of its level and priority shows its title`).toBe(true);
+        }
+      }
+    }
+    expect(pinnedIn, "pinned members in the »").toBeGreaterThan(20);
+    expect(checked, "pairs that would break it").toBe(0);
+  });
+
+  it("a pin cannot reach the »'s rank: a column with panels, a pinned toolbar and a toolbar of priority 40", () => {
+    // Panels P, a toolbar X whose fold ranks 500 (pinned or not), a toolbar Y stepping to icons at 300, priority 40: the
+    // » ranks 501 either way, and Y takes its icons before any panel tile goes into the ».
+    const withY = (h: number, pinned: boolean): DockState => {
+      const s = crowdedColumnRail(h, { pinned });
+      const y = {
+        id: "y",
+        kind: "group",
+        used: 9,
+        priority: 40,
+        forms: {
+          column: [
+            { kind: "icons", main: { min: 168, natural: 168 }, cross: { natural: 28 } },
+            { kind: "icons", main: { min: 84, natural: 84 }, cross: { natural: 28 }, rank: 300 },
+            { kind: "menu", main: { min: 0, natural: 0 }, cross: { natural: 0 }, rank: 600 },
+          ],
+        },
+      } as DockItem;
+      return { ...s, items: { ...s.items, y }, edges: s.edges.map((e) => ({ ...e, items: [...e.items, "y"] })) };
+    };
+    let panelsIn = 0;
+    for (let h = 1000; h >= 60; h -= 13)
+      for (const pinned of [false, true]) {
+        const l = solve(withY(h, pinned));
+        for (const id of CROWD) expect(menuRanks(l.edges.left!.stack).get(id), `${h}${pinned ? " pinned" : ""}: a pin cannot reach the »'s rank (${id})`).toBe(501);
+        if (CROWD.some((id) => l.items[id]!.inMenu)) {
+          panelsIn++;
+          expect(l.items.y!.form, `${h}${pinned ? " pinned" : ""}: y at its icons before a panel tile goes into the »`).toBeGreaterThanOrEqual(1);
+        }
+      }
+    expect(panelsIn, "heights with a panel tile in the »").toBeGreaterThan(10);
+  });
+
+  it("levels survive docking: every form docking hands the solver keeps its host form's level, and a » takes its member tile's", () => {
+    const levelled = (s: DockState, ids: readonly string[], level: number): DockState => mapColumn(s, (f) => (formMenu(f) ? f : { ...f, level }), (id) => ids.includes(id));
+    const tray: DockState = {
+      stage: { x: 0, y: 0, width: 1000, height: 600 },
+      edges: [column("col", "left", 0, ["p", "g"], { zoneAccepts: { start: ["panel"], end: ["group"] } })],
+      items: byId([panel("p", 1), group("g", 0, { align: "end", priority: 4 } as Partial<DockItem>)]),
+      floats: [],
+      floatKinds: ["group"],
+    };
+    // (each case: its name, its state, the stack read, and whether a member's last form is the »  docking adds)
+    const cases: [string, DockState, (l: DockLayout) => StackFit | undefined, boolean][] = [
+      ["a side's rail, with priorities", levelled({ ...crowdedRail(400), items: { ...crowdedRail(400).items, a: { ...crowdedRail(400).items.a!, priority: 5 } } }, ["a", "b"], 2), (l) => l.rails.left?.stack, true],
+      ["a column drawn as a rail, with priorities", levelled({ ...crowdedColumnRail(300), items: { ...crowdedColumnRail(300).items, tools: { ...crowdedColumnRail(300).items.tools!, priority: 7 }, a: { ...crowdedColumnRail(300).items.a!, priority: 3 } } }, ["a", "tools"], 2), (l) => l.edges.left?.stack, true],
+      ["a column's tray", levelled(tray, ["g", "p"], 3), (l) => l.edges.col?.stack, false],
+    ];
+    for (const [name, s, stackOf, rail] of cases) {
+      const input = inputOf(stackOf(solve(s))!)!;
+      let kept = 0;
+      for (const it of input.items) {
+        const host = formsOf(s.items[it.id]!, "column");
+        const tile = it.forms.map((f) => f.kind).lastIndexOf("rail");
+        it.forms.forEach((f, k) => {
+          if (rail && formMenu(f) && tile >= 0 && k === it.forms.length - 1) {
+            expect(formLevel(f), `${name}: levels survive docking: ${it.id}'s » at its tile's level`).toBe(formLevel(it.forms[tile]!));
+            return;
+          }
+          const h = host.find((x) => x.kind === f.kind && x.main.min === f.main.min && x.cross.natural === f.cross.natural);
+          if (!h) return;
+          if (formLevel(h) > 0) kept++;
+          expect(formLevel(f), `${name}: levels survive docking: ${it.id}'s form ${k}`).toBe(formLevel(h));
+        });
+      }
+      expect(kept, `${name}: levelled forms handed on`).toBeGreaterThan(1);
+    }
   });
 });
 

@@ -114,7 +114,8 @@ function railEdge(f: EdgeFrame, free: StackFit, asStackItem: (id: string) => Sta
   const anyRail = shown.some((id) => railIndex(state.items[id]!, formsById(id)) >= 0);
   if (!anyRail) return null;
   // A panel with a rail form offers its forms up to its tile, then the rail's » form (`railMenuForm`); a toolbar keeps its
-  // own forms. The » ranks after every drawn form any item offers, within one level and before priority.
+  // own forms. The » ranks after every drawn form any item offers, at every level and before priority, and takes its
+  // member's tile's level. Every path here spreads the host's form, so its level stays.
   const offered = (id: string): readonly StackForm[] => {
     const p = f.priorityOf(id);
     const forms = asStackItem(id).forms;
@@ -139,7 +140,7 @@ function railEdge(f: EdgeFrame, free: StackFit, asStackItem: (id: string) => Sta
       const forms = asStackItem(id).forms;
       if (j < 0) return stackItemOf(it, forms, edge, pastWrap(forms, startOf(it, forms, edge)));
       const tile = railTiles.get(id)!;
-      return stackItemOf(it, [...forms.slice(0, tile + 1), railMenuForm(menuRank + f.priorityOf(id))], edge, j);
+      return stackItemOf(it, [...forms.slice(0, tile + 1), railMenuForm(menuRank + f.priorityOf(id), forms[tile])], edge, j);
     }),
   };
   const stack = fitStack(railInput, f.previous ? { previous: f.previous.stack } : {});
