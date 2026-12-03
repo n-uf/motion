@@ -99,6 +99,20 @@ export function playLayoutRun(run: LayoutRun, clock: Any, layout: Any, omega?: n
   return { log, items };
 }
 
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** An item's drawn frame, in the shape of `@n-uf/motion/testing`'s `TargetSample`. */
+export interface DrawnSample {
+  readonly t: number;
+  readonly rect: Box;
+  readonly target: Box;
+}
+
 /** One frame at 60 fps, ms. */
 const FRAME = 1000 / 60;
 
@@ -108,8 +122,8 @@ const FRAME = 1000 / 60;
  * `rect` is the drawn rect; `target` is the box it was laid out in, which is the target for these runs (they move with
  * `moveTo`, which lays the item out in its target; a same-size `retarget` would keep the old box).
  */
-export function drawnSamples(log: readonly Any[]): Record<string, { t: number; rect: Any; target: Any }[]> {
-  const out: Record<string, { t: number; rect: Any; target: Any }[]> = {};
+export function drawnSamples(log: readonly Any[]): Record<string, DrawnSample[]> {
+  const out: Record<string, DrawnSample[]> = {};
   const last: Record<string, number> = {};
   for (const e of log) {
     if (!e.draw) continue;
