@@ -378,7 +378,10 @@ export interface DragIntent<T extends DragTarget> {
    * What a release at `point` and `time` lands on: the shown target whenever one shows (a drop lands where the
    * indicator was), else the target under the pointer, else null (the item goes home). A release over home is null: it
    * does nothing. With a modifier key held (`keys`), the target the key picks, even over home. A point that differs
-   * from the last `update`'s is that update's sample first, so a last jump of the pointer counts.
+   * from the last `update`'s is that update's sample first, so a last jump of the pointer counts. That sample is no
+   * frame: `HAND_SPEED.gap` (40) ms or more after the last `update` it is stamped at that update's time, so no dwell,
+   * arm, switch hold, room or gap grace runs on through time no frame drew (its speed reads high, a jump in no time).
+   * Call it with the pointer-up point and time, with no `update` of your own first.
    */
   release(point: Point, time: number, targets: readonly T[], keys?: DragKeys): T | null;
   /** The drawn space changed during the drag (the view resized): later points are clamped onto `bounds`, or none. */
