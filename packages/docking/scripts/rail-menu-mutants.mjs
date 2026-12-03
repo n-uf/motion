@@ -19,6 +19,7 @@ const filter = "src/targets/filter.ts";
 const targets = "src/targets.ts";
 const edges = "src/targets/edges.ts";
 const stack = "../../packages/placement/src/stack/layout.ts";
+const helpers = "src/helpers.ts";
 
 const MUTANTS = [
   {
@@ -203,6 +204,24 @@ const MUTANTS = [
     what: "the » rank reads a host rank raw: a junk rank makes it junk",
     patches: [[menu, "top = Math.max(top ?? -Infinity, formRank(f));", "top = Math.max(top ?? -Infinity, f.rank ?? 0);"]],
     by: [RAIL, /one reading on a/],
+  },
+  {
+    n: 28,
+    what: "a rail with every member in its » reads as no rail",
+    patches: [[helpers, "!!rail && (rail.segments.length > 0 || rail.menu !== null)", "!!rail && rail.segments.length > 0"]],
+    by: [RAIL, /all in the »: the rail is drawn/],
+  },
+  {
+    n: 29,
+    what: "an all-in-» rail's one stop lies at the rail's start, not at its » entry",
+    patches: [[virtual, "stops.push({ y: rail.menu!.rect.y,", "stops.push({ y: rail.rect.y,"]],
+    by: [RAIL, /one stop, at the » entry's start/],
+  },
+  {
+    n: 30,
+    what: "the rail stops read a drawn rail by its tiles alone",
+    patches: [[virtual, "  const shown = railDrawn(rail);", "  const shown = !!rail && rail.segments.length > 0;"]],
+    by: [RAIL, /all in the »: (its stops are a drawn rail's|its stops span the rail)/],
   },
 ];
 
