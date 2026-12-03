@@ -1,6 +1,6 @@
 # 0019: A fixed length is honoured between the two needs
 
-*In progress: built on a branch, not yet on `live/motion`.*
+*Accepted. Released in 26.12.3.*
 
 A fixed length that is not kept lands no shorter than its own side's need and no longer than what its sibling's need
 leaves. It replaces the clause of [0016](0016-a-split-needs-what-its-panes-need.md) that took a fixed length under its
