@@ -99,7 +99,8 @@ export const columnFromTemplate = (t: ColumnTemplate, id: string, side: "left" |
 /**
  * Whether a side's rail is drawn: it shows a tile or its » (every member in the », no tile beside it, still draws the
  * rail and its » key). The one reading of "a rail shows" for a host and every reader of the layout: `segments` alone is
- * empty while every member is in the ».
+ * empty while every member is in the ». A » is null or holds at least one item (placement never lays out an empty one),
+ * so `menu !== null` is a non-empty »: a reader needs no check of its items of its own.
  */
 export const railDrawn = (rail: DockRailLayout | null | undefined): rail is DockRailLayout => !!rail && (rail.segments.length > 0 || rail.menu !== null);
 

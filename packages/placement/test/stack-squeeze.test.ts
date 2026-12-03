@@ -16,7 +16,7 @@
  * time. A fit without `overflow` is the 26.11.64 fit, bit for bit.
  */
 import { describe, expect, it } from "vitest";
-import { dividers, fitStack, itemSteps, resetBetween, resizeBetween, type FitOptions, type StackFit, type StackForm, type StackInput, type StackItem } from "../src/stack";
+import { dividers, fitStack, formMenu, itemSteps, resetBetween, resizeBetween, type FitOptions, type StackFit, type StackForm, type StackInput, type StackItem } from "../src/stack";
 import { sizesOf } from "../src/stack/layout";
 import { fitStack as baseFit } from "./legacy/layout-26.11.64";
 import { barGroup, group, panel, seeded } from "./stack-fixture";
@@ -231,6 +231,24 @@ describe("a stack that doesn't fit is squeezed, inside its length", () => {
     expect(count.overflowNoMenu).toBeGreaterThan(50);
     expect(count.frame).toBeGreaterThan(20);
     for (let k = 1; k <= 6; k++) expect(count.rung[k], `rung ${k}`).toBeGreaterThan(20);
+  });
+
+  it("the » is null or holds an item: never an empty entry, fresh or from a history, and exactly the items placed in it", () => {
+    const rnd = seeded(9080);
+    let withMenu = 0;
+    for (let s = 0; s < 3000; s++) {
+      const { input, options } = sample(rnd);
+      const fit = fitStack(input, options);
+      const inMenu = fit.items.filter((p) => formMenu(input.items.find((it) => it.id === p.id)!.forms[p.form]!)).map((p) => p.id);
+      if (fit.menu === null) {
+        expect(inMenu, `${s}: no » entry, no item in a menu form`).toEqual([]);
+        continue;
+      }
+      withMenu++;
+      expect(fit.menu.items.length, `${s}: a » entry holds at least one item`).toBeGreaterThan(0);
+      expect(fit.menu.items, `${s}: the » holds the items placed in it`).toEqual(inMenu);
+    }
+    expect(withMenu, "fits with a » entry").toBeGreaterThan(300);
   });
 
   it("finds the defect in the base fit and in the clamp (the property bites)", () => {
