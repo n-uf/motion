@@ -21,6 +21,7 @@ describe("the recorder's layout runs glide", () => {
         const { log } = playLayoutRun(run, clock, layout, omega);
         for (const [name, samples] of Object.entries(drawnSamples(log))) {
           const first = samples[0]!.rect, last = samples.at(-1)!.rect;
+          // An item whose rect never moves (show and hide fades in place) has no glide to check here.
           if (same(first, last)) continue;
           const between = samples.some((s) => !same(s.rect, first) && !same(s.rect, last));
           expect(between, `glides: ${name} is drawn between where it was and where it went`).toBe(true);
@@ -29,11 +30,13 @@ describe("the recorder's layout runs glide", () => {
       });
 
   it("the runs move the items the checks above read", () => {
-    // one move a, retarget a, resize a, show now a, three items a b c: a check that read no frames would pass emptily.
+    // A check that read no frames would pass emptily. A new moving run adds its items here.
     const moved = LAYOUT_RUNS.filter((r) => !r.held).flatMap((r) =>
-      Object.values(drawnSamples(playLayoutRun(r, clock, layout).log)).filter((s) => !same(s[0]!.rect, s.at(-1)!.rect)),
+      Object.entries(drawnSamples(playLayoutRun(r, clock, layout).log))
+        .filter(([, s]) => !same(s[0]!.rect, s.at(-1)!.rect))
+        .map(([name]) => `${r.id} ${name}`),
     );
-    expect(moved.length, "moved items").toBe(7);
+    expect(moved, "moved items").toEqual(["one move a", "retarget mid-flight a", "resize a", "show now a", "three items a", "three items b", "three items c"]);
   });
 
   it("a jump after the loop sat idle is still a jump", () => {
