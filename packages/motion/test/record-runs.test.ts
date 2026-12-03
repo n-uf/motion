@@ -35,4 +35,15 @@ describe("the recorder's layout runs glide", () => {
     );
     expect(moved.length, "moved items").toBe(7);
   });
+
+  it("a jump after the loop sat idle is still a jump", () => {
+    const at = { x: 0, y: 0, width: 100, height: 50 }, to = { x: 300, y: 0, width: 100, height: 50 };
+    const log = [
+      { t: 0, draw: "a", frame: { drawn: at, box: at } },
+      { t: 1000, draw: "a", frame: { drawn: to, box: to } },
+    ];
+    const samples = drawnSamples(log).a!;
+    expect(samples[1]!.t, "an idle gap counts as one frame").toBeCloseTo(1000 / 60);
+    expect(checkNoJumps(samples, SETTLE_DEFAULTS.omega).ok, "the jump fails checkNoJumps").toBe(false);
+  });
 });
