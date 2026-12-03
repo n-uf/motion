@@ -49,7 +49,9 @@ gives way. `floor` is asked at most once per node, axis and measuring split in a
    fixed length that is not kept. Two kept lengths take their own, the second cut at the end.
 3. **Fixed:** else the first usable fixed length (an unusable first lets the second decide) takes
    `min(length, room − need of its sibling)`; it comes back pixel by pixel with the room. Where its own need (at most
-   its length) and its sibling's don't fit, both are squeezed.
+   its length) and its sibling's don't fit, both are squeezed. *Replaced by
+   [0019](0019-a-fixed-length-is-honoured-between-the-needs.md): the length is held between the two needs, and the
+   squeeze reads its side's need whatever the length; the fixed-length exceptions below go with it.*
 4. **Ratio:** else the ratio is clamped so each side lands at its need. The net (on unless a side's floor says
    `net: false`) raises each need to 5 % of the extent less half the gutter, which is the 0.05..0.95 bound while the
    needs fit; it counts here and in the squeeze only.
