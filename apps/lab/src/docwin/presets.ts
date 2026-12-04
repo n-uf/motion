@@ -116,6 +116,20 @@ function dragTo(c: Docwin, id: ItemId, path: Point[], keep = false): { lifted: b
   return { lifted: true, t };
 }
 /**
+ * `steps` pointermoves on the window from `from` to `to` (window px), a frame driven 16 ms on after each while a drag is
+ * on, then up to 25 more frames for it to settle. Whether a drag was on after any move, and the clock the frames reached.
+ */
+function pointerSteps(c: Docwin, ev: (type: string, p: Point) => PointerEvent, from: Point, to: Point, steps: number, now: number): { lifted: boolean; now: number } {
+  let lifted = false;
+  for (let i = 1; i <= steps; i++) {
+    window.dispatchEvent(ev("pointermove", { x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps }));
+    lifted ||= c.dragging;
+    if (c.dragging) c.frame((now += 16));
+  }
+  for (let k = 0; k < 25; k++) if (c.dragging) c.frame((now += 16));
+  return { lifted, now };
+}
+/**
  * A drag like a mouse, through the page's own pointer listeners: pointerdown on the item's grip, pointermoves about 4 px
  * apart on the window to `to` (window px), a short hold, pointerup. Frames are driven by hand.
  */
@@ -144,12 +158,9 @@ function mouseHold(c: Docwin, id: ItemId, to: Point): { lifted: boolean; move: (
   const glide = (p: Point): void => {
     const end = { x: w.left + p.x, y: w.top + p.y };
     const steps = Math.max(8, Math.ceil(Math.hypot(end.x - at.x, end.y - at.y) / 4));
-    for (let i = 1; i <= steps; i++) {
-      window.dispatchEvent(ev("pointermove", { x: at.x + ((end.x - at.x) * i) / steps, y: at.y + ((end.y - at.y) * i) / steps }));
-      lifted ||= c.dragging;
-      if (c.dragging) c.frame((now += 16));
-    }
-    for (let k = 0; k < 25; k++) if (c.dragging) c.frame((now += 16));
+    const moved = pointerSteps(c, ev, at, end, steps, now);
+    lifted ||= moved.lifted;
+    now = moved.now;
     at = end;
   };
   glide(to);
@@ -740,16 +751,10 @@ function PUBLISHED_PRESETS(): Preset[] {
       const want = t.after({ x: 0, y: 0 }).layout.items.views!.rect;
       const ev = (type: string, at: { x: number; y: number }): PointerEvent => new PointerEvent(type, { clientX: at.x, clientY: at.y, button: 0, buttons: type === "pointerup" ? 0 : 1, pointerType: "mouse", isPrimary: true, bubbles: true, cancelable: true });
       c.drive(true);
-      let now = performance.now();
+      const now = performance.now();
       el.dispatchEvent(ev("pointerdown", from));
       const steps = Math.max(8, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 4));
-      let lifted = false;
-      for (let i = 1; i <= steps; i++) {
-        window.dispatchEvent(ev("pointermove", { x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps }));
-        lifted ||= c.dragging;
-        if (c.dragging) c.frame((now += 16));
-      }
-      for (let k = 0; k < 25; k++) if (c.dragging) c.frame((now += 16));
+      const { lifted } = pointerSteps(c, ev, from, to, steps, now);
       window.dispatchEvent(ev("pointerup", to));
       c.drive(false);
       const d = c.lastDrop;
