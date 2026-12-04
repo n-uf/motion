@@ -10,8 +10,9 @@ const attr = (tag: string, name: string) => tag.match(new RegExp(`\\b${name}="([
 
 /** The rendered HTML with each guide image as a sized, lazy figure with its caption. */
 export function withImages(html: string): string {
-  return html.replace(IMG, (_m, pTag, pName, bareTag, bareName) => {
-    const tag: string = pTag ?? bareTag, name: string = pName ?? bareName;
+  // (one of the pattern's two forms matched: its tag and name are set, the other form's are undefined)
+  return html.replace(IMG, (_m: string, pTag?: string, pName?: string, bareTag?: string, bareName?: string) => {
+    const tag = pTag ?? bareTag ?? "", name = pName ?? bareName ?? "";
     const size = (sizes as Record<string, { width: number; height: number }>)[name];
     if (!size) throw new Error(`image ${name} is not in src/data/guide-images.json`);
     const alt = attr(tag, "alt") ?? "", caption = attr(tag, "title");
