@@ -532,7 +532,7 @@ describe("lanes(): spots beside kept space and over a growing item", () => {
   const win = (items: string[], more: Record<string, Partial<DockItem>>): DockState => ({
     stage: { x: 0, y: 0, width: 1200, height: 700 },
     edges: [bar("top", "top", 0, items), bar("bottom", "bottom", 0, ["g"])],
-    items: byId([...items.map((id, i) => ({ ...group(id, i + 1), ...more[id] }) as DockItem), group("g", 9)]),
+    items: byId([...items.map((id, i) => ({ ...group(id, i + 1), ...more[id] })), group("g", 9)]),
     floats: [],
     floatKinds: ["group"],
   });

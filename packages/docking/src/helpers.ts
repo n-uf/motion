@@ -15,7 +15,7 @@ const insetPx = (v: number | undefined): number => (Number.isFinite(v) ? Math.ma
  */
 export function floatRegion(state: DockState, lifted?: string): Rect {
   const floating = new Set(state.floats.map((f) => f.id));
-  const docked = state.edges.some((e) => (e.side === "left" || e.side === "right") && e.accepts.length > 0 && e.items.some((id) => id !== lifted && !floating.has(id) && !!state.items[id] && isDockingPanel(state.items[id]!)));
+  const docked = state.edges.some((e) => (e.side === "left" || e.side === "right") && e.accepts.length > 0 && e.items.some((id) => id !== lifted && !floating.has(id) && !!state.items[id] && isDockingPanel(state.items[id])));
   const inset = state.insetWhen === "docked" && !docked ? {} : (state.inset ?? {});
   const { stage } = state;
   return { x: stage.x + insetPx(inset.left), y: stage.y, width: Math.max(0, stage.width - insetPx(inset.left) - insetPx(inset.right)), height: stage.height };
@@ -399,7 +399,8 @@ const sized = (s: Size | undefined): s is Size => !!s && Number.isFinite(s.width
  * Whether `item` declares `floatSizes` (the per-orient float sizes). Only such an item is sized per orient; one that
  * declares none is framed as before them: a float at its first form keeps its stored rect.
  */
-export const declaresFloatSizes = (item: DockItem): boolean => item.floatSizes !== undefined && item.floatSizes !== null;
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the `null` check guards stored states read from JSON, which the type doesn't allow
+export const declaresFloatSizes =(item: DockItem): boolean => item.floatSizes !== undefined && item.floatSizes !== null;
 
 /**
  * Whether a float in form `f` is sized by hand: a form that grows and shows a body (a panel's card), whose float size is

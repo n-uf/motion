@@ -32,7 +32,7 @@ const word = (id: string) => ({
 
 function stateOf(c: Case): DockState {
   const bar = (id: string, side: "top" | "bottom", state: Bar): DockEdge[] =>
-    state === "absent" ? [] : [{ id, side, ring: 0, accepts: ["group", "panel"], items: state === "holding" ? [`${id}-w`] : [], cross: { min: 28, max: 28, rail: 28 } } as DockEdge];
+    state === "absent" ? [] : [{ id, side, ring: 0, accepts: ["group", "panel"], items: state === "holding" ? [`${id}-w`] : [], cross: { min: 28, max: 28, rail: 28 } }];
   const sides = c.sides === "both" ? (["left", "right"] as const) : ([c.sides] as const);
   const edges: DockEdge[] = [];
   const items = [panel("x", 9, {}, 290)];
@@ -41,7 +41,7 @@ function stateOf(c: Case): DockState {
       const id = `${side}${ring}`;
       const held = side === sides[0] && ring === 0 ? ["p1", "p2"] : [`${id}-p`];
       for (const p of held) items.push(panel(p, 1 + items.length, {}, 290));
-      edges.push({ ...column(id, side, ring, held), column: true, accepts: ["panel"], cross: cols.cross, size: 290 } as DockEdge);
+      edges.push({ ...column(id, side, ring, held), column: true, accepts: ["panel"], cross: cols.cross, size: 290 });
     }
   return {
     stage: { x: 0, y: 0, width: c.w, height: c.h },
@@ -110,7 +110,7 @@ describe("reach only adds: a target's hit at endReach 0 stays inside its hit at 
     let n = 0;
     for (const w of sweepWindows()) {
       n++;
-      const { endReach, ...options } = (w.options ?? {}) as DockDropOptions;
+      const { endReach, ...options } = w.options as DockDropOptions;
       bad.push(...losses(w.state, w.dragged, { ...options, previous: w.previous }, endReach ?? 24).map((m) => `${w.name}: ${m}`));
     }
     expect(n).toBeGreaterThan(50);

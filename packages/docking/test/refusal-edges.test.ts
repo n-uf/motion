@@ -6,7 +6,7 @@ import { referencePick } from "../src/testing/host";
 import { refusalTargets, refusals, solve, targets, type DockState } from "../src";
 import { modelState } from "./model-window";
 
-const row = (id: string): DockState => CASES.find((c) => c.id === id)!.state!;
+const row = (id: string): DockState => CASES.find((c) => c.id === id)!.state;
 /** Every target and refusal for a drag of `item`, as a host passes them to the pick. */
 const pickList = (s: DockState, item: string) => {
   const previous = solve(s);

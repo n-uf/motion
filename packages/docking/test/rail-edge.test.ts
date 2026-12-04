@@ -33,7 +33,7 @@ function bands(s: DockState, side: "left" | "right", y = 450, n = 50): [string, 
   const out: [string, number, number][] = [];
   for (let i = 0; i < n; i++) {
     const x = side === "left" ? i + 0.5 : W - i - 0.5;
-    const t = targetAt(ts, { x, y }) as DockDrop | null;
+    const t = targetAt<DockDrop>(ts, { x, y });
     const r = !t || t.free ? rs.find((q) => x >= q.hit.x && x < q.hit.x + q.hit.width && y >= q.hit.y && y < q.hit.y + q.hit.height) : undefined;
     const kind = t && !t.free ? t.place.kind : r ? "refused" : (t?.place.kind ?? "none");
     const last = out[out.length - 1];

@@ -4,7 +4,7 @@
  * drop at its listed landing makes: the zone and index of that dock, the item's own on its own stretch.
  */
 import { describe, expect, it } from "vitest";
-import { lanes, moveTo, solve, type DockPlace, type DockState } from "../src";
+import { lanes, moveTo, solve, type DockState } from "../src";
 import { bar, byId, group } from "./fixture";
 
 const state = (items: ReturnType<typeof group>[]): DockState => ({
@@ -34,7 +34,7 @@ describe("a spot's place is the dock at its listed landing", () => {
       for (const l of lanes(s, held, { previous: seen, grab, stretchPositions: "free" }).lanes)
         for (const sp of l.spots) {
           if (!sp.slide || sp.target.place.kind !== "gap") continue;
-          const at = solve(moveTo(s, held, sp.target.place as DockPlace), { previous: seen }).items[held]!;
+          const at = solve(moveTo(s, held, sp.target.place), { previous: seen }).items[held]!;
           expect(Math.abs(at.rect.x - sp.landing.x), `${sp.id} place ${JSON.stringify(sp.target.place)}`).toBeLessThanOrEqual(1);
           if (sp.home) expect(sp.target.place, sp.id).toMatchObject({ zone: seen.items[held]!.zone });
           checked++;

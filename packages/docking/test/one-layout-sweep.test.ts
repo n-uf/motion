@@ -56,7 +56,7 @@ const drawnIn = (layout: DockLayout, id: string): boolean => {
   return !!e && (e.cross > 1e-6 || !!e.folded);
 };
 /** The rail a folded column of `layout` lies in. */
-const railOf = (layout: DockLayout, id: string): Rect | undefined => Object.values(layout.rails).find((r) => r?.segments.some((g) => g.edge === id))?.rect;
+const railOf = (layout: DockLayout, id: string): Rect | undefined => Object.values(layout.rails).find((r) => r.segments.some((g) => g.edge === id))?.rect;
 const contains = (a: Rect, b: Rect): boolean => b.x >= a.x - 1e-6 && b.y >= a.y - 1e-6 && b.x + b.width <= a.x + a.width + 1e-6 && b.y + b.height <= a.y + a.height + 1e-6;
 const EXACT = 1e-6;
 
@@ -316,7 +316,7 @@ function sweep(): Result {
           }
           if (gs.length > 0) {
             const segments = [
-              ...Object.values(onScreen.rails).flatMap((r) => r?.segments.filter((g) => g.id !== w.dragged).map((g) => ({ id: g.id, rect: g.rect })) ?? []),
+              ...Object.values(onScreen.rails).flatMap((r) => r.segments.filter((g) => g.id !== w.dragged).map((g) => ({ id: g.id, rect: g.rect }))),
               ...s.edges.filter((e) => e.compact && e.side !== "top" && e.side !== "bottom").flatMap((e) => (onScreen.edges[e.id]?.items ?? []).filter((id) => id !== w.dragged && onScreen.items[id]).map((id) => ({ id, rect: onScreen.items[id]!.rect }))),
             ];
             if (segments.length > 0) count("rail segments");
@@ -355,7 +355,7 @@ function sweep(): Result {
               // A column created folded into a declared rail is drawn where its run of tiles lies: the held item alone in it,
               // its run is the landing, so the lane draws no room beyond it (no mark over the rest of the rail).
               if (want.length === 0 && made.layout.edges[g.lane]?.folded && drawnIn(made.layout, g.lane)) {
-                const run = Object.values(made.layout.rails).flatMap((r) => r?.segments.filter((x) => x.edge === g.lane).map((x) => x.rect) ?? []);
+                const run = Object.values(made.layout.rails).flatMap((r) => r.segments.filter((x) => x.edge === g.lane).map((x) => x.rect));
                 if (run.length === 1 && made.landing && off(run[0]!, made.landing) <= EXACT) count("created folded, its run the landing");
               }
               if (want.length === 0 || !drawnIn(made.layout, g.lane)) continue;
@@ -371,7 +371,7 @@ function sweep(): Result {
               // What it gives up lies under something the screen draws, in 2-D: another lane's guide, a drawn bar or toolbar
               // rail (its items stay put), or the landing on screen.
               const stay = s.edges.filter((e) => (e.side === "top" || e.side === "bottom" || !!e.compact) && (screen0.layout.edges[e.id]?.cross ?? 0) > 1e-6).map((e) => screen0.layout.edges[e.id]!.rect);
-              const tabs = Object.values(screen0.layout.rails).flatMap((r) => r?.segments.filter((x) => x.id !== w.dragged).map((x) => x.rect) ?? []);
+              const tabs = Object.values(screen0.layout.rails).flatMap((r) => r.segments.filter((x) => x.id !== w.dragged).map((x) => x.rect));
               const blockers = [...others, ...stay, ...tabs, ...(screen0.landing ? [screen0.landing] : [])];
               const c0 = Math.min(...want.map((m) => (l.axis === "x" ? m.rect.y : m.rect.x)));
               const c1 = Math.max(...want.map((m) => (l.axis === "x" ? m.rect.y + m.rect.height : m.rect.x + m.rect.width)));
@@ -415,6 +415,7 @@ function sweep(): Result {
           const landingKey = `${r.kind === "float" ? "float" : r.spot} ${fmt(f.frame.landing)}`;
           if (!landedMemo.has(landingKey)) landedMemo.set(landingKey, landedOf(d, r));
           const landed = landedMemo.get(landingKey)!;
+          // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the `!` above only silences the Map lookup; this reports a release with no drop instead of crashing on it
           if (!landed) {
             fail(`release | ${w.name} | ${r.kind === "float" ? "float" : r.spot}`, "no drop for the release");
             continue;
@@ -587,7 +588,7 @@ describe("one answer over a rail: the lanes and targets() decide the same", () =
   for (const w of wins) {
     const l = solve(w.s, w.previous ? { previous: w.previous } : {});
     for (const [side, rail] of Object.entries(l.rails)) {
-      if (!rail || !rail.segments.some((g) => g.id === w.held)) continue;
+      if (!rail.segments.some((g) => g.id === w.held)) continue;
       // Down the rail's middle and a little past either end, off the tiles' ends (1.37 px) so a point is in one tile only;
       // down both its sides (1 px in), within the rail: its sides are where a column line's zone meets it; and down the
       // columns 2 and 6 px either side of its inner side, where the rail meets what lies beside it.

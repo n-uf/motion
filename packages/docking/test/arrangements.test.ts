@@ -93,7 +93,7 @@ function flatten(raw: RawState): { state: RawState; file: Fixture; name: string 
   if (!raw.extends) throw new Error("every row state extends a window");
   const [name, key] = raw.extends.split("#") as [string, string];
   const file = files[name]!;
-  const base = file.states[key]!.state as RawState;
+  const base = file.states[key]!.state;
   const items: Record<string, RawItem | null> = { ...base.items };
   for (const [id, v] of Object.entries(raw.items ?? {})) {
     if (v === null) Reflect.deleteProperty(items, id);

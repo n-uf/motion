@@ -66,7 +66,9 @@ describe("a rail that pushes a column", () => {
       const f = intent.update(p, t, list);
       if (f.shown) first = f;
     }
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- tsc types `first` as nullable after the loop; the lint checker reads it as non-null
     expect(first!.shown!.id).toContain(":rail:");
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- same: `first` is nullable for tsc
     expect(first!.room).toBe(true);
   });
 
@@ -88,7 +90,9 @@ describe("a rail that pushes a column", () => {
         at = t;
       }
     }
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- tsc types `first` as nullable after the loop; the lint checker reads it as non-null
     expect(first!.shown!.id).toBe(line.id);
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- same: `first` is nullable for tsc
     expect(first!.room).toBe(true);
     expect(at).toBeGreaterThanOrEqual(DRAG_DEFAULTS.roomAfter);
   });

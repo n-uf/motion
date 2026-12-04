@@ -112,7 +112,7 @@ export function bench(layout: BenchLayout = BENCH_LAYOUT, o: BenchOptions = {}):
   const height = o.height ?? 500;
   const used = { ...DEFAULT_USED, ...o.used };
   const items: Record<string, DockItem> = {};
-  for (const id of BENCH_PANELS) items[id] = benchPanel(id, used[id], { ...(o.kept?.includes(id) ? { kept: true } : {}), ...(o.from?.[id] ? { from: o.from[id]! } : {}) });
+  for (const id of BENCH_PANELS) items[id] = benchPanel(id, used[id], { ...(o.kept?.includes(id) ? { kept: true } : {}), ...(o.from?.[id] ? { from: o.from[id] } : {}) });
   for (const id of BENCH_GROUPS) items[id] = benchGroup(id, used[id], o.kept?.includes(id) ? { kept: true } : {});
   const pad = o.pad ?? 12;
   const edges: DockEdge[] = [

@@ -32,7 +32,7 @@ export function railWindow(o: RailWindowOptions): DockState {
         ],
       },
       floatSizes: { column: { width: card.natural, height: 440 } },
-    } as DockItem;
+    };
   const template = { accepts: ["panel"], cross: { min: card.min, max: card.max, rail: 32 }, gap: 0 };
   return {
     stage: { x: 0, y: 0, width: o.width ?? 1440, height: 900 },
@@ -50,7 +50,7 @@ export function railWindow(o: RailWindowOptions): DockState {
     ...(o.one ? { sideColumns: "one" as const } : {}),
     ...(o.folded ? { foldedColumnDrop: "end" as const } : {}),
     gutter: 0,
-  } as DockState;
+  };
 }
 
 /**
@@ -60,7 +60,7 @@ export function railWindow(o: RailWindowOptions): DockState {
  */
 export function railTrayWindow(o: RailWindowOptions, tray: readonly string[] = ["tools"]): DockState {
   const base = railWindow(o);
-  const group = (id: string, used: number): DockItem => ({ id, kind: "group", used, forms: { column: [{ kind: "icons", main: { min: 84, natural: 84 }, cross: { natural: 28 } }] } }) as DockItem;
+  const group = (id: string, used: number): DockItem => ({ id, kind: "group", used, forms: { column: [{ kind: "icons", main: { min: 84, natural: 84 }, cross: { natural: 28 } }] } });
   const right = o.right ?? ["findings", "annotations"];
   const items = { ...base.items };
   for (const id of ["pages", "notes"]) items[id] = { ...items[id]!, used: 47 + (id === "notes" ? 1 : 0) };

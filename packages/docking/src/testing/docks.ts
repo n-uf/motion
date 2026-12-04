@@ -19,7 +19,7 @@ export function needsDocks(row: CaseRow): boolean {
   const isPanel = (id: string): boolean => items[id]?.kind === "panel";
   const panels = Object.keys(items).filter((id) => isPanel(id) && !items[id]!.closed);
   const start = solve(row.state);
-  const dockedAtStart = new Set(panels.filter((id) => !!start.items[id]?.edge && !start.items[id]!.floating));
+  const dockedAtStart = new Set(panels.filter((id) => !!start.items[id]?.edge && !start.items[id].floating));
   const takesPanels = (edge: string): boolean => !!row.state.edges.find((e) => e.id === edge)?.accepts.includes("panel");
   const expects: LayoutExpect[] = [row.expectLayout, ...(row.checkpoints ?? []).flatMap((c) => (c.layout ? [c.layout] : []))];
   return expects.some(

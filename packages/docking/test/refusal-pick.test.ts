@@ -29,8 +29,8 @@ function sweep(s: DockState, label: string): { samples: number; refused: number;
     const rs = refusalTargets(refusals(s, id));
     if (rs.length === 0) continue;
     const list: DragTarget[] = [...targets(s, id), ...rs];
-    const own = now.items[id]!.rect;
-    const home = now.items[id]!.floating ? { x: -1e6, y: -1e6, width: 0, height: 0 } : own;
+    const own = now.items[id].rect;
+    const home = now.items[id].floating ? { x: -1e6, y: -1e6, width: 0, height: 0 } : own;
     for (const [eid, e] of Object.entries(now.edges)) {
       if (e.rect.width < 1 || e.rect.height < 1) continue;
       const v = e.rect.height > e.rect.width;

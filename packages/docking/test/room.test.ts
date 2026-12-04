@@ -218,7 +218,7 @@ describe("room belongs to the stretch", () => {
       const s = topBar(items);
       const seen = solve(s);
       const after = solve(liftItem(s, "a"));
-      expect([items[1]![0], after.items.c!.rect.x]).toEqual([items[1]![0], seen.items.c!.rect.x]);
+      expect([items[1][0], after.items.c!.rect.x]).toEqual([items[1][0], seen.items.c!.rect.x]);
     }
   });
 });

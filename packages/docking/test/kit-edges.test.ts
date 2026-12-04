@@ -39,11 +39,11 @@ describe("kit-shaped windows: the window's sides", () => {
       const ts = targets(s, "notes");
       for (const side of ["left", "right"] as const) {
         const t = ts.find((x) => x.arm === "dwell" && x.place.kind === "rail" && x.place.side === side);
-        expect(t, `${side}`).toBeDefined();
+        expect(t, side).toBeDefined();
         const after = t!.after({ x: t!.hit.x + 2, y: t!.hit.y + t!.hit.height / 2 });
         const me = after.layout.items.notes!;
         // It rides over the side's open column (the state's hand fold), and the slot is that rider bar.
-        expect(me.rides, `${side}`).toBeDefined();
+        expect(me.rides, side).toBeDefined();
         expect(after.layout.edges[me.rides!]!.side).toBe(side);
         expect(t!.slot).toEqual(me.rect);
       }

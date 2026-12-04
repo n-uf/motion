@@ -360,7 +360,7 @@ describe("anchored floats, over generated states", () => {
       // Without the floats placed by hand after it, every anchored float lies where it does with them.
       for (const id of anchored) {
         const without = solve({ ...s, floats: s.floats.filter((f) => f.anchor || since.get(f.id)! < since.get(id)!) });
-        if (l.items[id] && JSON.stringify(without.items[id]?.rect) !== JSON.stringify(l.items[id]!.rect)) throw new Error(`seed ${seed}: a float placed by hand later moved ${id}`);
+        if (l.items[id] && JSON.stringify(without.items[id]?.rect) !== JSON.stringify(l.items[id].rect)) throw new Error(`seed ${seed}: a float placed by hand later moved ${id}`);
       }
       expect(l.notes.filter((n) => n.code === "float-covers")).toEqual([]);
     }

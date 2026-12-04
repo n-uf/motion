@@ -59,7 +59,7 @@ function glides(w: (typeof WINDOWS)[number]): LandingCase[] {
   return out;
 }
 
-const play = (row: LandingCase, landing: LandingRule = createLandingModel as LandingRule) => createLandingHost({ landing }).play(row);
+const play = (row: LandingCase, landing: LandingRule = createLandingModel) => createLandingHost({ landing }).play(row);
 
 describe("the Near guides' rule on a sweep of glides toward empty side rails", () => {
   for (const w of WINDOWS)
@@ -85,7 +85,7 @@ describe("the Near guides' rule on a sweep of glides toward empty side rails", (
 describe("the Near guides' rule on the landing rows", () => {
   for (const stretchPositions of ["free", "pitched"] as const)
     it(`every landing row, with stretchPositions "${stretchPositions}": no frame shows a guide the pointer cannot enter`, async () => {
-      const host = createLandingHost({ landing: createLandingModel as LandingRule, stretchPositions });
+      const host = createLandingHost({ landing: createLandingModel, stretchPositions });
       for (const row of LANDING_CASES) {
         const { frames, before } = await host.play(row);
         expect(nearGuideIssues(row, frames, before, stretchPositions), row.id).toEqual([]);
@@ -141,7 +141,7 @@ describe("nearGuideIssues", () => {
 
   it("the corner row bites: a model with no hysteresis between lanes (`nearer` 0) flickers between the two, and the row fails", async () => {
     const corner = LANDING_CASES.find((r) => r.id === "landing-near-corner-steady")!;
-    const flicker: LandingRule = (o) => createLandingModel({ ...o, approach: { nearer: 0 } }) as unknown as ReturnType<LandingRule>;
+    const flicker: LandingRule = (o) => createLandingModel({ ...o, approach: { nearer: 0 } });
     const bad = await play(corner, flicker);
     expect(landingIssues(corner, bad.frames, bad.layout, bad.before).join()).toMatch(/the guides switch lane \d+ times along the path \(at most 1\)/);
     const ok = await play(corner);
@@ -149,7 +149,7 @@ describe("nearGuideIssues", () => {
   });
 
   it("the check bites: a model with the old reach (80 px, kept to 96) shows the bottom bar's guide 64 px above it, and fails", async () => {
-    const early: LandingRule = (o) => createLandingModel({ ...o, approach: { reach: 80, keep: 96 } }) as unknown as ReturnType<LandingRule>;
+    const early: LandingRule = (o) => createLandingModel({ ...o, approach: { reach: 80, keep: 96 } });
     const row: LandingCase = { ...glides(WINDOWS[1]!)[0]!, path: [{ x: 23, y: 622 }, { x: 500, y: 622 }, { x: 500, y: 540 }], speed: 0.3, rest: 40 };
     const old = await play(row, early);
     expect(old.frames.at(-1)!.region).toBe("open");

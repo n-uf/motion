@@ -211,7 +211,7 @@ export function edgeSlots(c: Ctx, edge: DockEdge, accepts: boolean): Slot[] {
   const endLine = el.menu ? at(el.menu.rect) : main0 + length - pad.end;
   // (Read in the drop room's geometry, `c.room`: every movable grower on a bar at its natural length.)
   const occupied = (id: string): Rect => (c.room.items[id]?.fixed ? reservedRect(state, c.room, id) : c.room.items[id]!.rect);
-  const shown = (id: string): boolean => now.items[id]?.edge === edge.id && !now.items[id]!.inMenu;
+  const shown = (id: string): boolean => now.items[id]?.edge === edge.id && !now.items[id].inMenu;
   const drawnOf = (z: Zone): Rect[] => members0.filter((id) => zoneOf(rest.items[id]) === z && shown(id)).map(occupied);
   const startEnd = ((): number => {
     const s = drawnOf("start");
@@ -233,7 +233,7 @@ export function edgeSlots(c: Ctx, edge: DockEdge, accepts: boolean): Slot[] {
     if (!accepts || !zoneTakes(edge, zone, kind)) continue;
     // The zone's anchored fixed run, read from its anchor (the start zone's first member, the end zone's last) up to its
     // first shown movable member. The center zone has none: every fixed item there keeps the geometric test.
-    const fixedHere = (id: string): boolean => !!base.items[id]?.fixed && base.items[id]!.edge === edge.id;
+    const fixedHere = (id: string): boolean => !!base.items[id]?.fixed && base.items[id].edge === edge.id;
     const fromAnchor = (zone === "start" ? members : zone === "end" ? [...members].reverse() : []).filter((id) => fixedHere(id) || shown(id));
     const firstMovable = fromAnchor.findIndex((id) => !fixedHere(id));
     const anchored = new Set(firstMovable < 0 ? fromAnchor : fromAnchor.slice(0, firstMovable));

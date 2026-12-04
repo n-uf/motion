@@ -75,7 +75,7 @@ describe("a movable grower on a bar takes the free span", () => {
         const s = world(true, w, { zone });
         const l = solve(s);
         const bar = s.edges.find((e) => e.id === "toolbar")!;
-        const shown = bar.items.filter((id) => l.items[id] && !l.items[id]!.inMenu);
+        const shown = bar.items.filter((id) => l.items[id] && !l.items[id].inMenu);
         const others = shown.filter((id) => id !== "tools").reduce((sum, id) => sum + l.items[id]!.rect.width, 0);
         const free = l.edges.toolbar!.rect.width - bar.pad!.start! - bar.pad!.end! - others - (shown.length - 1) * bar.gap!;
         expect(l.items.tools!.form, `${w}`).toBe(0);
@@ -184,7 +184,7 @@ describe("dragged, a movable grower and its bar's neighbors lie at its natural l
           const gap = e.gap ?? 0;
           const drawn = along(l, edge);
           const used = drawn.reduce((sum, [, p]) => sum + p.rect.width, 0) + Math.max(0, drawn.length - 1) * gap;
-          const menu = l.edges[edge]!.menu ? l.edges[edge]!.menu!.rect.width + gap : 0;
+          const menu = l.edges[edge]!.menu ? l.edges[edge]!.menu.rect.width + gap : 0;
           const spare = l.edges[edge]!.rect.width - (e.pad?.start ?? 0) - (e.pad?.end ?? 0) - menu - used;
           const at = `${name(sc, w)} ${t.id}`;
           for (let k = 1; k < drawn.length; k++) {

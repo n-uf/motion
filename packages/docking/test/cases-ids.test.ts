@@ -97,7 +97,7 @@ function namingHost(prefix: string, ids: Readonly<Record<string, string>>): { ho
       inner.perform(mapGesture(g, r.from));
     },
     layout: () => mapLayout(inner.layout(), r.to),
-    stored: () => mapStored(inner.stored!(), r.to),
+    stored: () => mapStored(inner.stored(), r.to),
     stops: (item) => {
       own(item, "stops");
       return inner.stops!(r.from(item)).map((p) => mapPlace(p, r.to));

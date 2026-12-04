@@ -509,6 +509,7 @@ export function resizeEdge(state: DockState, edgeId: string, size: number): Dock
  * Unchanged for a side other than left or right, an unknown mode, or the mode the side has already.
  */
 export function setRailMode(state: DockState, side: "left" | "right", mode: RailMode): DockState {
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- same check as the type, kept for JavaScript callers passing another side
   if ((side !== "left" && side !== "right") || !RAIL_MODES.includes(mode) || railModeOf(state, side) === mode) return state;
   return { ...state, railModes: { ...state.railModes, [side]: mode } };
 }

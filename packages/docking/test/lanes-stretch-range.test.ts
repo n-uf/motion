@@ -20,7 +20,7 @@ function randomState(r: () => number): { s: DockState; held: string } {
     const zr = r();
     const align = zr < 0.5 ? "start" : zr < 0.7 ? "center" : "end";
     const space = r() < 0.5 ? Math.round(r() * 200 * 10) / 10 : undefined;
-    const it = group(`g${i}`, i + 1, { align, ...(space ? { space } : {}) } as Partial<DockItem>);
+    const it = group(`g${i}`, i + 1, { align, ...(space ? { space } : {}) });
     items.push(it);
     ids.push(it.id);
   }

@@ -38,13 +38,13 @@ export function windows(): Window[] {
   const kit = fixture("kit-windows-lift.json") as { windows: { name: string; dragged: string; scene: DockState; options: DockLaneOptions & { previous?: unknown } }[] };
   for (const w of kit.windows) {
     // The lab's capture runs pitched stretches; guide continuity is stated for the default, free stretches (one sliding spot per empty lane).
-    const { previous: _p, stretchPositions: _s, pitch: _pitch, snapDistance: _d, ...rest } = w.options as DockLaneOptions & { pitch?: number };
+    const { previous: _p, stretchPositions: _s, pitch: _pitch, snapDistance: _d, ...rest } = w.options;
     out.push({ name: `kit: ${w.name}`, state: captured(w), dragged: w.dragged, options: { ...rest, emptyLanes: "real" } });
   }
   const lab = fixture("lab-windows.json") as { windows: { name: string; scene: DockState }[] };
   for (const w of lab.windows) {
     const state = captured(w);
-    for (const g of GROUPS) if (state.items[g] && !state.items[g]!.fixed) out.push({ name: `lab: ${w.name}, ${g}`, state, dragged: g, options: { endReach: 8, emptyLanes: "real" } });
+    for (const g of GROUPS) if (state.items[g] && !state.items[g].fixed) out.push({ name: `lab: ${w.name}, ${g}`, state, dragged: g, options: { endReach: 8, emptyLanes: "real" } });
   }
   out.push({ name: "library window, 30 px rails", state: libraryState(30), dragged: "tools", options: { emptyLanes: "real" } });
   out.push({ name: "library window, 21 px rails", state: libraryState(21), dragged: "zoom", options: { emptyLanes: "real" } });

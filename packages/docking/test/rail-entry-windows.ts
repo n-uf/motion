@@ -40,6 +40,6 @@ export function realWith(width: number): DockState {
     ...s,
     edges: s.edges.map((e) => (e.id === "bar:left" || e.id === "bar:right" ? { ...e, cross: { min: width, max: width, rail: width } } : e)),
     items: Object.fromEntries(Object.entries(s.items).map(([id, it]) => [id, id === "tools" || id === "panels" ? { ...it, forms: { ...it.forms, column: (it.forms.column ?? []).map((f) => (f.kind === "icons" ? { ...f, cross: { ...f.cross, natural: width } } : f)) } } : it])),
-  } as DockState;
+  };
 }
 
