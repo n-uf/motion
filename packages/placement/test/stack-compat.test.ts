@@ -186,7 +186,7 @@ describe("26.11.13 compatibility", () => {
       const input = strictInput(rand);
       const old = legacyFit(input as unknown as LegacyInput);
       const now = plain(fitStack(input));
-      expect(comparable(now), `${JSON.stringify(input)}`).toBe(comparable(old));
+      expect(comparable(now), JSON.stringify(input)).toBe(comparable(old));
     }
   });
 
@@ -249,7 +249,7 @@ describe("26.11.15 compatibility", () => {
         old = legacy15Fit(asLegacy(next), { previous: old });
         if (comparable(now) !== comparable(old)) {
           // Only by holding items further down (never by giving way more than the old solver while shrinking).
-          expect(down(now), JSON.stringify(next)).toBeGreaterThan(down(old as unknown as StackFit));
+          expect(down(now), JSON.stringify(next)).toBeGreaterThan(down(old));
           diverged++;
           break;
         }

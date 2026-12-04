@@ -63,7 +63,9 @@ export interface RecognizerOptions {
 }
 
 export const RECOGNIZER_DEFAULTS = Object.freeze({
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- the assertion names the published type (without it, the type is the literal values)
   thresholds: Object.freeze({ mouse: 4, pen: 6, touch: 8 }) as Readonly<Record<PointerKind, number>>,
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- the assertion names the published type (without it, the kinds are any string)
   longPress: Object.freeze({ ms: 500, kinds: Object.freeze(["touch", "pen"]) as readonly PointerKind[] }),
   // The package's one double click (`DOUBLE_CLICK`, shared with a grip's double-activate).
   multiClick: DOUBLE_CLICK,
@@ -201,7 +203,7 @@ export function createRecognizer(options: RecognizerOptions, emit: (gesture: Inp
         prev.button === p.origin.button &&
         p.origin.time - prev.time <= multiClick.ms &&
         dist(prev.screen, p.origin.screen) <= multiClick.px;
-      clickCount = repeat ? prev!.count + 1 : 1;
+      clickCount = repeat ? prev.count + 1 : 1;
       lastClick = { time: pointer.time, screen: p.origin.screen, button: p.origin.button, count: clickCount };
     } else {
       lastClick = null;

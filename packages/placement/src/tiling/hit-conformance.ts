@@ -436,7 +436,7 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
           // A side kept by the bounds clause whose insert gives the lift's arrangement reads as home.
           if (live(want) && regionOf(r, p, pn.sides) === side) check("new-arrangement-sides", isSide || (givesLift(want) && got?.kind === "home"), () => `${String(pn.at)} reads ${show(got)} at its ${side} edge, a new arrangement`);
         } else {
-          check("new-arrangement-sides", !isSide, () => `${String(pn.at)} offers its ${side} insert, which gives the ${flatOf(changed(want as { kind: "beside"; at: K; side: Side })) === liftFlat ? "lift's" : "swap's"} arrangement`);
+          check("new-arrangement-sides", !isSide, () => `${String(pn.at)} offers its ${side} insert, which gives the ${flatOf(changed(want)) === liftFlat ? "lift's" : "swap's"} arrangement`);
         }
       }
     }
@@ -522,7 +522,7 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
       for (let i = 0; i < 20 && path.length < 10; i++) {
         // A point of the same zone near the start, moved within the edge measure.
         const z = { x: a.x + (rnd() - 0.5) * box.width * 0.5, y: a.y + (rnd() - 0.5) * box.height * 0.5 };
-        if (zoneOf(z) !== want || (e.box && !inside(e.box, z))) continue;
+        if (zoneOf(z) !== want || !inside(e.box, z)) continue;
         const ang = rnd() * Math.PI * 2;
         const len = Math.sqrt(rnd()) * 0.9;
         path.push({ x: z.x + Math.cos(ang) * ex * len, y: z.y + Math.sin(ang) * ey * len });
@@ -585,7 +585,7 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
     // Holding every other place, then nothing, then a point: the place there is what nothing held gives.
     const places = new Map<string, Point>();
     samples.forEach((p, i) => {
-      const z = zonesBefore[i]!;
+      const z = zonesBefore[i] as (typeof zonesBefore)[number];
       if (z !== null && !places.has(z)) places.set(z, p);
     });
     const probes = samples.slice(0, 12);

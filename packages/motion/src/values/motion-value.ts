@@ -264,7 +264,7 @@ export function springValue<T extends Animatable>(
   initial: T,
   options: SpringConfig & MotionOptions = {},
 ): MotionValue<Widen<T>, Spring<Widen<T>>> {
-  return motionValue(loop, createSpring(initial, options), options) as MotionValue<Widen<T>, Spring<Widen<T>>>;
+  return motionValue(loop, createSpring(initial, options), options);
 }
 
 /**
@@ -278,7 +278,7 @@ export function settleValue<T extends Animatable>(
   initial: T,
   options: SettleConfig<Widen<T>> & MotionOptions = {},
 ): MotionValue<Widen<T>, Settle<Widen<T>>> {
-  return motionValue(loop, createSettle(initial, options), options) as MotionValue<Widen<T>, Settle<Widen<T>>>;
+  return motionValue(loop, createSettle(initial, options), options);
 }
 
 /** A tween-driven {@link MotionValue}: `createTween` plus `motionValue`. */
@@ -287,5 +287,5 @@ export function tweenValue<T extends Animatable>(
   initial: T,
   options: TweenConfig & MotionOptions = {},
 ): MotionValue<Widen<T>, Tween<Widen<T>>> {
-  return motionValue(loop, createTween(initial, options), options) as MotionValue<Widen<T>, Tween<Widen<T>>>;
+  return motionValue(loop, createTween(initial, options), options);
 }

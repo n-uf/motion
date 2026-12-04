@@ -274,6 +274,7 @@ class EffectNode implements ObserverNode {
       this.cleanup = typeof cleanup === "function" ? cleanup : undefined;
     } finally {
       // An effect that disposed itself during the run keeps no sources.
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the effect's own run may dispose it, which the rule can't follow
       if (!this.disposed) commitSources(this, true);
       activeObserver = previousObserver;
       trackIndex = previousIndex;
@@ -282,6 +283,7 @@ class EffectNode implements ObserverNode {
       this.ran = true;
       // A write during the run may have reached a source before this effect
       // subscribed to it; check again on the next round.
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the run may write a source, change this effect's flags or dispose it, which the rule can't follow
       if (globalVersion !== startVersion && this.flags === CLEAN && !this.disposed) {
         this.flags = CHECK;
         effectQueue.push(this);

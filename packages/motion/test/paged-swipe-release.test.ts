@@ -18,7 +18,7 @@ import {
   type ReleaseRule,
   type ReleaseSample,
 } from "../src/gestures";
-import { pagedSwipeReducer as legacyReducer, type PagedSwipeConfig as LegacyConfig } from "./legacy/paged-swipe-26.11.64";
+import { pagedSwipeReducer as legacyReducer } from "./legacy/paged-swipe-26.11.64";
 
 /** A small seeded generator, so a failure names its seed. */
 function rng(seed: number): () => number {
@@ -500,10 +500,10 @@ describe("the paged swipe's release velocity", () => {
     for (let i = 0; i < 600; i += 1) {
       const config = configs(random);
       let now: PagedSwipeState = STARTED;
-      let before: ReturnType<typeof legacyReducer> = STARTED as ReturnType<typeof legacyReducer>;
+      let before: ReturnType<typeof legacyReducer> = STARTED;
       for (const e of events(random)) {
         now = pagedSwipeReducer(now, e, config);
-        before = legacyReducer(before, e as Parameters<typeof legacyReducer>[1], config as LegacyConfig);
+        before = legacyReducer(before, e, config);
         expect(strip(now)).toEqual(before);
       }
     }

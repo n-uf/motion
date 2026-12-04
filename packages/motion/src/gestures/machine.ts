@@ -98,6 +98,7 @@ export function createMachine<S, E>(options: MachineOptions<S, E>): Machine<S, E
           state.value = after;
           arm();
           for (const listener of Array.from(listeners)) listener(after, previous, next);
+          // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- a listener may dispose the machine, which the rule can't follow
           if (disposed) break;
         }
       } finally {

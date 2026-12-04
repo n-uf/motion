@@ -79,7 +79,7 @@ export function canon(value: unknown, seen: Set<object> = new Set()): unknown {
     case "object":
       break;
   }
-  const o = value as object;
+  const o = value;
   if (seen.has(o)) return "[cycle]";
   seen.add(o);
   try {

@@ -29,6 +29,7 @@ export interface BrowserClockOptions {
  * Date.now.
  */
 export function createBrowserClock(options: BrowserClockOptions = {}): ClockPort {
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- needed in the library's program (no host globals); lint reads this file with Node's
   const host = options.host ?? (globalThis as unknown as BrowserHost);
   const fallbackFrameInterval = options.fallbackFrameInterval ?? 1000 / 60;
   const performance = host.performance;
@@ -86,6 +87,7 @@ export function createBrowserClock(options: BrowserClockOptions = {}): ClockPort
  * in the system setting applies to the next target and the next frame.
  * Without matchMedia it always returns `false`.
  */
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- needed in the library's program (no host globals); lint reads this file with Node's
 export function prefersReducedMotion(host: BrowserHost = globalThis as unknown as BrowserHost): () => boolean {
   const query = host.matchMedia?.("(prefers-reduced-motion: reduce)");
   return () => query?.matches ?? false;

@@ -98,6 +98,7 @@ function written(input: StackInput, fit: StackFit, all: readonly Grower[], to: R
     changed = true;
     return { ...it, lengths: { ...it.lengths, [input.axis]: length } };
   });
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the map's callback sets `changed`, which the rule can't follow
   return changed ? { ...input, items } : input;
 }
 
@@ -200,5 +201,6 @@ export function resetLengths(input: StackInput): StackInput {
     const { lengths: _lengths, ...bare } = it;
     return Object.keys(rest).length > 0 ? { ...bare, lengths: rest } : bare;
   });
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the map's callback sets `changed`, which the rule can't follow
   return changed ? { ...input, items } : input;
 }

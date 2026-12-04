@@ -232,7 +232,7 @@ export function guideRects<G extends PlacedGuide>(guides: readonly G[], options:
         const placed = place(g, { x: p.a, y: p.b, width: p.c - p.a, height: p.d - p.b });
         // The side names the part: `<id>` before any full-thickness cut, `<id>#<k + 1>` after k of them.
         const id = (g as { id?: unknown }).id;
-        out.push(span.k === 0 || typeof id !== "string" ? placed : ({ ...placed, id: `${id}#${span.k + 1}` } as G));
+        out.push(span.k === 0 || typeof id !== "string" ? placed : { ...placed, id: `${id}#${span.k + 1}` });
       }
       continue;
     }

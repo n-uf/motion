@@ -72,7 +72,7 @@ const along = (axis: StackInput["axis"], r: { x: number; y: number; width: numbe
 const across = (axis: StackInput["axis"], r: { x: number; y: number; width: number; height: number }): Span => (axis === "column" ? [r.x, r.x + r.width] : [r.y, r.y + r.height]);
 const overOf = (fit: StackFit): number => {
   const n = fit.notes.find((x) => x.code === "overflow");
-  return n && n.code === "overflow" ? n.over : 0;
+  return n ? n.over : 0;
 };
 const rankOf = (f: StackForm): number => f.rank ?? 0;
 
