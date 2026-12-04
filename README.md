@@ -97,7 +97,9 @@ runs both; `pnpm check:quick` is the same without the sweeps (CI runs the two as
 - `pnpm lint`: ESLint over the packages, `apps/lab`, `apps/web` and `scripts/`, with no warning allowed; it is the first
   step of `pnpm check:quick`. The rules are in `eslint.config.mjs`: the type-aware typescript-eslint set on the files a
   tsconfig covers, and the syntax-only set on the rest. A finding is fixed, or kept with an
-  `eslint-disable-next-line <rule> -- <reason>` comment above it; an unused disable comment is an error too.
+  `eslint-disable-next-line <rule> -- <reason>` comment above it; an unused disable comment is an error too, and so is
+  any other kind: a file-wide or range disable, a comment that switches a rule off or changes it, a disable of every
+  rule, or one without a reason.
   `eslint-suppressions.json` lists known findings, per file and rule with an exact count, that are to be fixed on their own; a
   further finding of such a rule in that file, or a listed one that no longer occurs, fails the lint.
 - `pnpm changes`: the changelog fragments (see "Changelog entries" below) are well formed, and `scripts/changelog.test.mjs` passes.

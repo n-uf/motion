@@ -4,6 +4,7 @@ import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 import astro from "eslint-plugin-astro";
 import globals from "globals";
+import comments from "@eslint-community/eslint-plugin-eslint-comments";
 
 // Files a tsconfig covers get type information; the rest get the syntax-only rules.
 const typedGroups = [
@@ -28,6 +29,16 @@ const typedFiles = typedGroups.flatMap((g) => g.files);
 export default defineConfig([
   globalIgnores(["**/dist/**", "**/node_modules/**", "**/.astro/**", "**/.claude/**", "**/.vercel/**", "**/coverage/**", "apps/web/public/**"]),
   { linterOptions: { reportUnusedDisableDirectives: "error" } },
+  // A finding is kept only one line at a time, by rule, with its reason (`eslint-disable-next-line <rule> -- <reason>`):
+  // no file-wide or range disable, no rule switched off or changed in a comment, no disable of every rule, none without a reason.
+  {
+    plugins: { "@eslint-community/eslint-comments": comments },
+    rules: {
+      "@eslint-community/eslint-comments/no-use": ["error", { allow: ["eslint-disable-next-line", "eslint-disable-line"] }],
+      "@eslint-community/eslint-comments/no-unlimited-disable": "error",
+      "@eslint-community/eslint-comments/require-description": "error",
+    },
+  },
   js.configs.recommended,
 
   // Every source file kind is linted, so a new .tsx, .mts or .jsx is not skipped.
@@ -59,7 +70,8 @@ export default defineConfig([
     },
   },
   { rules: { eqeqeq: ["error", "always", { null: "ignore" }] } },
-  // `console` stays out of libraries, lab and tests (an `eslint-disable no-console` marks the few that print on purpose).
+  // `console` stays out of libraries, lab and tests (an `eslint-disable-next-line no-console -- <reason>` marks the few
+  // that print on purpose).
   {
     files: ["packages/**/*.ts", "apps/lab/**/*.ts", "apps/web/src/{islands,demos}/**/*.ts"],
     ignores: ["packages/*/record/**"],
