@@ -177,11 +177,12 @@ function play(ops: readonly Op[], options: { batched: boolean; reduced: boolean;
     else if (op.k === "show") item.show(op.on, { now: op.now });
     else {
       const to = op.k === "retarget" && op.keepSize ? rect(op.to.x, op.to.y, item.box.width, item.box.height) : op.to;
-      const settledBefore = item.settled;
+      const targetBefore = at(item.target, ox, oy);
+      const drawnBefore = at(item.drawn, ox, oy);
       if (op.k === "moveTo") item.moveTo(inFrame(to));
       else item.retarget!(inFrame(to));
-      // Taken as a jump: at rest on the target at once, where a glide would have left it on the way.
-      const jumped = item.settled && closeRect(at(item.drawn, ox, oy), to) && !(settledBefore && closeRect(at(item.target, ox, oy), to));
+      // Taken as a jump: a new target, and the item is at rest on it at once, though it was drawn elsewhere.
+      const jumped = item.settled && closeRect(at(item.drawn, ox, oy), to) && !closeRect(targetBefore, to) && !closeRect(drawnBefore, to);
       out.push({ where, aspect: `the same targets are taken as jumps (${op.id})`, values: [jumped ? 1 : 0] });
     }
     model(where);
@@ -207,14 +208,23 @@ describe("a rebase changes no pixel", () => {
   for (const batched of [false, true]) {
     for (const reduced of [false, true]) {
       it(`generated calls and frames, with rebases put in anywhere, are the same on screen (batched ${batched}, reduced ${reduced})`, () => {
+        let jumps = 0;
+        let glides = 0;
         for (let seed = 1; seed <= 250; seed++) {
           const ops = script(seeded(seed * 31 + (batched ? 7 : 0) + (reduced ? 3 : 0)), 40);
           const without = play(ops, { batched, reduced, rebases: false });
           const withRebases = play(ops, { batched, reduced, rebases: true });
           const diff = firstDifference(without, withRebases);
           expect(diff, `seed ${seed}: ${diff ?? ""}`).toBeNull();
+          for (const s of without) {
+            if (!s.aspect.startsWith("the same targets are taken as jumps")) continue;
+            if (s.values[0] === 1) jumps++;
+            else glides++;
+          }
         }
-      });
+        // The jump row must see both kinds, or it pins nothing (under reduced motion every new target is a jump).
+        expect(jumps, "the generated targets include jumps").toBeGreaterThan(0);
+        if (!reduced) expect(glides, "the generated targets include glides").toBeGreaterThan(0);      });
     }
   }
 });
