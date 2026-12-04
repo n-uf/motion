@@ -1,6 +1,6 @@
 # 0020: A rest no frame drew counts for nothing at the release
 
-*In progress: built on a branch, not yet on `live/motion`.*
+*Accepted. Released in 26.12.4.*
 
 Both drag models (the landing model and the drag intent) take a release point that differs from the last frame's as
 one more sample. That sample is no frame: nothing draws it before the host commits what it answers. When it comes the

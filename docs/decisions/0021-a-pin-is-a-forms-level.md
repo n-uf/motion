@@ -1,6 +1,6 @@
 # 0021: A pin is a form's level
 
-*In progress: built on a branch, not yet on `live/motion`.*
+*Accepted. Released in 26.12.4.*
 
 A form carries two numbers for the give-way order: `level`, a pin, and `rank`, the order within a level. The solver
 compares the level first, then the rank. Neither is validated: `formLevel` and `formRank` read every value, and the
