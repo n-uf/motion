@@ -12,6 +12,8 @@ import { SETTLE_DEFAULTS } from "../src/values";
 import { drawnSamples, LAYOUT_RUNS, OMEGAS, playLayoutRun } from "../record/layout-runs";
 
 type Box = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+/** A played run's log entry (record/layout-runs.ts playLayoutRun): a lay-out or a draw, at the fake clock's time. */
+type Entry = { readonly t: number; readonly layOut?: string; readonly draw?: string; readonly frame?: { readonly drawn: Box } };
 const same = (a: Box, b: Box): boolean => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 
 describe("the recorder's layout runs glide", () => {
@@ -37,6 +39,47 @@ describe("the recorder's layout runs glide", () => {
         .map(([name]) => `${r.id} ${name}`),
     );
     expect(moved, "moved items").toEqual(["one move a", "retarget mid-flight a", "resize a", "show now a", "three items a", "three items b", "three items c"]);
+  });
+
+  it("every retarget comes after a drawn frame of the glide it retargets", () => {
+    // A retarget is an item's lay-out after its first target (the add's lay-out comes before both). Between the target
+    // and the retarget a later frame must have drawn the item away from where that target found it: the glide was
+    // under way. A step that retargets in the first target's own tick draws nothing in between.
+    const retargets: string[] = [];
+    for (const omega of OMEGAS)
+      for (const run of LAYOUT_RUNS.filter((r) => !r.held)) {
+        const log = playLayoutRun(run, clock, layout, omega).log as Entry[];
+        const names = [...new Set(log.flatMap((e) => (e.layOut ? [e.layOut] : [])))];
+        for (const name of names) {
+          const outs = log.flatMap((e, i) => (e.layOut === name ? [i] : []));
+          for (let k = 2; k < outs.length; k++) {
+            const from = outs[k - 1]!, to = outs[k]!, t = log[from]!.t;
+            const atTarget = log.slice(from).find((e) => e.draw === name)!.frame!.drawn;
+            const glided = log.slice(from + 1, to).some((e) => e.draw === name && e.t > t && !same(e.frame!.drawn, atTarget));
+            expect(glided, `retarget after a drawn frame: ${run.id}${omega ? ` omega ${omega}` : ""} ${name} retarget ${k - 1}`).toBe(true);
+            if (!omega) retargets.push(`${run.id} ${name}`);
+          }
+        }
+      }
+    // A check that found no retarget would pass emptily. A new run that retargets adds its items here.
+    expect(retargets, "retargets read").toEqual(["retarget mid-flight a", "retarget mid-flight a", "retarget mid-flight a", "resize a", "three items b"]);
+  });
+
+  it("no step acts in the tick of the step before it", () => {
+    // Each step after the first that acts must come at least one frame after the last step that acted: `after` frames
+    // before it, or `frames` after the one before. Else its part lands in the same tick and nothing of the one before is
+    // ever drawn (a hide in its show's tick never fades in).
+    for (const run of LAYOUT_RUNS) {
+      let since: number | undefined;
+      for (const [n, step] of run.steps.entries()) {
+        since = since === undefined ? undefined : since + (step.after ?? 0);
+        if (step.do) {
+          if (since !== undefined) expect(since, `a frame before it acts: ${run.id} step ${n}`).toBeGreaterThan(0);
+          since = 0;
+        }
+        since = since === undefined ? undefined : since + (step.frames ?? 0);
+      }
+    }
   });
 
   it("a jump after the loop sat idle is still a jump", () => {
