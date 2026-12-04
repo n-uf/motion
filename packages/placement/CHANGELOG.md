@@ -5,6 +5,10 @@ Versions are calendar versions, `YY.M.R` (year, month of the release, counter wi
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.6
+
+No changes in `@n-uf/placement`. Released in step with `@n-uf/motion` and `@n-uf/docking`, which share the version.
+
 ## 26.12.5
 
 - **Fixed:** growing back brings an item out of the » into a form too wide across. Giving way keeps an item's last
