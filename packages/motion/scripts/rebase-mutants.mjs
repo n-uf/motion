@@ -74,6 +74,12 @@ const MUTANTS = [
     patches: [[motion, "        if (except.has(id)) continue;\n", ""]],
     by: [REBASE, /except leaves the item's numbers untouched/],
   },
+  {
+    n: 10,
+    what: "dispose leaves a pending rebase write queued",
+    patches: [[motion, "      rebasing?.();\n      rebasing = null;\n", "      rebasing = null;\n"]],
+    by: [REBASE, /dispose cancels a pending rebase write/],
+  },
 ];
 
 // No early stop: the file's tests are quick, and a mutant has to fail the assertion it names, not the first one.
