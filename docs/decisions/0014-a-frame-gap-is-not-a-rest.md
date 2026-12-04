@@ -1,6 +1,6 @@
 # 0014: A frame gap is not a rest
 
-*In progress: built on a branch, not yet on `live/motion`.*
+*Accepted. Released in 26.11.61.*
 
 A gap between two pointer samples is a rest only when the model saw the pointer rest: a repeated sample shows it
 standing still, or the pointer moved across the gap at well under the hand's speed. A gap the pointer moved on through

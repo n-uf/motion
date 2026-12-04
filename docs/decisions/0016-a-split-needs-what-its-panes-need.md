@@ -1,6 +1,6 @@
 # 0016: A split needs what its panes need, and is decided by one ladder
 
-*In progress: built on a branch, not yet on `live/motion`.*
+*Accepted. Released in 26.12.0.*
 
 Each split of a split tree is decided from its two sides' **needs**, the least length each lands at: a floor is a
 landed length, a nested split needs its panes, a fixed length is taken as far as its box allows, and a split whose

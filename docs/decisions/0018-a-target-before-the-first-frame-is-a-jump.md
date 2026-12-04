@@ -1,6 +1,6 @@
 # 0018: A target before a jumped rect is seen is a jump
 
-*In progress: built on a branch, not yet on `live/motion`.*
+*Accepted. Released in 26.12.1.*
 
 The layout motion settles an item from where it is drawn, once a frame has seen it there. A rect placed by a jump
 (`add`, `jumpTo`) that no frame has seen is not a place a glide can start from: a target given before that is a jump

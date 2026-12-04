@@ -1,6 +1,6 @@
 # 0022: A rebase moves the frame, not the items
 
-*In progress: built on a branch, not yet on `live/motion`.*
+*Accepted. Released in 26.12.6.*
 
 A host measures its items' rects in a container's coordinates. When the container itself moves on screen in the same
 commit as a layout change, every rect the layout motion holds is off by that move. `LayoutMotion.rebase(dx, dy)` says
