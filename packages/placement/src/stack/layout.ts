@@ -295,6 +295,12 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
     if (f.wrap) return !formFitsCross(f, cross);
     return crossMin(f) > cross + EPS;
   };
+  /**
+   * Whether item `i` steps down at cross size `cross`: too wide for it and a next form that isn't the menu (cross size
+   * never puts an item in the »: an item too wide in its last drawn form keeps it). The way down takes this step, so
+   * the way back never grows into a form that would take it, and does grow into one too wide that has none.
+   */
+  const stepsAcross = (i: number, cross: number): boolean => itemSteps(items[i]!) && tooWide(i, cross) && canStep(i) && !isMenu(items[i]!.forms[nextOffered(i)]!);
 
   // What the forms need at least, every growing fixed item at its minimum (the measure room coming back is read by).
   if (seed) seed.need = minSumWith(false);
@@ -321,7 +327,7 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
       const held = (s: StackStep): boolean => s.held ?? formStepGroup(forms(s)[s.from]!) === formStepGroup(forms(s)[s.to]!);
       hold = group.every(held) && idx.some(holds);
       for (const s of [...group].reverse()) at[index.get(s.id)!] = s.from;
-      if (minSum() <= length + EPS && crossOf() === c0 && changed.every((j) => !tooWide(j, c0))) return true;
+      if (minSum() <= length + EPS && crossOf() === c0 && changed.every((j) => !stepsAcross(j, c0))) return true;
       changed.forEach((i, k) => (at[i] = was[k]!));
       return false;
     };
@@ -351,7 +357,7 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
     for (;;) {
       if (stuck) break;
       const c0 = crossOf();
-      const fitsWith = (changed: readonly number[]): boolean => minSum() <= length + EPS && crossOf() === c0 && changed.every((j) => !tooWide(j, c0));
+      const fitsWith = (changed: readonly number[]): boolean => minSum() <= length + EPS && crossOf() === c0 && changed.every((j) => !stepsAcross(j, c0));
       const queue = idx.filter((i) => itemSteps(items[i]!) && at[i]! > start[i]! && !withHistory.has(items[i]!.id)).sort((a, b) => (comesBefore(a, b) ? -1 : 1));
       const next = queue[0];
       if (next === undefined) break;
@@ -404,7 +410,7 @@ function solve(input: StackInput, previous?: StackFit, seed?: { need: number }, 
     // Too wide for the stack: step down, but never into the menu (that is the length's call).
     let stepped = false;
     for (const i of idx) {
-      if (itemSteps(items[i]!) && tooWide(i, cross) && canStep(i) && !isMenu(items[i]!.forms[nextOffered(i)]!)) {
+      if (stepsAcross(i, cross)) {
         step(i, nextOffered(i));
         stepped = true;
       }
