@@ -6,7 +6,8 @@ import { z } from "astro/zod";
 
 const sitePath = z.string().regex(/^\/(?:[a-z0-9-]+\/)*$/, "a site path in lower case with a trailing slash, e.g. /use-cases/x/");
 
-const article = z.object({
+/** A use case's or an article's front matter (src/data/content.ts reads entries by it). */
+export const article = z.object({
   title: z.string().max(60),
   description: z.string().min(120).max(155),
   h1: z.string().min(10).max(90),
@@ -18,7 +19,7 @@ const article = z.object({
   author: z.literal("n-uf"),
   takeaways: z.array(z.string().min(20)).min(3).max(5),
   faq: z.array(z.object({ q: z.string().endsWith("?"), a: z.string().min(40) })).min(4).max(5),
-  sources: z.array(z.object({ title: z.string(), url: z.string().url(), checked: z.coerce.date() })).default([]),
+  sources: z.array(z.object({ title: z.string(), url: z.url(), checked: z.coerce.date() })).default([]),
   related: z.array(sitePath).min(2).max(4),
   order: z.number().int().optional(),   // optional: where a use case sits in the /use-cases/ list (lowest first); otherwise by title
 }).refine((d) => d.updated >= d.published, { message: "updated is earlier than published", path: ["updated"] })

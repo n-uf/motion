@@ -1,10 +1,23 @@
 // Helpers for the content collections (use cases and blog).
-import { getCollection, type CollectionEntry } from "astro:content";
+import { getCollection } from "astro:content";
+import type { z } from "astro/zod";
+import type { article } from "../content.config";
 import { pages } from "./pages";
 import { docsPages } from "./docs";
 import { releasedText } from "./site";
 
-export type Entry = CollectionEntry<"useCases"> | CollectionEntry<"blog">;
+/**
+ * A use case or an article, as its schema reads it. Astro types a collection's entries only once its folder has a page
+ * (`astro sync` writes them), so the site reads them by the schema, and asks Astro for them through `entries`.
+ */
+export interface Entry {
+  readonly id: string;
+  readonly data: z.output<typeof article>;
+  readonly filePath?: string;
+  readonly rendered?: { readonly html: string };
+}
+/** A collection's entries; a collection Astro doesn't know yet (no page) is typed `never` there, hence the name's. */
+const entries = (collection: "useCases" | "blog"): Promise<Entry[]> => getCollection(collection as never);
 export type Section = "usecases" | "blog";
 
 // title and description at most 60 / 120 to 155 characters (n-uf-seo); the index pages and the Related cards read them
@@ -38,11 +51,11 @@ const visible = <T extends Entry>(entries: T[]) => (showDrafts ? entries : entri
 // Both collections are empty for now (the first ones come with the first release), so neither section exists yet.
 const useCaseFiles = Object.keys(import.meta.glob("/src/content/use-cases/*.md"));
 export async function getUseCases() {
-  return useCaseFiles.length === 0 ? [] : visible(await getCollection("useCases")).sort((a, b) => (a.data.order ?? 99) - (b.data.order ?? 99) || a.data.title.localeCompare(b.data.title));
+  return useCaseFiles.length === 0 ? [] : visible(await entries("useCases")).sort((a, b) => (a.data.order ?? 99) - (b.data.order ?? 99) || a.data.title.localeCompare(b.data.title));
 }
 const blogFiles = Object.keys(import.meta.glob("/src/content/blog/*.md"));
 export async function getPosts() {
-  return blogFiles.length === 0 ? [] : visible(await getCollection("blog")).sort(byUpdated);
+  return blogFiles.length === 0 ? [] : visible(await entries("blog")).sort(byUpdated);
 }
 
 export const pathOf = (section: Section, id: string) => `${sections[section].path}${id}/`;
@@ -58,7 +71,7 @@ export async function pageStatus(path: string): Promise<"built" | "unbuilt" | "n
   if (path === sections.blog.path) return (await getPosts()).length > 0 ? "built" : blogFiles.length > 0 ? "unbuilt" : "none";
   for (const section of ["usecases", "blog"] as const) {
     if (!path.startsWith(sections[section].path)) continue;
-    const all: Entry[] = section === "usecases" ? (useCaseFiles.length === 0 ? [] : await getCollection("useCases")) : blogFiles.length === 0 ? [] : await getCollection("blog");
+    const all: Entry[] = section === "usecases" ? (useCaseFiles.length === 0 ? [] : await entries("useCases")) : blogFiles.length === 0 ? [] : await entries("blog");
     const e = all.find((x) => pathOf(section, x.id) === path);
     if (e) return showDrafts || isLive(e) ? "built" : "unbuilt";
   }
