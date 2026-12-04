@@ -58,7 +58,7 @@ describe("every drop gives the grab", () => {
         }
       }
     for (const k of ["gap", "column", "float", "home"]) expect(kinds.get(k) ?? 0, k).toBeGreaterThan(100);
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- the sweep's counts, printed for whoever reads the test log
     console.info("drop grab, targets by kind:", JSON.stringify([...kinds]));
   });
 
@@ -87,7 +87,7 @@ describe("every drop gives the grab", () => {
     }
     for (const k of ["gap", "column", "float", "home"]) expect(kinds.get(k) ?? 0, k).toBeGreaterThan(100);
     expect(moved).toBeGreaterThan(100);
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- the sweep's counts, printed for whoever reads the test log
     console.info("drop grab, passed to after(), by kind:", JSON.stringify([...kinds]), "moved by the grab:", moved);
   });
 
@@ -122,7 +122,7 @@ describe("every drop gives the grab", () => {
     for (const k of ["gap", "column", "float", "home"]) expect(kinds.get(k) ?? 0, k).toBeGreaterThan(100);
     expect(slides).toBeGreaterThan(100);
     expect(floats).toBeGreaterThan(100);
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- the sweep's counts, printed for whoever reads the test log
     console.info("drop grab, none passed, by kind:", JSON.stringify([...kinds]), "sliding:", slides, "floats:", floats);
   });
 
@@ -197,7 +197,7 @@ describe("every drop gives the grab", () => {
         }
       }
     expect(moves).toBeGreaterThan(200);
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- the sweep's counts, printed for whoever reads the test log
     console.info("drop grab, bar-to-bar moves:", moves, "worst glide:", worst);
   });
 
@@ -237,7 +237,7 @@ describe("every drop gives the grab", () => {
       }
     expect(moves).toBeGreaterThan(500);
     expect(shares).toBeGreaterThan(100);
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- the sweep's counts, printed for whoever reads the test log
     console.info("drop grab, every bar move:", moves, "share checks:", shares);
   });
 });
