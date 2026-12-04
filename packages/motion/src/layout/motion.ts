@@ -84,20 +84,24 @@ export interface LayoutItem {
   /**
    * Be at `to` now, at rest: no glide. `jumpTo` and `add` say "be here", and motion checks them; `hold` and
    * `glideFrom` say "it is on screen here", and motion believes them: `to` is seen once a frame has ended after it,
-   * and a target given before that jumps too.
+   * and a target given before that jumps too. {@link LayoutMotion.rebase} says "the frame moved, and nothing moved on
+   * screen": an unseen `to` stays unseen.
    */
   jumpTo(to: Rect): void;
   /**
    * Drawn at `from` now, then settle to `to` (a FLIP's invert and play: `from` in the item's own coordinates). The way
    * to animate an entrance. `jumpTo` and `add` say "be here", and motion checks them; `hold` and `glideFrom` say "it
    * is on screen here", and motion believes them: `from` counts as seen, and a new target glides on from the drawn
-   * rect.
+   * rect. {@link LayoutMotion.rebase} says "the frame moved, and nothing moved on screen": the glide goes on, moved
+   * with the frame.
    */
   glideFrom(from: Rect, to: Rect): void;
   /**
    * Exactly at `r`, at rest (what a pointer holds); the content stays laid out in its box, moved with it. `jumpTo` and
    * `add` say "be here", and motion checks them; `hold` and `glideFrom` say "it is on screen here", and motion believes
    * them: `r` counts as seen, and a drop right after it glides. Never hold a rect that was not on screen to get a glide.
+   * {@link LayoutMotion.rebase} says "the frame moved, and nothing moved on screen": the held rect moves with the
+   * frame, still at rest, and the next hold is given in the new frame.
    */
   hold(r: Rect): void;
   /** Appear (true) or disappear (false) with a uniform-scale fade; `now`: without the fade. */
@@ -167,9 +171,9 @@ export interface LayoutMotion {
   /**
    * Add an item drawn by `drawable`, at `at`, shown (or gone: `{ shown: false }`). Its content is laid out at once.
    * `jumpTo` and `add` say "be here", and motion checks them; `hold` and `glideFrom` say "it is on screen here", and
-   * motion believes them; `rebase` says "the frame moved, and nothing moved on screen": a target given before a frame
-   * has seen `at` is a jump. To animate an entrance, add it at its place and {@link LayoutItem.glideFrom} where it
-   * comes from.
+   * motion believes them: a target given before a frame has seen `at` is a jump. {@link LayoutMotion.rebase} says
+   * "the frame moved, and nothing moved on screen", and changes no seen-ness. To animate an entrance, add it at its
+   * place and {@link LayoutItem.glideFrom} where it comes from.
    */
   add(id: string, drawable: Drawable, at: Rect, options?: { readonly shown?: boolean }): LayoutItem;
   get(id: string): LayoutItem | undefined;
@@ -196,12 +200,14 @@ export interface LayoutMotion {
    * It is the caller's word, like `hold`: motion cannot check that the frame moved. Never use it to move items: a
    * rebase with no matching move of the frame moves every item on screen with no glide, and still counts it as seen.
    * It comes first in a commit: every rect given after it is in the new frame. A host's own {@link LayoutTask} that
-   * keeps rects of the frame rebases them itself; motion holds none of a task's state.
+   * keeps rects of the frame rebases them itself; motion holds none of a task's state. Likewise, a host holding rects
+   * through {@link holdItem} (the pointer's, a slot) gives them again in the new frame.
    *
    * Each moved box reaches its drawable through `layOut` (the same size at a new place), and each item is drawn in
    * the same paint: unbatched, at once; batched, the items are marked changed and the loop is asked for one write as a
    * task (as for the frame after an unbatched jump), not a movement: `onActiveChange` is not called and `idle()` does
-   * not wait for it. A host may still `flush()` right after its commit.
+   * not wait for it. A host may still `flush()` right after its commit. The same paint holds for a call from the
+   * host's commit, not from inside `onDraw`.
    *
    * `except`: ids of items not measured in that frame (an item drawn in a layer of a frame that did not move); they
    * are left untouched. Unknown ids are ignored. A number that is not finite reads as 0, and (0, 0) does nothing at
