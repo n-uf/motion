@@ -1,6 +1,6 @@
 # 0017: The release velocity is motion's, and a settle can be kept within a range
 
-*In progress: built on a branch, not yet on `live/motion`.*
+*Accepted. Released in 26.12.0.*
 
 A gesture that ends in a throw hands on one number, the release velocity, read by one rule in motion from the
 gesture's own samples. A settle that takes that velocity can be kept within a range: the velocity is lowered just

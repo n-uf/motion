@@ -1,6 +1,6 @@
 # 0015: A stack that doesn't fit is squeezed, inside its length
 
-*In progress: built on a branch, not yet on `live/motion`.*
+*Accepted. Released in 26.12.0.*
 
 When no item can give way and a stack is still too long, its drawn items are **squeezed**, drawn shorter than their
 form's `main.min`, in one fixed order, so that every item and the » entry lie inside the stack's length at every
