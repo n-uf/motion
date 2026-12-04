@@ -46,8 +46,8 @@ export type RawPointerType = "pointerdown" | "pointermove" | "pointerup" | "poin
 export interface RawPointerEvent {
   type: RawPointerType;
   pointerId: number;
-  // eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- `PointerKind | string` documents the known kinds next to the open string; changing it would change the published types
-  pointerType: PointerKind | string; // unknown types are treated as mouse
+  /** Any string; an editor suggests the known kinds (`string & {}` keeps the union from collapsing to `string`). Unknown types are treated as mouse. */
+  pointerType: PointerKind | (string & {});
   isPrimary?: boolean;
   button: number;
   buttons: number;
