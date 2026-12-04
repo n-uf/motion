@@ -177,7 +177,7 @@ export function CODE_PRESETS(): CodePreset[] {
           tab("move");
           if (pre.textContent !== NO_MOVE || !pre.hasAttribute("data-empty")) bad.push("Last move isn't the \"No move yet\" line before a drag");
           if (!zoomToBottom(c)) bad.push("Zoom never lifted");
-          else if (!pre.textContent?.includes(`dockDrag(dragState, "zoom"`)) bad.push("the pane didn't follow the drop");
+          else if (!pre.textContent.includes(`dockDrag(dragState, "zoom"`)) bad.push("the pane didn't follow the drop");
           else said.push("Code shows the state and follows a drop");
           pick("window");
           if (stage.dataset.view !== "window" || !pane.hidden) bad.push("Window didn't bring the window back");

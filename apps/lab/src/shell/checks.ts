@@ -67,6 +67,7 @@ async function frameFor(page: PageDef): Promise<LabWindow> {
   const w = f.contentWindow as LabWindow;
   for (let i = 0; i < 600; i++) {
     await new Promise((r) => setTimeout(r, 50));
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- `w` is the iframe's window cast to LabWindow; its page sets these globals only once it has loaded, so they are absent while polling
     if (w.__labReady && w.__motionLab) return w;
   }
   throw new Error(`${page.title} didn't load`);
@@ -127,6 +128,7 @@ async function run(group: GroupId | "all" | "rows", filter?: ScenarioFilter): Pr
   const jobs = group === "rows" ? [] : jobsFor(group);
   try {
     for (const [i, job] of jobs.entries()) {
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- `stopped` is set by the Stop button's click handler while this loop awaits, which the control-flow analysis cannot see
       if (stopped) break;
       const home = job.pages[0]!;
       const label = job.pages.map((p) => p.title).join(", ");
@@ -142,6 +144,7 @@ async function run(group: GroupId | "all" | "rows", filter?: ScenarioFilter): Pr
       }
       render();
     }
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- `stopped` is set by the Stop button's click handler while the loop above awaits, which the control-flow analysis cannot see
     if (!stopped && (group === "all" || group === "rows")) {
       status.textContent = `Running the conformance rows…`;
       cap.textContent = ROWS_PAGE;
@@ -149,6 +152,7 @@ async function run(group: GroupId | "all" | "rows", filter?: ScenarioFilter): Pr
       render();
     }
     const bad = rows.filter((r) => r.failed.length).length;
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- `stopped` is set by the Stop button's click handler while the code above awaits, which the control-flow analysis cannot see
     status.textContent = stopped ? "Stopped." : `Done: ${bad ? `${bad} failing` : "all green"}.`;
   } finally {
     running = false;

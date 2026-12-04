@@ -71,7 +71,6 @@ import {
   type DockDrag,
   type DockGrab,
   type DockGrabNote,
-  type DockHeld,
   type DockLaneMark,
 } from "@n-uf/docking";
 
@@ -889,7 +888,7 @@ export function createDocwin(o: DocwinOptions) {
     if (feel.panel.railVisibility !== "always") return drawStrips([], null, null);
     const found: DockDrop[] = [];
     for (const id of PANELS) {
-      if (!layout.items[id] || layout.items[id]!.floating || state.items[id]?.closed) continue;
+      if (!layout.items[id] || layout.items[id].floating || state.items[id]?.closed) continue;
       for (const t of targetsOf(id)) if (t.strip && !found.some((x) => x.place.kind === "rail" && t.place.kind === "rail" && x.place.side === t.place.side)) found.push(t);
       if (found.length >= 2) break;
     }
@@ -1421,7 +1420,7 @@ export function createDocwin(o: DocwinOptions) {
       over: floats ?? (docking ? shown : null),
       // The grab in the form the landing shows (`DockAfter.grab` of the frame's held place): the held copy lies at the
       // pointer less it, so a release lands where it is drawn.
-      grab: mf.held && (floats || docking) ? L.drag.after(mf.held as DockHeld).grab : null,
+      grab: mf.held && (floats || docking) ? L.drag.after(mf.held).grab : null,
       sits,
       free: floatAt,
       placed: !!sits,
@@ -1849,7 +1848,7 @@ export function createDocwin(o: DocwinOptions) {
     const end = (): void => {
       el.removeEventListener("pointermove", mv);
       for (const t of ends) el.removeEventListener(t, end);
-      if (el.hasPointerCapture?.(e.pointerId)) el.releasePointerCapture(e.pointerId);
+      if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
     };
     el.addEventListener("pointermove", mv);
     for (const t of ends) el.addEventListener(t, end);

@@ -145,7 +145,7 @@ export const PRESETS: readonly Preset[] = [
       f.near("02 (room given back)", drawn(h).get("b"), d.drag.lift.layout.get("b"));
       const wash = mark(h, "swap");
       f.near("the wash", wash && styleRect(wash), d.drag.home);
-      f.that(!!wash && wash.textContent!.includes("⇄") && wash.textContent!.includes(nameOf("c")), `the wash reads "${wash?.textContent ?? ""}"`);
+      f.that(!!wash && wash.textContent.includes("⇄") && wash.textContent.includes(nameOf("c")), `the wash reads "${wash?.textContent ?? ""}"`);
       if (wash) noFrame(wash, f);
       const landing = mark(h, "landing");
       f.near("the landing", landing && styleRect(landing), d.drag.lift.layout.get("c"));
@@ -203,7 +203,7 @@ export const PRESETS: readonly Preset[] = [
       const d = h.drag!;
       const wash = mark(h, "swap");
       f.near("the wash", wash && styleRect(wash), d.drag.home);
-      f.that(!!wash && wash.textContent!.includes(nameOf("a")), `the wash reads "${wash?.textContent ?? ""}"`);
+      f.that(!!wash && wash.textContent.includes(nameOf("a")), `the wash reads "${wash?.textContent ?? ""}"`);
       frameIsAfter(h, f);
       const homeRect = d.drag.home;
       const aWas = d.drag.lift.layout.get("a");

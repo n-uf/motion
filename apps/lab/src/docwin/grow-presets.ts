@@ -33,7 +33,7 @@ const natural = (s: DockState): number => s.items.tools!.forms.row![0]!.main.nat
 function freeSpan(s: DockState, edge: EdgeId): number {
   const l = solve(s);
   const e = s.edges.find((x) => x.id === edge)!;
-  const shown = e.items.filter((id) => l.items[id]?.edge === edge && !l.items[id]!.inMenu);
+  const shown = e.items.filter((id) => l.items[id]?.edge === edge && !l.items[id].inMenu);
   const others = shown.filter((id) => id !== "tools").reduce((sum, id) => sum + l.items[id]!.rect.width, 0);
   const kept = shown.filter((id) => (s.items[id]?.align ?? "start") !== "center").reduce((sum, id) => sum + Math.max(0, s.items[id]?.space ?? 0), 0);
   return l.edges[edge]!.rect.width - (e.pad?.start ?? 0) - (e.pad?.end ?? 0) - others - Math.max(0, shown.length - 1) * (e.gap ?? 0) - kept;

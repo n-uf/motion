@@ -104,6 +104,7 @@ function compose(view: View, filter?: Filter): Filter {
 
 function wrapRunAll(): void {
   const hooks = window.__motionLab;
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- `window.__motionLab` is a global a page may or may not define; the Window type declares it always present
   if (!hooks) {
     // A page with no scenarios still answers.
     // eslint-disable-next-line @typescript-eslint/require-await -- runAll returns a promise by type; a page with no scenarios has nothing to await

@@ -185,7 +185,7 @@ function panelCell(state: PanelState, over: PanelOver, form: string, floats: boo
         // One place: the column offers a single gap, over its whole length.
         const places = c.targets(PANEL).filter((t) => t.place.kind === "gap" && t.place.edge === "right");
         const rail = c.layout.edges.right!.rect;
-        if (places.length !== 1 || !places[0]!.hit || places[0]!.hit.y > rail.y || places[0]!.hit.y + places[0]!.hit.height < rail.y + rail.height) bad.push(`the titles offer ${places.length} places, not one over the whole rail`);
+        if (places.length !== 1 || places[0]!.hit.y > rail.y || places[0]!.hit.y + places[0]!.hit.height < rail.y + rail.height) bad.push(`the titles offer ${places.length} places, not one over the whole rail`);
       }
       const p = panelPoint(c, over);
       if (!p) {
@@ -342,6 +342,7 @@ export function ONE_PREVIEW_PRESETS(): OnePreset[] {
           const room = r.trace.rooms.at(-1)?.room;
           const landed = c.layout.items[w.id]?.rect;
           if (!room) bad.push(`${w.name}: no room open`);
+          // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- `placed` is set inside the drag callback, which the control-flow analysis cannot see
           if (!placed) bad.push(`${w.name}: not marked as placed`);
           if (!r.drop?.committed || c.layout.items[w.id]?.floating) bad.push(`${w.name}: it didn't dock (${r.drop?.target})`);
           if (!sameRect(shownAtRelease(r.trace), landed)) bad.push(`${w.name}: shown ${say(shownAtRelease(r.trace))}, landed ${say(landed)}`);
@@ -390,6 +391,7 @@ export function ONE_PREVIEW_PRESETS(): OnePreset[] {
           const shown = at as Rect | null;
           const want = shown && clampInto({ ...shown, x: r.p.x + 12, y: r.p.y + 12 }, c.state.stage);
           const near = !!shown && !!want && Math.abs(shown.x - want.x) <= 1 && Math.abs(shown.y - want.y) <= 1;
+          // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- `told` is set inside the drag callback, which the control-flow analysis cannot see
           if (!told || !near) bad.push(`${w.name}: no "Can't go here" at the pointer`);
           if (r.drop?.committed || !sameRect(c.layout.items[w.id]?.rect, before)) bad.push(`${w.name}: the release moved it`);
           said.push(`${w.name}: back at ${say(before)}`);
@@ -513,6 +515,7 @@ export function ONE_PREVIEW_PRESETS(): OnePreset[] {
             bad.push(`${name}: no such drag here`);
             continue;
           }
+          // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- `told` is set inside the drag callback, which the control-flow analysis cannot see
           if (!told) bad.push(`${name}: no "Can't go here"`);
           if (c.win.querySelector(".dw-held[data-placed]")) bad.push(`${name}: the item looks placed`);
           if (r.drop?.committed || !sameRect(c.layout.items[w.id]?.rect, before)) bad.push(`${name}: the release moved it`);
@@ -541,8 +544,8 @@ export function ONE_PREVIEW_PRESETS(): OnePreset[] {
             for (const el of c.win.querySelectorAll<HTMLElement>(".dw-railstrip")) if (!el.hidden && el.getBoundingClientRect().width > 0) strips++;
             const slot = c.win.querySelector<HTMLElement>(".dw-slot");
             if (slot && !slot.hidden) {
-              if (/collapse|rail/i.test(slot.textContent ?? "")) collapseBox++;
-              if ((slot.textContent ?? "").trim() || slot.title) words++;
+              if (/collapse|rail/i.test(slot.textContent)) collapseBox++;
+              if (slot.textContent.trim() || slot.title) words++;
               outline = { x: parseFloat(slot.style.left), y: parseFloat(slot.style.top), width: parseFloat(slot.style.width), height: parseFloat(slot.style.height) };
             } else outline = null;
           });
@@ -594,7 +597,7 @@ export function ONE_PREVIEW_PRESETS(): OnePreset[] {
           });
           heard.push(status());
         }
-        for (const el of c.win.ownerDocument.querySelectorAll<HTMLElement>("#dw-mode-help, #dw-preview [data-mode]")) heard.push(el.textContent ?? "");
+        for (const el of c.win.ownerDocument.querySelectorAll<HTMLElement>("#dw-mode-help, #dw-preview [data-mode]")) heard.push(el.textContent);
         const bad1 = heard.filter((s) => JARGON.test(s));
         if (bad1.length) bad.push(`internal words in: ${bad1.map((s) => `"${s}"`).join(", ")}`);
         said.push(`${heard.length} lines, none with internal words`);
@@ -658,7 +661,7 @@ export function ONE_PREVIEW_PRESETS(): OnePreset[] {
             // An empty lane's mark over a column is the room it takes (the column moves aside: an empty side rail's outer
             // strip, an empty bar's band over a column's top), at its real size or as a thin edge; any other toolbar guide
             // in a column is wrong. Empty in the window the drag starts from, not in the one the last release left.
-            const emptyLane = (startLayout.edges[lane as keyof typeof startLayout.edges]?.cross ?? 0) <= 0;
+            const emptyLane = (startLayout.edges[lane]?.cross ?? 0) <= 0;
             if (!emptyLane && cols.some((col) => inside(r, col))) bad.push(`toolbar guide ${id} is drawn in a panel column`);
             // A release with the pointer at the guide docks the toolbar in its lane.
             c.setState(defaultState());
@@ -776,7 +779,7 @@ export function ONE_PREVIEW_PRESETS(): OnePreset[] {
       (c, bad, said) => {
         const base = defaultState();
         const left = base.edges.find((e) => e.id === "left")!;
-        const two: DockState = { ...put(base, "left", ["pages"]), edges: [...put(base, "left", ["pages"]).edges, { ...left, id: "left-1" as typeof left.id, ring: 2, column: true, items: ["notes"] }] };
+        const two: DockState = { ...put(base, "left", ["pages"]), edges: [...put(base, "left", ["pages"]).edges, { ...left, id: "left-1", ring: 2, column: true, items: ["notes"] }] };
         c.setState(two);
         if (c.state.edges.filter((e) => e.side === "left" && !e.compact).length !== 2) bad.push("the two-column layout didn't set up");
         c.load();
@@ -802,7 +805,7 @@ export function ONE_PREVIEW_PRESETS(): OnePreset[] {
         const r = bar.getBoundingClientRect();
         if (r.width < 1 || r.height < 1 || bar.closest("details:not([open])") || bar.closest("[hidden]")) bad.push("the control isn't visible");
         // The labels the user reads: Outline, Placeholder, Snap (the values stay the library's plans).
-        const labels = [...bar.querySelectorAll<HTMLElement>("[data-mode]")].map((b) => `${b.dataset.mode}=${b.textContent?.trim()}`).join(" ");
+        const labels = [...bar.querySelectorAll<HTMLElement>("[data-mode]")].map((b) => `${b.dataset.mode}=${b.textContent.trim()}`).join(" ");
         if (labels !== "indicator=Outline gap=Placeholder item=Snap") bad.push(`the labels read ${labels}`);
         // The viewer's stored choice, put back afterwards.
         let kept: [string, string | null][] = [];
@@ -842,6 +845,7 @@ export function ONE_PREVIEW_PRESETS(): OnePreset[] {
             const want = { item: [false, true], indicator: [true, false], gap: [true, true] }[mode];
             if (slot !== want[0] || room !== want[1]) bad.push(`${LABEL[mode]}: outline ${slot}, room ${room}`);
             if (mode === "item" && !snapped) bad.push("Snap: the item never settled in");
+            // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- `slot` is set inside the drag callback, which the control-flow analysis cannot see
             said.push(`${LABEL[mode]}: outline ${slot ? "yes" : "no"}, room ${room ? "yes" : "no"}`);
           }
         } finally {
@@ -999,6 +1003,7 @@ export function ONE_PREVIEW_PRESETS(): OnePreset[] {
           if (f.x < f.item.x - 0.5 || f.x > f.item.x + f.item.width + 0.5 || f.y < f.item.y - 0.5 || f.y > f.item.y + f.item.height + 0.5) off++;
         }
         if (off) bad.push(`the pointer was off the drawn item on ${off} of ${open} frames over the document`);
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- `tagAbove` is cleared inside the drag callback, which the control-flow analysis cannot see
         if (!tagAbove) bad.push(`"Can't go here" is drawn under the held item`);
         const shown = shownAtRelease(r.trace);
         const landed = c.layout.items[PANEL]?.rect;

@@ -84,7 +84,7 @@ export function LANDING_PRESETS(): LandingPreset[] {
           const rail = c.layout.edges["rail-left"]!.rect;
           const bottom = c.layout.edges.bottom!.rect;
           drive(c, "zoom", (g) => hold(through([g, { x: g.x, y: rail.y + 20 }, { x: 15, y: 16 }, { x: 600, y: 16 }, { x: 600, y: bottom.y + bottom.height / 2 }], 0.4), 300));
-          out.push(`${c.lastDrop?.target ?? "nothing"}`);
+          out.push(c.lastDrop?.target ?? "nothing");
         }
         if (new Set(out).size !== 1) bad.push(`the modes differ: ${MODES.map((m, i) => `${LABEL[m]} ${out[i]}`).join(", ")}`);
         else said.push(`all three release on ${out[0]}`);
@@ -121,7 +121,7 @@ export function LANDING_PRESETS(): LandingPreset[] {
             for (const el of els) {
               const g = rectIn(c, el);
               // A hatch lies over the docked neighbor that gives way (its place), never over the held item, the landing or a float.
-              const docked = (id: string): boolean => id !== "zoom" && !!c.layout.items[id as keyof typeof c.layout.items] && !c.layout.items[id as keyof typeof c.layout.items]!.floating;
+              const docked = (id: string): boolean => id !== "zoom" && !!c.layout.items[id] && !c.layout.items[id].floating;
               const hit = items.find((it) => (it.clear ? within(g, it.r, it.clear) : overlaps(g, it.r) && !(el.dataset.kind === "hatch" && docked(it.id))));
               if (hit) {
                 over++;
@@ -174,10 +174,10 @@ export function LANDING_PRESETS(): LandingPreset[] {
               // Only an empty lane's mark (at its real size or as an edge) may lie on a docked panel, which moves aside when
               // it opens; never on a float, a toolbar or the held item.
               const lane = (el.dataset.guide ?? "").split("/")[0]!;
-              const emptyLane = (c.layout.edges[lane as keyof typeof c.layout.edges]?.cross ?? 0) <= 0;
+              const emptyLane = (c.layout.edges[lane]?.cross ?? 0) <= 0;
               const dockedPanel = (id: string): boolean => {
-                const it = c.layout.items[id as keyof typeof c.layout.items];
-                return !!it && !it.floating && c.state.items[id as keyof typeof c.state.items]?.kind === "panel";
+                const it = c.layout.items[id];
+                return !!it && !it.floating && c.state.items[id]?.kind === "panel";
               };
               const hit = items.find((it) => overlaps(rectIn(c, el), it.r) && !(emptyLane && it.id !== "views" && dockedPanel(it.id)));
               if (hit) {
@@ -310,7 +310,7 @@ export function LANDING_PRESETS(): LandingPreset[] {
             if (els.some((el) => el.dataset.kind === "line" && (el.dataset.guide ?? "").includes("rail-left/line/^|tools"))) headLine++;
             // A growing item (the title filling its bar) at its natural length: past it is free room, marked like any.
             const natural = (id: string, r: Rect): Rect => {
-              const main = c.state.items[id as keyof typeof c.state.items]?.forms.row?.[0]?.main;
+              const main = c.state.items[id]?.forms.row?.[0]?.main;
               return main?.grows && main.natural < r.width ? { ...r, width: main.natural } : r;
             };
             const items = [...c.win.querySelectorAll<HTMLElement>(".dw-items .dw-item")].filter((el) => el.offsetWidth > 0).map((el) => ({ id: el.dataset.id ?? "item", r: natural(el.dataset.id ?? "", rectIn(c, el)), panel: el.querySelector("[data-grip].dw-head") !== null || el.classList.contains("dw-panel") }));
@@ -323,7 +323,7 @@ export function LANDING_PRESETS(): LandingPreset[] {
               const id = el.dataset.guide ?? "";
               const lane = id.split("/")[0]!;
               // An empty lane's mark (its edge not drawn): at its real size or as a thin edge, it may lie on a panel.
-              const emptyLane = (c.layout.edges[lane as keyof typeof c.layout.edges]?.cross ?? 0) <= 0;
+              const emptyLane = (c.layout.edges[lane]?.cross ?? 0) <= 0;
               const thinEdge = el.dataset.kind === "hatch" && !/:(before|after)/.test(id) && Math.min(g.width, g.height) <= 8.5;
               if (lane === "rail-right") {
                 if (empty === "edge" && thinEdge) edges++;

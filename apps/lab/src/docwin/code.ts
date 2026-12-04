@@ -31,6 +31,7 @@ const IDENT = /^[A-Za-z_$][\w$]*$/;
 /** `v` on one line. Keys are quoted (JSON) unless `plain`, which writes identifiers bare and `undefined` as is. */
 function inline(v: unknown, plain: boolean): string {
   if (v === undefined) return "undefined";
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- JSON.stringify returns undefined for a function or symbol, which `unknown` allows; the types claim string
   if (v === null || typeof v !== "object") return JSON.stringify(v) ?? "null";
   if (Array.isArray(v)) return v.length ? `[${v.map((x) => inline(x, plain)).join(", ")}]` : "[]";
   const entries = Object.entries(v).filter(([, x]) => plain || x !== undefined);

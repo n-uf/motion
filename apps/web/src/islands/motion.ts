@@ -9,7 +9,7 @@
  * - **Tempo** (calm 20 · default 25 · quick 37, SETTLE_TEMPO) is the settles' omega. A change re-tempos every live
  *   settle in flight, from where it is drawn, with no jump.
  */
-import { createFrameLoop, createLayoutMotion, createSettle, motionValue, SETTLE_TEMPO, type Animatable, type Animator, type Drawable, type FrameLoop, type LayoutMotion, type MotionValue, type Rect, type Settle, type Widen } from "@n-uf/motion";
+import { createFrameLoop, createLayoutMotion, createSettle, motionValue, SETTLE_TEMPO, type Animatable, type Animator, type Drawable, type FrameLoop, type LayoutMotion, type Rect, type Settle, type Widen } from "@n-uf/motion";
 import { createBrowserClock, prefersReducedMotion } from "@n-uf/motion/browser";
 
 // ---- Speed: a scaled clock ----------------------------------------------------------------------------------------------
@@ -73,7 +73,7 @@ export function setTempo(t: Tempo): void {
 /** A settle at the current tempo that follows tempo changes (the page's few long-lived settles: the hero, the chip). */
 export function newSettle<T extends Animatable>(initial: T): Settle<Widen<T>> {
   const s = createSettle(initial, { omega: omega() });
-  live.add(s as unknown as Settle<Animatable>);
+  live.add(s);
   return s;
 }
 
@@ -86,7 +86,7 @@ export const reduced: () => boolean = prefersReducedMotion();
  * `configure`d on it). Returns a stop function.
  */
 export function drive<T>(animator: Animator<T>, draw: (value: T) => void, done?: () => void): () => void {
-  const value = motionValue(loop, animator, { phase: "write", reducedMotion: reduced }) as MotionValue<T>;
+  const value = motionValue<Animator<T>>(loop, animator, { phase: "write", reducedMotion: reduced });
   value.subscribe(draw);
   value.onSettle(() => {
     value.dispose();

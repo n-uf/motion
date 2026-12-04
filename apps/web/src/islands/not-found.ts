@@ -289,6 +289,7 @@ function start(stage: HTMLElement, layer: HTMLElement): void {
           demoTimer = window.setTimeout(nextDemo, 2400);
         }
       }
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- `release` above clears the module-level `session` (via finish), which the control-flow analysis cannot see
       if (session) step(session, now);
     }
     for (const w of homing) {
