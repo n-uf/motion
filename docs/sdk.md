@@ -654,6 +654,7 @@ interface LayoutMotion {
   remove(id: string): void;
   retain(ids: Iterable<string>): void;
   flush(): void;
+  rebase(dx: number, dy: number, options?: { except?: Iterable<string>; }): void;
   items: ReadonlyMap<string, LayoutItem>;
   task(task: LayoutTask): () => void;
   onFrame(listener: (frame: FrameInfo) => void): () => void;
