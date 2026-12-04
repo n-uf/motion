@@ -400,7 +400,7 @@ const sized = (s: Size | undefined): s is Size => !!s && Number.isFinite(s.width
  * declares none is framed as before them: a float at its first form keeps its stored rect.
  */
 // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the `null` check guards stored states read from JSON, which the type doesn't allow
-export const declaresFloatSizes =(item: DockItem): boolean => item.floatSizes !== undefined && item.floatSizes !== null;
+export const declaresFloatSizes = (item: DockItem): boolean => item.floatSizes !== undefined && item.floatSizes !== null;
 
 /**
  * Whether a float in form `f` is sized by hand: a form that grows and shows a body (a panel's card), whose float size is
