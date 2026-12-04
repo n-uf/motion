@@ -60,13 +60,12 @@ export default defineConfig([
       "@typescript-eslint/no-misused-spread": "error",
       "@typescript-eslint/no-dynamic-delete": "error",
 
-      // Off for now: these five only remove noise and cannot show a bug, and the first two report about 3,900 false
-      // findings until `noUncheckedIndexedAccess` is on in the tsconfigs. They can come back together with that flag.
-      "@typescript-eslint/no-unnecessary-type-assertion": "off",
-      "@typescript-eslint/no-unnecessary-condition": "off",
-      "@typescript-eslint/no-unnecessary-template-expression": "off",
-      "@typescript-eslint/no-unnecessary-type-arguments": "off",
-      "@typescript-eslint/no-unnecessary-type-conversion": "off",
+      // What the types already say, said again (read with `noUncheckedIndexedAccess`, on in every tsconfig).
+      "@typescript-eslint/no-unnecessary-type-assertion": "error",
+      "@typescript-eslint/no-unnecessary-condition": "error",
+      "@typescript-eslint/no-unnecessary-template-expression": "error",
+      "@typescript-eslint/no-unnecessary-type-arguments": "error",
+      "@typescript-eslint/no-unnecessary-type-conversion": "error",
     },
   },
   { rules: { eqeqeq: ["error", "always", { null: "ignore" }] } },
