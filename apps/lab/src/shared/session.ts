@@ -30,9 +30,15 @@ export function swallowClick(): void {
 
 /**
  * A press's window listeners, from the press to its end: pointer moves, the pointer let go or canceled, keys down and
- * up, and (with `noMenu`) no context menu. Returns the function that removes them all.
+ * up, and (with `noMenu`) no context menu. Returns the function that removes them all. The handlers are plain functions,
+ * added as they are (never called as methods of `on`).
  */
-export function followPointer(on: { move(e: PointerEvent): void; up(e: PointerEvent): void; key?(e: KeyboardEvent): void; noMenu?: boolean }): () => void {
+export function followPointer(on: {
+  move: (e: PointerEvent) => void;
+  up: (e: PointerEvent) => void;
+  key?: (e: KeyboardEvent) => void;
+  noMenu?: boolean;
+}): () => void {
   const key = (e: KeyboardEvent): void => on.key?.(e);
   const noMenu = (e: Event): void => e.preventDefault();
   window.addEventListener("pointermove", on.move);
