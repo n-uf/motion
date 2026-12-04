@@ -11,6 +11,7 @@ import { startVitest } from "vitest/node";
 import { runMutants } from "../../../scripts/mutants.mjs";
 
 const LEVEL = "test/stack-level.test.ts";
+const CROSS = "test/stack-cross-reverse.test.ts";
 const model = "src/stack/model.ts";
 const layout = "src/stack/layout.ts";
 const ladder = "src/stack/ladder.ts";
@@ -146,6 +147,12 @@ const MUTANTS = [
     what: "a history without holds (an older version's) reads every step as taken while the title held",
     patches: [[layout, "s.held ?? formStepGroup(forms(s)[s.from]!) === formStepGroup(forms(s)[s.to]!);", "s.held ?? true;"]],
     by: [LEVEL, /from an older history/],
+  },
+  {
+    n: 35,
+    what: "growing back refuses any form too wide across, though the way down keeps one whose next form is the »",
+    patches: [[layout, "changed.every((j) => !stepsAcross(j, c0))) return true;", "changed.every((j) => !tooWide(j, c0))) return true;"]],
+    by: [CROSS, /exact reverse with a form too wide across|back up as fresh/],
   },
 ];
 
