@@ -15,7 +15,7 @@
     "bench": "pnpm --filter @n-uf/motion bench && pnpm --filter @n-uf/placement bench",
     "old-vs-new": "node scripts/old-vs-new.mjs",
     "check": "pnpm check:quick && pnpm --filter @n-uf/docking test:sweep",
-    "lint": "eslint . --max-warnings 0",
+    "lint": "pnpm --filter motion-web run sync && eslint . --max-warnings 0",
     "check:quick": "pnpm lint && pnpm --filter @n-uf/motion check && pnpm --filter @n-uf/placement check && pnpm --filter @n-uf/docking check:quick && pnpm --filter motion-lab typecheck && pnpm dirt && pnpm changes && pnpm public-words && pnpm terminology && pnpm workflows",
     "changes": "node scripts/changelog.mjs check && node --test scripts/changelog.test.mjs",
     "dirt": "node scripts/dirt.mjs",

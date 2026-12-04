@@ -14,17 +14,15 @@ const typedGroups = [
   { files: ["packages/placement/**/*.ts"], project: "packages/placement/tsconfig.test.json" },
   { files: ["packages/docking/**/*.ts"], project: "packages/docking/tsconfig.test.json" },
   { files: ["apps/lab/**/*.ts"], project: "apps/lab/tsconfig.json" },
-  {
-    files: [
-      "apps/web/src/islands/**/*.ts",
-      "apps/web/src/demos/**/*.ts",
-      "apps/web/src/snippets/*.ts",
-      "apps/web/src/data/{pages,schema,site,parts}.ts",
-    ],
-    project: "apps/web/tsconfig.json",
-  },
+  // The site's lint program is its tsconfig widened to every .ts in src: the content files read `astro:content`, whose
+  // types `astro sync` writes into .astro/ (the lint script runs it first), and the .mjs they import are read as JS.
+  { files: ["apps/web/src/**/*.ts"], project: "apps/web/tsconfig.lint.json" },
+  // The recorders' shared helpers are in every package's test program (its record/ files import them).
+  { files: ["record/**/*.ts"], project: "packages/motion/tsconfig.test.json" },
 ];
 const typedFiles = typedGroups.flatMap((g) => g.files);
+// An .astro file's script blocks are linted as virtual .ts files under its name; no tsconfig holds them.
+const untyped = ["**/*.astro/**"];
 
 export default defineConfig([
   globalIgnores(["**/dist/**", "**/node_modules/**", "**/.astro/**", "**/.claude/**", "**/.vercel/**", "**/coverage/**", "apps/web/public/**"]),
@@ -47,12 +45,14 @@ export default defineConfig([
   { files: ["**/*.{ts,tsx,mts,cts}"], extends: [tseslint.configs.recommended] },
   ...typedGroups.map((g) => ({
     files: g.files,
+    ignores: untyped,
     extends: [tseslint.configs.recommendedTypeChecked],
     languageOptions: { parserOptions: { project: g.project, tsconfigRootDir: import.meta.dirname } },
   })),
 
   {
     files: typedFiles,
+    ignores: untyped,
     rules: {
       "@typescript-eslint/switch-exhaustiveness-check": ["error", { considerDefaultExhaustiveForUnions: true }],
       "@typescript-eslint/no-deprecated": "error",
