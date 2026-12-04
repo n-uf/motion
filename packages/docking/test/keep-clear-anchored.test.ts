@@ -14,7 +14,7 @@ import type { DockMark } from "../src/lanes";
 
 describe("trimming a predicted mark by the strip on screen", () => {
   const clear = { x: 100, y: 0, width: 24, height: 400 };
-  const mark = (rect: Rect): DockMark => ({ id: "m", kind: "line", rect }) as DockMark;
+  const mark = (rect: Rect): DockMark => ({ id: "m", kind: "line", rect });
   it("a zero-thick line whose line lies inside a clear is trimmed along it, or dropped when nothing is left", () => {
     // Vertical, inside the clear over its whole length: dropped.
     expect(trimmedBy([mark({ x: 110, y: 50, width: 0, height: 200 })], [clear])).toEqual([]);
@@ -36,7 +36,7 @@ describe("trimming a predicted mark by the strip on screen", () => {
     expect(trimmedBy([mark({ x: 110, y: 50, width: 0, height: 0 })], [clear])).toEqual([]);
   });
   it("a box keeps its largest piece clear of the rect", () => {
-    expect(trimmedBy([{ ...mark({ x: 0, y: 0, width: 124, height: 300 }), kind: "box" } as DockMark], [clear]).map((m) => m.rect)).toEqual([{ x: 0, y: 0, width: 100, height: 300 }]);
+    expect(trimmedBy([{ ...mark({ x: 0, y: 0, width: 124, height: 300 }), kind: "box" }], [clear]).map((m) => m.rect)).toEqual([{ x: 0, y: 0, width: 100, height: 300 }]);
   });
 });
 

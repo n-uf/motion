@@ -116,7 +116,7 @@ export interface SlideRoom {
  * that steps is no part of it, shown or in the »: `landsAt` keeps it where it was or lets it step to the » for a dock.
  */
 function placeOf(se: SlideEdge, l: DockLayout): string {
-  const counts = (id: string): boolean => !(se.state.items[id]?.fixed && itemSteps(se.state.items[id]!));
+  const counts = (id: string): boolean => !(se.state.items[id]?.fixed && itemSteps(se.state.items[id]));
   const shown = Object.entries(l.items)
     .filter(([id, it]) => counts(id) && it.edge === se.e.id && !it.inMenu && !it.floating && it.rect.width > EPS && it.rect.height > EPS)
     .sort(([, p], [, q]) => lo(p.rect, se.axis) - lo(q.rect, se.axis))

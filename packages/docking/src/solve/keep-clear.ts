@@ -8,6 +8,7 @@ import { isAnchoredKeepClear } from "../helpers";
 import type { AnchoredKeepClear, DockKeepClearLayout, DockState, KeepClearRegion } from "../model";
 
 /** The rect of `region` in a layout whose content is `content`. */
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- same check as the type (one region today), kept so a new region or untyped input falls to null
 const regionRect = (region: KeepClearRegion, content: Rect): Rect | null => (region === "content" ? content : null);
 
 /** Whether `region` is at least the entry's `minRegion` (a bound that isn't a finite number is no bound). */

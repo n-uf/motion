@@ -54,7 +54,7 @@ function flick(gx: number, end: { x: number; y: number }, steps: number) {
     const f = m.update(p, k * 16);
     // As the host: a float's landing is held 1:1 by the grab (no glide), any other landing is a snap into it.
     const free = f.landing !== null && f.region === "open";
-    if (free) held.move({ x: f.landing!.x + grab.x, y: f.landing!.y + grab.y });
+    if (free) held.move({ x: f.landing.x + grab.x, y: f.landing.y + grab.y });
     if (free) held.preview({ snapItem: false }, null);
     else if (f.landing) held.preview({ snapItem: true }, f.landing);
     else held.preview({ snapItem: false }, null);

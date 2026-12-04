@@ -54,7 +54,7 @@ describe("closing is not removing", () => {
       const before = solve(s);
       // Each column's panels drawn open (not in a rail, not riding, not in a » menu).
       const cols = s.edges
-        .map((e) => e.items.filter((id) => s.items[id]!.kind === "panel" && !s.items[id]!.closed && before.items[id]?.edge && !before.items[id]!.rail && !before.items[id]!.rides && !before.items[id]!.inMenu))
+        .map((e) => e.items.filter((id) => s.items[id]!.kind === "panel" && !s.items[id]!.closed && before.items[id]?.edge && !before.items[id].rail && !before.items[id].rides && !before.items[id].inMenu))
         .filter((ids) => ids.length > 0);
       // Every column alone, and every two together, closed and opened again.
       const subsets = [...cols, ...cols.flatMap((a, i) => cols.slice(i + 1).map((b) => [...a, ...b]))];

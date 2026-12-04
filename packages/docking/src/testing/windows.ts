@@ -65,7 +65,7 @@ export function winState(spec: WinSpec, o: WinOptions = {}): DockState {
   const edges: DockEdge[] = [];
   const items: Record<string, DockItem> = {};
   const add = (id: string): void => {
-    items[id] = { id, kind: "panel", used: used[id] ?? 0, forms: { column: [card, bar, rail] }, ...(o.from?.[id] ? { from: o.from[id]! } : {}) };
+    items[id] = { id, kind: "panel", used: used[id] ?? 0, forms: { column: [card, bar, rail] }, ...(o.from?.[id] ? { from: o.from[id] } : {}) };
   };
   for (const side of ["left", "right"] as const) {
     (cols[side] ?? []).forEach((members, ring) => {

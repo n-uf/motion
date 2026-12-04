@@ -401,7 +401,7 @@ export function createReferenceHost(options: ReferenceHostOptions = {}): Referen
           // Nothing in a state scrolls (floats are in stage px), and the in-memory host has no clock.
           return;
         default:
-          throw new Error(`no gesture ${String((g as Gesture).type)}`);
+          throw new Error(`no gesture ${String(g.type)}`);
       }
     },
     layout: preview,

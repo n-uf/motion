@@ -158,7 +158,7 @@ export function grabOf(lift: Lift, grab: DockGrab | undefined, onNote?: (note: D
 /** How far (px, either way) a grab function's answer at the item's own form may stray from its press at the lift. */
 const LIFT_SLACK = 0.5;
 /** The grab functions a note was given for: one note per function. */
-const noted = new WeakSet<object>();
+const noted = new WeakSet();
 
 /**
  * `grabOf` over one lift, remembering the last grab it resolved (by identity): a drag passes one grab every frame. The

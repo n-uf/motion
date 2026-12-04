@@ -407,7 +407,7 @@ export function landingIssues(row: LandingCase, frames: readonly LandingCaseFram
     if (row.end.pending !== undefined && (last.pending ?? null) !== row.end.pending) out.push(`the last frame has ${last.pending ?? "no lane"} pending, not ${row.end.pending ?? "no lane"}`);
     if (row.end.landing) {
       if (!last.landing) out.push("the last frame lands nowhere");
-      else for (const k of ["x", "y", "width", "height"] as const) if (row.end.landing[k] !== undefined && Math.abs(last.landing[k] - row.end.landing[k]!) > 0.5) out.push(`the last frame's landing ${k} is ${Math.round(last.landing[k])}, not ${row.end.landing[k]}`);
+      else for (const k of ["x", "y", "width", "height"] as const) if (row.end.landing[k] !== undefined && Math.abs(last.landing[k] - row.end.landing[k]) > 0.5) out.push(`the last frame's landing ${k} is ${Math.round(last.landing[k])}, not ${row.end.landing[k]}`);
     }
     if (row.end.lane !== undefined && last.lane !== row.end.lane) out.push(`the last frame holds ${last.lane ?? "no lane"}, not ${row.end.lane ?? "no lane"}`);
     if (row.end.spot !== undefined && last.spot !== row.end.spot) out.push(`the last frame's spot is ${last.spot ?? "none"}, not ${row.end.spot}`);

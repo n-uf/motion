@@ -39,7 +39,7 @@ export function crowdPanel(id: string, i: number, more: Partial<DockItem> = {}):
     { kind: "rail", main: { min: titleOf(i), natural: titleOf(i) }, cross: { natural: 32 }, title: true },
     { kind: "rail", main: { min: TILE, natural: TILE }, cross: { natural: 32 } },
   ];
-  return { id, kind: "panel", used: i + 1, forms: { column }, floatSizes: { column: { width: 280, height: 440 } }, ...more } as DockItem;
+  return { id, kind: "panel", used: i + 1, forms: { column }, floatSizes: { column: { width: 280, height: 440 } }, ...more };
 }
 
 /**
@@ -73,7 +73,7 @@ export function crowdedRail(height: number, o: CrowdOptions = {}): DockState {
     ...(o.endDrop ? { foldedColumnDrop: "end" as const } : {}),
     contentMin: { width: 320, height: 240 },
     gutter: 0,
-  } as DockState;
+  };
 }
 
 /**
@@ -97,7 +97,7 @@ export function crowdedColumnRail(height: number, o: { readonly pinned?: boolean
         { kind: "menu", main: { min: 0, natural: 0 }, cross: { natural: 0 }, rank: 600, ...pin },
       ],
     },
-  } as DockItem;
+  };
   return {
     stage: { x: 0, y: 0, width: 1440, height },
     edges: [{ id: "left", side: "left", ring: 0, accepts: ["panel", "group"], items: [...CROWD, "tools"], cross: { min: 160, max: 480, rail: 32 }, menu: { main: 28 } }],
@@ -105,5 +105,5 @@ export function crowdedColumnRail(height: number, o: { readonly pinned?: boolean
     floats: [],
     floatKinds: ["panel", "group"],
     ...(o.mode ? { railModes: { left: o.mode } } : {}),
-  } as DockState;
+  };
 }

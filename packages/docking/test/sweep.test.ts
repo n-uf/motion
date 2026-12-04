@@ -132,7 +132,7 @@ describe("state sweeps", () => {
         const box = it.rail ? l.rails[it.rail]!.rect : l.edges[it.edge!]!.rect;
         if (!inside(it.rect, box)) throw new Error(`seed ${seed}: ${id} outside its edge`);
       }
-      for (const [side, r] of Object.entries(l.rails)) if (!inside(r!.rect, s.stage)) throw new Error(`seed ${seed}: the ${side} rail outside the stage`);
+      for (const [side, r] of Object.entries(l.rails)) if (!inside(r.rect, s.stage)) throw new Error(`seed ${seed}: the ${side} rail outside the stage`);
       for (const [id, e] of Object.entries(l.edges)) if (!inside(e.rect, s.stage)) throw new Error(`seed ${seed}: edge ${id} outside the stage`);
     }
   });
@@ -250,7 +250,7 @@ describe("state sweeps", () => {
               if (oid === id || it.formKind !== "open" || !it.edge || it.edge === e) continue;
               // An empty edge's own band may lie over it; nothing else of a hit may.
               const empty = !!own && (own.rect.width <= 1e-6 || own.rect.height <= 1e-6);
-              if (overlaps(hit, it.rect) && !(empty && inside(meet(hit, it.rect), bandOf(own!.rect, own!.side)))) throw new Error(`seed ${seed} drag ${id}: ${t.id} over ${oid}'s body`);
+              if (overlaps(hit, it.rect) && !(empty && inside(meet(hit, it.rect), bandOf(own.rect, own.side)))) throw new Error(`seed ${seed} drag ${id}: ${t.id} over ${oid}'s body`);
             }
           }
         }

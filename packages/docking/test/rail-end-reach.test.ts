@@ -68,8 +68,8 @@ const column = () => ({ accepts: ["panel"], cross: { min: 200, max: 560, rail: 3
 /** A stage, a compact empty rail on one side, a column with one panel inside it, a bar across one of the rail's ends, a toolbar held as a float. */
 function stateOf(c: Case): DockState {
   const edges: DockEdge[] = [
-    { id: RAIL, side: c.side, ring: 0, accepts: ["group"], compact: true, items: [], cross: { min: 28, max: 28, rail: 28 }, gap: 4, outsideInset: true } as DockEdge,
-    { id: `${c.side}-0`, side: c.side, ring: 1, column: true, items: ["pages"], accepts: ["panel"], cross: { min: 200, max: 560, rail: 32 }, gap: 0, hitBand: "middle" } as DockEdge,
+    { id: RAIL, side: c.side, ring: 0, accepts: ["group"], compact: true, items: [], cross: { min: 28, max: 28, rail: 28 }, gap: 4, outsideInset: true },
+    { id: `${c.side}-0`, side: c.side, ring: 1, column: true, items: ["pages"], accepts: ["panel"], cross: { min: 200, max: 560, rail: 32 }, gap: 0, hitBand: "middle" },
   ];
   if (c.bar !== "absent")
     edges.unshift({
@@ -83,7 +83,7 @@ function stateOf(c: Case): DockState {
       gap: 8,
       pad: { start: 8, end: 8 },
       outsideInset: !c.barInside,
-    } as DockEdge);
+    });
   return {
     stage: { x: 0, y: 0, width: c.w, height: c.h },
     edges,

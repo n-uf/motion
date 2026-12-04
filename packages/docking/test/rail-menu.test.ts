@@ -69,7 +69,7 @@ function randomRail(rnd: () => number, o: { levels?: boolean; mode?: RailMode; h
       forms: { column },
       ...(rnd() < 0.2 ? { kept: true } : {}),
       ...(o.levels && rnd() < 0.5 ? { priority: Math.floor(rnd() * 4) } : {}),
-    } as DockItem;
+    };
     order.push(id);
   }
   const template = { accepts: ["panel"], cross: { min: 200, max: 560, rail: 32 }, gap: 0 };
@@ -92,7 +92,7 @@ function randomRail(rnd: () => number, o: { levels?: boolean; mode?: RailMode; h
 /** The give-way key of `id`'s step into a form of `rank` (its priority added): lower goes first. */
 function keyOf(s: DockState, order: readonly string[], id: string, rank: number): number[] {
   const it = s.items[id]!;
-  return [rank + (it.priority ?? 0), it.kept ? 1 : 0, it.used ?? 0, -order.indexOf(id)];
+  return [rank + (it.priority ?? 0), it.kept ? 1 : 0, it.used, -order.indexOf(id)];
 }
 const before = (a: number[], b: number[]): boolean => {
   for (let i = 0; i < a.length; i++) if (Math.abs(a[i]! - b[i]!) > EPS) return a[i]! < b[i]!;
@@ -206,7 +206,7 @@ describe("a side's rail with more tiles than fit", () => {
       if (order.length < 3) continue;
       const moved = order[Math.floor(rnd() * order.length)]!;
       const raised = { ...s, items: { ...s.items, [moved]: { ...s.items[moved]!, priority: 1 + Math.floor(rnd() * 3) } } };
-      const steps = (st: DockState): string[] => (solve(st).rails.left?.stack?.steps ?? []).filter((x) => x.id !== moved).map((x) => `${x.id}:${x.to}`);
+      const steps = (st: DockState): string[] => (solve(st).rails.left?.stack.steps ?? []).filter((x) => x.id !== moved).map((x) => `${x.id}:${x.to}`);
       compared++;
       expect(steps(raised), `seed ${k}: raising ${moved}`).toEqual(steps(s));
     }
@@ -554,7 +554,7 @@ describe("drops at a crowded rail", () => {
   });
 
   it("a drop never adds to a rail's over: on every rail stop the overflow after is at most the overflow with the item lifted", () => {
-    const overOf = (l: DockLayout): number => (l.rails.left?.stack?.notes ?? []).reduce((t, n) => t + (n.code === "overflow" ? n.over : 0), 0);
+    const overOf = (l: DockLayout): number => (l.rails.left?.stack.notes ?? []).reduce((t, n) => t + (n.code === "overflow" ? n.over : 0), 0);
     let checked = 0;
     for (const h of [500, 400, 300, 120, 60, 40]) {
       const s = crowdedRail(h, { extra: true });
@@ -625,7 +625,7 @@ describe("a form's level and rank on a rail", () => {
     items: Object.fromEntries(Object.entries(s.items).map(([id, it]) => [id, pick(id) && it.forms.column ? { ...it, forms: { ...it.forms, column: it.forms.column.map((x, k) => f(x, k, id)) } } : it])),
   });
   /** What a layout draws on its rails and edges: each item's place and form, each rail's segments and ». */
-  const drawnOf = (l: DockLayout) => ({ items: l.items, rails: Object.fromEntries(Object.entries(l.rails).map(([side, r]) => [side, r ? { segments: r.segments, menu: r.menu } : r])) });
+  const drawnOf = (l: DockLayout) => ({ items: l.items, rails: Object.fromEntries(Object.entries(l.rails).map(([side, r]) => [side, { segments: r.segments, menu: r.menu }])) });
   /** Each member's » form rank in the input `fit` was solved from. */
   const menuRanks = (fit: StackFit | undefined): Map<string, number> => {
     const m = new Map<string, number>();
@@ -744,7 +744,7 @@ describe("a form's level and rank on a rail", () => {
     const tray: DockState = {
       stage: { x: 0, y: 0, width: 1000, height: 600 },
       edges: [column("col", "left", 0, ["p", "g"], { zoneAccepts: { start: ["panel"], end: ["group"] } })],
-      items: byId([panel("p", 1), group("g", 0, { align: "end", priority: 4 } as Partial<DockItem>)]),
+      items: byId([panel("p", 1), group("g", 0, { align: "end", priority: 4 })]),
       floats: [],
       floatKinds: ["group"],
     };

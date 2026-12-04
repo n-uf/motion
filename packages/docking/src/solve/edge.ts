@@ -223,6 +223,7 @@ function solveEdgeStack(state: DockState, edge: DockEdge, ids: readonly string[]
       moved = true;
       return { ...it, from: j };
     });
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- `moved` is set inside the map callback above, which the rule can't follow
     if (moved) {
       const folded: StackInput = { ...input, items };
       return { stack: fitStack(folded), free, tabs: [], closedTabs: none, input: folded, starts };

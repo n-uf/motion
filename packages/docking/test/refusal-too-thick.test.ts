@@ -78,7 +78,7 @@ describe("the other paths that read the thickness test", () => {
       contentMin: { width: 320, height: 240 },
       gutter: 12,
       inset: { left: 0, right: 0, top: 0, bottom: 0 },
-    }) as DockState;
+    });
   /** Every form of `x` across a column asks 60 px (a rail is 32 wide), but the » menu's. */
   const wide: DockItem = { id: "x", kind: "panel", used: 4, forms: { column: [{ ...form("icons", 28, 60), cross: { natural: 60, min: 60 } }, form("menu", 0, 0)], row: [form("header", 120, 28)] } } as DockItem;
 

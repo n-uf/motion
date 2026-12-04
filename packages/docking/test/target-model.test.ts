@@ -41,7 +41,7 @@ function edgeZoneOf(s: DockState, l: DockLayout, id: string, t: DockDrop): { edg
     const m = /^(?:gap|strip):([^:]+):(start|center|end)/.exec(t.id);
     if (m) return { edge: m[1]!, zone: m[2] as Zone };
     const it = l.items[id];
-    return { edge: it?.edge ?? null, zone: (s.items[id]?.align as Zone | undefined) ?? "start" };
+    return { edge: it?.edge ?? null, zone: s.items[id]?.align ?? "start" };
   }
   return { edge: null, zone: null };
 }
@@ -79,7 +79,7 @@ export function propertyCheck(seeds: readonly number[], flush = false, middle = 
         const sp = ln?.spots.find((x) => a >= x.along[0] && a <= x.along[1]);
         if (!sp) return null;
         const l = sp.home && !sp.slide ? now : sp.target.after(pt).layout;
-        return l.items[id]?.edge === edgeId ? (l.items[id]?.zone ?? "start") : null;
+        return l.items[id]?.edge === edgeId ? (l.items[id].zone ?? "start") : null;
       };
       // A rail drop strip owns its rect: every point in it maps to one rail target, never to a refusal or another target.
       // The other categories sample only outside the strips.
@@ -107,7 +107,7 @@ export function propertyCheck(seeds: readonly number[], flush = false, middle = 
           const v = edge.side === "left" || edge.side === "right";
           const span = (r: R): [number, number] => (v ? [r.y, r.y + r.height] : [r.x, r.x + r.width]);
           const dAt = (r: R, q: number): number => Math.max(0, span(r)[0] - q, q - span(r)[1]);
-          const others = [...stopsNow.filter((t) => t.id !== x && t.place.kind === "gap" && t.place.edge === edge.id && t.slot).map((t) => t.slot!), ...(now.items[id]?.edge === edge.id ? [now.items[id]!.rect] : [])];
+          const others = [...stopsNow.filter((t) => t.id !== x && t.place.kind === "gap" && t.place.edge === edge.id && t.slot).map((t) => t.slot!), ...(now.items[id]?.edge === edge.id ? [now.items[id].rect] : [])];
           const [e0, e1] = span(le.rect);
           let nearer: number | null = null;
           for (let q = e0 + 0.5; q < e1 && nearer === null; q += 3) if (dAt(lostStop.slot, q) + 0.5 < Math.min(...others.map((r) => dAt(r, q)))) nearer = q;
@@ -155,7 +155,7 @@ export function propertyCheck(seeds: readonly number[], flush = false, middle = 
       for (const side of ["left", "right"] as const) {
         if (!s.rails?.[side]?.accepts.includes(it.kind) || !s.columns?.[side]?.accepts.includes(it.kind)) continue;
         if (!rs.some((r) => r.edge === `rail:${side}`) || all.some((t) => t.id.startsWith(`rail:${side}:`))) continue;
-        const rails = { ...s.rails, [side]: { ...s.rails[side]!, accepts: s.rails[side]!.accepts.filter((k) => k !== it.kind) } };
+        const rails = { ...s.rails, [side]: { ...s.rails[side], accepts: s.rails[side].accepts.filter((k) => k !== it.kind) } };
         const key = (list: readonly DockDrop[]): string => JSON.stringify(list.map((t) => [t.id, t.hit]));
         if (key(all) !== key(targets({ ...s, rails }, id).filter((t) => !t.free))) fail("refused-owns", `seed ${seed} drag ${id}: the refused rail:${side} moves other targets`);
       }
@@ -335,7 +335,7 @@ export function propertyCheck(seeds: readonly number[], flush = false, middle = 
             const pt = vertical ? { x: ownRect.x + ownRect.width * f, y: along } : { x: along, y: ownRect.y + ownRect.height * f };
             if (!ext || along < ext.a || along >= ext.b || !inside(ownSeen.rect, pt) || !inside(s.stage, pt) || inStrip(pt) || [...fixedKeepClear(s), ...fixedRects, ...others].some((r) => inside(r, pt))) continue;
             points++;
-            const picked = targetAt(all, pt) as DockDrop | null;
+            const picked = targetAt<DockDrop>(all, pt);
             // On a bar or a toolbar rail the pointer takes the nearest landing: beside the own place a gap of its edge
             // is right where its landing is as near the point as the own rect, or overlaps it (the grab cuts there).
             const dAlong = (r: R): number => (vertical ? Math.max(0, r.y - pt.y, pt.y - r.y - r.height) : Math.max(0, r.x - pt.x, pt.x - r.x - r.width));
@@ -377,7 +377,7 @@ export function propertyCheck(seeds: readonly number[], flush = false, middle = 
             points++;
             aimPoints++;
             const orderAt = (i: number): string[] => [...others.slice(0, i), id, ...others.slice(i)];
-            const picked = targetAt(all, pt) as DockDrop | null;
+            const picked = targetAt<DockDrop>(all, pt);
             const at = `seed ${seed} drag ${id} ${half ? "after" : "before"} ${nb} on ${e.id} at ${pt.x.toFixed(0)},${pt.y.toFixed(0)}: ${picked?.id ?? "nothing"}`;
             const mine = (t: DockDrop | null): boolean => t?.place.kind === "gap" && t.place.edge === e.id;
             // Another edge owns the point (space ownership: an empty bar's band over a column's top, a column line's
@@ -834,7 +834,7 @@ describe("the target model's property check", () => {
     const s = rail();
     const l = solve(s);
     const [tools, views, zoom] = [l.items.tools!.rect, l.items.views!.rect, l.items.zoom!.rect];
-    const pick = (sc: DockState, id: string, y: number): DockDrop | null => targetAt(targets(sc, id), { x: 15, y }) as DockDrop | null;
+    const pick = (sc: DockState, id: string, y: number): DockDrop | null => targetAt<DockDrop>(targets(sc, id), { x: 15, y });
     // Zoom, its grip just inside the top of Views: between Tools and Views, the slot where it lands, at its rail size.
     const between = pick(s, "zoom", views.y + 3)!;
     expect(between.id).toBe("gap:rail:start:1");

@@ -137,11 +137,11 @@ export function aimOrderDiffs(scenes: readonly Scene[] = SCENES): { points: numb
           if (cuts.some((c) => Math.abs(c - p) < 1)) continue;
           const pt = vertical ? { x: e.rect.x + e.rect.width / 2, y: p } : { x: p, y: e.rect.y + e.rect.height / 2 };
           const spot = lane.spots.find((sp) => p >= sp.along[0] && p <= sp.along[1]);
-          const tile = targetAt(ts, pt) as DockDrop | null;
+          const tile = targetAt<DockDrop>(ts, pt);
           if (!spot || !tile || tile.free) continue;
           points++;
           // The place a release commits: the edge's order and the zone the item lands in (home: as seen).
-          const placeIn = (l: DockLayout): string => `${order(l, "edge")} [${l.items[id]?.edge === edgeId ? (l.items[id]?.zone ?? "start") : "elsewhere"}]`;
+          const placeIn = (l: DockLayout): string => `${order(l, "edge")} [${l.items[id]?.edge === edgeId ? (l.items[id].zone ?? "start") : "elsewhere"}]`;
           const byTile = placeIn(tile.place.kind === "home" ? seen : tile.after(pt, grab).layout);
           const byLane = placeIn(spot.home && !spot.slide ? seen : spot.target.after(pt, grab).layout);
           if (byTile !== byLane) diffs.push(`${name}: ${id} held at ${share}${pitch === undefined ? "" : `, pitch ${pitch}`} at ${p.toFixed(1)}: tiles ${byTile} (${tile.id}), lanes ${byLane} (${spot.id})`);
@@ -176,7 +176,7 @@ describe("a sliding spot beside a growing neighbor", () => {
     expect(slide.along[0]).toBeLessThan(title.x + title.width);
     // Over the title's slack both paths take the place after the title.
     const pt = { x: slide.along[0] + 10, y: title.y + title.height / 2 };
-    const tile = targetAt(targets(s, "a", { grab }), pt) as DockDrop | null;
+    const tile = targetAt<DockDrop>(targets(s, "a", { grab }), pt);
     expect(orderOn(tile!.after(pt, grab).layout, "edge")).toBe(orderOn(slide.target.after(pt, grab).layout, "edge"));
   });
 });

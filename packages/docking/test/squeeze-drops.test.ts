@@ -132,12 +132,12 @@ describe("drops on edges that don't fit", () => {
           if (raised.length > 0) {
             refusedByOver++;
             // Refused by the over rule alone, on an edge that already overflowed: the floor would have taken it.
-            const floorTakes = Object.entries(base.items).every(([fid, b]) => !b.fixed || b.inMenu || !after.items[fid] || after.items[fid]!.inMenu || along(after, fid) >= Math.min(floorOf(s, base, fid), along(base, fid)) - 0.5);
+            const floorTakes = Object.entries(base.items).every(([fid, b]) => !b.fixed || b.inMenu || !after.items[fid] || after.items[fid].inMenu || along(after, fid) >= Math.min(floorOf(s, base, fid), along(base, fid)) - 0.5);
             if (floorTakes && raised.every(([edge]) => (before.get(edge) ?? 0) > EPS)) overOnly++;
             continue;
           }
           for (const [fid, b] of Object.entries(base.items)) {
-            if (!b.fixed || b.inMenu || !after.items[fid] || after.items[fid]!.inMenu) continue;
+            if (!b.fixed || b.inMenu || !after.items[fid] || after.items[fid].inMenu) continue;
             const had = along(base, fid);
             const least = leastOf(s, base, fid);
             if (had < least - 0.5) fixedSqueezed++;
@@ -154,7 +154,7 @@ describe("drops on edges that don't fit", () => {
           const n = s.edges.find((e) => e.id === "tools")!.items.length;
           for (let at = 0; at <= n; at++) {
             const after = solve(moved(s, id, "tools", at));
-            if ((overs(after).get("tools") ?? 0) > (before.get("tools") ?? 0) + EPS && after.items[id]?.edge === "tools" && !after.items[id]!.inMenu) movableOnly++;
+            if ((overs(after).get("tools") ?? 0) > (before.get("tools") ?? 0) + EPS && after.items[id]?.edge === "tools" && !after.items[id].inMenu) movableOnly++;
           }
         }
       }
@@ -201,7 +201,7 @@ describe("drops on edges that don't fit", () => {
           if (!el?.menu) continue;
           const at = axisOf(edge.side) === "column" ? el.menu.rect.y : el.menu.rect.x;
           // The end zone's slots with no shown member of the end zone before or after them lie on the anchor line.
-          const endMembers = ctx.c.rest.edges.find((e) => e.id === edge.id)!.items.filter((x) => zoneOf(ctx.c.rest.items[x]) === "end" && ctx.c.now.items[x]?.edge === edge.id && !ctx.c.now.items[x]!.inMenu);
+          const endMembers = ctx.c.rest.edges.find((e) => e.id === edge.id)!.items.filter((x) => zoneOf(ctx.c.rest.items[x]) === "end" && ctx.c.now.items[x]?.edge === edge.id && !ctx.c.now.items[x].inMenu);
           if (endMembers.length > 0) continue;
           for (const slot of edgeSlots(ctx.c, edge, true).filter((x) => x.zone === "end")) {
             expect(slot.line, `${w} ${id} ${edge.id}`).toBeCloseTo(at, 9);

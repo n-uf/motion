@@ -145,6 +145,7 @@ export function trimmedBy<M extends DockMark>(marks: readonly M[], cs: readonly 
           return [...(a > s ? [[s, a] as [number, number]] : []), ...(b < e ? [[b, e] as [number, number]] : [])];
         });
       }
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- `touched` is set inside the flatMap callback, which the rule can't follow
       if (!touched) return [m];
       const kept = pieces.filter(([s, e]) => e - s >= 1);
       if (kept.length === 0) return [];
@@ -295,6 +296,7 @@ export function dockDrag(state: DockState, dragged: string, options: DockLaneOpt
       ...state.edges
         .filter((e) => (e.side === "top" || e.side === "bottom" || !!e.compact) && (screen.layout.edges[e.id]?.cross ?? 0) > EPS)
         .map((e) => screen.layout.edges[e.id]!.rect),
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- guard for a rail entry left undefined in a layout built by JavaScript callers
       ...Object.values(screen.layout.rails).flatMap((r) => r?.segments.filter((g) => g.id !== dragged).map((g) => g.rect) ?? []),
     ];
     // (The landing term is the only cut where a column the lift deletes is created in its own layout over a column

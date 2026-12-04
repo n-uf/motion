@@ -517,6 +517,7 @@ function build(state: DockState, dragged: string, options: DockLaneOptions): Bas
   // `dockDrag`'s rest reads these.
   const laneList = newColumnsGiveWay(built.map((l) => settle(l, seen, state, dragged, built, options.emptyLanes)), (l) => l.id, state).map((l) => clearOfRail(l, seen, byLane.get(l.id)));
   const onLanes = new Set(laneList.map((l) => l.id));
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- guard for a rail entry left undefined in a layout built by JavaScript callers
   const rails = Object.values(seen.rails).flatMap((r) => (r && r.rect.width > EPS && r.rect.height > EPS ? [r.rect] : []));
   const blocked = [
     ...Object.values(seen.edges).filter((e) => e.cross > EPS).map((e) => e.rect),
@@ -605,6 +606,7 @@ function drawnRect(layout: DockLayout, id: string): Rect | undefined {
   if (!e) return undefined;
   if (e.cross > EPS) return e.rect;
   if (!e.folded) return undefined;
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- guard for a rail entry left undefined in a layout built by JavaScript callers
   const run = Object.values(layout.rails).flatMap((r) => r?.segments.filter((g) => g.edge === id).map((g) => g.rect) ?? []);
   return run.length > 0 ? run.reduce(hull) : undefined;
 }
@@ -1287,7 +1289,7 @@ function slidingSpots(state: DockState, dragged: string, options: DockLaneOption
       const restResult = commitAt(rest);
       // Its place is the dock at that landing: the item's own (its zone and index) where it rests at home, a taken-over
       // dock's own, else the plain dock there.
-      const ownZone = own?.zone as Zone | undefined;
+      const ownZone = own?.zone;
       const restPlace = ((): { zone?: Zone; at: number; space?: number } | undefined => {
         if (homeRaw) return ownZone && zones.includes(ownZone) ? { zone: ownZone, at: atOf(ownZone), space: Math.max(0, spaceAt(ownZone, rest)) } : land(rest)?.place;
         const p = dockAt(rest)?.target.place;

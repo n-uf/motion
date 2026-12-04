@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { createLandingModel } from "@n-uf/motion/drag";
-import { dockDrag, lanes, solve, type DockEdge, type DockLane, type DockSpot, type DockState } from "../src";
+import { dockDrag, lanes, solve, type DockEdge, type DockState } from "../src";
 import { bar, byId, group } from "./fixture";
 
 type Host = "bar" | "rail";
@@ -62,9 +62,9 @@ describe("a sliding spot: the frame is the commit", () => {
         const drag = dockDrag(s, held, { previous: seen, grab, stretchPositions: "free" });
         const regions = drag.regions;
         expect(regions.lanes).toEqual(lanes(s, held, { previous: seen, grab, stretchPositions: "free" }).lanes);
-        for (const lane of regions.lanes as readonly DockLane[]) {
+        for (const lane of regions.lanes) {
           const ax = lane.axis;
-          for (const spot of lane.spots as readonly DockSpot[]) {
+          for (const spot of lane.spots) {
             const slide = spot.slide;
             if (!slide) continue;
             // The listed slide carries the grain the landing model rounds by.

@@ -115,15 +115,15 @@ function cornerState(seed: number): DockState {
   const fill = (p: number, max: number) => (r() < p ? Array.from({ length: pick(1, max) }, mk) : []);
   const barCross = pick(28, 40);
   const edges: DockEdge[] = [
-    { id: "bar:top", side: "top", ring: 0, accepts: ["group"], items: fill(0.5, 3), cross: { min: barCross, max: barCross, rail: barCross }, gap: pick(0, 8), pad: { start: 8, end: 8 } } as DockEdge,
-    { id: "bar:bottom", side: "bottom", ring: 0, accepts: ["group"], items: fill(0.5, 3), cross: { min: barCross, max: barCross, rail: barCross }, gap: pick(0, 8), pad: { start: 8, end: 8 } } as DockEdge,
-    { id: "bar:left", side: "left", ring: 0, accepts: ["group"], compact: true, items: fill(0.5, 2), cross: { min: 30, max: 30, rail: 30 }, gap: 4, pad: { start: 4, end: 4 } } as DockEdge,
-    { id: "bar:right", side: "right", ring: 0, accepts: ["group"], compact: true, items: fill(0.5, 2), cross: { min: 30, max: 30, rail: 30 }, gap: 4, pad: { start: 4, end: 4 } } as DockEdge,
+    { id: "bar:top", side: "top", ring: 0, accepts: ["group"], items: fill(0.5, 3), cross: { min: barCross, max: barCross, rail: barCross }, gap: pick(0, 8), pad: { start: 8, end: 8 } },
+    { id: "bar:bottom", side: "bottom", ring: 0, accepts: ["group"], items: fill(0.5, 3), cross: { min: barCross, max: barCross, rail: barCross }, gap: pick(0, 8), pad: { start: 8, end: 8 } },
+    { id: "bar:left", side: "left", ring: 0, accepts: ["group"], compact: true, items: fill(0.5, 2), cross: { min: 30, max: 30, rail: 30 }, gap: 4, pad: { start: 4, end: 4 } },
+    { id: "bar:right", side: "right", ring: 0, accepts: ["group"], compact: true, items: fill(0.5, 2), cross: { min: 30, max: 30, rail: 30 }, gap: 4, pad: { start: 4, end: 4 } },
   ];
-  if (r() < 0.35) edges.push({ id: "bar:inner", side: "top", ring: 1, accepts: ["group"], items: fill(0.5, 2), cross: { min: 32, max: 32, rail: 32 }, gap: 4, pad: { start: 8, end: 8 } } as DockEdge);
+  if (r() < 0.35) edges.push({ id: "bar:inner", side: "top", ring: 1, accepts: ["group"], items: fill(0.5, 2), cross: { min: 32, max: 32, rail: 32 }, gap: 4, pad: { start: 8, end: 8 } });
   const floats: { id: string; rect: Box }[] = [];
   if (r() < 0.4 || n === 0) floats.push({ id: mk(), rect: { x: Math.round(W / 2), y: Math.round(H / 2), width: 36, height: 107 } });
-  return { stage: { x: 0, y: 0, width: W, height: H }, edges, items: Object.fromEntries(items.map((i) => [i.id, i])), floats, floatKinds: ["group"] } as unknown as DockState;
+  return { stage: { x: 0, y: 0, width: W, height: H }, edges, items: Object.fromEntries(items.map((i) => [i.id, i])), floats, floatKinds: ["group"] };
 }
 
 /** A window with an empty top bar over two drawn panel columns, a title bar and a bottom bar of toolbars, empty side rails. */

@@ -28,7 +28,7 @@ const word = (id: string) => ({
 
 function stateOf(c: Case): DockState {
   const bar = (id: string, side: "top" | "bottom", state: Bar): DockEdge[] =>
-    state === "absent" ? [] : [{ id, side, ring: 0, accepts: ["group", "panel"], items: state === "holding" ? [`${id}-w`] : [], cross: { min: 28, max: 28, rail: 28 } } as DockEdge];
+    state === "absent" ? [] : [{ id, side, ring: 0, accepts: ["group", "panel"], items: state === "holding" ? [`${id}-w`] : [], cross: { min: 28, max: 28, rail: 28 } }];
   const inCol = c.panels === 2 ? ["p1", "p2"] : ["p1"];
   return {
     stage: { x: 0, y: 0, width: c.w, height: c.h },

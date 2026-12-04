@@ -39,6 +39,7 @@ function anchored(content: Rect, w: number, h: number, given: FloatAnchorAt): Re
     "content-bottom-left": [left, bottom],
     "content-left": [left, midY],
   };
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- fallback for an anchor outside the type, from untyped input or stored states read from JSON
   const [x, y] = at[anchor] ?? at["content-top-right"];
   return rect(x + dx, y + dy, w, h);
 }

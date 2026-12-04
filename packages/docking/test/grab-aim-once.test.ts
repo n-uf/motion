@@ -5,7 +5,7 @@
  * grab of the form the landing shows, never a third aim is made, and the form switches once (no flip-flop).
  */
 import { describe, expect, it } from "vitest";
-import type { Point, Size } from "@n-uf/placement";
+import type { Point } from "@n-uf/placement";
 import type { DockItemLayout } from "../src";
 import { aimOnce, type Grab } from "../src/grab";
 
@@ -28,7 +28,7 @@ describe("aimOnce at a fold threshold", () => {
         for (const p of points) {
           let aims = 0;
           const aim = (g: Point): DockItemLayout => (aims++, entry(formAt(p - g.x), p - g.x));
-          const { result, grab: g } = aimOnce(grab, "float", { laid: entry(0, 0), size: { width: 120, height: 30 } as Size }, aim, (r) => r, (l) => ({ width: l.rect.width, height: l.rect.height }));
+          const { result, grab: g } = aimOnce(grab, "float", { laid: entry(0, 0), size: { width: 120, height: 30 } }, aim, (r) => r, (l) => ({ width: l.rect.width, height: l.rect.height }));
           expect(aims).toBeLessThanOrEqual(2);
           expect(g, `p ${p}`).toEqual(grab(result, { width: result.rect.width, height: result.rect.height }, "float"));
           shown.push(result.form);

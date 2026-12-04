@@ -346,7 +346,7 @@ export function tileEdge(c: Ctx, spec: EdgeSpec, { cuts, bodies }: Room, lost: s
     // are those drawn (`onEdge`, as `lanes()` reads them): one laid out at no size shows nothing a landing could move.
     const edgeRect = c.base.edges[spec.id]?.rect ?? drawn;
     const slideEdge: SlideEdge | null =
-      spec.edge && edgeRect
+      edgeRect
         ? { state: c.state, dragged: c.dragged, e: spec.edge, axis, base: c.base, drawn: edgeRect, middle: (span(edgeRect)[0] + span(edgeRect)[1]) / 2, fixed: onEdge(c.base, spec.id, c.dragged, axis).filter((o) => c.state.items[o.id]?.fixed), prev: c.prev }
         : null;
     /**

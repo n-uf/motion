@@ -127,7 +127,7 @@ describe("lanes(): a lane's marks lie inside its lane's rect", () => {
         const ids = Array.from({ length: n }, (_, i) => `g${i}`);
         const items: DockItem[] = ids.map((id, i) => {
           const nat = 60 + Math.floor(r() * 300);
-          return { id, kind: "group", used: i + 1, forms: { row: [form("row", Math.min(nat, 120), nat, 31), form("icons", 40 + Math.floor(r() * 40), 40, 31), form("menu", 0, 0, 0)], column: [form("icons", 84, 84, 28), form("menu", 0, 0, 0)] }, ...(r() < 0.4 ? { align: "end" as const } : {}) } as DockItem;
+          return { id, kind: "group", used: i + 1, forms: { row: [form("row", Math.min(nat, 120), nat, 31), form("icons", 40 + Math.floor(r() * 40), 40, 31), form("menu", 0, 0, 0)], column: [form("icons", 84, 84, 28), form("menu", 0, 0, 0)] }, ...(r() < 0.4 ? { align: "end" as const } : {}) };
         });
         const held = ids[Math.floor(r() * n)]!;
         const docked = r() < 0.6;

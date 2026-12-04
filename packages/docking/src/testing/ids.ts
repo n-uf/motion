@@ -86,6 +86,7 @@ export function mapLayout(l: DockLayout, f: Rename): DockLayout {
     stack: mapFit(e.stack, f),
     free: mapFit(e.free, f),
     menu: e.menu ? { ...e.menu, items: e.menu.items.map(f) } : null,
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- guard for stored layouts read from JSON that lack `items`
     items: (e.items ?? []).map(f),
     tabs: e.tabs.map(f),
     ...(e.rides !== undefined ? { rides: f(e.rides) } : {}),

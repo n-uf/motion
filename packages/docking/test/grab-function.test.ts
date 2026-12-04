@@ -149,7 +149,7 @@ describe("the grab as a function of the laid form", () => {
       for (const drag of [dragWith(d, d.press), dragWith(d, gripGrab(d))])
         for (const held of [null, ...heldPlaces(drag)]) {
           const g = drag.after(held).grab;
-          expect(Number.isFinite(g?.x) && Number.isFinite(g?.y), `${d.w.name} ${JSON.stringify(held)}`).toBe(true);
+          expect(Number.isFinite(g.x) && Number.isFinite(g.y), `${d.w.name} ${JSON.stringify(held)}`).toBe(true);
           n++;
         }
     expect(n).toBeGreaterThan(2800);
@@ -214,7 +214,7 @@ describe("the grab as a function of the laid form", () => {
       for (const dd of [d, offMiddle(d)]) {
         const drag = dragWith(dd, gripGrab(dd));
         // A held item over a layout item that moves at once (`@n-uf/motion/layout`'s settle is its own test's).
-        const item = { id: "held", drawn: { ...dd.own.rect } } as { id: string; drawn: Rect };
+        const item = { id: "held", drawn: { ...dd.own.rect } };
         const to = (r: Rect): void => void (item.drawn = { ...r });
         const held = holdItem(Object.assign(item, { target: item.drawn, moveTo: to, retarget: to, hold: to, jumpTo: to }) as unknown as LayoutItem, drag.after(null).grab);
         const press = { x: dd.own.rect.x + dd.press.x, y: dd.own.rect.y + dd.press.y };
@@ -266,7 +266,7 @@ describe("the grab as a function of the laid form", () => {
         host.update(to, (t += 2000));
         const frame = (time: number): string => {
           const f = host.update(to, time);
-          const a = drag.after(f.held as DockHeld | null);
+          const a = drag.after(f.held);
           const copy: Rect = { x: to.x - a.grab.x, y: to.y - a.grab.y, width: a.landing?.width ?? 0, height: a.landing?.height ?? 0 };
           return JSON.stringify({ held: f.held, room: f.room, landing: f.landing, grab: a.grab, copy });
         };

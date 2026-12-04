@@ -386,7 +386,7 @@ describe("lanes(): what blocks the open space, and virtual lanes", () => {
     const r = lanes(s, "pages");
     expect(r.blocked.some((b) => b.x === 600 && b.y === 0 && b.width === 80)).toBe(true);
     const l = solve(s);
-    for (const rail of Object.values(l.rails)) if (rail && rail.rect.width > 0 && rail.rect.height > 0) expect(r.blocked).toContainEqual(rail.rect);
+    for (const rail of Object.values(l.rails)) if (rail.rect.width > 0 && rail.rect.height > 0) expect(r.blocked).toContainEqual(rail.rect);
   });
 
   it("a new column's lane is keyed by the column it lies beside, not its ring", () => {
