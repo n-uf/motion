@@ -1,7 +1,7 @@
 import type { FrameInfo, FrameLoop, Phase } from "../clock/frame-loop";
 import type { Rect } from "../shapes";
 import { popIn, reveal, type PopIn, type RevealFrame } from "../values/reveal";
-import { createSettle, SETTLE_TEMPO, type Settle } from "../values/settle";
+import { createSettle, SETTLE_TEMPO, translateSettle, type Settle } from "../values/settle";
 
 /**
  * What a {@link Drawable} draws on a frame: where the item is drawn, the box its content is laid out in, how to draw
@@ -28,7 +28,10 @@ export interface DrawFrame {
  * style; a canvas or a test can draw anything else.
  */
 export interface Drawable {
-  /** Lay the content out in `box` (its position and size): called once per new box, never per frame. */
+  /**
+   * Lay the content out in `box` (its position and size): called once per new box, never per frame. A box at a new
+   * place with the same size moves the content; it need not lay it out again ({@link LayoutMotion.rebase} gives one).
+   */
   layOut(box: Rect): void;
   /** Draw the item for this frame. */
   draw(frame: DrawFrame): void;
@@ -43,8 +46,10 @@ export interface Drawable {
  *   from the new box.
  * - Seen: a rect placed by a jump ({@link LayoutMotion.add}, {@link LayoutItem.jumpTo}) is seen once a frame of the
  *   loop has ended after it reached the screen (drawn; batched, written). A new target before that is a jump too: no
- *   frame showed the rect a glide would start from, so the first frame shows the final place. `jumpTo` and `add` say
- *   "be here", and motion checks them; `hold` and `glideFrom` say "it is on screen here", and motion believes them.
+ *   frame showed the rect a glide would start from, so the first frame shows the final place.
+ * - Three statements: `jumpTo` and `add` say "be here", and motion checks them; `hold` and `glideFrom` say "it is on
+ *   screen here", and motion believes them; {@link LayoutMotion.rebase} says "the frame the rects are measured in
+ *   moved, and nothing moved on screen", and motion changes its numbers and nothing else.
  * - A size change is revealed: the content is laid out at the target size and the frame clipped, never scaled.
  * - {@link LayoutItem.show}: appear or disappear with a uniform-scale fade.
  */
@@ -152,14 +157,19 @@ export interface LayoutMotionOptions {
  * `onActiveChange` is not called and {@link LayoutMotion.idle} does not wait for it. "Seen" is the clock's word: a
  * frame is the clock's statement that what was drawn before it ended is now presented (`ClockPort.requestFrame`).
  *
+ * Three statements reach it: `jumpTo` and `add` say "be here", and motion checks them; `hold` and `glideFrom` say "it
+ * is on screen here", and motion believes them; {@link LayoutMotion.rebase} says "the frame the rects are measured in
+ * moved, and nothing moved on screen", and motion changes its numbers and nothing else.
+ *
  * It only animates the rects it is given: which items move where, and when, is the caller's layout.
  */
 export interface LayoutMotion {
   /**
    * Add an item drawn by `drawable`, at `at`, shown (or gone: `{ shown: false }`). Its content is laid out at once.
    * `jumpTo` and `add` say "be here", and motion checks them; `hold` and `glideFrom` say "it is on screen here", and
-   * motion believes them: a target given before a frame has seen `at` is a jump. To animate an entrance, add it at its
-   * place and {@link LayoutItem.glideFrom} where it comes from.
+   * motion believes them; `rebase` says "the frame moved, and nothing moved on screen": a target given before a frame
+   * has seen `at` is a jump. To animate an entrance, add it at its place and {@link LayoutItem.glideFrom} where it
+   * comes from.
    */
   add(id: string, drawable: Drawable, at: Rect, options?: { readonly shown?: boolean }): LayoutItem;
   get(id: string): LayoutItem | undefined;
@@ -174,6 +184,30 @@ export interface LayoutMotion {
    * the batch to the host but ends no frame: a jump flushed and then given a target still jumps.
    */
   flush(): void;
+  /**
+   * The frame the rects are measured in moved by (`dx`, `dy`) on screen, and nothing moved on screen: the third
+   * statement, beside "be here" (`jumpTo`, `add`) and "it is on screen here" (`hold`, `glideFrom`). Motion subtracts
+   * (`dx`, `dy`) from every item's drawn rect, target and box (a glide's start and goal with them) and changes nothing
+   * else: each item keeps its velocity, its appearance (shown, showing, the fade) and whether a jumped rect has been
+   * seen, in both directions. A host whose container moves on screen in a commit (a bar appears above the items)
+   * calls it with the container's move, then gives its new targets as usual: every item stays where it is on screen
+   * and glides on from there.
+   *
+   * It is the caller's word, like `hold`: motion cannot check that the frame moved. Never use it to move items: a
+   * rebase with no matching move of the frame moves every item on screen with no glide, and still counts it as seen.
+   * It comes first in a commit: every rect given after it is in the new frame. A host's own {@link LayoutTask} that
+   * keeps rects of the frame rebases them itself; motion holds none of a task's state.
+   *
+   * Each moved box reaches its drawable through `layOut` (the same size at a new place), and each item is drawn in
+   * the same paint: unbatched, at once; batched, the items are marked changed and the loop is asked for one write as a
+   * task (as for the frame after an unbatched jump), not a movement: `onActiveChange` is not called and `idle()` does
+   * not wait for it. A host may still `flush()` right after its commit.
+   *
+   * `except`: ids of items not measured in that frame (an item drawn in a layer of a frame that did not move); they
+   * are left untouched. Unknown ids are ignored. A number that is not finite reads as 0, and (0, 0) does nothing at
+   * all. Reduced motion changes nothing: a rebase is not a glide.
+   */
+  rebase(dx: number, dy: number, options?: { readonly except?: Iterable<string> }): void;
   readonly items: ReadonlyMap<string, LayoutItem>;
   /** Run `task` on every frame, before the items step; returns how to stop it. */
   task(task: LayoutTask): () => void;
@@ -211,6 +245,10 @@ export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
   const tempos = new Set<() => void>();
   /** What removing an item undoes besides its entry (its tempo hook). */
   const removers = new Map<string, () => void>();
+  /** How to move each item's numbers when the frame moved ({@link LayoutMotion.rebase}). */
+  const rebasers = new Map<string, (dx: number, dy: number) => void>();
+  /** Cancels the write asked for to draw a batched rebase, while it is pending. */
+  let rebasing: (() => void) | null = null;
   let waiters: (() => void)[] = [];
   let stop: (() => void) | null = null;
   let woken = false;
@@ -290,6 +328,12 @@ export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
     dirty.clear();
     if (batch.length > 0) onDraw(batch);
   }
+
+  /** The one function the write asked for by a batched rebase runs, so a burst of rebases queues one task. */
+  const wroteRebase = (): void => {
+    rebasing = null;
+    writeBatch();
+  };
 
   function tick(frame: FrameInfo): boolean {
     let moving = woken;
@@ -438,6 +482,14 @@ export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
       redraw: draw,
     };
     drawers.set(id, drawNow);
+    // The frame moved: the same place on screen in the new frame's numbers. Velocity, the fade and seen-ness stay.
+    rebasers.set(id, (dx, dy) => {
+      translateSettle(rect, { x: -dx, y: -dy, width: 0, height: 0 });
+      box = { x: box.x - dx, y: box.y - dy, width: box.width, height: box.height };
+      drawable.layOut(box);
+      if (onDraw) dirty.add(id);
+      else drawNow();
+    });
     drawable.layOut(box);
     draw();
     items.set(id, item);
@@ -455,6 +507,7 @@ export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
     removers.set(id, () => {
       tempos.delete(tempo);
       drawers.delete(id);
+      rebasers.delete(id);
       dirty.delete(id);
     });
     return item;
@@ -477,6 +530,21 @@ export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
       for (const id of [...items.keys()]) if (!keep.has(id)) remove(id);
     },
     flush: writeBatch,
+    rebase(dx, dy, opts = {}) {
+      const x = Number.isFinite(dx) ? dx : 0;
+      const y = Number.isFinite(dy) ? dy : 0;
+      if (x === 0 && y === 0) return;
+      const except = new Set(opts.except ?? []);
+      let moved = false;
+      for (const [id, move] of rebasers) {
+        if (except.has(id)) continue;
+        move(x, y);
+        moved = true;
+      }
+      // Batched: written in this paint. A frame's own tick writes them; else one write is asked for, a task and not a
+      // movement (as the frame after an unbatched jump), so `idle()` and `onActiveChange` stay about movement.
+      if (onDraw && moved && !ticking && !rebasing) rebasing = loop.schedule("write", wroteRebase);
+    },
     items,
     task(task) {
       tasks.add(task);
@@ -505,9 +573,12 @@ export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
       frames.clear();
       tempos.clear();
       removers.clear();
+      rebasers.clear();
       unseen.clear();
       seeing?.();
       seeing = null;
+      rebasing?.();
+      rebasing = null;
       const resolve = waiters;
       waiters = [];
       for (const r of resolve) r();

@@ -82,6 +82,21 @@ export abstract class ComponentAnimator implements Animator<Animatable> {
     this.settled = true;
   }
 
+  /**
+   * Move the value and the target together by `by` (the same shape): the same motion written from another origin. The
+   * velocity and whether it is at rest are kept.
+   */
+  translate(by: Animatable): void {
+    this.check(by, "the offset");
+    const d = new Float64Array(this.x.length);
+    writeComponents(by, d);
+    for (let i = 0; i < this.x.length; i++) {
+      this.x[i] = this.x[i]! + d[i]!;
+      this.goal[i] = this.goal[i]! + d[i]!;
+    }
+    this.cachedValue = null;
+  }
+
   snap(): void {
     this.x.set(this.goal);
     this.v.fill(0);

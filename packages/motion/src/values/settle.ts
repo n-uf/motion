@@ -239,6 +239,15 @@ class SettleAnimator extends ComponentAnimator implements Settle<Animatable> {
 }
 
 /**
+ * Move a settle's value and target together by `by` (the same shape), keeping its velocity and whether it is at rest:
+ * the same motion, written from another origin. Internal to the library (not in `values/`'s index): the layout
+ * motion's `rebase` uses it.
+ */
+export function translateSettle<T extends Animatable>(settle: Settle<T>, by: T): void {
+  (settle as unknown as SettleAnimator).translate(by);
+}
+
+/**
  * A settle starting at rest on `initial` (a number, a vector, a point or a
  * rect; targets, velocities and a range must have the same shape). See
  * {@link Settle}.
