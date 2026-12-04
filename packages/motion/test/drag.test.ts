@@ -793,7 +793,7 @@ describe("drag/ a spring-loaded target that overlaps home", () => {
     };
 
     it("property: away and back to the lift point, a pause commits nothing, wherever in the lift zone it rests", () => {
-      for (const [dx, dy] of [[0, 0], [3, 4], [-6, 8], [5, -12], [0, 15]]) {
+      for (const [dx, dy] of [[0, 0], [3, 4], [-6, 8], [5, -12], [0, 15]] as const) {
         const r = away({ x: grip.x + dx, y: grip.y + dy });
         expect(r.shown, `${dx},${dy}`).toBeNull();
         expect(r.landed, `${dx},${dy}`).toBeNull();

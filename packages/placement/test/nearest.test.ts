@@ -65,7 +65,7 @@ describe("distance", () => {
   it("matches the per-axis oracle, is never negative, and no point of the rect is nearer", () => {
     const rand = seeded(1);
     for (let i = 0; i < 2000; i++) {
-      const [[, q]] = randomRects(rand, 1);
+      const [, q] = randomRects(rand, 1)[0]!;
       const p = randomPoint(rand);
       const d = distance(q!, p);
       expect(d).toBeGreaterThanOrEqual(0);

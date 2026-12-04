@@ -158,7 +158,7 @@ describe("record placement", () => {
       const shuffled = Array.from({ length: n }, (_, i) => i);
       for (let i = shuffled.length - 1; i > 0; i--) {
         const j = Math.floor(rnd() * (i + 1));
-        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
       }
       const grow = (panes: number[]): Any => {
         if (panes.length === 1) return { pane: panes[0] };

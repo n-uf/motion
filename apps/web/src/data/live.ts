@@ -11,7 +11,7 @@ export async function withLiveBlocks(html: string, file: string): Promise<string
   if (!html.includes("{{")) return html;
   const paths = new Set<string>();
   for (const m of html.matchAll(/\{\{live:([^{}]*)\}\}/g)) {
-    const p = m[1].trim();
+    const p = m[1]!.trim();
     paths.add(p.endsWith("/") ? p : `${p}/`);
   }
   const known = new Map<string, "built" | "unbuilt" | "none">();

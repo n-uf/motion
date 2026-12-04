@@ -64,7 +64,7 @@ describe("paged swipe, a finger's rules on generated paths", () => {
   it("a claimed start never arms, whatever follows", () => {
     for (let seed = 1; seed <= 400; seed += 1) {
       const random = rng(seed);
-      const config = CONFIGS[seed % CONFIGS.length];
+      const config = CONFIGS[seed % CONFIGS.length]!;
       const from = pagedSwipeReducer(PAGED_SWIPE_IDLE, CONTEXT, config);
       const { phases } = replay(fingerPath(random, { claimed: true, scrollShare: 0, t0: 1000 }).events, config, from);
       expect(phases.every((phase) => phase === "idle"), `seed ${seed}`).toBe(true);
@@ -75,7 +75,7 @@ describe("paged swipe, a finger's rules on generated paths", () => {
     let sawCommitWithout = false;
     for (let seed = 1; seed <= 600; seed += 1) {
       const random = rng(seed);
-      const config = CONFIGS[seed % CONFIGS.length];
+      const config = CONFIGS[seed % CONFIGS.length]!;
       const from = pagedSwipeReducer(PAGED_SWIPE_IDLE, CONTEXT, config);
       const path = fingerPath(random, { claimed: false, scrollShare: 0.15, t0: 1000 });
       // The same path without its scrolls, so the property is not vacuous.
