@@ -585,7 +585,7 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
     // Holding every other place, then nothing, then a point: the place there is what nothing held gives.
     const places = new Map<string, Point>();
     samples.forEach((p, i) => {
-      const z = zonesBefore[i];
+      const z = zonesBefore[i]!;
       if (z !== null && !places.has(z)) places.set(z, p);
     });
     const probes = samples.slice(0, 12);

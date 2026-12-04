@@ -13,6 +13,6 @@ export const npmDockingUrl = "https://www.npmjs.com/package/@n-uf/docking";
 /** "2026-10-24" -> "24 Oct 2026". Used for the dates on use-case pages and articles (content.ts). */
 export function releasedText(date: string): string {
   const [y, m, d] = date.split("-").map(Number);
-  const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1];
+  const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m! - 1];
   return `${d} ${mon} ${y}`;
 }
