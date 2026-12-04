@@ -224,7 +224,8 @@ describe("a rebase changes no pixel", () => {
         }
         // The jump row must see both kinds, or it pins nothing (under reduced motion every new target is a jump).
         expect(jumps, "the generated targets include jumps").toBeGreaterThan(0);
-        if (!reduced) expect(glides, "the generated targets include glides").toBeGreaterThan(0);      });
+        if (!reduced) expect(glides, "the generated targets include glides").toBeGreaterThan(0);
+      });
     }
   }
 });
