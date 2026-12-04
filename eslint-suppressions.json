@@ -1,7 +1,1 @@
-{
-  "apps/lab/src/shared/session.ts": {
-    "@typescript-eslint/unbound-method": {
-      "count": 6
-    }
-  }
-}
+{}
