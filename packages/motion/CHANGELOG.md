@@ -5,6 +5,12 @@ within the month), the same scheme as `@n-uf/hypr-tiling`.
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.5
+
+- **Changed (types only):** `RawPointerEvent.pointerType` is `PointerKind | (string & {})`, so editors suggest the
+  known kinds (`mouse`, `pen`, `touch`) while any other string is still accepted. Unknown types are still treated as
+  mouse. No runtime change.
+
 ## 26.12.4
 
 - **Fixed (behavior):** `createLandingModel(...).release` and `createDragIntent(...).release`: a release point that

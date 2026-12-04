@@ -5,6 +5,13 @@ Versions are calendar versions, `YY.M.R` (year, month of the release, counter wi
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.5
+
+- **Fixed:** growing back brings an item out of the » into a form too wide across. Giving way keeps an item's last
+  drawn form when it is wider than the stack's cross size (its `cross.min` over it) and its next form is the », but
+  growing back refused that form, so the item stayed in the » with room to spare. Growing back now refuses only a form
+  the way down would step out of across, so it is the exact reverse of giving way here too.
+
 ## 26.12.4
 
 - **Changed (breaking):** a form pinned by adding 1000 to its rank moves that pin to `level` (`StackForm.level`, a
