@@ -7,6 +7,12 @@ package, the docking model shipped as `@n-uf/placement/scene` and `/scene/cases`
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.5
+
+- **Internal:** docking builds with `noUncheckedIndexedAccess` and type-aware lint. Checks the types already make
+  are dropped, and the lanes memo builds its per-state map with its types. The published types and runtime behavior
+  are unchanged.
+
 ## 26.12.4
 
 - **Changed (behavior):** a rail's » reads each form's rank and level through placement's `formRank` and `formLevel`.
