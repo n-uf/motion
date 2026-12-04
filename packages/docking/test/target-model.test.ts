@@ -879,7 +879,7 @@ describe("the target model's property check", () => {
   /** One chunk's run: its counts at zero, its points added to `totals`. */
   const sweep = (totals: Totals, label: string, seeds: readonly number[], flush: boolean, middle: boolean, railDrop: boolean): void => {
     const r = propertyCheck(seeds, flush, middle, railDrop);
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- the model's report, printed only when MODEL_REPORT asks for it
     if (process.env.MODEL_REPORT) console.log(JSON.stringify({ label, flush, middle, railDrop, points: r.points, aimPoints: r.aimPoints, stripPoints: r.stripPoints, counts: r.counts }), "\n" + r.examples.join("\n"));
     totals.points += r.points;
     totals.aimPoints += r.aimPoints;
@@ -931,7 +931,7 @@ describe("the target model's property check", () => {
 
   it("every point of an accepting edge maps to one target or refusal of its own zone; own rect → home; slot = landing", () => {
     const r = propertyCheck(SEEDS);
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- the model's report, printed only when MODEL_REPORT asks for it
     if (process.env.MODEL_REPORT) console.log(JSON.stringify({ points: r.points, aimPoints: r.aimPoints, counts: r.counts }), "\n" + r.examples.join("\n"));
     expect(r.points).toBeGreaterThan(5000);
     expect(r.aimPoints).toBeGreaterThan(200);
