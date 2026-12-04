@@ -60,7 +60,7 @@ export function setTitleSizes(m: Readonly<Partial<Record<PanelId, number>>>): vo
   titleSizes = m;
 }
 /** A panel's rail forms: its title (measured), then its 28 px tile. */
-const railForms = (id: PanelId): StackForm[] => [...(titleSizes[id] ? [{ ...f("rail", titleSizes[id]!, 28), title: true }] : []), f("rail", 28, 28)];
+const railForms = (id: PanelId): StackForm[] => [...(titleSizes[id] ? [{ ...f("rail", titleSizes[id], 28), title: true }] : []), f("rail", 28, 28)];
 const panelColumn = (id: PanelId): StackForm[] => {
   const open: Record<PanelId, { min: number; natural: number }> = { pages: { min: 160, natural: 320 }, notes: { min: 120, natural: 200 }, findings: { min: 140, natural: 260 } };
   return [f("open", { ...open[id], grows: true }, 240, { cross: { natural: 240, min: COL_MIN } }), f("header", 32, 240, { cross: { natural: 240, min: 60 } }), ...railForms(id), MENU];
@@ -69,7 +69,7 @@ const panelColumn = (id: PanelId): StackForm[] => {
 /** `s` with every panel's forms built anew from the measured sizes (a count changed the titles' lengths). */
 export function reformPanels(s: DockState): DockState {
   const items = { ...s.items };
-  for (const id of PANELS) if (items[id]) items[id] = { ...items[id]!, forms: { column: panelColumn(id) } };
+  for (const id of PANELS) if (items[id]) items[id] = { ...items[id], forms: { column: panelColumn(id) } };
   return { ...s, items };
 }
 

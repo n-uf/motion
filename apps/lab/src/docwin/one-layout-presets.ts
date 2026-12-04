@@ -46,9 +46,9 @@ function sweep(c: Docwin, guides: "near" | "all", check: (c: Docwin, bad: string
   const counts: Record<string, number> = {};
   for (const id of GROUPS) {
     fresh(c, guides);
-    for (const path of pathsOf(c, id as ItemId)) {
+    for (const path of pathsOf(c, id)) {
       fresh(c, guides);
-      drive(c, id as ItemId, path, [], () => check(c, bad, counts, guides));
+      drive(c, id, path, [], () => check(c, bad, counts, guides));
     }
   }
   said.push(`${guides}: ${Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(", ")}`);

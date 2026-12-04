@@ -823,6 +823,7 @@ async function runAll(filter?: ScenarioFilter): Promise<Run[]> {
   runsBody.replaceChildren();
   try {
     for (const name of Object.keys(SCENARIOS)) {
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- `stopAll` is set by the Stop button's click handler while this loop awaits, which the control-flow analysis cannot see
       if (stopAll) break;
       if (!passes(name, filter)) continue;
       out.push(await runScenario(name));

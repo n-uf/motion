@@ -314,7 +314,7 @@ export function INTENT_PRESETS(): IntentPreset[] {
         });
         if (!r) return { pass: false, now: "The drag never lifted." };
         const ok = r.drop?.target === a.id;
-        return { pass: ok, now: `Let go over ${under ?? "nothing"}; the indicator last showed ${r.trace.log.filter((e) => e.id).at(-1)?.id ?? "nothing"}; landed on ${r.drop?.target ?? "nothing"}.` };
+        return { pass: ok, now: `Let go over ${under}; the indicator last showed ${r.trace.log.filter((e) => e.id).at(-1)?.id ?? "nothing"}; landed on ${r.drop?.target ?? "nothing"}.` };
       },
     ),
     intentCase(

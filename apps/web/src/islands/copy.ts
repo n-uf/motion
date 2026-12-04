@@ -8,7 +8,7 @@ const SHOW = 1500;
 export function startCopy(root: ParentNode = document): void {
   const status = document.getElementById("copy-status");
   root.querySelectorAll<HTMLButtonElement>("button[data-copy]").forEach((btn) => {
-    const label = btn.textContent ?? "Copy";
+    const label = btn.textContent;
     let timer = 0;
     const done = (text: string): void => {
       btn.textContent = text;
@@ -30,6 +30,7 @@ export function startCopy(root: ParentNode = document): void {
     };
     btn.addEventListener("click", () => {
       const text = btn.dataset.copy ?? "";
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- navigator.clipboard is undefined outside secure contexts (plain http); the DOM type declares it always present
       if (navigator.clipboard?.writeText) {
         navigator.clipboard.writeText(text).then(() => done("Copied"), () => { select(); done("Select"); });
       } else {

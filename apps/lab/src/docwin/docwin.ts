@@ -273,7 +273,7 @@ function readouts(): void {
   $("dw-h-out").textContent = `${s.height}`;
   freeze.checked = c.frozen;
   for (const side of ["left", "right"] as const) railInputs[side].value = railModeOf(c.state, side);
-  for (const [k, el] of Object.entries(countInputs)) if (el && document.activeElement !== el) el.value = String(c.counts[k as keyof Counts]);
+  for (const [k, el] of Object.entries(countInputs)) if (document.activeElement !== el) el.value = String(c.counts[k as keyof Counts]);
   showPreview();
   storedOut.textContent = JSON.stringify(c.stored(), null, 1);
   placeReset();
@@ -508,7 +508,7 @@ previewModes.addEventListener("keydown", (e) => {
   previewModes.querySelector<HTMLButtonElement>(`[data-mode="${next}"]`)?.focus();
 });
 for (const side of ["left", "right"] as const) railInputs[side].addEventListener("change", () => c.setRailMode(side, railInputs[side].value as RailMode));
-for (const [k, el] of Object.entries(countInputs)) el?.addEventListener("input", () => c.setCount(k as keyof Counts, Math.max(0, Math.min(999, Number(el.value) || 0))));
+for (const [k, el] of Object.entries(countInputs)) el.addEventListener("input", () => c.setCount(k as keyof Counts, Math.max(0, Math.min(999, Number(el.value) || 0))));
 $("dw-reload").addEventListener("click", () => location.reload());
 const reset = (): void => {
   current = null;

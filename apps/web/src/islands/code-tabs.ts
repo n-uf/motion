@@ -5,6 +5,7 @@
 const copy = document.querySelector<HTMLButtonElement>(".ct [data-copy]");
 const label = copy?.querySelector<HTMLElement>("[data-copy-label]");
 
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- navigator.clipboard is undefined outside secure contexts (plain http); the DOM type declares it always present
 if (copy && label && navigator.clipboard) {
   let reset = 0;
   copy.hidden = false;

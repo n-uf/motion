@@ -266,7 +266,7 @@ const crosses = (m: Rect, r: Rect): boolean => {
 };
 /** What a wrapped word group reports in its layout: the word indexes per row and its grip's rect (both optional). */
 type Wrapped = { readonly rows?: readonly (readonly number[])[]; readonly grip?: Rect };
-const wrapOf = (p: object | undefined): Wrapped => (p ?? {}) as Wrapped;
+const wrapOf = (p: object | undefined): Wrapped => p ?? {};
 const WORDS = 3; // Views: Pages · Notes 2 · Findings 20
 /** A point in `t`'s hit that no other docking target's hit covers, or null when another's hit covers all of it. */
 function aim(c: Docwin, id: ItemId, t: DockDrop): Point | null {
@@ -746,7 +746,7 @@ function PUBLISHED_PRESETS(): Preset[] {
       let lifted = false;
       for (let i = 1; i <= steps; i++) {
         window.dispatchEvent(ev("pointermove", { x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps }));
-        lifted ||= !!c.dragging;
+        lifted ||= c.dragging;
         if (c.dragging) c.frame((now += 16));
       }
       for (let k = 0; k < 25; k++) if (c.dragging) c.frame((now += 16));
@@ -892,7 +892,7 @@ function AIM_ORDER_SWEEP(id: string, path: string, edges: readonly (readonly [st
                   ...(aimedOrder.join() === order.join() ? [own] : []),
                   ...gaps(c, id).flatMap((t) => {
                     const l = t.after(to).layout;
-                    return shownIn(l).join() === aimedOrder.join() && l.items[id] ? [l.items[id]!.rect] : [];
+                    return shownIn(l).join() === aimedOrder.join() && l.items[id] ? [l.items[id].rect] : [];
                   }),
                 ];
                 const dist = (rs: readonly Rect[]): number => Math.min(...rs.map((x) => Math.max(0, along(x) - p, p - end(x))));
@@ -1396,7 +1396,7 @@ function MORE_PUBLISHED_PRESETS(): Preset[] {
       const bad: string[] = [];
       if (m.items.join() !== held.join()) bad.push(`the menu lists [${m.items.join(", ")}], the items in it are [${held.join(", ")}]`);
       const btn = c.win.querySelector<HTMLElement>('.dw-menu[data-edge="title"]');
-      if (!btn || !btn.textContent?.includes(String(m.items.length))) bad.push(`the » button reads "${btn?.textContent ?? "nothing"}"`);
+      if (!btn || !btn.textContent.includes(String(m.items.length))) bad.push(`the » button reads "${btn?.textContent ?? "nothing"}"`);
       // A drag earlier in the same run may still swallow the click that follows its pointer-up: spend it on the window.
       c.win.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       btn?.click();
@@ -2027,7 +2027,7 @@ function RAIL_TITLE_PRESETS(): Preset[] {
         else c.setRailMode("right", "icons");
         // A reload: the page reads its stored layout back.
         const stored = c.stored();
-        if (stored.state.railModes?.left !== "icons" || stored.state.railModes?.right !== "icons") bad.push(`the store has ${JSON.stringify(stored.state.railModes ?? {})}`);
+        if (stored.state.railModes?.left !== "icons" || stored.state.railModes.right !== "icons") bad.push(`the store has ${JSON.stringify(stored.state.railModes ?? {})}`);
         c.load();
         if (railModeOf(c.state, "left") !== "icons" || railModeOf(c.state, "right") !== "icons" || isTitle(c, "findings")) bad.push("a reload lost the modes");
         const back = readDocwin(JSON.parse(JSON.stringify(storeDocwin(c.state)))).state;
@@ -2246,11 +2246,11 @@ function fitIssues(c: Docwin, start: FitState, now: FitState, last: FitState, sh
     if (!shrinking && shrank && isGroup(id)) out.push(`${id} stepped down while growing`);
   }
   // No two docked items overlap.
-  const docked = ids.filter((id) => l.items[id] && !l.items[id]!.floating && !l.items[id]!.inMenu);
+  const docked = ids.filter((id) => l.items[id] && !l.items[id].floating && !l.items[id].inMenu);
   for (let i = 0; i < docked.length; i++)
     for (let j = i + 1; j < docked.length; j++) if (overlap(l.items[docked[i]!]!.rect, l.items[docked[j]!]!.rect) > 0.5) out.push(`${docked[i]} overlaps ${docked[j]}`);
   for (const [eid, e] of Object.entries(l.edges)) {
-    const held = ids.filter((id) => l.items[id]?.edge === eid && l.items[id]!.inMenu);
+    const held = ids.filter((id) => l.items[id]?.edge === eid && l.items[id].inMenu);
     const listed = e.menu?.items ?? [];
     if ([...listed].sort().join() !== [...held].sort().join()) out.push(`${eid}'s menu lists [${listed.join(", ")}], holds [${held.join(", ")}]`);
     // Lowest priority first, the oldest first: a toolbar is down only while every toolbar of its edge with a lower
@@ -2853,7 +2853,9 @@ function RAIL_DOCK_PRESETS(): Preset[] {
         const idle = [menu(document.body), keydown("Control", { ctrlKey: true }), keydown("r", { metaKey: true })];
         const swallowed = idle.filter((e) => e.defaultPrevented).length;
         return {
+          // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- `still` is cleared inside the drag callbacks, which the control-flow analysis cannot see
           pass: prevented.length === 0 && still && m.lifted && railed && swallowed === 0,
+          // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- `still` is cleared inside the drag callbacks, which the control-flow analysis cannot see
           now: `${prevented.length ? `${prevented.join("; ")}. ` : "Every menu and shortcut was prevented during the drag. "}The drag ${still ? "continued" : "stopped"}; drop ${dropSaid(c)}; ${swallowed} of 3 events swallowed after it.`,
         };
       },
@@ -2907,7 +2909,7 @@ function RAIL_DOCK_PRESETS(): Preset[] {
               m.up();
               const ok = c.lastDrop?.place === "gap" && landedOnSlot(c);
               if (!ok) bad.push(`${side} ${way} x ${x}: ${dropSaid(c)}`);
-              else seen.push(`${side} ${way} x ${x}: ${c.lastDrop!.target}`);
+              else seen.push(`${side} ${way} x ${x}: ${c.lastDrop.target}`);
             }
           }
         }

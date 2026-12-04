@@ -449,7 +449,7 @@ export function createChrome(o: ChromeOptions): Chrome {
   new ResizeObserver(() => askRefit(false)).observe(root);
   const ro = new ResizeObserver(() => askRefit(true));
   groups.forEach((g) => ro.observe(g.el.querySelector(":scope > .ctl")!));
-  void document.fonts?.ready.then(() => askRefit(true));
+  void document.fonts.ready.then(() => askRefit(true));
 
   // ---- Freeze -----------------------------------------------------------------------------------------------------------
   const syncFreeze = (): void => {
@@ -609,7 +609,7 @@ export function createChrome(o: ChromeOptions): Chrome {
     if (p.floating) return "floating";
     const h = p.edge as Host;
     const zone = p.zone ?? "start";
-    const ids = (l.edges[h]?.items ?? []).filter((x) => groups.has(x) && l.items[x]?.zone === zone && !l.items[x]?.inMenu);
+    const ids = (l.edges[h]?.items ?? []).filter((x) => groups.has(x) && l.items[x]?.zone === zone && !l.items[x].inMenu);
     const i = ids.indexOf(id), a = ids[i - 1], b = ids[i + 1];
     const where = !a && !b ? "" : !a ? "before all" : !b ? "after all" : `between ${label(a)} and ${label(b)}`;
     return `${HOSTNAME[h]} · ${ZONENAME(h, zone)}${where ? " · " + where : ""}`;
@@ -643,7 +643,7 @@ export function createChrome(o: ChromeOptions): Chrome {
       let next = state;
       for (const gid of from.items.filter((x) => groups.has(x))) {
         const zone = zoneIn(to, next.items[gid]!);
-        const there = next.edges.find((e) => e.id === arg)!.items.filter((x) => next.items[x] && !next.items[x]!.fixed && zoneIn(to, next.items[x]!) === zone);
+        const there = next.edges.find((e) => e.id === arg)!.items.filter((x) => next.items[x] && !next.items[x].fixed && zoneIn(to, next.items[x]) === zone);
         next = moveTo(next, gid, { kind: "gap", edge: arg, zone, at: there.length });
       }
       return commit(next, `${HOSTNAME[p.edge as Host]}'s groups → ${HOSTNAME[arg]}`);
@@ -864,7 +864,7 @@ export function createChrome(o: ChromeOptions): Chrome {
     const f = d.intent.update(toStage(d.pointer), now, d.list, d.keys);
     d.frame = f;
     const plan = planOf(f, dropPreview());
-    const shown = f.shown && !f.shown.refuse ? (f.shown as DockDrop) : null;
+    const shown = f.shown && !f.shown.refuse ? f.shown : null;
     d.shown = shown;
     const after = shown ? afterOf(d, shown) : null;
     const mine = after?.layout.items[d.id] ?? null;
@@ -915,8 +915,8 @@ export function createChrome(o: ChromeOptions): Chrome {
     const d = drag;
     if (!d) return;
     const now = performance.now();
-    const t = cancel ? null : (d.intent.release(toStage(d.pointer), now, d.list, d.keys) as Choice | null);
-    const drop = t && !t.refuse && (t as DockDrop).place.kind !== "home" && (t as DockDrop).place.kind !== "none" ? (t as DockDrop) : null;
+    const t = cancel ? null : d.intent.release(toStage(d.pointer), now, d.list, d.keys);
+    const drop = t && !t.refuse && t.place.kind !== "home" && t.place.kind !== "none" ? t : null;
     const refusedHere = !cancel && !!d.frame?.refused;
     const next = drop ? afterOf(d, drop).state : null;
     drag = null;

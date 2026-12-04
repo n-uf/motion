@@ -129,9 +129,9 @@ export function dockStateOf(m: Model, groups: readonly ChromeGroup[], sizes: Rea
   if (win.lead > 0) items[LIGHTS] = { id: LIGHTS, kind: "chrome", forms: { row: [form("row", win.lead, win.bar)] }, used: 0, fixed: true };
   if (win.tail > 0) items[CONTROLS] = { id: CONTROLS, kind: "chrome", forms: { row: [form("row", win.tail, win.bar)] }, used: 0, fixed: true, align: "end" };
   reading.forEach((id, i) => (items[id] = groupItem(known.get(id)!, sizes[id]!, win, reading.length - i)));
-  for (const h of HOSTS) for (const z of ZONES) for (const id of m[h][z]) if (items[id] && z !== "start") items[id] = { ...items[id]!, align: z };
-  for (const id of m.collapsed) if (items[id]) items[id] = { ...items[id]!, from: 1 };
-  const placed = (h: Host): string[] => ZONES.flatMap((z) => m[h][z]).filter((id) => items[id] && !items[id]!.fixed);
+  for (const h of HOSTS) for (const z of ZONES) for (const id of m[h][z]) if (items[id] && z !== "start") items[id] = { ...items[id], align: z };
+  for (const id of m.collapsed) if (items[id]) items[id] = { ...items[id], from: 1 };
+  const placed = (h: Host): string[] => ZONES.flatMap((z) => m[h][z]).filter((id) => items[id] && !items[id].fixed);
   const reserved = (id: string): string[] => (items[id] ? [id] : []);
   const edges = HOSTS.map((h) => edgeOf(h, h === "title" ? [...reserved(LIGHTS), ...placed(h), ...reserved(CONTROLS)] : placed(h), win));
   return {

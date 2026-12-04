@@ -6,7 +6,6 @@
  * A dump holds only facts (window px, origin at the window's top left); the copies are never part of one.
  */
 import type { Rect } from "@n-uf/placement";
-import type { ItemId } from "./model";
 import type { Docwin, ProbeFrame } from "./dock-state";
 
 export type Mark = "state" | "start" | "hop" | "release";
@@ -65,7 +64,7 @@ export function createRecorder(c: Docwin, root: HTMLElement) {
     const { layout, hidden } = c.drawn;
     return Object.entries(layout.items)
       .filter(([id, p]) => id !== hidden && !p.inMenu)
-      .map(([id, p]) => ({ id, edge: p.floating ? "float" : (p.edge ?? null), form: p.formKind ?? null, rect: rect(p.rect), ...(p.hidden.length ? { hidden: p.hidden } : {}), ...(p.tiers ? { tiers: p.tiers } : {}) }))
+      .map(([id, p]) => ({ id, edge: p.floating ? "float" : (p.edge ?? null), form: p.formKind, rect: rect(p.rect), ...(p.hidden.length ? { hidden: p.hidden } : {}), ...(p.tiers ? { tiers: p.tiers } : {}) }))
       .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   }
 
@@ -78,7 +77,7 @@ export function createRecorder(c: Docwin, root: HTMLElement) {
   }
 
   function push(mark: Mark, t: number, f: ProbeFrame | null, note?: string): void {
-    const held = f ? { id: f.held.id as ItemId, rect: rect(f.held.rect), placed: f.held.placed } : null;
+    const held = f ? { id: f.held.id, rect: rect(f.held.rect), placed: f.held.placed } : null;
     dumps.push({
       t,
       mark,
