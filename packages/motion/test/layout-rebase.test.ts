@@ -323,6 +323,20 @@ describe("rebase: its own rows", () => {
     expect(w.batches.length, "and nothing more").toBe(batches + 1);
   });
 
+  it("batched: a burst of rebases queues one write, and dispose cancels it", () => {
+    const w = world({ batched: true });
+    w.motion.add("a", w.drawable("a"), rect(0, 0, 100, 50));
+    w.clock.runUntilIdle();
+    const queued = w.loop.stats().queued;
+    w.motion.rebase(0, 10);
+    w.motion.rebase(5, 0);
+    w.motion.rebase(-3, 7);
+    expect(w.loop.stats().queued, "a burst of rebases queues one write").toBe(queued + 1);
+    w.motion.dispose();
+    expect(w.loop.stats().queued, "dispose cancels a pending rebase write").toBe(queued);
+    expect(w.loop.active, "dispose cancels a pending rebase write: the loop asks for no frame").toBe(false);
+  });
+
   it("unbatched: every rebased item is laid out at the moved box, the same size, and drawn at once", () => {
     const w = world();
     w.motion.add("a", w.drawable("a"), rect(0, 0, 100, 50));
