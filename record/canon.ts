@@ -76,6 +76,8 @@ export function canon(value: unknown, seen: Set<object> = new Set()): unknown {
     case "function":
     case "symbol":
       return undefined;
+    case "object":
+      break;
   }
   const o = value as object;
   if (seen.has(o)) return "[cycle]";
