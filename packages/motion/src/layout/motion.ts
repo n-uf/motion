@@ -300,6 +300,7 @@ export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
     writeBatch();
     ticking = false;
     for (const listener of [...frames]) listener(frame);
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- a task or listener of this frame may wake the loop again (it sets `woken`), which the rule can't follow
     if (moving || woken) return true;
     stop = null;
     setActive(false);

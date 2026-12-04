@@ -244,5 +244,5 @@ class SettleAnimator extends ComponentAnimator implements Settle<Animatable> {
  * {@link Settle}.
  */
 export function createSettle<T extends Animatable>(initial: T, config: SettleConfig<Widen<T>> = {}): Settle<Widen<T>> {
-  return new SettleAnimator(initial, config as SettleConfig<Animatable>) as unknown as Settle<Widen<T>>;
+  return new SettleAnimator(initial, config) as unknown as Settle<Widen<T>>;
 }

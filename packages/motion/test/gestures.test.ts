@@ -202,7 +202,7 @@ describe("dwell machine", () => {
 
   it("fires on its own on a clock, and a new key restarts the wait", () => {
     const clock = createFakeClock();
-    const dwell = createDwellMachine<string>({ clock });
+    const dwell = createDwellMachine({ clock });
     dwell.send({ type: "hover", t: clock.now(), key: "a" });
     clock.tick(300);
     dwell.send({ type: "hover", t: clock.now(), key: "b" });

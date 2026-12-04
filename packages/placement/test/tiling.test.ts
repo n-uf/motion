@@ -361,12 +361,10 @@ describe("properties (seeded sweeps)", () => {
       const parentRect = rectOfNode(tree, parent, AREA, 4);
       const rest = removePane(tree, pane);
       expect(panesOf(rest).length).toBe(n - 1);
-      if (parentRect) {
-        // Every pane of the sibling lies as the sibling alone laid out in the parent's rect.
-        const l = layoutSplit(rest, AREA, { gap: 4 });
-        const alone = layoutSplit(sibling, parentRect, { gap: 4 });
-        expect(panesOf(sibling).every((p) => near(l.get(p)!, alone.get(p)!))).toBe(true);
-      }
+      // Every pane of the sibling lies as the sibling alone laid out in the parent's rect.
+      const l = layoutSplit(rest, AREA, { gap: 4 });
+      const alone = layoutSplit(sibling, parentRect, { gap: 4 });
+      expect(panesOf(sibling).every((p) => near(l.get(p)!, alone.get(p)!))).toBe(true);
       const at = panesOf(rest)[Math.floor(rnd() * (n - 1))]!;
       const back = splitPane(rest, at, pane, (["top", "right", "bottom", "left", undefined] as const)[Math.floor(rnd() * 5)]);
       expect(panesOf(back).length).toBe(n);

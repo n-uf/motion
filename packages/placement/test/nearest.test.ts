@@ -67,14 +67,14 @@ describe("distance", () => {
     for (let i = 0; i < 2000; i++) {
       const [, q] = randomRects(rand, 1)[0]!;
       const p = randomPoint(rand);
-      const d = distance(q!, p);
+      const d = distance(q, p);
       expect(d).toBeGreaterThanOrEqual(0);
-      expect(Math.abs(d - oracleDistance(q!, p))).toBeLessThanOrEqual(1e-9);
+      expect(Math.abs(d - oracleDistance(q, p))).toBeLessThanOrEqual(1e-9);
       if (i % 20 === 0) {
-        const w = Math.max(0, q!.width);
-        const h = Math.max(0, q!.height);
+        const w = Math.max(0, q.width);
+        const h = Math.max(0, q.height);
         for (let a = 0; a <= 8; a++)
-          for (let b = 0; b <= 8; b++) expect(Math.hypot(p.x - (q!.x + (w * a) / 8), p.y - (q!.y + (h * b) / 8))).toBeGreaterThanOrEqual(d - 1e-9);
+          for (let b = 0; b <= 8; b++) expect(Math.hypot(p.x - (q.x + (w * a) / 8), p.y - (q.y + (h * b) / 8))).toBeGreaterThanOrEqual(d - 1e-9);
       }
     }
   });

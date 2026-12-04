@@ -253,6 +253,7 @@ export function createFrameLoop(options: FrameLoopOptions): FrameLoop {
         report(error, phase);
         keep = false;
       }
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the task may have stopped itself (its stop sets `alive`), which the rule can't follow
       if (keep === false && repeater.alive) {
         repeater.alive = false;
         liveRepeaters--;

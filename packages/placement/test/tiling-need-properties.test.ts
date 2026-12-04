@@ -454,10 +454,10 @@ describe("what a split needs, over seeded trees", () => {
           const key = `${id(c)} ${axis} ${id(split)}`;
           expect(seen.has(key), `asked twice: ${key}`).toBe(false);
           seen.add(key);
-          let p = parent.get(c)!;
+          let p = parent.get(c);
           while (p && p !== split) {
             expect(p.axis === axis && !p.master, "a nearer split runs along the axis").toBe(false);
-            p = parent.get(p)!;
+            p = parent.get(p);
           }
           expect(p, "the split is above the node").toBe(split);
           const measuring = split as Branch;

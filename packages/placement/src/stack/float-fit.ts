@@ -178,6 +178,7 @@ export function fitFloat(want: Rect, stage: Rect, avoid: readonly Rect[] = [], o
       if (cursor > yhi) break;
     }
     if (cursor <= yhi) gap(cursor, yhi);
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- `gap` sets `bestY`, which the rule can't follow
     if (bestY === null) continue;
     const far = Math.hypot(dx, bestY - inside.y);
     if (!clear || far < clear.far) clear = { x, y: bestY, far };

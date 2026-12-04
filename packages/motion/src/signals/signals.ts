@@ -204,6 +204,7 @@ class ComputedNode<T> implements ReadonlySignal<T>, Node {
 function refreshComputed<T>(node: ComputedNode<T>): void {
   const flags = node.flags;
   if (flags & RECURSED_CHECK) throw new Error("motion: a computed value depends on itself");
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the comma expression clears PENDING and is false on purpose
   if (flags & DIRTY || (flags & PENDING && (checkDirty(node.deps!, node) || ((node.flags = flags & ~PENDING), false)))) {
     if (updateComputed(node)) {
       const subs = node.subs;

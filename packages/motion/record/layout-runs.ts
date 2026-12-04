@@ -131,7 +131,7 @@ export function drawnSamples(log: readonly Any[]): Record<string, DrawnSample[]>
   const last: Record<string, number> = {};
   for (const e of log) {
     if (!e.draw) continue;
-    const samples = (out[e.draw] ??= []);
+    const samples = (out[e.draw as string] ??= []);
     const prev = samples.at(-1);
     const t = prev ? prev.t + Math.min(e.t - last[e.draw]!, FRAME) : 0;
     last[e.draw] = e.t;
