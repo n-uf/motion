@@ -1,7 +1,7 @@
 # 0023: A folding split tree has one layout
 
-*In progress: the layout is built, and the drag's layouts and verdicts over it; the drag's hit and the conformance runs
-over it are next.*
+*Accepted: the layout, the drag's layouts and verdicts, its hit and both conformance runs over it are built, with the
+strip option (a segment floor and the host's rail offset).*
 
 A tiling host on a small screen folds its split tree: where a split cannot keep both sides on their floors, one side
 stays open and the other is drawn as a spine, a thin strip on the edge where it sits. `layoutSplitTree(tree, area,
@@ -73,8 +73,7 @@ refusal for room can only mean "under its floor".
 > floors (a tie stays open, the middle chooses between equal pairs), each split judged at the length its parent counted
 > for it. The order picks only the side of a fold that shows. The same input gives the same layout; every open pane and
 > spine lies inside the area, none overlapping; every pane that shows is open once or on a spine once. `layoutSplit`,
-> `splitNeed`, `canDropOnPane`, `canSplitPane`, `dropFits`, `tilingConformance` and `tilingHitConformance` throw on a
-> `fold`.
+> `splitNeed`, `canDropOnPane`, `canSplitPane` and `dropFits` throw on a `fold`; the conformance runs take one.
 
 - `fold.floor` is the host's whole fold floor, pins included; placement takes the larger of it and 1 px. A pin the fold
   counts is read through `fixed` along the parent's axis, else `fixedAcross`, at 1 px or more.
@@ -93,11 +92,31 @@ refusal for room can only mean "under its floor".
   change's. A pane the base folds is refused `folded` (the named case keeps its target on the lift basis, every place
   refused); under a fold the one verdict on room is `fit`: the subject open and at least `min`, the pane dropped on
   may fold. A subject folded at the lift has its spine segment as its lift rect and no home.
+- A spine offers no place: every point of a rail's box holds nothing and reads `folded`, with the pane painted there.
+
+### The segment floor and the rail offset
+
+On a short rail shared by many folds a segment falls to a few pixels, too short to read or hit. Two answers were
+weighed: cap how many folds share a rail (it changes what folds, so the one layout would depend on a drawing limit), or
+let the rail's content run past its box and the host move it. The second is taken, as one field and one host callback:
+
+- `SplitFold.segmentFloor`: the floor used is the smaller of it and the rail box's length, so one pane alone never
+  runs past its box. It applies to a rail whose shortest segment would fall under it, and then every segment on that
+  rail is that long (one rule per rail, not per segment, so segments stay equal and in order); a fold whose panes all
+  show nothing takes one length. It moves nothing but segments: what folds, the open panes and the orders are the
+  layout's without it.
+- `spines` stay content positions; `railContentLength` says how long the content is. One pure function,
+  `paintedSpines`, moves each segment by the host's offset and cuts it to its box, and the drag's hit reads that same
+  function, so what is painted is what is hit.
+- `TilingDragOptions.railOffset(rail, index)` is the host's: asked with the fold heading the rail, read at every hit
+  read (the host moves the strip during a drag), never clamped (a host past the end sees segments cut, not a hidden
+  correction), and a value that is not a finite number (NaN, ±Infinity, not a number) reads 0. Placement keeps no
+  offset and moves no content: there is no movement at a rail's end.
 
 ## Consequences
 
-- One source of geometry: a host draws `panes` and `spines`, and a drag laid out with the same options judges the same
-  rects. Until the hit reads spines, the conformance runs refuse a fold.
+- One source of geometry: a host draws `panes` and `paintedSpines` (`spines` where a rail's content fits its box), and
+  a drag laid out with the same options and offsets judges the same rects. The conformance runs take a fold.
 - **The cost of open first:** a carried pane held as a spine opens at the end, and the layout folds again once around
   it (Table B). Stable folds would have made that change on arrival instead, in more panes with the default placement.
 - **The named case:** the base can fold a split the lift kept (Table C); a pane open at the lift and folded in the base
@@ -108,7 +127,8 @@ refusal for room can only mean "under its floor".
 - The figures above belong here, not in tests: a rate in a test fails on any change to the planner. The tests carry the
   structural bounds: `test/tiling-fold-properties.test.ts` (the properties over seeded trees, and the rules by example),
   `test/tiling-fold-steps.test.ts`, the golden tests `test/tiling-fold-steps-golden.test.ts` and
-  `test/tiling-fold-golden.test.ts`; red controls in `packages/placement/scripts/tiling-fold-mutants.mjs`.
+  `test/tiling-fold-golden.test.ts`, the drag `test/tiling-fold-drag.test.ts`, the hit and the strip option
+  `test/tiling-fold-hit.test.ts`; red controls in `packages/placement/scripts/tiling-fold-mutants.mjs`.
 
 ## Date
 
