@@ -612,6 +612,52 @@ const MUTANTS = [
     patches: [[hit, "const onRail = (p: Point): boolean => onRailOf(laid, p);", "const onRail = (p: Point): boolean => onRailOf(laid, p) || onRailOf(lift, p);"]],
     by: [FRAME, /the pair: with nothing held the base's map offers a place there/],
   },
+  // A pane you see folded takes no drop (base basis): the hold does not change to a place of a pane that is a strip at
+  // the lift and in the frame drawn for the hold, unless it is already a place of that pane.
+  {
+    n: 91,
+    what: "the check removed: a strip's own pane takes its places as the base's map offers them",
+    patches: [[hit, "if (now && seenFolded(state, now)) return state;", ""]],
+    by: [FRAME, /the first screen: no sample changes the hold or moves the strip/],
+  },
+  {
+    n: 92,
+    what: "the frame alone decides, not the lift: a pane open at the lift and folded by a preview loses its places",
+    patches: [[hit, "if (pane === null || !lift.spines.has(pane)) return false;", "if (pane === null) return false;"]],
+    by: [FRAME, /clause 7 \(as before, elsewhere\)/],
+  },
+  {
+    n: 93,
+    what: "the lift alone decides, not the frame: a pane folded at the lift is refused with nothing held, where the base draws it open",
+    patches: [[hit, "return frameOf(state).spines.has(pane);", "return true;"]],
+    by: [FRAME, /clause 7 \(as before, nothing held\)/],
+  },
+  {
+    n: 94,
+    what: "no exception for a hold already on the pane: from a place of it, its other places are refused",
+    patches: [[hit, "if (held && paneOf(held) === pane) return false;", ""]],
+    by: [FRAME, /clause 7 \(as before, elsewhere\)/],
+  },
+  {
+    n: 95,
+    what: "the refusal lets go of the hold: the second read differs",
+    patches: [[hit, "if (now && seenFolded(state, now)) return state;", "if (now && seenFolded(state, now)) return null;"]],
+    by: [FRAME, /clause 7 \(two reads\)/],
+  },
+  {
+    n: 96,
+    // Added to the rule, so what fails is the band's own cost: a band in place of the rule also lets a strip's own pane
+    // take a place farther out, which the first part of the clause catches.
+    what: "a band of one thickness stands in for the rule: a place within 12 px of a strip of the frame is refused, whatever pane it names",
+    patches: [
+      [
+        hit,
+        "if (now && seenFolded(state, now)) return state;",
+        'if (now && (seenFolded(state, now) || (basis === "base" && [...frameOf(state).spines.values()].some((r) => p.x >= r.x - 12 && p.x <= r.x + r.width + 12 && p.y >= r.y - 12 && p.y <= r.y + r.height + 12)))) return state;',
+      ],
+    ],
+    by: [FRAME, /clause 7 \(as before, (elsewhere|nothing held)\)/],
+  },
 ];
 
 await runMutants({ startVitest, packagePath: "packages/placement", mutants: MUTANTS, property: GOLDEN });
