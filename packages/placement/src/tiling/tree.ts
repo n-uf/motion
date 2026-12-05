@@ -6,6 +6,7 @@
  */
 import type { Rect } from "../geometry";
 import type { Side } from "../side";
+import type { SplitFoldGeometry } from "./fold";
 import type { SplitGeometry } from "./layout";
 import type { Split } from "./split";
 
@@ -83,7 +84,7 @@ export interface TilingTree<T, K> {
   parts?(tree: T, pane: K, rect: Rect): readonly TilingPart[];
 }
 
-/** A held place of a drag: where a release now lands. `at` is always a pane drawn in the base. */
+/** A held place of a drag: where a release now lands. `at` is a pane drawn in the base (or, under a fold, one the base folds: refused `folded`). */
 export type TilingHeld<K> =
   | { readonly kind: "home" }
   | { readonly kind: "swap"; readonly at: K }
@@ -95,24 +96,40 @@ export type TilingHeld<K> =
  * - `self`: the place is the subject's own (a swap or side of the subject itself, a swap with its own stack, a whole
  *   stack joined to itself);
  * - `still`: `at` is a still pane;
- * - `missing`: `at` is not a pane drawn in the base;
+ * - `missing`: `at` is not a pane drawn in the base, nor one the base folds;
+ * - `folded`: under a fold, `at` is a pane the base folds (a spine's, or one that shows nothing);
  * - `join`: the adapter has no `join`;
  * - `room-along`, `room-across`: `at` is too short for two panes along the split, or too narrow across it, in the base
- *   (`canSplitPane`): `need` and `have` px;
+ *   (`canSplitPane`): `need` and `have` px. Never under a fold: there the one verdict on room is `fit`;
  * - `fit`: in the layout the release makes (a side, a swap or a join), `pane` (the subject's drawn key or `at`'s) is
  *   below `min` wide or high, the fit rule of `dropFits`. A swap hands each pane the other's rect, so either may fall
- *   below it; a join is judged on the stack's rect.
+ *   below it; a join is judged on the stack's rect. Under a fold the subject must also be drawn open, and `at` may fold
+ *   there (then it is not judged).
  */
 export type TilingRefusal<K> =
-  | { readonly code: "self" | "still" | "missing" | "join" }
+  | { readonly code: "self" | "still" | "missing" | "folded" | "join" }
   | { readonly code: "room-along" | "room-across"; readonly need: number; readonly have: number }
   | { readonly code: "fit"; readonly pane: K };
 
-/** A tree laid out: every drawn pane's rect, and the geometry of each split that has an id. */
+/**
+ * A tree laid out: every pane drawn open and its rect, and the geometry of each split that has an id; under a fold
+ * (`TilingDragOptions.fold`), each folded pane's spine segment, the folds, and the order the layout was made with.
+ */
 export interface TilingLaidOut<T, K> {
   readonly tree: T;
+  /** Every pane drawn open, and its rect (`SplitLayout.panes`). */
   readonly layout: ReadonlyMap<K, Rect>;
   readonly splits: ReadonlyMap<string, SplitGeometry>;
+  /** Each folded pane that shows, and its spine segment (`SplitLayout.spines`); empty without a fold. */
+  readonly spines: ReadonlyMap<K, Rect>;
+  /** The folded splits, outermost first (`SplitLayout.folds`); empty without a fold. */
+  readonly folds: readonly SplitFoldGeometry<K>[];
+  /**
+   * The order this layout was made with: `layoutSplitTree(split(tree), area, { ...options, fold: { ...fold, order } })`
+   * is this layout. The lift's is the host's `fold.order`; the base's the panes open at the lift (in the lift's order),
+   * then the rest; a change's the subject, then the panes open at the lift, then the rest. Empty without a fold.
+   */
+  readonly order: readonly K[];
 }
 
 /** A pane a commit moves, from where it was drawn at the lift to where the commit puts it. */
@@ -132,6 +149,10 @@ export interface TilingAfter<T, K> extends TilingLaidOut<T, K> {
   readonly refusal: TilingRefusal<K> | null;
   /** The subject's rect in `layout`: its own when it is drawn, else its stack's. Null when refused. */
   readonly landing: Rect | null;
-  /** Every other drawn pane whose rect differs from the lift's (the swap partner, the panes that give room), in `layout`'s order. */
+  /** Every other pane drawn open here and at the lift whose rect differs from the lift's (the swap partner, the panes that give room), in `layout`'s order. */
   readonly moved: readonly TilingMove<K>[];
+  /** Under a fold, the panes folded at the lift and drawn open here (the subject included), in `layout`'s order; else empty. */
+  readonly opened: readonly K[];
+  /** Under a fold, the panes drawn open at the lift and folded here, in the lift layout's order; else empty. */
+  readonly closed: readonly K[];
 }
