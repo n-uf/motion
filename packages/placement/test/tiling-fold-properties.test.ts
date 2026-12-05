@@ -10,11 +10,19 @@ import type { Rect } from "../index";
 import type { Axis } from "../src/side";
 import {
   canDropOnPane,
+  canSplitPane,
+  dropFits,
   layoutSplit,
   layoutSplitTree,
   panesOf,
   splitNeed,
+  splitTreeOps,
+  tilingConformance,
+  tilingDrag,
+  tilingHitConformance,
   type FixedLength,
+  type StackedSplit,
+  type TilingDragOptions,
   type FoldingSplitOptions,
   type MinLength,
   type Split,
@@ -164,6 +172,23 @@ describe("layoutSplitTree with a fold: properties over seeded trees", () => {
         /canDropOnPane does not fold a split tree: use layoutSplitTree/,
       );
     }
+  });
+
+  it("the drag and its rules refuse a fold: their hits and rooms read no spine", () => {
+    const area: Rect = { x: 0, y: 0, width: 800, height: 600 };
+    const tree: StackedSplit<string> = { split: { axis: "x", a: { pane: "a" }, b: { pane: "b" } } };
+    const fold: SplitFold<string> = { floor: () => 100, spine: 14, order: ["a"] };
+    const options = { ops: splitTreeOps<string>(), area, min: 10, fold } as TilingDragOptions<StackedSplit<string>, string>;
+    const refused = (name: string): RegExp => new RegExp(`${name} does not fold a split tree: use layoutSplitTree`);
+    expect(() => tilingDrag(tree, { kind: "pane", pane: "a" }, options), "the drag refuses a fold: tilingDrag").toThrow(refused("tilingDrag"));
+    expect(() => tilingConformance([tree], options), "the drag refuses a fold: tilingConformance").toThrow(refused("tilingConformance"));
+    expect(() => tilingHitConformance([tree], options), "the drag refuses a fold: tilingHitConformance").toThrow(refused("tilingHitConformance"));
+    const rules = { min: 10, fold } as { min: number };
+    expect(() => canSplitPane(area, "left", rules), "the drag refuses a fold: canSplitPane").toThrow(refused("canSplitPane"));
+    expect(() => dropFits(new Map(), "a", "b", area, { ...rules, side: "left" }), "the drag refuses a fold: dropFits").toThrow(refused("dropFits"));
+    // Without a fold, the drag runs.
+    const plain: TilingDragOptions<StackedSplit<string>, string> = { ops: options.ops, area, min: 10 };
+    expect(() => tilingDrag(tree, { kind: "pane", pane: "a" }, plain), "without a fold the drag runs").not.toThrow();
   });
 });
 

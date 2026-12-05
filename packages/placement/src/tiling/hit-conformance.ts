@@ -8,6 +8,7 @@ import { contains, type Point, type Rect } from "../geometry";
 import type { Side } from "../side";
 import { tilingDrag, type TilingDrag, type TilingDragOptions, type TilingHeld, type TilingSubject } from "./drag";
 import { TILING_HIT_DEFAULTS, type TilingBasis, type TilingHit, type TilingHitOptions, type TilingHitRead, type TilingHitTarget, type TilingHold } from "./hit";
+import { refuseFold } from "./layout";
 import { layoutSplitTree } from "./tree-layout";
 import { PANE_REGION_DEFAULTS } from "./regions";
 import type { Split } from "./split";
@@ -106,6 +107,7 @@ function inQuad(q: readonly Point[], p: Point): boolean {
  * walks and sweeps. Gives the first `limit` failures (default 20) in words.
  */
 export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDragOptions<T, K>, hitOptions: TilingHitOptions<K> = {}, limit = 20): TilingHitConformance {
+  refuseFold(options, "tilingHitConformance");
   const { ops, area } = options;
   const { counts, failures, checkFor } = propertyTally(TILING_HIT_PROPERTIES, limit);
   const reported = { swapsBeside: 0, insertsMoveOthers: 0, insertsMoveOthersBeside: 0 };

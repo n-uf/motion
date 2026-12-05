@@ -58,6 +58,7 @@ export interface SplitRoomOptions {
  * when the dragged pane is lifted out. `canDropOnPane`'s first rule, for a side.
  */
 export function canSplitPane(target: Rect, side: Side, options: SplitRoomOptions): DropVerdict {
+  refuseFold(options, "canSplitPane");
   const min = px(options.min);
   const gutter = px(options.gap) + px(options.handle);
   const horizontal = side === "left" || side === "right";
@@ -82,6 +83,7 @@ export interface DropFitsOptions {
  * nothing to measure). `canDropOnPane`'s last rule.
  */
 export function dropFits<K>(projected: ReadonlyMap<K, Rect>, dragged: K, at: K, area: Rect, options: DropFitsOptions): DropVerdict {
+  refuseFold(options, "dropFits");
   if (!(area.width > 0 && area.height > 0)) return { ok: true };
   const min = px(options.min);
   const fits = (r: Rect | undefined): boolean => !!r && r.width >= min - EPS && r.height >= min - EPS;
