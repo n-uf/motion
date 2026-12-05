@@ -71,15 +71,17 @@ refusal for room can only mean "under its floor".
 > area and the host's answers only: a split folds only where folding keeps strictly more panes open on their fold
 > floors (a tie stays open, the middle chooses between equal pairs), each split judged at the length its parent counted
 > for it. The order picks only the side of a fold that shows. The same input gives the same layout; every open pane and
-> spine lies inside the area, none overlapping; every pane is open once or on a spine once. `layoutSplit`, `splitNeed`
-> and `canDropOnPane` throw on a `fold`.
+> spine lies inside the area, none overlapping; every pane that shows is open once or on a spine once. `layoutSplit`,
+> `splitNeed`, `canDropOnPane`, `canSplitPane`, `dropFits`, `tilingDrag`, `tilingConformance` and
+> `tilingHitConformance` throw on a `fold`.
 
 - `fold.floor` is the host's whole fold floor, pins included; placement takes the larger of it and 1 px. A pin the fold
   counts is read through `fixed` along the parent's axis, else `fixedAcross`, at 1 px or more.
 - A kept split is drawn from its ratio as `decideSplit` decides it, on its sides' chosen needs, `net` read from the
   host's `floor` (on without one).
 - A fold that joins an enclosing fold's rail on the same edge has no spine or gap of its own; a rail is cut into
-  segments by the panes that show in each fold on it, each fold's spine into equal segments, one per pane.
+  segments by the panes that show in each fold on it, each fold's spine into equal segments, one per pane that shows;
+  a pane that shows nothing has no segment.
 - The steps are kept in a memo keyed by node identity and the identity of the host's answers (`fold.floor`,
   `fold.weight`, `fixed`, `fixedAcross`), with the gap, handle and spine; never by the order.
 - A flip preview (a spine opened) is the layout with the order "its target, then every pane open in the drawn layout,
@@ -88,8 +90,8 @@ refusal for room can only mean "under its floor".
 
 ## Consequences
 
-- One source of geometry: a host draws `panes` and `spines`, and a drag laid out with the same options hits the same
-  rects.
+- One source of geometry: a host draws `panes` and `spines`, and once the drag reads spines, a drag laid out with the
+  same options hits the same rects. Until then the drag and its rules refuse a fold.
 - **The cost of open first:** a carried pane held as a spine opens at the end, and the layout folds again once around
   it (Table B). Stable folds would have made that change on arrival instead, in more panes with the default placement.
 - **The named case:** the base can fold a split the lift kept (Table C); a pane open at the lift and folded in the base
