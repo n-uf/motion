@@ -31,6 +31,12 @@
  *   (home stays home, a held place stays held and a release commits it as previewed, nothing stays nothing). Off the
  *   frame's rails the hold follows the basis's zone map. So on the base basis the open panes are tested against the
  *   base while another frame may be painted; only a painted strip is read from the frame on screen.
+ * - **A pane you see folded takes no drop** (under a fold, on the base basis). The hold does not change to a place
+ *   whose pane is a strip both at the lift and in the frame drawn for the hold, unless the hold is already a place of
+ *   that pane; where such a place is refused the hold stays as it is, and so does its frame. Off the strip the read
+ *   names no strip (`folded` is null). It is one check on the place's pane, no geometry: a pane open at the lift, a
+ *   pane the frame draws open (with nothing held the base is drawn), the lift basis and a layout without a fold are
+ *   held as before. So the place beside such a pane is reached only from a frame that draws it open.
  *
  * See docs/placement.md, Entry: tiling, "A tiling drag's hit half".
  */
@@ -174,7 +180,11 @@ export interface TilingHit<T, K> {
   readonly intent: TilingHitIntent<K>;
   /** The zone map: the place id at `point` with nothing held (`"home"` for home), or null. Pure. */
   placeAt(point: Point): string | null;
-  /** The hold rule: what is held at `point` after `state` (null: nothing held yet). Pure: a host with no intent steps it itself. */
+  /**
+   * The hold rule: what is held at `point` after `state` (null: nothing held yet). Pure: a host with no intent steps it
+   * itself. On the base basis it never changes to a place of a pane drawn as a strip at the lift and in the frame drawn
+   * for `state`, unless `state` is already a place of that pane; there it stays `state`.
+   */
   hold(state: TilingHold | null, point: Point): TilingHold | null;
   /** The place an id names (hosts never parse ids). */
   heldOf(id: string): TilingHeld<K> | null;
@@ -628,6 +638,21 @@ export function createTilingHit<T, K>(ctx: TilingHitContext<T, K>, basis: Tiling
     const place = byId.get(state.place);
     return place ? after(place.held) : base;
   };
+  /** The pane a place names (beside it, a swap with it, a join to it); null for home. */
+  const paneOf = (place: Place<K>): K | null => (place.held.kind === "home" ? null : place.held.at);
+  /**
+   * A pane you see folded takes no drop: on the base basis, whether the hold from `state` may not change to `place`
+   * because the pane it names is a strip both at the lift and in the frame drawn for `state`, and `state` is not
+   * already a place of that pane. A pane open at the lift, or drawn open in that frame, is not refused.
+   */
+  const seenFolded = (state: TilingHold | null, place: Place<K>): boolean => {
+    if (basis !== "base") return false;
+    const pane = paneOf(place);
+    if (pane === null || !lift.spines.has(pane)) return false;
+    const held = state === null ? null : byId.get(state.place);
+    if (held && paneOf(held) === pane) return false;
+    return frameOf(state).spines.has(pane);
+  };
   const hold = (state: TilingHold | null, p: Point): TilingHold | null => {
     // A painted strip moves nothing: over a rail of the frame drawn for `state` the frame stays. The lift basis draws the
     // lift whatever is held, and holds nothing there; on the base basis the hold stays, so its frame does.
@@ -640,6 +665,8 @@ export function createTilingHit<T, K>(ctx: TilingHitContext<T, K>, basis: Tiling
       const held = byId.get(state.place);
       if (held && (near(held, p) || keepsByTravel(held, state.from, p))) return state;
     }
+    // A pane you see folded takes no drop: the hold stays as it is (its frame with it).
+    if (now && seenFolded(state, now)) return state;
     return now ? { place: now.id, from: { x: p.x, y: p.y } } : null;
   };
 
