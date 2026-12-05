@@ -354,6 +354,12 @@ const MUTANTS = [
     patches: [["src/tiling/drop.ts", 'refuseFold(options, "dropFits");', ""]],
     by: [LAYOUT, /the drag refuses a fold: dropFits/],
   },
+  {
+    n: 53,
+    what: "a pane that shows nothing gets a share of its fold's spine",
+    patches: [[plan, "const shown = each.panes.filter((pane) => weight(pane) > 0);", "const shown = each.panes;"]],
+    by: [LAYOUT, /weight 0: no spine segment/],
+  },
 ];
 
 await runMutants({ startVitest, packagePath: "packages/placement", mutants: MUTANTS, property: GOLDEN });
