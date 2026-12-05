@@ -478,9 +478,8 @@ const MUTANTS = [
     n: 72,
     what: "a spine offers a place",
     patches: [
-      [hit, "if (onRail(p)) return { place: null, refused: null };", ""],
+      [hit, "const placeAt = (p: Point): string | null => (onRail(p) ? null : (effective(rawAt(p).place)?.id ?? null));", "const placeAt = (p: Point): string | null => effective(rawAt(p).place)?.id ?? null;"],
       [hit, 'if (onRailOf(frameOf(state), p)) return basis === "lift" ? null : state;', ""],
-      [hit, "if (onRail(p)) return null;", ""],
     ],
     by: [STRIP, /spine-no-place holds over a fold/],
   },
@@ -659,6 +658,32 @@ const MUTANTS = [
       ],
     ],
     by: [FRAME, /clause 7 \(as before, (elsewhere|nothing held)\)/],
+  },
+  // A strip is a strip only where it is painted: strips are read from the frame on screen, places from the basis's map.
+  {
+    n: 97,
+    what: "strips: the refusal reads the basis's own rails",
+    patches: [[hit, "    const now = effective(rawAt(p).place);\n", "    if (onRail(p)) return null;\n    const now = effective(rawAt(p).place);\n"]],
+    by: [FRAME, /strips \(keep\)/, /a strip is a strip only where it is painted/],
+  },
+  {
+    n: 98,
+    what: "strips: the refusal reads the lift's rails whatever the hold",
+    patches: [[hit, 'if (onRailOf(frameOf(state), p)) return basis === "lift" ? null : state;', 'if (onRailOf(lift, p)) return basis === "lift" ? null : state;']],
+    by: [FRAME, /strips \((stays|nothing held)\)/, /a strip is a strip only where it is painted/],
+  },
+  {
+    n: 99,
+    what: "strips: the frame's strips count at home only, not at a held place",
+    patches: [[hit, 'if (onRailOf(frameOf(state), p)) return basis === "lift" ? null : state;', 'if ((state === null || state.place === "home") && onRailOf(frameOf(state), p)) return basis === "lift" ? null : state;']],
+    by: [FRAME, /strips \(stays\)/, /a strip is a strip only where it is painted/],
+  },
+  {
+    n: 100,
+    what: "strips: with nothing held, no rail refuses",
+    patches: [[hit, 'if (onRailOf(frameOf(state), p)) return basis === "lift" ? null : state;', 'if (state !== null && onRailOf(frameOf(state), p)) return basis === "lift" ? null : state;']],
+    // The strip rule as it stood: with nothing held a hold taken on a strip of the base moves the frame off it.
+    by: [FRAME, /clause 2 \(the frame\)/, /the five clauses/],
   },
 ];
 
