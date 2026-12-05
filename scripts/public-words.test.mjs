@@ -38,7 +38,7 @@ test("a clean line passes, and so do the allowed phrases", () => {
 
 test("the check reads every tracked text file, scripts and workflows too, but not the lockfile", () => {
   const files = listFiles(join(dirname(fileURLToPath(import.meta.url)), ".."));
-  for (const f of ["scripts/mutants.mjs", "scripts/public-words.mjs", ".github/workflows/ci.yml", "package.json", "README.md"])
+  for (const f of ["scripts/mutants.mjs", "scripts/public-words.mjs", ".github/workflows/ci.yml", ".changes-expect/drop-grab.json", "package.json", "README.md"])
     assert.ok(files.includes(f), `${f} is read`);
   assert.ok(files.some((f) => /^packages\/[^/]+\/CHANGELOG\.md$/.test(f)), "a package changelog is read");
   assert.ok(!files.includes("pnpm-lock.yaml"), "the lockfile is not read");
