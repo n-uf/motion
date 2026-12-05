@@ -1,7 +1,7 @@
 /**
- * The tiling fold's steps and count rule (src/tiling/fold-steps.ts) and their red controls: each mutant breaks one
- * part of the rule, and a named assertion has to fail on it. Run with the repository's mutant runner
- * (scripts/mutants.mjs):
+ * The tiling fold's steps and count rule (src/tiling/fold-steps.ts), its layout (src/tiling/fold-plan.ts) and their red
+ * controls: each mutant breaks one part of a rule, and a named assertion has to fail on it. Run with the repository's
+ * mutant runner (scripts/mutants.mjs):
  *
  *   node scripts/tiling-fold-mutants.mjs            every mutant (in the package's folder)
  *   node scripts/tiling-fold-mutants.mjs 2 9        these
@@ -12,7 +12,10 @@ import { runMutants } from "../../../scripts/mutants.mjs";
 
 const STEPS = "test/tiling-fold-steps.test.ts";
 const GOLDEN = "test/tiling-fold-steps-golden.test.ts";
+const LAYOUTS = "test/tiling-fold-golden.test.ts";
+const LAYOUT = "test/tiling-fold-properties.test.ts";
 const steps = "src/tiling/fold-steps.ts";
+const plan = "src/tiling/fold-plan.ts";
 
 const MUTANTS = [
   {
@@ -203,6 +206,123 @@ const MUTANTS = [
     what: "across: the steps keyed without the length across",
     patches: [[steps, "|${form}|${bound}|${at}|${parent}`;", "|${form}|${bound}|${parent}`;"]],
     by: [STEPS, /steps keyed by the length across/],
+  },
+  {
+    n: 31,
+    what: "a split pinned shorter than its least step is counted at its pin",
+    patches: [[steps, "return fitting.length > 0 ? fitting : within.slice(0, 1);", "return fitting.length > 0 ? fitting : [{ length: pin, panes: within[0]?.panes ?? 0 }];"]],
+    by: [STEPS, /pinned shorter than its least step: that step/],
+  },
+  {
+    n: 32,
+    what: "rails: a pin across judged against the box alone",
+    patches: [[plan, "const crossMax = Math.max(lengthOf(rect, across), room.most[across]);", "const crossMax = lengthOf(rect, across);"]],
+    by: [LAYOUT, /rails as drawn: the bound across/],
+  },
+  {
+    n: 33,
+    what: "the second side's estimate is its least step",
+    patches: [[plan, "const bLeast = leastKeeping(bSteps, verdict.b);", "const bLeast = bSteps[0]?.length ?? 0;"]],
+    by: [LAYOUTS, /plain: differences/],
+  },
+  {
+    n: 34,
+    what: "a tie broken at the ratio, not the middle",
+    patches: [[plan, "const middle = extent / 2 - gutter / 2;", "const middle = extent * (split.ratio ?? 0.5) - gutter / 2;"]],
+    by: [LAYOUT, /tie at the middle/],
+  },
+  {
+    n: 35,
+    what: "a split judged at its box, not the length counted for it",
+    patches: [
+      [plan, "const verdict = judge(node, { x: rect.x, y: rect.y, width: judged.x, height: judged.y }, crossMax, here);", "const verdict = judge(node, rect, crossMax, here);"],
+    ],
+    by: [LAYOUT, /judged at the counted length/],
+  },
+  {
+    n: 36,
+    what: "a kept split drawn on the count's pair, not its sides' chosen needs",
+    patches: [
+      [plan, "const laid = layOutKept(node, rect, chosenNeed(decided.a, axis, node), chosenNeed(decided.b, axis, node));", "const laid = layOutKept(node, rect, decided.pair.a, decided.pair.b);"],
+    ],
+    by: [LAYOUT, /needs are the chosen pair/],
+  },
+  {
+    n: 37,
+    what: "the first side counted at its box from the ratio",
+    patches: [[plan, "sideRoom(node.a, Math.max(0, roomLength - bLeast), bLeast)", "sideRoom(node.a, lengthOf(laid.a, along), bLeast)"]],
+    by: [LAYOUTS, /plain: differences/],
+  },
+  {
+    n: 38,
+    what: "a fold's chosen need from its open side only",
+    patches: [[plan, 'for (const side of ["a", "b"] as const) {', "for (const side of [decided.open] as const) {"]],
+    by: [LAYOUTS, /plain: differences/],
+  },
+  {
+    n: 39,
+    what: "no second pass: each side counted at its step of the pair",
+    patches: [
+      [plan, "sideRoom(node.a, Math.max(0, roomLength - bLeast), bLeast)", "sideRoom(node.a, verdict.a, verdict.b)"],
+      [plan, "sideRoom(node.b, Math.max(0, roomLength - aNeed), aNeed)", "sideRoom(node.b, verdict.b, verdict.a)"],
+    ],
+    by: [LAYOUTS, /plain: differences/],
+  },
+  {
+    n: 40,
+    what: "the second side's box laid on the count's pair",
+    patches: [[plan, "const bRect = layOutKept(node, rect, aNeed, bLeast).b;", "const bRect = laid.b;"]],
+    by: [LAYOUTS, /plain: differences/],
+    equivalent:
+      "the second side's box is read for edge facts only: its far edge and its length across are the same either way, and its near edge is never on a rail. A difference needs, inside that side, a split across bounded by the box where it outgrows the side's room, holding a node pinned at a length between the two, against a rail; neither corpus nor a search of 69,000 seeded layouts holds one",
+  },
+  {
+    n: 41,
+    what: "the second side counted at the count's share",
+    patches: [[plan, "sideRoom(node.b, Math.max(0, roomLength - aNeed), aNeed)", "sideRoom(node.b, Math.max(0, roomLength - verdict.a), verdict.a)"]],
+    by: [LAYOUTS, /plain: differences/],
+  },
+  {
+    n: 42,
+    what: "a side pinned short across counted at the whole length across",
+    patches: [[plan, "pin === null ? judged[across] : Math.min(pin, judged[across])", "judged[across]"]],
+    by: [LAYOUTS, /pins and floors: differences/],
+  },
+  {
+    n: 43,
+    what: "the second side decided once more to estimate it",
+    patches: [
+      [
+        plan,
+        "const bLeast = leastKeeping(bSteps, verdict.b);",
+        "const bLeast = chosenNeed(decide(node.b, laid.b, sideRoom(node.b, Math.max(0, roomLength - verdict.a), verdict.a), rails), along, node);",
+      ],
+    ],
+    by: [LAYOUTS, /plain: differences/],
+  },
+  {
+    n: 44,
+    what: "a kept split without its entry",
+    patches: [[plan, "if (node.id !== undefined) splits.set(node.id, laid.geometry);", ""]],
+    by: [LAYOUT, /every kept split has its geometry/],
+  },
+  {
+    n: 45,
+    what: "a kept split drawn from the middle, not its ratio",
+    patches: [[plan, "...(node.ratio !== undefined ? { ratio: node.ratio } : {}),", ""]],
+    by: [LAYOUT, /kept split drawn from the ratio/],
+  },
+  {
+    n: 46,
+    what: "layoutSplit takes a fold and ignores it",
+    patches: [["src/tiling/layout.ts", 'refuseFold(options, "layoutSplit");', ""]],
+    by: [LAYOUT, /layoutSplit refuses a fold/],
+  },
+  {
+    n: 47,
+    what: "layoutSplitTree ignores the fold",
+    patches: [["src/tiling/tree-layout.ts", "if (options.fold) return foldLayout(tree, area, options, options.fold);", ""]],
+    by: [LAYOUT, /cases that fold/],
   },
 ];
 
