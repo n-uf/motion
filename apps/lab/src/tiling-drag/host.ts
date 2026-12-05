@@ -142,7 +142,7 @@ export class Host {
     // The hit's options are the intent's whole wiring: no home (the hit holds it), and no `lift` (it gates only
     // spring-loaded targets, which a tiling drag has none of).
     const intent = createDragIntent<TilingHitTarget<string>>({ ...hit.intent });
-    const read: TilingHitRead<string> = { held: null, refused: null, mark: null };
+    const read: TilingHitRead<string> = { held: null, refused: null, mark: null, folded: null };
     this.drag = { drag, hit, intent, subject, grab: { x: p.x - at.x, y: p.y - at.y }, pointer: p, read, held: null };
     this.pointTo(p);
     return this.drag;
