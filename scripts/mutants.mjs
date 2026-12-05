@@ -6,9 +6,11 @@
  * A package keeps its list in a script of its own (`packages/<pkg>/scripts/<rule>-mutants.mjs`) and hands it here with
  * its own vitest, which it imports (`startVitest` from "vitest/node"), so this file needs nothing installed:
  *
- *   node scripts/<rule>-mutants.mjs            every mutant (from the package's folder)
+ *   node scripts/<rule>-mutants.mjs            every mutant
  *   node scripts/<rule>-mutants.mjs 8 22       these
  *   node scripts/<rule>-mutants.mjs control    none: the named test files as they are, all green
+ *
+ * From any folder: vitest runs with the package's folder as its root, so it loads the package's own config.
  *
  * A mutant: `{ n, what, patches: [[file, from, to], …], by: [testFile, /what its failure says/, /its test/?], equivalent?,
  * bail? }`. Files are relative to the package's folder, and may name another package's module the tests load
@@ -19,11 +21,18 @@
  * falls to something other than what it names (shown with the failing line of the test file).
  */
 
-import { posix } from "node:path";
+import { posix, resolve } from "node:path";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
 
-/** What a run asks of vitest, whatever the package's config */
-const RUN = { watch: false, run: true, reporters: [{}], silent: true };
+/** The repository's root: this file sits in `<root>/scripts` */
+const REPO_ROOT = resolve(fileURLToPath(import.meta.url), "../..");
+
+/**
+ * What a run asks of vitest, whatever the package's config. Its root is the package's folder, not the folder the
+ * command was typed in, so vitest loads the package's own config (its `testTimeout`, its `include`) from anywhere
+ */
+const runOf = (packagePath) => ({ root: resolve(REPO_ROOT, packagePath), watch: false, run: true, reporters: [{}], silent: true });
 
 /**
  * The package's projects, when its config is a set of them (`test.projects`), each as a project config the patch
@@ -33,8 +42,8 @@ const RUN = { watch: false, run: true, reporters: [{}], silent: true };
  * An inline project's other options than its name aren't carried over: such a package's list gets them in a project
  * file. Asked once, with a filter no test matches
  */
-async function projectsOf(startVitest) {
-  const vitest = await startVitest("test", ["\0committed-mutant-probe"], { ...RUN, passWithNoTests: true });
+async function projectsOf(startVitest, packagePath) {
+  const vitest = await startVitest("test", ["\0committed-mutant-probe"], { ...runOf(packagePath), passWithNoTests: true });
   try {
     const root = vitest.getRootProject();
     if (vitest.projects.every((p) => p === root)) return null;
@@ -78,8 +87,8 @@ async function run(startVitest, packagePath, files, patches, bail, projects) {
   };
   // A config of projects: the plugin in each project; else in the root's config
   const vitest = projects
-    ? await startVitest("test", files, { ...RUN, bail, projects: projects.map((p) => ({ ...p, plugins: [plugin] })) }, {})
-    : await startVitest("test", files, { ...RUN, bail }, { plugins: [plugin] });
+    ? await startVitest("test", files, { ...runOf(packagePath), bail, projects: projects.map((p) => ({ ...p, plugins: [plugin] })) }, {})
+    : await startVitest("test", files, { ...runOf(packagePath), bail }, { plugins: [plugin] });
   /** Each failure as where (the test's name, or the module's), what its message says, and the test file's line it failed on */
   const failed = [];
   const lineIn = (errors, moduleId) => {
@@ -106,7 +115,7 @@ async function run(startVitest, packagePath, files, patches, bail, projects) {
  */
 export async function runMutants({ startVitest, packagePath, mutants, property, argv = process.argv.slice(2) }) {
   let bad = 0;
-  const projects = await projectsOf(startVitest);
+  const projects = await projectsOf(startVitest, packagePath);
   if (argv[0] === "control") {
     const files = [...new Set(mutants.map((m) => m.by[0]))];
     const { failed } = await run(startVitest, packagePath, files, [], 0, projects);
