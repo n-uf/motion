@@ -54,9 +54,12 @@ export const TILING_HIT_PROPERTIES = [
    */
   "room-free-map",
   /**
-   * Under a fold, a rail takes no drop: every point of a rail's box (its edges included) has no place, holds nothing
-   * (whatever was held), and reads `folded` with that rail and the pane painted there (`paintedSpines` at the drag's
-   * rail offsets on the lift basis, none on the base), null in a gap.
+   * Under a fold, a painted strip is read as painted and moves nothing, in every frame: for each hold and the frame drawn
+   * for it (the lift on the lift basis; on the base basis the base with nothing held, the lift at home, `after(held)`),
+   * every point of that frame's rail boxes (edges included) reads `folded` with that rail and the pane painted there
+   * (`paintedSpines` at the drag's rail offsets), null in a gap; the frame stays (the lift basis holds nothing, the base
+   * basis keeps the hold), a second step changes nothing, a release gives what the frame shows, nothing is refused, and
+   * with nothing held there is no place.
    */
   "spine-no-place",
   /**
@@ -596,18 +599,49 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
       if (!taken || taken.place === "home") continue;
       const kept = hit.hold(taken, p);
       if (kept?.place !== taken.place || hit.placeAt(p) === taken.place) continue;
+      // Over a strip of the frame drawn for the place, the place stays by the strip rule (spine-no-place), not a measure.
+      const shownFrame = basis === "lift" ? drag.lift : drag.after(hit.heldOf(taken.place)!);
+      if (shownFrame.folds.some((f, i) => f.railOf === i && inside(f.rail, p))) continue;
       // Over home the travel measure never keeps a place.
       if (!(home && inside(home, p)) && Math.abs(p.x - taken.from.x) < travel && Math.abs(p.y - taken.from.y) < travel) continue;
       if (probed++ >= 24) break;
       check("hold-measures", shows(p, taken.place), () => `${taken.place} taken at ${q.x.toFixed(1)},${q.y.toFixed(1)} is kept at ${p.x.toFixed(1)},${p.y.toFixed(1)}, past both measures (the map reads ${hit.placeAt(p)})`);
     }
 
-    // ---- spine-no-place: every point of a rail's box, its corners and edges included, has no place, holds nothing
-    // (from nothing held and from a held place), and reads the rail and the pane painted there.
-    if (rails.length > 0) {
-      const painted = paintedSpines(laid, basis === "lift" ? options.railOffset : undefined);
-      const taken = samples.map((p) => hit.hold(null, p)).find((s) => s !== null) ?? null;
-      for (const { f, i } of rails) {
+    // ---- spine-no-place: a painted strip is read as painted and moves nothing, in every frame. For each hold S (nothing,
+    // home, and places held at sample points) and the frame F drawn for it (`frameFor`), every point of F's rail boxes,
+    // corners and edges included: the read names F's rail and the pane `paintedSpines(F, railOffset)` paints there (null
+    // in a gap); the hold after it draws F again (the lift basis holds nothing, its frame is the lift whatever is held;
+    // the base basis keeps S), and a second step at the point changes nothing; a release gives what F shows (the lift
+    // tree from nothing or home, `after(S)` from a place); nothing is refused there; with nothing held there is no place.
+    const frameFor = (s: TilingHold | null) =>
+      basis === "lift" ? drag.lift : s === null ? drag.base : s.place === "home" ? drag.lift : drag.after(hit.heldOf(s.place)!);
+    const holdStates: (TilingHold | null)[] = [null];
+    if (home) holdStates.push({ place: "home", from: { x: home.x + home.width / 2, y: home.y + home.height / 2 } });
+    const heldPlaces = new Set<string>();
+    for (const q of samples) {
+      if (heldPlaces.size >= 6) break;
+      const s = hit.hold(null, q);
+      if (s && s.place !== "home" && !heldPlaces.has(s.place)) {
+        heldPlaces.add(s.place);
+        holdStates.push(s);
+      }
+    }
+    for (const s of holdStates) {
+      const F = frameFor(s);
+      const railsOfF = F.folds.map((f, i) => ({ f, i })).filter(({ f, i }) => f.railOf === i);
+      if (railsOfF.length === 0) continue;
+      const painted = paintedSpines(F, options.railOffset);
+      // The stateful hit, brought to S: nothing held, then S's own point.
+      const enter = (): boolean => {
+        frame(FAR);
+        if (s === null) return true;
+        const r = frame(s.from);
+        return s.place === "home" ? r.held?.kind === "home" : r.held !== null && show(r.held) === show(hit.heldOf(s.place));
+      };
+      const keeps = basis === "lift" ? null : s;
+      const wantHeld = keeps === null ? null : keeps.place === "home" ? HOME : hit.heldOf(keeps.place);
+      for (const { f, i } of railsOfF) {
         const r = f.rail;
         const points: Point[] = [
           { x: r.x, y: r.y },
@@ -617,18 +651,34 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
         ];
         for (let k = 0; k < 16; k++) points.push(randomPoint(r));
         for (const p of points) {
-          const want = [...painted].find(([pane, s]) => laid.folds.some((g) => g.railOf === i && g.panes.includes(pane)) && inside(s, p))?.[0] ?? null;
-          const read = fresh(p);
-          const at = hit.foldedAt(p);
+          const want = [...painted].find(([pane, q]) => F.folds.some((g) => g.railOf === i && g.panes.includes(pane)) && inside(q, p))?.[0] ?? null;
+          const step = hit.hold(s, p);
+          const again = hit.hold(step, p);
+          const where = `rail ${i} of the frame for ${s ? s.place : "nothing"} at ${p.x.toFixed(1)},${p.y.toFixed(1)}`;
           check(
             "spine-no-place",
-            hit.placeAt(p) === null && hit.hold(null, p) === null && hit.hold(taken, p) === null && read.held === null && read.refused === null,
-            () => `rail ${i} at ${p.x.toFixed(1)},${p.y.toFixed(1)}: place ${hit.placeAt(p)}, held ${show(read.held)}, refused ${show(read.refused)}`,
+            sameHold(step, keeps) && sameHold(again, keeps) && (s !== null || hit.placeAt(p) === null),
+            () => `${where}: the hold went to ${holdName(step)}, then ${holdName(again)}; it stays ${holdName(keeps)} (place with nothing held: ${hit.placeAt(p)})`,
           );
+          if (!enter()) continue;
+          const read = frame(p);
+          const second = frame(p);
+          check(
+            "spine-no-place",
+            show(read.held) === show(wantHeld) && read.refused === null && hit.drawn(read) === F && JSON.stringify(second) === JSON.stringify(read),
+            () => `${where}: held ${show(read.held)} (stays ${show(wantHeld)}), refused ${show(read.refused)}, the frame ${hit.drawn(read) === F ? "stays" : "moved"}`,
+          );
+          const rel = hit.release(read);
+          check(
+            "spine-no-place",
+            wantHeld === null || wantHeld.kind === "home" ? rel.tree === drag.lift.tree : rel === drag.after(wantHeld),
+            () => `${where}: a release commits ${show(rel.held)}, the frame shows ${show(wantHeld)}`,
+          );
+          const at = s === null ? hit.foldedAt(p) : read.folded;
           check(
             "spine-no-place",
             read.folded?.rail === i && read.folded.pane === want && at?.rail === i && at.pane === want,
-            () => `rail ${i} at ${p.x.toFixed(1)},${p.y.toFixed(1)}: reads ${JSON.stringify(read.folded)}, foldedAt ${JSON.stringify(at)}, painted ${String(want)}`,
+            () => `${where}: reads ${JSON.stringify(read.folded)}, foldedAt ${JSON.stringify(at)}, painted ${String(want)}`,
           );
         }
       }
