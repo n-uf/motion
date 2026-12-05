@@ -432,11 +432,13 @@ export function foldLayout<K>(tree: Split<K> | null, area: Rect, options: SplitO
     const parts = segments(head.rail, head.axis, members.map((i) => Math.max(1, folds[i]!.panes.filter((pane) => weight(pane) > 0).length)));
     members.forEach((i, n) => (drawn[i] = { ...folds[i]!, spine: parts[n]! }));
   }
-  // Each folded pane's segment of its fold's spine, in reading order.
+  // Each folded pane that shows: its segment of its fold's spine, in reading order. A pane that shows nothing has none,
+  // as the rail gives it no share.
   const spines = new Map<K, Rect>();
   for (const each of drawn) {
-    const parts = segments(each.spine, each.axis, each.panes.map(() => 1));
-    each.panes.forEach((pane, n) => spines.set(pane, parts[n]!));
+    const shown = each.panes.filter((pane) => weight(pane) > 0);
+    const parts = segments(each.spine, each.axis, shown.map(() => 1));
+    shown.forEach((pane, n) => spines.set(pane, parts[n]!));
   }
 
   if (drawn.length === 0 && !drawnAt.moved) {

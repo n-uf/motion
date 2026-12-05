@@ -114,16 +114,23 @@ describe("layoutSplitTree with a fold: properties over seeded trees", () => {
     expect(folded, "cases that fold").toBeGreaterThan(100);
   });
 
-  it("every open rect and spine inside the area, none overlapping; every pane once, open or on a spine", () => {
+  it("every open rect and spine inside the area, none overlapping; every pane once: open, on a spine, or folded showing nothing", () => {
+    let hidden = 0;
     for (const { tree, area, options, fold } of population(12, 600)) {
       const { panes, spines, folds } = layoutSplitTree(tree, area, { ...options, fold });
       expect(unsound([...panes.values(), ...spines.values()], area), "rects inside the area, not overlapping").toEqual([]);
+      const byKey = (a: number, b: number): number => a - b;
       const open = [...panes.keys()];
       const shut = [...spines.keys()];
+      const folded = folds.flatMap((f) => f.panes);
+      // A folded pane that shows nothing (weight 0) has no spine segment, as the rail gives it no share.
+      const nothing = folded.filter((key) => fold.weight!(key) === 0);
+      hidden += nothing.length;
       expect(open.filter((key) => spines.has(key)), "every pane once: none both open and on a spine").toEqual([]);
-      expect([...open, ...shut].sort((a, b) => a - b), "every pane once").toEqual(panesOf(tree).sort((a, b) => a - b));
-      expect(folds.flatMap((f) => f.panes).sort((a, b) => a - b), "every pane once: the spines are the folds' panes").toEqual(shut.sort((a, b) => a - b));
+      expect([...open, ...shut, ...nothing].sort(byKey), "every pane once").toEqual(panesOf(tree).sort(byKey));
+      expect(folded.filter((key) => fold.weight!(key) === 1).sort(byKey), "spines: the folds' panes that show").toEqual(shut.sort(byKey));
     }
+    expect(hidden, "folded panes that show nothing").toBeGreaterThan(10);
   });
 
   it("folds outermost first: a fold's parent and rail come before it, a rail on one edge, a target that shows", () => {
@@ -134,7 +141,7 @@ describe("layoutSplitTree with a fold: properties over seeded trees", () => {
         if (f.parent !== null) expect(f.parent, "fold indices: the parent comes first").toBeLessThan(i);
         expect(f.railOf, "fold indices: the rail's head comes first, or is the fold").toBeLessThanOrEqual(i);
         expect(folds[f.railOf]!.edge, "fold indices: one rail, one edge").toBe(f.edge);
-        for (const key of f.panes) expect(spines.has(key), "fold panes are on a spine").toBe(true);
+        for (const key of f.panes) expect(spines.has(key), "fold panes that show are on a spine").toBe(fold.weight!(key) === 1);
         const shown = f.panes.filter((key) => fold.weight!(key) === 1);
         expect(f.target, "target: the first of targetOrder that shows").toBe(targetOrder.find((key) => shown.includes(key)) ?? shown[0] ?? null);
       });
@@ -279,7 +286,10 @@ describe("layoutSplitTree with a fold: by example", () => {
       [386, 0, 14, 149],
       [386, 151, 14, 149],
     ]);
-    expect(lay(tree, 400, 300, { floors, order: [0], targetOrder: [2, 1], empty: [2] }).folds[0]!.target, "weight 0: a pane that shows nothing is no target").toBe(1);
+    const empty = lay(tree, 400, 300, { floors, order: [0], targetOrder: [2, 1], empty: [2] });
+    expect(empty.folds[0]!.target, "weight 0: a pane that shows nothing is no target").toBe(1);
+    expect(empty.folds[0]!.panes, "weight 0: still one of the fold's panes").toEqual([1, 2]);
+    expect([...empty.spines].map(([key, r]) => [key, box(r)]), "weight 0: no spine segment, the pane that shows takes the spine").toEqual([[1, [386, 0, 14, 300]]]);
     expect(lay(tree, 400, 300, { floors, order: [0, 1, 2] }).folds[0]!.target, "targetOrder defaults to the order").toBe(1);
     expect(lay(tree, 400, 300, { floors, order: [0], empty: [1, 2] }).folds[0]!.target, "no pane shows: no target").toBeNull();
   });

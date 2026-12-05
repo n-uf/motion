@@ -130,6 +130,17 @@ function differences(got: SplitLayout<number>, want: Data, empty: readonly numbe
       JSON.stringify(g.panes.filter(shows)) === JSON.stringify(w.panes) &&
       g.target === w.target;
     if (!same) out.push(`fold ${i} (${w.id})`);
+    // The source drew no rect per pane on a spine, so `spines` is checked against the fold's spine it did draw: its
+    // panes that show, and only they, each a segment of it, the first at its start and the last at its end.
+    const parts = w.panes.map((pane) => got.spines.get(pane));
+    const along = w.axis === "x" ? 1 : 0;
+    const start = w.spine[along];
+    const end = w.spine[along] + w.spine[along + 2]!;
+    const at = (r: Rect, n: 0 | 1): number => (along === 1 ? r.y + n * r.height : r.x + n * r.width);
+    const first = parts[0];
+    const last = parts[parts.length - 1];
+    const tiled = parts.every((r) => r !== undefined) && (first === undefined || (close(at(first, 0), start) && close(at(last!, 1), end)));
+    if (!tiled || g.panes.some((pane) => !shows(pane) && got.spines.has(pane))) out.push(`spines of fold ${i} (${w.id})`);
   });
   return out;
 }
