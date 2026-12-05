@@ -92,7 +92,38 @@ refusal for room can only mean "under its floor".
   change's. A pane the base folds is refused `folded` (the named case keeps its target on the lift basis, every place
   refused); under a fold the one verdict on room is `fit`: the subject open and at least `min`, the pane dropped on
   may fold. A subject folded at the lift has its spine segment as its lift rect and no home.
-- A spine offers no place: every point of a rail's box holds nothing and reads `folded`, with the pane painted there.
+- A painted strip is read as painted and moves nothing (below): over a rail of the frame on screen the read names the
+  pane painted there, and the frame stays.
+
+### A painted strip moves nothing
+
+A drag that draws the landed layout (the base basis) shows a frame that follows the hold: the base with nothing held,
+the lift at home, `after(held)` for a place. Its open panes are tested against the base while another frame may be
+painted; that is how that preview works. A spine, though, means something by being painted ("nothing here"), so it is
+read from the frame on screen, never from the base. Releasing the subject can open a pane the lift folds, or move a
+rail, so a spine painted at home may lie over an open pane of the base.
+
+Two ways to make a strip stable were weighed. Taking the hold away over a strip moves the frame to the base, where
+that strip is gone, and the next pointer sample takes a place there: it delays the drop by one sample. Keeping a frame
+apart from the hold needs state the read does not carry, and from a held place it shows a result a release does not
+give. The rule taken:
+
+> **A painted strip is read as painted and moves nothing.** Over a rail of the frame drawn for the hold, at the host's
+> offsets, the read names the pane painted there and the frame stays: on the lift basis (whose frame is always the
+> lift) nothing is held; on the base basis the hold stays as it was. Home stays home and a release puts the pane back;
+> a held place stays held and a release commits it as previewed; nothing stays nothing. Off those rails the hold is the
+> basis's zone map.
+
+- `hit.foldedAt(point)` keeps its shape and stays pure: it answers with nothing held. During a drag the strip under
+  the pointer is `read(...).folded`.
+- `railOffset` is asked with the folds of the frame drawn for the hold being read, so a host keys each rail by its
+  fold's `id` (the index is that frame's own; a fold with no `id` has no key that stays the same across frames) and
+  passes the hold whose frame is painted.
+- The property, per basis, hold, frame drawn and offsets: (1) the read names the pane `paintedSpines(frame, offsets)`
+  paints at the point, none in a gap; (2) the hold after the read draws the same frame, and a second read, stepped
+  again 0.5 px along the same strip, holds the same; (3) a release gives what the frame shows; (4) no hold changes to a place there; (5) off the frame's strips the
+  hold is the basis's map, and without a fold every answer is as before. Tested in
+  `test/tiling-fold-strip-frame.test.ts` and the conformance run's `spine-no-place`.
 
 ### The segment floor and the rail offset
 
@@ -107,16 +138,18 @@ let the rail's content run past its box and the host move it. The second is take
   layout's without it.
 - `spines` stay content positions; `railContentLength` says how long the content is. One pure function,
   `paintedSpines`, moves each segment by the host's offset and cuts it to its box, and the drag's hit reads that same
-  function, so what is painted is what is hit.
-- `TilingDragOptions.railOffset(rail, index)` is the host's: asked with the fold heading the rail, read at every hit
-  read (the host moves the strip during a drag), never clamped (a host past the end sees segments cut, not a hidden
+  function, so every painted strip reads as painted.
+- `TilingDragOptions.railOffset(rail, index)` is the host's: asked with the fold heading the rail in the frame drawn
+  for the hold, read at every hit read (the host moves the strip during a drag), never clamped (a host past the end sees segments cut, not a hidden
   correction), and a value that is not a finite number (NaN, ±Infinity, not a number) reads 0. Placement keeps no
   offset and moves no content: there is no movement at a rail's end.
 
 ## Consequences
 
 - One source of geometry: a host draws `panes` and `paintedSpines` (`spines` where a rail's content fits its box), and
-  a drag laid out with the same options and offsets judges the same rects. The conformance runs take a fold.
+  a drag laid out with the same options and offsets judges the same rects. Every painted strip reads as painted; on
+  the base basis the open panes are tested against the base while another frame may be painted. The conformance runs
+  take a fold.
 - **The cost of open first:** a carried pane held as a spine opens at the end, and the layout folds again once around
   it (Table B). Stable folds would have made that change on arrival instead, in more panes with the default placement.
 - **The named case:** the base can fold a split the lift kept (Table C); a pane open at the lift and folded in the base
@@ -128,7 +161,7 @@ let the rail's content run past its box and the host move it. The second is take
   structural bounds: `test/tiling-fold-properties.test.ts` (the properties over seeded trees, and the rules by example),
   `test/tiling-fold-steps.test.ts`, the golden tests `test/tiling-fold-steps-golden.test.ts` and
   `test/tiling-fold-golden.test.ts`, the drag `test/tiling-fold-drag.test.ts`, the hit and the strip option
-  `test/tiling-fold-hit.test.ts`; red controls in `packages/placement/scripts/tiling-fold-mutants.mjs`.
+  `test/tiling-fold-hit.test.ts`, a painted strip in every frame `test/tiling-fold-strip-frame.test.ts`; red controls in `packages/placement/scripts/tiling-fold-mutants.mjs`.
 
 ## Date
 
