@@ -574,7 +574,9 @@ const MUTANTS = [
     n: 85,
     what: "the strips that stop the hold are the basis's, not the frame's drawn for the hold",
     patches: [[hit, 'if (onRailOf(frameOf(state), p)) return basis === "lift" ? null : state;', 'if (onRailOf(laid, p)) return basis === "lift" ? null : state;']],
-    by: [FRAME, /the two-step check: home stays home over the strip/],
+    // In the example the strip's own pane is the only place there, which "a pane you see folded takes no drop" refuses
+    // as well; over the seeded trees a strip also lies over other panes' places.
+    by: [FRAME, /clause 2 \(the frame\): the read over a strip draws the frame the hold was over/],
   },
   {
     n: 86,
