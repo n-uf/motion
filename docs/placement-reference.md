@@ -800,8 +800,8 @@ hit, with its one hold, and the first call's options stand. The design page has 
   basis; on the base basis the base with nothing held, the lift at home, `after(held)` for a place.
   `TilingDragOptions.railOffset` is the host's rail offset, asked at every read with the folds of that frame (the index
   is that frame's own: key a rail by its fold's `id`; a fold with no `id` has no key that stays the same across
-  frames). Over a rail box of that frame `read.folded` is `{ rail, pane }`,
-  the index of the fold heading the rail and the pane painted there (null in a gap or past the last segment), and the
+  frames). The state passed to the hit is the hold whose frame is painted. Over a rail box of that frame
+  `read.folded` is `{ rail, pane }`, the index of the fold heading the rail and the pane painted there (null in a gap or past the last segment), and the
   frame stays: on the lift basis nothing is held; on the base basis `hold(state, point)` gives `state` back, so home
   stays home (a release puts the pane back), a held place stays held (a release commits it as previewed) and nothing
   stays nothing. Off that frame's rails the hold is the basis's map (its own rails take no place): on the base basis the
