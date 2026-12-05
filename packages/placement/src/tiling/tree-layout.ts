@@ -8,7 +8,10 @@ import { foldLayout } from "./fold-plan";
 import { laySplitTree, type SplitLayout, type SplitOptions } from "./layout";
 import type { Split } from "./split";
 
-/** `SplitOptions` plus the fold, which only `layoutSplitTree` takes: `layoutSplit`, `splitNeed` and `canDropOnPane` throw on it. */
+/**
+ * `SplitOptions` plus the fold, which only `layoutSplitTree` (and the drag and its conformance runs) takes:
+ * `layoutSplit`, `splitNeed`, `canDropOnPane`, `canSplitPane` and `dropFits` throw on it.
+ */
 export interface FoldingSplitOptions<K> extends SplitOptions<K> {
   readonly fold?: SplitFold<K>;
 }
@@ -24,10 +27,15 @@ export interface FoldingSplitOptions<K> extends SplitOptions<K> {
  * fold chose. Every split outside a master split then needs an `axis` (throws otherwise); a master split never folds.
  * Where nothing folds and no boundary moves, the panes and splits are those without the fold on the same
  * `options.floor`: with `fold`, a kept split's net is on where there is no `floor` (a ratio of 0.02 lays out at 20 px of
- * 1000 without the fold, 50 px with it). A spine has a segment per folded pane that shows (weight 1). `tilingDrag` takes
- * the fold too and lays every tree of a drag out here; the conformance runs refuse it. See `SplitFold`.
+ * 1000 without the fold, 50 px with it). A spine has a segment per folded pane that shows (weight 1), at a content
+ * position (`paintedSpines` gives where it is painted). `tilingDrag` takes the fold too and lays every tree of a drag
+ * out here, and so do the conformance runs. See `SplitFold`.
  */
 export function layoutSplitTree<K>(tree: Split<K> | null, area: Rect, options: FoldingSplitOptions<K> = {}): SplitLayout<K> {
   if (options.fold) return foldLayout(tree, area, options, options.fold);
   return { ...laySplitTree(tree, area, options), spines: new Map(), folds: [] };
 }
+
+/** The options with the fold's order set to `order`; the same options without a fold. @internal */
+export const withOrder = <K>(options: FoldingSplitOptions<K>, order: readonly K[]): FoldingSplitOptions<K> =>
+  options.fold ? { ...options, fold: { ...options.fold, order } } : options;

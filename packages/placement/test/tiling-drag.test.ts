@@ -282,7 +282,9 @@ describe("tilingConformance", () => {
     const run = tilingConformance(trees(7, 60), { ops: numOps, area: AREA, min: 30, gap: 6, handle: 2 });
     expect(run.failures).toEqual([]);
     expect(run.ok).toBe(true);
-    for (const [p, c] of Object.entries(run.counts)) expect(c.checked, p).toBeGreaterThan(0);
+    // `folded-refused` checks only under a fold (test/tiling-fold-hit.test.ts runs it).
+    for (const [p, c] of Object.entries(run.counts)) if (p !== "folded-refused") expect(c.checked, p).toBeGreaterThan(0);
+    expect(run.counts["folded-refused"].checked, "nothing folds without a fold").toBe(0);
   });
 
   it("and under per-child floors (the swap's exchange is then the floors' to say, and not checked)", () => {

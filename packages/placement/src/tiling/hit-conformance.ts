@@ -8,11 +8,11 @@ import { contains, type Point, type Rect } from "../geometry";
 import type { Side } from "../side";
 import { tilingDrag, type TilingDrag, type TilingDragOptions, type TilingHeld, type TilingSubject } from "./drag";
 import { TILING_HIT_DEFAULTS, type TilingBasis, type TilingHit, type TilingHitOptions, type TilingHitRead, type TilingHitTarget, type TilingHold } from "./hit";
-import { refuseFold } from "./layout";
-import { layoutSplitTree } from "./tree-layout";
+import { layoutSplitTree, withOrder } from "./tree-layout";
+import { paintedSpines } from "./painted";
 import { PANE_REGION_DEFAULTS } from "./regions";
 import type { Split } from "./split";
-import { propertyTally, tilingSubjects } from "./conformance";
+import { liftable, propertyTally, showHeld, tilingSubjects } from "./conformance";
 
 /** The properties, by name (each is a key of `TilingHitConformance.counts`). */
 export const TILING_HIT_PROPERTIES = [
@@ -32,7 +32,7 @@ export const TILING_HIT_PROPERTIES = [
   "one-pass",
   /** A place on the map is offered exactly when `after(place).refusal` is null (a side the run-neighbor rule removed is neither); over a refused zone nothing is held and the refusal is named. */
   "existence",
-  /** Every place whose release gives the lift back reads as home, and its release commits the lift tree. */
+  /** Every place whose release gives the lift back reads as home, and its release commits the lift tree (never for a subject folded at the lift: any drop opens it). */
   "lift-equals-home",
   /** With no hold: lift basis, the mark contains the pointer and lies inside the target pane as drawn; base basis, the landing contains the pointer for every insert and join (swaps whose landing lies beside the pointer are counted, not failed). */
   "shown-under-pointer",
@@ -53,6 +53,17 @@ export const TILING_HIT_PROPERTIES = [
    * target beneath (nothing, or a part's pane body), never to a neighboring zone.
    */
   "room-free-map",
+  /**
+   * Under a fold, a rail takes no drop: every point of a rail's box (its edges included) has no place, holds nothing
+   * (whatever was held), and reads `folded` with that rail and the pane painted there (`paintedSpines` at the drag's
+   * rail offsets on the lift basis, none on the base), null in a gap.
+   */
+  "spine-no-place",
+  /**
+   * Under a fold, on the lift basis, a pane the lift draws open and the base folds (the named case) is a target, and
+   * every place on it is refused `folded`: the pointer over it holds nothing and names the refused place.
+   */
+  "named-case-refused",
 ] as const;
 
 export type TilingHitProperty = (typeof TILING_HIT_PROPERTIES)[number];
@@ -93,8 +104,7 @@ const inside = (r: Rect, p: Point): boolean => contains(r, p, 0);
 const within = (a: Rect, b: Rect, e = 1e-6): boolean => a.x >= b.x - e && a.y >= b.y - e && a.x + a.width <= b.x + b.width + e && a.y + a.height <= b.y + b.height + e;
 const sameRect = (a: Rect | undefined, b: Rect | undefined, e = 1e-3): boolean =>
   !!a && !!b && Math.abs(a.x - b.x) <= e && Math.abs(a.y - b.y) <= e && Math.abs(a.width - b.width) <= e && Math.abs(a.height - b.height) <= e;
-const show = (h: TilingHeld<unknown> | null): string =>
-  h === null ? "nothing" : h.kind === "home" ? "home" : `${h.kind} ${String(h.at)}${h.kind === "beside" ? ` ${h.side}` : h.kind === "join" && h.index !== undefined ? ` @${h.index}` : ""}`;
+const show = (h: TilingHeld<unknown> | null): string => (h === null ? "nothing" : showHeld(h));
 const cross = (a: Point, b: Point, p: Point): number => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
 /** Strictly inside the convex quad `q` (corners in order), by the signs of its edges. */
 function inQuad(q: readonly Point[], p: Point): boolean {
@@ -107,7 +117,6 @@ function inQuad(q: readonly Point[], p: Point): boolean {
  * walks and sweeps. Gives the first `limit` failures (default 20) in words.
  */
 export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDragOptions<T, K>, hitOptions: TilingHitOptions<K> = {}, limit = 20): TilingHitConformance {
-  refuseFold(options, "tilingHitConformance");
   const { ops, area } = options;
   const { counts, failures, checkFor } = propertyTally(TILING_HIT_PROPERTIES, limit);
   const reported = { swapsBeside: 0, insertsMoveOthers: 0, insertsMoveOthersBeside: 0 };
@@ -126,6 +135,7 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
   let n = 0;
   for (const tree of trees) {
     for (const subject of tilingSubjects(tree, options)) {
+      if (!liftable(tree, subject, options)) continue;
       const drag = tilingDrag(tree, subject, options);
       const name = `tree ${n}, ${subject.kind === "pane" ? `pane ${String(subject.pane)}` : `stack ${subject.stack.id}`}`;
       for (const basis of ["lift", "base"] as const) {
@@ -181,12 +191,17 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
 
     // ---- The second copy of the zone rule.
     const subjectDrawn = drawnAs(drag.lift.tree, subjectKey);
+    // Under a fold: the panes the base folds (a target on the lift basis where the lift draws one open, every place
+    // refused), and the basis's rail boxes, which take no drop.
+    const baseFolded = new Set(drag.base.folds.flatMap((f) => f.panes));
+    const rails = laid.folds.map((f, i) => ({ f, i })).filter(({ f, i }) => f.railOf === i);
+    const railOf = (p: Point): number | null => rails.find(({ f }) => inside(f.rail, p))?.i ?? null;
     const atOf = (pane: K): K | null => {
-      if (drag.base.layout.has(pane)) return pane;
+      if (drag.base.layout.has(pane) || baseFolded.has(pane)) return pane;
       for (const m of stackOf(laid.tree, pane)?.members ?? []) {
         if (inSubject(m)) continue;
         const d = drawnAs(drag.base.tree, m);
-        if (drag.base.layout.has(d)) return d;
+        if (drag.base.layout.has(d) || baseFolded.has(d)) return d;
       }
       return null;
     };
@@ -194,7 +209,7 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
     // A split's axis is its own, else read off its two halves' panes as laid out; a split along its parent's axis joins
     // the parent's run; a master split stands apart.
     const flatOf = (t: T): string => {
-      const placed = layoutSplitTree(ops.split(t), area, options).panes;
+      const placed = layoutSplitTree(ops.split(t), area, withOrder(options, laid.order)).panes;
       const keysIn = (n: Split<K>): K[] => ("pane" in n ? [n.pane] : [...keysIn(n.a), ...keysIn(n.b)]);
       const box = (n: Split<K>) => {
         const rs = keysIn(n).map((k) => placed.get(k)).filter((r): r is Rect => !!r);
@@ -316,9 +331,12 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
       return { x: c.cr, y: r.y, width: r.x + r.width - c.cr, height: r.height };
     };
     const live = (h: TilingHeld<K>): boolean => h.kind === "home" || drag.after(h).refusal === null;
+    // A subject folded at the lift opens on any drop: no place gives the lift back.
+    const carriedIn = drag.lift.spines.has(subjectDrawn);
     /** A live place whose release has the lift's arrangement (by the copy's own flattening). */
     const givesLift = (h: TilingHeld<K>): boolean => {
       if (h.kind === "home") return true;
+      if (carriedIn) return false;
       const a = drag.after(h);
       return !a.refusal && (a.tree === drag.lift.tree || flatOf(a.tree) === liftFlat);
     };
@@ -333,6 +351,7 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
       readonly tie: boolean;
     }
     const expectAt = (p: Point): Expect => {
+      if (railOf(p) !== null) return { raw: null, refused: null, box: null, pane: null, tie: false };
       if (home && inside(home, p)) return { raw: HOME, refused: null, box: home, pane: null, tie: false };
       const pane = panes.find((x) => inside(x.rect, p));
       if (!pane) return { raw: null, refused: null, box: null, pane: null, tie: false };
@@ -406,7 +425,9 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
           const under = !!a.landing && inside(a.landing, p);
           // A fixed length keeps the subject's size wherever it lands, and a master split lays its stack out anew: the
           // landing need not reach the pointer (counted).
-          if (others || options.fixed || options.fixedAcross || hasMaster) {
+          // Under a fold the layout may fold again around the landing, and a new split's fold floors move the landing's
+          // edge without opening or folding anything (counted, not failed).
+          if (others || options.fixed || options.fixedAcross || hasMaster || options.fold) {
             reported.insertsMoveOthers++;
             if (!under) reported.insertsMoveOthersBeside++;
           } else check("shown-under-pointer", under, () => `${show(r.held)}: landing ${JSON.stringify(a.landing)} does not contain ${p.x.toFixed(1)},${p.y.toFixed(1)}`);
@@ -527,7 +548,9 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
         if (zoneOf(z) !== want || !inside(e.box, z)) continue;
         const ang = rnd() * Math.PI * 2;
         const len = Math.sqrt(rnd()) * 0.9;
-        path.push({ x: z.x + Math.cos(ang) * ex * len, y: z.y + Math.sin(ang) * ey * len });
+        const p = { x: z.x + Math.cos(ang) * ex * len, y: z.y + Math.sin(ang) * ey * len };
+        // A rail holds nothing (spine-no-place): not a point of a place's measure.
+        if (railOf(p) === null) path.push(p);
       }
       // And points inside the pane (not over home) within the travel measure of the start.
       const tb = hit.heldOf(start.place)?.kind === "join" ? null : box;
@@ -538,7 +561,7 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
           const ang = rnd() * Math.PI * 2;
           const len = Math.sqrt(rnd()) * 0.9;
           const p = { x: a.x + Math.cos(ang) * rx * len, y: a.y + Math.sin(ang) * ry * len };
-          if (inside(e.pane.rect, p) && !(home && inside(home, p))) path.push(p);
+          if (inside(e.pane.rect, p) && !(home && inside(home, p)) && railOf(p) === null) path.push(p);
         }
       }
       let state: TilingHold | null = start;
@@ -577,6 +600,59 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
       if (!(home && inside(home, p)) && Math.abs(p.x - taken.from.x) < travel && Math.abs(p.y - taken.from.y) < travel) continue;
       if (probed++ >= 24) break;
       check("hold-measures", shows(p, taken.place), () => `${taken.place} taken at ${q.x.toFixed(1)},${q.y.toFixed(1)} is kept at ${p.x.toFixed(1)},${p.y.toFixed(1)}, past both measures (the map reads ${hit.placeAt(p)})`);
+    }
+
+    // ---- spine-no-place: every point of a rail's box, its corners and edges included, has no place, holds nothing
+    // (from nothing held and from a held place), and reads the rail and the pane painted there.
+    if (rails.length > 0) {
+      const painted = paintedSpines(laid, basis === "lift" ? options.railOffset : undefined);
+      const taken = samples.map((p) => hit.hold(null, p)).find((s) => s !== null) ?? null;
+      for (const { f, i } of rails) {
+        const r = f.rail;
+        const points: Point[] = [
+          { x: r.x, y: r.y },
+          { x: r.x + r.width, y: r.y + r.height },
+          { x: r.x + r.width / 2, y: r.y },
+          { x: r.x, y: r.y + r.height / 2 },
+        ];
+        for (let k = 0; k < 16; k++) points.push(randomPoint(r));
+        for (const p of points) {
+          const want = [...painted].find(([pane, s]) => laid.folds.some((g) => g.railOf === i && g.panes.includes(pane)) && inside(s, p))?.[0] ?? null;
+          const read = fresh(p);
+          const at = hit.foldedAt(p);
+          check(
+            "spine-no-place",
+            hit.placeAt(p) === null && hit.hold(null, p) === null && hit.hold(taken, p) === null && read.held === null && read.refused === null,
+            () => `rail ${i} at ${p.x.toFixed(1)},${p.y.toFixed(1)}: place ${hit.placeAt(p)}, held ${show(read.held)}, refused ${show(read.refused)}`,
+          );
+          check(
+            "spine-no-place",
+            read.folded?.rail === i && read.folded.pane === want && at?.rail === i && at.pane === want,
+            () => `rail ${i} at ${p.x.toFixed(1)},${p.y.toFixed(1)}: reads ${JSON.stringify(read.folded)}, foldedAt ${JSON.stringify(at)}, painted ${String(want)}`,
+          );
+        }
+      }
+    }
+    // ---- named-case-refused: on the lift, a pane the lift draws open and the base folds is a target, every place on
+    // it refused `folded`; over it nothing is held and the refused place is named.
+    if (basis === "lift") {
+      for (const [pane, r] of drag.lift.layout) {
+        // The pane, or what the base draws in its slot (a torn stack's remnant): folded there, it is the named case.
+        const at = atOf(pane);
+        if (at === null || !baseFolded.has(at)) continue;
+        const target = hit.targets.find((t) => !t.part && !t.home && t.pane === pane);
+        // A swap with the stack a tab is torn from is the subject's own place (`self`), folded or not.
+        const torn = !!stackOf(drag.lift.tree, at) && stackOf(drag.lift.tree, at)?.id === stackOf(drag.lift.tree, subjectKey)?.id;
+        const places: TilingHeld<K>[] = [...(torn ? [] : [{ kind: "swap", at } as const]), ...(["top", "right", "bottom", "left"] as const).map((side): TilingHeld<K> => ({ kind: "beside", at, side }))];
+        const codes = places.map((h) => drag.after(h).refusal?.code);
+        const c = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+        const read = fresh(c);
+        check(
+          "named-case-refused",
+          target?.at === at && codes.every((code) => code === "folded") && hit.placeAt(c) === null && read.held === null && read.refused !== null,
+          () => `${String(pane)}, open at the lift and folded in the base as ${String(at)}: target ${target ? String(target.at) : "none"}, refusals ${codes.join(",")}, place ${hit.placeAt(c)}, refused ${show(read.refused)}`,
+        );
+      }
     }
 
     // ---- fixed-map: the targets are the lift's, and the zone map never moved.

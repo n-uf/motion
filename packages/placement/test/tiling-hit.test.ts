@@ -339,7 +339,9 @@ describe("tilingHitConformance: every property", () => {
   it("hold on the reference adapter, panes and stacks, both bases", () => {
     const r = tilingHitConformance([three, stacked, ...runs, ...trees(11, 12, false), ...trees(23, 10, true)], opts());
     expect(r.failures).toEqual([]);
-    for (const c of Object.values(r.counts)) expect(c.checked).toBeGreaterThan(0);
+    // `spine-no-place` and `named-case-refused` check only under a fold (test/tiling-fold-hit.test.ts runs them).
+    const foldOnly = new Set(["spine-no-place", "named-case-refused"]);
+    for (const [p, c] of Object.entries(r.counts)) if (!foldOnly.has(p)) expect(c.checked, p).toBeGreaterThan(0);
     expect(r.ok).toBe(true);
   });
 

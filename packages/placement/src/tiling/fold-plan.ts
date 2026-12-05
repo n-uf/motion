@@ -85,6 +85,9 @@ const SEGMENT_GAP = 2;
 /** Ratios this close are one. */
 const RATIO_EPSILON = 1e-9;
 
+/** A segment this close to the floor reaches it. */
+const FLOOR_EPSILON = 1e-9;
+
 const px = (v: number | undefined): number => (v !== undefined && Number.isFinite(v) && v > 0 ? v : 0);
 const usable = (v: number | undefined): v is number => v !== undefined && Number.isFinite(v) && v > 0;
 const otherAxis = (axis: Axis): Axis => (axis === "x" ? "y" : "x");
@@ -412,6 +415,8 @@ export function foldLayout<K>(tree: Split<K> | null, area: Rect, options: SplitO
       openRect: layout.openRect,
       spine: { ...layout.railRect },
       rail: layout.railRect,
+      // Set with the rail's segments, below.
+      railContentLength: 0,
       railOf: layout.railOf,
       parent: enclosing.length > 0 ? enclosing[enclosing.length - 1]! : null,
       panes: folded,
@@ -422,24 +427,49 @@ export function foldLayout<K>(tree: Split<K> | null, area: Rect, options: SplitO
 
   draw(decide(tree, area, wholeRoom(area), NO_RAILS), area, [], NO_RAILS);
 
-  // A rail holding more than one fold: each fold's spine is its segment of the rail, by the panes that show in it.
+  // Each rail's segments. A rail holding more than one fold is shared by its folds, by the panes that show in each (at
+  // least 1); each fold's spine by its panes that show, in reading order. A pane that shows nothing has none, as the
+  // rail gives it no share. Under a segment floor that a segment would fall under, every segment is the floor long.
   const onRail = new Map<number, number[]>();
   folds.forEach((each, index) => onRail.set(each.railOf, [...(onRail.get(each.railOf) ?? []), index]));
   const drawn: SplitFoldGeometry<K>[] = [...folds];
+  const paneParts: Rect[][] = folds.map(() => []);
+  const asked = px(fold.segmentFloor);
   for (const members of onRail.values()) {
-    if (members.length < 2) continue;
     const head = folds[members[0]!]!;
-    const parts = segments(head.rail, head.axis, members.map((i) => Math.max(1, folds[i]!.panes.filter((pane) => weight(pane) > 0).length)));
-    members.forEach((i, n) => (drawn[i] = { ...folds[i]!, spine: parts[n]! }));
+    const along = head.axis === "x" ? "height" : "width";
+    const length = head.rail[along];
+    const shownOf = (i: number): K[] => folds[i]!.panes.filter((pane) => weight(pane) > 0);
+    const shares = members.length < 2 ? [head.spine] : segments(head.rail, head.axis, members.map((i) => Math.max(1, shownOf(i).length)));
+    let spinesOf = shares;
+    let partsOf = members.map((i, n) => segments(shares[n]!, head.axis, shownOf(i).map(() => 1)));
+    let content = length;
+    // The floor used: never longer than the rail's box, so one pane alone always fits it.
+    const floor = Math.min(asked, length);
+    const shortest = Math.min(...members.map((i, n) => (shownOf(i).length > 0 ? Math.min(...partsOf[n]!.map((r) => r[along])) : shares[n]![along])));
+    if (floor > 0 && shortest < floor - FLOOR_EPSILON) {
+      // Every segment the floor long, 2 px apart, from the box's top or left; a fold showing nothing takes one length.
+      const unit = (at: number, size: number): Rect => (head.axis === "x" ? { ...head.rail, y: head.rail.y + at, height: size } : { ...head.rail, x: head.rail.x + at, width: size });
+      let at = 0;
+      const floored: Rect[] = [];
+      partsOf = members.map((i) => {
+        const start = at;
+        const parts: Rect[] = [];
+        for (let u = 0; u < Math.max(1, shownOf(i).length); u++, at += floor + SEGMENT_GAP) parts.push(unit(at, floor));
+        floored.push(unit(start, at - SEGMENT_GAP - start));
+        return shownOf(i).length > 0 ? parts : [];
+      });
+      spinesOf = floored;
+      content = Math.max(length, at - SEGMENT_GAP);
+    }
+    members.forEach((i, n) => {
+      drawn[i] = { ...folds[i]!, spine: { ...spinesOf[n]! }, railContentLength: content };
+      paneParts[i] = partsOf[n]!;
+    });
   }
-  // Each folded pane that shows: its segment of its fold's spine, in reading order. A pane that shows nothing has none,
-  // as the rail gives it no share.
+  // Each folded pane that shows: its segment, in the folds' order.
   const spines = new Map<K, Rect>();
-  for (const each of drawn) {
-    const shown = each.panes.filter((pane) => weight(pane) > 0);
-    const parts = segments(each.spine, each.axis, shown.map(() => 1));
-    shown.forEach((pane, n) => spines.set(pane, parts[n]!));
-  }
+  drawn.forEach((each, i) => each.panes.filter((pane) => weight(pane) > 0).forEach((pane, n) => spines.set(pane, paneParts[i]![n]!)));
 
   if (drawn.length === 0 && !drawnAt.moved) {
     // Nothing folds or moves: the layout without the fold, with the needs the fold chose.
