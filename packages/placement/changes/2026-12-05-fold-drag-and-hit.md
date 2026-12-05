@@ -32,7 +32,8 @@
   as painted at the host's offsets, cut to its rail's box. `TilingDragOptions.railOffset`, the host's offset per rail,
   read by the hit at every read. For consumers: `spines` are content positions; where a rail's content runs past its
   box, draw `paintedSpines` and pass the same offsets to the drag.
-- **Changed (breaking, types):** `SplitFoldGeometry` has a new required field, `railContentLength`, and
-  `TilingHitRead` a new required field, `folded`, so code that builds one itself (a test double) must add them
-  (`railContentLength`: the rail's length along its edge; `folded: null`). `TILING_PROPERTIES` and
+- **Changed (breaking, types):** `SplitFoldGeometry` has a new required field, `railContentLength`, `TilingHitRead`
+  a new required field, `folded`, and `TilingHit` a new method, `foldedAt(point)`, so code that builds one itself (a
+  test double) must add them (`railContentLength`: the rail's length along its edge; `folded: null`;
+  `foldedAt: () => null`). `TILING_PROPERTIES` and
   `TILING_HIT_PROPERTIES` have new names, so a host that keys a table by them sees the new rows.
