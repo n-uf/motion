@@ -17,6 +17,7 @@ const LAYOUTS = "test/tiling-fold-golden.test.ts";
 const LAYOUT = "test/tiling-fold-properties.test.ts";
 const DRAG = "test/tiling-fold-drag.test.ts";
 const STRIP = "test/tiling-fold-hit.test.ts";
+const FRAME = "test/tiling-fold-strip-frame.test.ts";
 const steps = "src/tiling/fold-steps.ts";
 const painted = "src/tiling/painted.ts";
 const plan = "src/tiling/fold-plan.ts";
@@ -478,6 +479,7 @@ const MUTANTS = [
     what: "a spine offers a place",
     patches: [
       [hit, "if (onRail(p)) return { place: null, refused: null };", ""],
+      [hit, 'if (onRailOf(frameOf(state), p)) return basis === "lift" ? null : state;', ""],
       [hit, "if (onRail(p)) return null;", ""],
     ],
     by: [STRIP, /spine-no-place holds over a fold/],
@@ -491,7 +493,7 @@ const MUTANTS = [
   {
     n: 74,
     what: "the hit ignores the offset",
-    patches: [[hit, 'const offsets: RailOffset<K> | undefined = basis === "lift" ? ctx.railOffset : undefined;', "const offsets: RailOffset<K> | undefined = undefined;"]],
+    patches: [[hit, "const offsets: RailOffset<K> | undefined = ctx.railOffset;", "const offsets: RailOffset<K> | undefined = undefined;"]],
     by: [STRIP, /strip \(1\): the hit's segment is the painted one/],
   },
   {
@@ -500,8 +502,8 @@ const MUTANTS = [
     patches: [
       [
         hit,
-        'const offsets: RailOffset<K> | undefined = basis === "lift" ? ctx.railOffset : undefined;',
-        'const offsets: RailOffset<K> | undefined = basis === "lift" && ctx.railOffset ? (f, i) => Math.min(Math.max(ctx.railOffset!(f, i), 0), f.railContentLength - (f.axis === "x" ? f.rail.height : f.rail.width)) : undefined;',
+        "const offsets: RailOffset<K> | undefined = ctx.railOffset;",
+        'const offsets: RailOffset<K> | undefined = ctx.railOffset ? (f, i) => Math.min(Math.max(ctx.railOffset!(f, i), 0), f.railContentLength - (f.axis === "x" ? f.rail.height : f.rail.width)) : undefined;',
       ],
     ],
     by: [STRIP, /strip \(1\): the hit's segment is the painted one/],
@@ -512,8 +514,8 @@ const MUTANTS = [
     patches: [
       [
         hit,
-        'const offsets: RailOffset<K> | undefined = basis === "lift" ? ctx.railOffset : undefined;',
-        'const once = new Map<number, number>(); const offsets: RailOffset<K> | undefined = basis === "lift" && ctx.railOffset ? (f, i) => (once.has(i) ? once.get(i)! : (once.set(i, ctx.railOffset!(f, i)), once.get(i)!)) : undefined;',
+        "const offsets: RailOffset<K> | undefined = ctx.railOffset;",
+        'const once = new Map<number, number>(); const offsets: RailOffset<K> | undefined = ctx.railOffset ? (f, i) => (once.has(i) ? once.get(i)! : (once.set(i, ctx.railOffset!(f, i)), once.get(i)!)) : undefined;',
       ],
     ],
     by: [STRIP, /strip \(1\): the hit's segment is the painted one/],
@@ -565,6 +567,50 @@ const MUTANTS = [
     what: "the offset asked with another fold than the rail's head",
     patches: [[painted, "const v = railOffset?.(folds[index]!, index);", "const v = railOffset?.(folds[folds.length - 1]!, index);"]],
     by: [STRIP, /strip \(1\): the offset is asked with the rail's head fold and its index/],
+  },
+  // A painted strip is read as painted and moves nothing, in the frame drawn for the hold (the base basis's frame
+  // follows the hold: the base with nothing held, the lift at home, `after(held)`).
+  {
+    n: 85,
+    what: "the strips that stop the hold are the basis's, not the frame's drawn for the hold",
+    patches: [[hit, 'if (onRailOf(frameOf(state), p)) return basis === "lift" ? null : state;', 'if (onRailOf(laid, p)) return basis === "lift" ? null : state;']],
+    by: [FRAME, /the two-step check: home stays home over the strip/],
+  },
+  {
+    n: 86,
+    what: "the strip named is the basis's, not the frame's the pointer was over",
+    patches: [[hit, "const folded = foldedIn(frameOf(stepFrom), p);", "const folded = foldedIn(laid, p);"]],
+    by: [FRAME, /the read over the strip: home held, the strip named/],
+  },
+  {
+    n: 87,
+    what: "the host's offsets asked on the lift basis only (a base-basis frame reads its rails at 0)",
+    patches: [[hit, "const offsets: RailOffset<K> | undefined = ctx.railOffset;", 'const offsets: RailOffset<K> | undefined = basis === "lift" ? ctx.railOffset : undefined;']],
+    by: [FRAME, /a painted strip is read as painted and moves nothing/],
+  },
+  {
+    n: 88,
+    what: "over a strip the hold becomes nothing on the base basis too (the frame then moves to the base)",
+    patches: [[hit, 'if (onRailOf(frameOf(state), p)) return basis === "lift" ? null : state;', "if (onRailOf(frameOf(state), p)) return null;"]],
+    by: [FRAME, /clause 2 \(the frame\): the read over a strip draws the frame the hold was over/],
+  },
+  {
+    n: 90,
+    what: "a step after one that kept the hold on a strip drops it (the drag's hold, not the pure step)",
+    patches: [
+      [
+        hit,
+        "      stepFrom = state;\n      state = hold(state, p);\n",
+        "      const keptOnStrip = state !== null && stepFrom === state && last !== null && onRailOf(frameOf(state), last);\n      stepFrom = state;\n      state = keptOnStrip ? null : hold(state, p);\n",
+      ],
+    ],
+    by: [FRAME, /clause 2 \(a second read\): a read stepped 0\.5 px along the strip holds the same/],
+  },
+  {
+    n: 89,
+    what: "the lift's strips refuse in every frame (the base's map takes no drop on them)",
+    patches: [[hit, "const onRail = (p: Point): boolean => onRailOf(laid, p);", "const onRail = (p: Point): boolean => onRailOf(laid, p) || onRailOf(lift, p);"]],
+    by: [FRAME, /the pair: with nothing held the base's map offers a place there/],
   },
 ];
 
