@@ -8,6 +8,7 @@
  *
  *   node scripts/<rule>-mutants.mjs            every mutant
  *   node scripts/<rule>-mutants.mjs 8 22       these
+ *   node scripts/<rule>-mutants.mjs --only "<what>"   the one with this exact name (repeatable)
  *   node scripts/<rule>-mutants.mjs control    none: the named test files as they are, all green
  *
  * From any folder: vitest runs with the package's folder as its root, so it loads the package's own config.
@@ -122,7 +123,16 @@ export async function runMutants({ startVitest, packagePath, mutants, property, 
     bad = failed.length;
     console.log(bad ? `control: ${bad} failed\n${failed.map((f) => `${f.where}: ${f.message}`.slice(0, 200)).join("\n")}` : "control: all green");
   } else {
-    for (const m of mutants.filter((x) => (argv.length === 0 && !x.equivalent) || argv.includes(String(x.n)))) {
+    // `--only <what>` (repeatable) picks mutants by their exact `what`; a name that matches none is an error.
+    const only = argv.flatMap((a, i) => (a === "--only" && i + 1 < argv.length ? [argv[i + 1]] : []));
+    const numbers = argv.filter((a, i) => a !== "--only" && argv[i - 1] !== "--only");
+    const unknown = only.filter((w) => !mutants.some((x) => x.what === w));
+    if (unknown.length) {
+      console.log(`no mutant named: ${unknown.join(" | ")}`);
+      process.exit(1);
+    }
+    const picked = (x) => (argv.length === 0 && !x.equivalent) || numbers.includes(String(x.n)) || only.includes(x.what);
+    for (const m of mutants.filter(picked)) {
       const [file, says, test] = m.by;
       const { failed, missing } = await run(startVitest, packagePath, [file], m.patches, m.bail ?? (file === property ? 1 : 0), projects);
       const hit = failed.find((f) => says.test(f.message) && (!test || test.test(f.where)));
