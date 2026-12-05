@@ -1,0 +1,107 @@
+# 0023: A folding split tree has one layout
+
+*In progress: the layout is built; the drag over it is next.*
+
+A tiling host on a small screen folds its split tree: where a split cannot keep both sides on their floors, one side
+stays open and the other is drawn as a spine, a thin strip on the edge where it sits. `layoutSplitTree(tree, area,
+{ ...options, fold })` is that layout, so what the host draws, what a drag hits and what is judged to fit come from one
+function.
+
+## Context
+
+The host the planner comes from drew its folded layout with its own planner and laid its drag out with placement's
+`layoutSplitTree` without the fold. The two disagreed wherever something folded: a drop aimed at a pane drawn open
+was judged against rects that were not on screen, and a pane carried into a folded area could land where the preview
+had not shown it. What was weighed:
+
+- **One function, or two kept in step.** Two layouts kept in step need a test of their equality on every input; one
+  function needs none. The planner moves to placement whole, with its steps, its count rule and its rails, and the host
+  keeps only its floors and pins as answers to `fold.floor`, `fixed` and `fixedAcross`.
+- **Zero change on the way.** Two golden corpora, generated from the planner as it was over its whole fold
+  population (547 trees and configs, every size, every pane shown as the first of the order), pin every step list the
+  planner asked for (34,138), every split it judged (10,698), every layout (14,221) and every sideways fold's flip
+  preview (8,755). The port gives the same answers, to 1e-6 px.
+- **What chooses the side that shows.** What folds never depends on the order; the order picks the side of each fold
+  that shows. Two orders were weighed for a pane carried in by a drag: *stable folds* (the panes held open first, the
+  carried pane last) and *open first* (the carried pane first). Open first was chosen; its figures follow.
+- **Words.** A tiling fold, a spine and a rail are this layout's own: not a stack's `fold` form or `folded` flag, nor a
+  docked item's folded form.
+
+Measured over the same population, each case's focus history and every open pane as the focus: 14,221 arrivals of a
+carried pane, 47,109 panes open before them. "Default" places the carried pane as a new root split's second side;
+"beside" places it next to the focused pane.
+
+**Table A: per arrival, the panes hidden, the carried pane counted.**
+
+| Placement | Order | Arrivals where a pane seen or carried becomes a spine | Panes open before that fold | Carried pane on a spine | Panes hidden per arrival |
+| --- | --- | --- | --- | --- | --- |
+| Default | Stable folds | 9,269 of 14,221 (65.2 %) | 15,265 of 47,109 (32.4 %) | 0 | 1.07 |
+| Default | **Open first** | 9,269 (65.2 %) | 6,258 (13.3 %) | 4,613 (32.4 %) | **0.76** |
+| Beside | Stable folds | 8,298 (58.4 %) | 9,564 (20.3 %) | 0 | 0.67 |
+| Beside | **Open first** | 8,298 (58.4 %) | 2,044 (4.3 %) | 7,520 (52.9 %) | **0.67** |
+
+Both orders hide something in exactly the same arrivals: those where the carried pane cannot be open without closing
+one. With the default placement, open first hides 29 % fewer panes; beside the focus it hides as many, trading an old
+pane for the carried one (957 arrivals, 6.7 %, hide both).
+
+**Table B: the end of a carry under open first.** At a drop or a cancel the placed pane becomes the first of the order
+and is drawn open; the order becomes "the carried pane, then the panes open at the lift, then the rest", and stays. So
+the change stable folds made on arrival is made at the end instead, only where the carried pane was a spine:
+
+| Placement | Arrivals that fold again at the end | Panes open at the lift that fold at the end |
+| --- | --- | --- |
+| Default | 4,613 of 14,221 (32.4 %) | 9,058 of 47,109 (19.2 %) |
+| Beside | 7,520 (52.9 %) | 7,520 (16.0 %) |
+
+**Table C: the lift and the base (the named case).** The base of a drag (the tree with the subject released) laid out
+with the lift's open panes first: 576 of 146,048 panes open at the lift (0.39 %) fold in the base, in 521 of 47,109
+drags (1.1 %); with no order, 14,917 (10.2 %). It is always the named case: the base folds a split the lift kept (the
+order picks sides only, so a pane open at the lift folds only where its split's fold changed).
+
+**Table D: the places a drag offers** (a swap and four sides on every pane open in the base, `min` 0): 808,110 places.
+50,823 (6.3 %) close at least one other pane open at the lift; 57,718 of 3,033,498 such panes (1.9 %); at most 4 in
+one place; swaps 5,433 of 161,006 (3.4 %), sides 45,390 of 647,104 (7.0 %). The pane dropped beside folds in 142,445
+places (17.6 %), almost all sides. The subject is never a spine in a place (0 of 808,110), so with the subject first a
+refusal for room can only mean "under its floor".
+
+## Decision
+
+> **A folding split tree has one layout.** `layoutSplitTree` with `fold` gives the open panes, the kept splits (their
+> `needs` the pair the fold chose), each folded pane's spine segment and each fold. What folds depends on the tree, the
+> area and the host's answers only: a split folds only where folding keeps strictly more panes open on their fold
+> floors (a tie stays open, the middle chooses between equal pairs), each split judged at the length its parent counted
+> for it. The order picks only the side of a fold that shows. The same input gives the same layout; every open pane and
+> spine lies inside the area, none overlapping; every pane is open once or on a spine once. `layoutSplit`, `splitNeed`
+> and `canDropOnPane` throw on a `fold`.
+
+- `fold.floor` is the host's whole fold floor, pins included; placement takes the larger of it and 1 px. A pin the fold
+  counts is read through `fixed` along the parent's axis, else `fixedAcross`, at 1 px or more.
+- A kept split is drawn from its ratio as `decideSplit` decides it, on its sides' chosen needs, `net` read from the
+  host's `floor` (on without one).
+- A fold that joins an enclosing fold's rail on the same edge has no spine or gap of its own; a rail is cut into
+  segments by the panes that show in each fold on it, each fold's spine into equal segments, one per pane.
+- The steps are kept in a memo keyed by node identity and the identity of the host's answers (`fold.floor`,
+  `fold.weight`, `fixed`, `fixedAcross`), with the gap, handle and spine; never by the order.
+- A flip preview (a spine opened) is the layout with the order "its target, then every pane open in the drawn layout,
+  then the drawn order".
+- With open first, the order of a drag is "the carried pane, then the panes open at the lift, then the rest".
+
+## Consequences
+
+- One source of geometry: a host draws `panes` and `spines`, and a drag laid out with the same options hits the same
+  rects.
+- **The cost of open first:** a carried pane held as a spine opens at the end, and the layout folds again once around
+  it (Table B). Stable folds would have made that change on arrival instead, in more panes with the default placement.
+- **The named case:** the base can fold a split the lift kept (Table C); a pane open at the lift and folded in the base
+  is a refused target, never a silent miss.
+- Every split outside a master split needs an `axis`: a split with none divides its box along the longer side, which a
+  count made bottom-up cannot know. A master split never folds.
+- Without `fold`, every layout is as before, and `spines` and `folds` are empty.
+- The figures above belong here, not in tests: a rate in a test fails on any change to the planner. The tests carry the
+  structural bounds: `test/tiling-fold-properties.test.ts` (the properties over seeded trees, and the rules by example),
+  `test/tiling-fold-steps.test.ts`, the golden tests `test/tiling-fold-steps-golden.test.ts` and
+  `test/tiling-fold-golden.test.ts`; red controls in `packages/placement/scripts/tiling-fold-mutants.mjs`.
+
+## Date
+
+2026-12-04.
