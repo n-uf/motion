@@ -537,3 +537,94 @@ describe('where the hold starts: start: "home" over seeded folding trees, both b
     expect(r.rows.filter((row) => row.inside && row.nothing !== row.home).length, "presses inside home that read otherwise from nothing held").toBeGreaterThan(0);
   });
 });
+
+// ---- A strip is a strip only where it is painted: strips are read from the frame on screen, places from the basis's map.
+
+describe("a strip is a strip only where it is painted: properties over seeded folding trees, both bases", () => {
+  it("a read names a strip only where the frame drawn for the hold paints one, and there the hold stays; elsewhere the basis's rails play no part", () => {
+    // A strip is a strip only where it is painted. Whatever the hold, a read names a strip only at a point where the
+    // frame drawn for the hold paints one, and there the hold stays. At every other point the basis's rails play no
+    // part: a hold inside its own keep stays, and the read is the basis's map. With nothing held, every point on a
+    // painted strip refuses, as before.
+    const rnd = seeded(117);
+    const parts = { named: [] as string[], stays: [] as string[], keep: [] as string[], map: [] as string[], nothing: [] as string[] };
+    const fail = (part: keyof typeof parts, why: string): void => void (parts[part].length < 6 && parts[part].push(why));
+    const tally = { points: 0, unseen: 0, unseenInHome: 0, painted: 0, nothingOnStrip: 0 };
+    for (const c of population(93, 120)) {
+      for (const subject of subjectsOf(c)) {
+        const drag = tilingDrag(c.tree, subject, c.options);
+        if (drag.lift.folds.length === 0 && drag.base.folds.length === 0) continue;
+        for (const basis of ["lift", "base"] as const) {
+          const hit = drag.hit(basis);
+          const laid = basis === "lift" ? drag.lift : drag.base;
+          const states: (TilingHold | null)[] = [null];
+          if (drag.home) states.push({ place: "home", from: mid(drag.home) });
+          const seen = new Set<string>();
+          for (const t of hit.targets) {
+            const id = hit.placeAt(mid(t.hit));
+            if (id === null || id === "home" || seen.has(id)) continue;
+            seen.add(id);
+            states.push({ place: id, from: mid(t.hit) });
+          }
+          for (const s of states) {
+            const F = frameFor(drag, hit, s);
+            const label = `${basis}, ${JSON.stringify(subject)} from ${name(s)}`;
+            // Points on the rails of the basis and of F, and where a rail of the basis meets home.
+            const points: Point[] = [];
+            for (const r of [...railsOf(laid), ...railsOf(F)]) {
+              points.push(mid(r), { x: r.x, y: r.y }, { x: r.x + r.width, y: r.y + r.height });
+              for (let k = 0; k < 4; k++) points.push({ x: r.x + rnd() * r.width, y: r.y + rnd() * r.height });
+              const h = drag.home;
+              if (h) {
+                const x0 = Math.max(r.x, h.x), x1 = Math.min(r.x + r.width, h.x + h.width), y0 = Math.max(r.y, h.y), y1 = Math.min(r.y + r.height, h.y + h.height);
+                if (x0 <= x1 && y0 <= y1) points.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, { x: x0 + rnd() * (x1 - x0), y: y0 + rnd() * (y1 - y0) });
+              }
+            }
+            for (const p of points) {
+              if (!enter(hit, s)) continue;
+              tally.points++;
+              const read = hit.read({ shown: hit.targets.find((t) => hit.placeOf(t, p) !== null) ?? null }, p);
+              const next = hit.hold(s, p);
+              const where = `${label} at ${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+              if (onRails(F, p)) {
+                tally.painted++;
+                if (read.folded === null) fail("named", `${where}: on a strip of the frame drawn for the hold, the read names none`);
+                // There the hold stays (on the lift basis the lift is drawn whatever is held, and nothing is held).
+                const want = basis === "lift" ? null : s;
+                if (name(next) !== name(want)) fail("stays", `${where}: on a painted strip the hold went to ${name(next)}`);
+                if (s === null) {
+                  tally.nothingOnStrip++;
+                  if (next !== null || hit.placeAt(p) !== null) fail("nothing", `${where}: with nothing held a painted strip offers ${name(next)} / ${hit.placeAt(p)}`);
+                }
+                continue;
+              }
+              if (read.folded !== null) fail("named", `${where}: off the strips of the frame drawn for the hold, the read names ${JSON.stringify(read.folded)}`);
+              if (!onRails(laid, p)) continue;
+              // A rail of the basis the frame does not paint: it plays no part.
+              tally.unseen++;
+              if (s !== null && s.place === "home" && drag.home && inRect(drag.home, p)) {
+                tally.unseenInHome++;
+                if (name(next) !== "home") fail("keep", `${where}: inside home, home went to ${name(next)}`);
+              }
+              const under = (id: string): boolean => (id === "home" ? !!drag.home && inRect(drag.home, p) : hit.targets.some((t) => !t.home && inRect(t.hit, p) && t.at === paneOfPlace(hit, id)));
+              if (next !== null && next.place !== name(s) && !under(next.place)) fail("map", `${where}: the hold went to ${next.place}, whose zone is not under the point`);
+              if (next === null && drag.home && inRect(drag.home, p)) fail("map", `${where}: inside home the hold let go`);
+              const got = read.held === null ? "nothing" : read.held.kind === "home" ? "home" : JSON.stringify(read.held);
+              const want = next === null ? "nothing" : next.place === "home" ? "home" : JSON.stringify(hit.heldOf(next.place));
+              if (got !== want && read.held !== null) fail("map", `${where}: the read holds ${got}, the hold is ${want}`);
+            }
+          }
+        }
+      }
+    }
+    expect(parts.named, "strips (named): a read names a strip only where the frame drawn for the hold paints one").toEqual([]);
+    expect(parts.stays, "strips (stays): on a painted strip the hold stays").toEqual([]);
+    expect(parts.keep, "strips (keep): off the painted strips a hold inside its own keep stays").toEqual([]);
+    expect(parts.map, "strips (map): off the painted strips the read is the basis's map").toEqual([]);
+    expect(parts.nothing, "strips (nothing held): every point on a painted strip refuses").toEqual([]);
+    expect(tally.painted, "points on a painted strip").toBeGreaterThan(5000);
+    expect(tally.nothingOnStrip, "points on a painted strip with nothing held").toBeGreaterThan(1000);
+    expect(tally.unseen, "points on a rail of the basis the frame does not paint").toBeGreaterThan(1000);
+    expect(tally.unseenInHome, "of them inside home, from home").toBeGreaterThan(0);
+  });
+});
