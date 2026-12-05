@@ -274,7 +274,7 @@ const MUTANTS = [
     patches: [[plan, "const bRect = layOutKept(node, rect, aNeed, bLeast).b;", "const bRect = laid.b;"]],
     by: [LAYOUTS, /plain: differences/],
     equivalent:
-      "the second side's box is read for edge facts only: its far edge and its length across are the same either way, and its near edge is never on a rail. A difference needs, inside that side, a split across bounded by the box where it outgrows the side's room, holding a node pinned at a length between the two, against a rail; neither corpus nor a search of 69,000 seeded layouts holds one",
+      "the second side's box is read for edge facts only: its far edge and its length across are the same either way, and its near edge is never on a rail. A difference needs, inside that side, a split across bounded by the box where it outgrows the side's room, holding a node pinned at a length between the two, against a rail; neither corpus nor a search of 69,000 seeded layouts holds one, and a comparison of both boxes over 180,000 random cases found no difference",
   },
   {
     n: 41,
