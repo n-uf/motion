@@ -28,6 +28,7 @@ import {
   panesOf,
   splitTreeOps,
   tilingDrag,
+  tilingSubjects,
   type RailOffset,
   type Split,
   type SplitFold,
@@ -41,7 +42,8 @@ import {
   type TilingSubject,
 } from "../src/tiling";
 import { shuffle } from "./stack-fixture";
-import { randomTree, seeded } from "./tiling-fixture";
+import { liftable } from "../src/tiling/conformance";
+import { hitStartCheck, randomTree, seeded } from "./tiling-fixture";
 
 const inRect = (r: Rect, p: Point): boolean => p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
 const mid = (r: Rect): Point => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
@@ -509,5 +511,24 @@ describe("a pane you see folded takes no drop: properties over seeded folding tr
     expect(tally.bites, "points the rule alone keeps").toBeGreaterThan(200);
     expect(tally.nothingHeld, "points with nothing held").toBeGreaterThan(5000);
     expect(tally.ownPlaceStates, "states that hold a place of a pane the frame draws as a strip").toBeGreaterThan(0);
+  });
+});
+
+describe('where the hold starts: start: "home" over seeded folding trees, both bases', () => {
+  it('a hit made with start: "home" reads from home; with no home, or without it, from nothing held, as before', () => {
+    // A hit made with `start: "home"` reads from home: its first read equals the pure read from home at every point.
+    // With no home it equals a hit made without the option. A hit made without it reads from nothing held, as before.
+    // Every subject the lift draws: a pane, a stack, a torn tab (no home), a pane folded at the lift (no home).
+    const cases = [...population(93, 60)].map((c) => ({ ...c, subjects: tilingSubjects(c.tree, c.options).filter((s) => liftable(c.tree, s, c.options)) }));
+    const r = hitStartCheck(cases, 707);
+    expect(r.fromHome, "start (from home): the first read is the pure read from home").toEqual([]);
+    expect(r.later, "start (once): a later read steps from the hold, not from home again").toEqual([]);
+    expect(r.homeless, "start (no home): the hit reads as one made without the option").toEqual([]);
+    expect(r.fromNothing, "start (left out): the hit reads from nothing held").toEqual([]);
+    expect(r.counts.withHome, "first reads with a home").toBeGreaterThan(1000);
+    expect(r.counts.homeless, "first reads with no home (torn tabs, panes folded at the lift)").toBeGreaterThan(100);
+    expect(r.counts.entered, "first reads compared in whole with a hit brought to home").toBeGreaterThan(1000);
+    // The case the start is for: a press inside home that reads otherwise from nothing held (a strip of the base there).
+    expect(r.rows.filter((row) => row.inside && row.nothing !== row.home).length, "presses inside home that read otherwise from nothing held").toBeGreaterThan(0);
   });
 });

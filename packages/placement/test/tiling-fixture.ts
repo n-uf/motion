@@ -1,6 +1,6 @@
 /** Shared helpers of the tiling tests: seeded random split trees and the checks every layout has to pass. */
-import { overlap, type Rect, type Side } from "../index";
-import type { Split } from "../src/tiling";
+import { overlap, type Point, type Rect, type Side } from "../index";
+import { tilingDrag, type Split, type TilingBasis, type TilingDragOptions, type TilingHeld, type TilingHit, type TilingHitRead, type TilingHold, type TilingSubject } from "../src/tiling";
 import { seeded, shuffle } from "./stack-fixture";
 
 export { seeded };
@@ -85,3 +85,123 @@ export function fitExtentBySearch(needA: number, needB: number, gutter: number, 
 
 /** The same rect, to a nano px. */
 export const same = (a: Rect, b: Rect): boolean => Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9 && Math.abs(a.width - b.width) < 1e-9 && Math.abs(a.height - b.height) < 1e-9;
+
+/** One case of the hit-start check: a tree, its drag options, and the subjects to lift from it. */
+export interface HitStartCase<T, K> {
+  readonly tree: T;
+  readonly options: TilingDragOptions<T, K>;
+  readonly subjects: readonly TilingSubject<K>[];
+}
+
+/** One first read with a home, for the table of first reads: the basis, whether the point is inside home, and both reads. */
+export interface HitStartRow {
+  readonly basis: TilingBasis;
+  readonly inside: boolean;
+  /** The first read of a hit made without the option (from nothing held). */
+  readonly nothing: string;
+  /** The first read of a hit made with `start: "home"`. */
+  readonly home: string;
+}
+
+/** What `hitStartCheck` found: each part's failures (the first few), the counts it checked, and every first read with a home. */
+export interface HitStartRun {
+  readonly fromHome: string[];
+  readonly homeless: string[];
+  readonly fromNothing: string[];
+  readonly later: string[];
+  readonly counts: { withHome: number; entered: number; homeless: number };
+  readonly rows: HitStartRow[];
+}
+
+const heldName = (h: TilingHeld<unknown> | null): string => (h === null ? "nothing" : h.kind === "home" ? "home" : JSON.stringify(h));
+/** A read in words: what it holds, and the strip it names, if any. */
+const readName = (r: TilingHitRead<unknown>): string => `${heldName(r.held)}${r.folded ? ` (on the strip of ${JSON.stringify(r.folded.pane)})` : ""}`;
+/** Drive the hit as an intent with its tuning does: the target the held place is on shows. */
+const readAt = <T, K>(hit: TilingHit<T, K>, p: Point) => hit.read({ shown: hit.targets.find((t) => hit.placeOf(t, p) !== null) ?? null }, p);
+/** The place a pure hold names, as a read names it. */
+const pureName = <T, K>(hit: TilingHit<T, K>, s: TilingHold | null): string => (s === null ? "nothing" : heldName(hit.heldOf(s.place)));
+
+/**
+ * Where a hit's one hold starts (`TilingHitOptions.start`), on both bases, at press points (inside and around home, or
+ * around the subject's lift rect when there is no home, and elsewhere on the stage), each read twice on fresh drags:
+ * - with `start: "home"` and a home, the first read is the read from home: it holds the pure hold from home,
+ *   `hold({ place: "home" }, p1)`, and equals in whole the read of a hit brought to home first (its held place, refused
+ *   place, mark and strip); the second read is the hold rule from the first's hold (`later`: the start is not applied
+ *   again);
+ * - with `start: "home"` and no home, both reads equal a hit made without the option;
+ * - without the option, the first read is the pure hold from nothing held, `hold(null, p1)`, and the second steps on.
+ */
+export function hitStartCheck<T, K>(cases: Iterable<HitStartCase<T, K>>, seed: number, pointsPerSubject = 10): HitStartRun {
+  const rnd = seeded(seed);
+  const run: HitStartRun = { fromHome: [], homeless: [], fromNothing: [], later: [], counts: { withHome: 0, entered: 0, homeless: 0 }, rows: [] };
+  const fail = (part: string[], why: string): void => void (part.length < 6 && part.push(why));
+  const inRect = (r: Rect, p: Point): boolean => p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
+  const around = (r: Rect): Point[] => [
+    { x: r.x + r.width / 2, y: r.y + r.height / 2 },
+    { x: r.x + rnd() * r.width, y: r.y + rnd() * r.height },
+    { x: r.x + r.width / 2, y: r.y - 3 },
+    { x: r.x + r.width / 2, y: r.y + r.height + 3 },
+    { x: r.x - 3, y: r.y + r.height / 2 },
+    { x: r.x + r.width + 3, y: r.y + r.height / 2 },
+  ];
+  for (const c of cases) {
+    const a = c.options.area;
+    const anywhere = (): Point => ({ x: a.x + rnd() * a.width, y: a.y + rnd() * a.height });
+    for (const subject of c.subjects) {
+      const probe = tilingDrag(c.tree, subject, c.options);
+      const key = subject.kind === "pane" ? subject.pane : subject.stack.active;
+      const near = probe.home ?? probe.lift.layout.get(key) ?? null;
+      const presses = [...(near ? around(near) : []), ...Array.from({ length: Math.max(0, pointsPerSubject - (near ? 6 : 0)) }, anywhere)];
+      for (const p1 of presses) {
+        // The second point: elsewhere, a step on, or just outside home (where the hold from home keeps home).
+        const pick = rnd();
+        const p2 = pick < 0.4 ? anywhere() : pick < 0.7 || !near ? { x: p1.x + 4, y: p1.y + 2 } : around(near)[2 + Math.floor(rnd() * 4)]!;
+        // Fresh drags per press, a hit per basis each with its own hold: started, plain, and (with a home) a plain one
+        // brought to home first, whose reads are the reads from home. The probe's hits are only asked the pure hold.
+        const startedDrag = tilingDrag(c.tree, subject, c.options);
+        const plainDrag = tilingDrag(c.tree, subject, c.options);
+        const homeDrag = probe.home ? tilingDrag(c.tree, subject, c.options) : null;
+        for (const basis of ["lift", "base"] as const) {
+          const pure = probe.hit(basis);
+          const label = `${JSON.stringify(subject)} on ${basis} at ${p1.x.toFixed(1)},${p1.y.toFixed(1)} then ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+          const started = startedDrag.hit(basis, { start: "home" });
+          const s1 = readAt(started, p1);
+          const s2 = readAt(started, p2);
+          // Without the option: from nothing held, then the hold rule from there.
+          const plain = plainDrag.hit(basis);
+          const n1 = readAt(plain, p1);
+          const n2 = readAt(plain, p2);
+          const pn1 = pure.hold(null, p1);
+          if (heldName(n1.held) !== pureName(pure, pn1)) fail(run.fromNothing, `${label}: first read ${heldName(n1.held)}, from nothing held ${pureName(pure, pn1)}`);
+          if (heldName(n2.held) !== pureName(pure, pure.hold(pn1, p2))) fail(run.fromNothing, `${label}: second read ${heldName(n2.held)}, stepped on ${pureName(pure, pure.hold(pn1, p2))}`);
+          if (!homeDrag || !probe.home) {
+            run.counts.homeless++;
+            if (JSON.stringify([s1, s2]) !== JSON.stringify([n1, n2])) fail(run.homeless, `${label}: with no home ${readName(s1)} then ${readName(s2)}, without the option ${readName(n1)} then ${readName(n2)}`);
+            continue;
+          }
+          run.counts.withHome++;
+          // The pure hold from home, and the whole read from home: a plain hit brought to home at a point of home the
+          // map gives home (not on a rail of the basis), then read at p1 and p2.
+          const ph1 = pure.hold({ place: "home", from: p1 }, p1);
+          if (heldName(s1.held) !== pureName(pure, ph1)) fail(run.fromHome, `${label}: first read ${heldName(s1.held)}, from home ${pureName(pure, ph1)}`);
+          if (heldName(s2.held) !== pureName(pure, pure.hold(ph1, p2))) fail(run.later, `${label}: second read ${heldName(s2.held)}, stepped on from the first ${pureName(pure, pure.hold(ph1, p2))}`);
+          const h = probe.home;
+          const entry = [0.5, 0.31, 0.73, 0.12, 0.88]
+            .map((f) => ({ x: h.x + f * h.width, y: h.y + (1 - f) * h.height }))
+            .find((e) => (e.x !== p1.x || e.y !== p1.y) && pure.hold(null, e)?.place === "home");
+          if (entry) {
+            run.counts.entered++;
+            const ref = homeDrag.hit(basis);
+            readAt(ref, entry);
+            const h1 = readAt(ref, p1);
+            const h2 = readAt(ref, p2);
+            if (JSON.stringify(s1) !== JSON.stringify(h1)) fail(run.fromHome, `${label}: first read ${readName(s1)}, from home ${readName(h1)}`);
+            if (JSON.stringify(s2) !== JSON.stringify(h2)) fail(run.later, `${label}: second read ${readName(s2)}, stepped on from home ${readName(h2)}`);
+          }
+          run.rows.push({ basis, inside: inRect(h, p1), nothing: readName(n1), home: readName(s1) });
+        }
+      }
+    }
+  }
+  return run;
+}

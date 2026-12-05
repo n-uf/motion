@@ -6,6 +6,7 @@ import {
   splitTreeOps,
   tilingDrag,
   tilingHitConformance,
+  tilingSubjects,
   type Split,
   type StackedSplit,
   type TilingDragOptions,
@@ -15,7 +16,7 @@ import {
   type TilingHitTarget,
   type TilingSubject,
 } from "../src/tiling";
-import { randomTree, seeded } from "./tiling-fixture";
+import { hitStartCheck, randomTree, seeded } from "./tiling-fixture";
 
 const ops = splitTreeOps<string>({ bar: 26 });
 const AREA: Rect = { x: 0, y: 0, width: 800, height: 500 };
@@ -343,6 +344,28 @@ describe("tilingHitConformance: every property", () => {
     const foldOnly = new Set(["spine-no-place", "named-case-refused"]);
     for (const [p, c] of Object.entries(r.counts)) if (!foldOnly.has(p)) expect(c.checked, p).toBeGreaterThan(0);
     expect(r.ok).toBe(true);
+  });
+
+  it('start: a hit made with start: "home" reads from home; with no home, or without it, from nothing held, as before', () => {
+    // A hit made with `start: "home"` reads from home: its first read equals the pure read from home at every point.
+    // With no home it equals a hit made without the option. A hit made without it reads from nothing held, as before.
+    const all = [three, stacked, ...runs, ...trees(11, 12, false), ...trees(23, 10, true)];
+    const r = hitStartCheck(all.map((tree) => ({ tree, options: opts(), subjects: tilingSubjects(tree, { ops }) })), 41);
+    expect(r.fromHome, "start (from home): the first read is the pure read from home").toEqual([]);
+    expect(r.later, "start (once): a later read steps from the hold, not from home again").toEqual([]);
+    expect(r.homeless, "start (no home): the hit reads as one made without the option").toEqual([]);
+    expect(r.fromNothing, "start (left out): the hit reads from nothing held").toEqual([]);
+    expect(r.counts.withHome, "first reads with a home").toBeGreaterThan(1000);
+    expect(r.counts.homeless, "first reads with no home (torn tabs)").toBeGreaterThan(100);
+    expect(r.counts.entered, "first reads compared in whole with a hit brought to home").toBeGreaterThan(1000);
+  });
+
+  it("the hit shows the cap it resolved beside the edge measure", () => {
+    const d = tilingDrag(three, pane("a"), opts());
+    expect([d.hit("lift").cap, d.hit("lift").intent.tuning.band], "cap: the defaults").toEqual([0.25, 6]);
+    const e = tilingDrag(three, pane("a"), opts());
+    expect([e.hit("base", { cap: 0.4, edge: 9 }).cap, e.hit("base").intent.tuning.band], "cap: as given").toEqual([0.4, 9]);
+    expect(tilingDrag(three, pane("a"), opts()).hit("lift", { cap: -1 }).cap, "cap: never below 0").toBe(0);
   });
 
   it("hold with floors and a minimum: inserts that move other panes are counted", () => {
