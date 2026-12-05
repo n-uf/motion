@@ -812,8 +812,12 @@ hit, with its one hold, and the first call's options stand. The design page has 
   `read.folded` is `{ rail, pane }`, the index of the fold heading the rail and the pane painted there (null in a gap or past the last segment), and the
   frame stays: on the lift basis nothing is held; on the base basis `hold(state, point)` gives `state` back, so home
   stays home (a release puts the pane back), a held place stays held (a release commits it as previewed) and nothing
-  stays nothing. Off that frame's rails the hold is the basis's map (its own rails take no place): on the base basis the
-  open panes are tested against the base while another frame may be painted. `hit.foldedAt(point)` answers with
+  stays nothing. Off that frame's rails the hold is the basis's map (the rails that take no place are those of the
+  frame drawn for the hold): on the base basis the open panes are tested against the base while another frame may be
+  painted, and a rail of the base that frame does not paint plays no part: a hold inside its own keep stays there (home
+  pressed over a strip of the base that the lift does not paint stays home), and the place is the map's. Strips are read
+  from the frame on screen; places from the basis's map. With nothing held the frame is the base, so the base's strips
+  still take no drop, and `placeAt(point)`, the map with nothing held, gives null on them. `hit.foldedAt(point)` answers with
   nothing held, and is pure. The pointer near a rail's end does not move its content.
   A pane you see folded takes no drop: on the base basis `hold(state, point)` does not change to a place of a pane
   that is a strip both at the lift and in the frame drawn for `state`, unless `state` is already a place of that pane;

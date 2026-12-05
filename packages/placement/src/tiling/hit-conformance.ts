@@ -60,7 +60,7 @@ export const TILING_HIT_PROPERTIES = [
    * every point of that frame's rail boxes (edges included) reads `folded` with that rail and the pane painted there
    * (`paintedSpines` at the drag's rail offsets), null in a gap; the frame stays (the lift basis holds nothing, the base
    * basis keeps the hold), a second step changes nothing, a release gives what the frame shows, nothing is refused, and
-   * with nothing held there is no place.
+   * with nothing held there is no place (the rails that take no place are those of the frame drawn for the hold).
    */
   "spine-no-place",
   /**
@@ -196,7 +196,8 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
     // ---- The second copy of the zone rule.
     const subjectDrawn = drawnAs(drag.lift.tree, subjectKey);
     // Under a fold: the panes the base folds (a target on the lift basis where the lift draws one open, every place
-    // refused), and the basis's rail boxes, which take no drop.
+    // refused), and the basis's rail boxes, which take no place with nothing held (the rails that take no place are
+    // those of the frame drawn for the hold, and with nothing held that frame is the basis's layout).
     const baseFolded = new Set(drag.base.folds.flatMap((f) => f.panes));
     const rails = laid.folds.map((f, i) => ({ f, i })).filter(({ f, i }) => f.railOf === i);
     const railOf = (p: Point): number | null => rails.find(({ f }) => inside(f.rail, p))?.i ?? null;
