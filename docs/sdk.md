@@ -433,6 +433,8 @@ Functions:
 createDragIntent<T extends DragTarget>(options: DragIntentOptions<T>): DragIntent<T>
 createGripPress(options?: { tuning?: Partial<DragTuning>; double?: Partial<DoubleClick>; }): GripPress
 createLandingModel(options: LandingOptions): LandingModel
+edgeScrollDepth(box: Rect, axis: EdgeScrollAxis, point: Point, tuning?: Partial<EdgeScrollTuning>): number
+edgeScrollStep(box: Rect, axis: EdgeScrollAxis, point: Point, offset: number, maxOffset: number, dt: number, tuning?: Partial<EdgeScrollTuning>): number
 guideRects<G extends PlacedGuide>(guides: G[], options: GuideRectsOptions): G[]
 guidesOf(preview: DragPreview | PreviewMode): PlaceGuides
 inRect(rect: Rect, point: Point, margin?: number): boolean
@@ -448,6 +450,7 @@ Constants:
 ```ts
 const DRAG_DEFAULTS: DragTuning
 const DRAG_PREVIEW_DEFAULT: DragPreview
+const EDGE_SCROLL_DEFAULTS: EdgeScrollTuning
 const LANDING_APPROACH: LandingApproach
 const LANDING_GATES: LandingGates
 const LANDING_MARGINS: LandingMargins
@@ -522,6 +525,8 @@ interface DragTuning {
   liftZone: number;
   modifiers: DragModifiers;
 }
+type EdgeScrollAxis = "x" | "y"
+interface EdgeScrollTuning { zone: number; zoneShare: number; speed: number }
 interface GripPress {
   down(point: Point, time: number, options?: { touch?: boolean; clicks?: number; }): void;
   move(point: Point, time: number): LiftDecision;
