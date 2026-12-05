@@ -14,6 +14,12 @@
  * By example on a four-column layout whose first column holds a tab stack over a folded pane (the pane held from that
  * column frees it, so the base opens the pane its strip stood for), and as properties over seeded folding trees, with
  * the two-step check: every sequence that starts on home or a place keeps its hold over a painted strip.
+ *
+ * And a pane you see folded takes no drop (clause 7, base basis): for each hold S and each pane P that is a strip at the
+ * lift and in the frame drawn for S, with S not a place of P, at every point of the stage the hold from S is not a place
+ * of P, and a second read equals the first; with nothing held, and for every other pane, the hold is the measures' and
+ * the map's as before. On the example's first screen at 844 x 390, a 1 px path from home to the strip in the held
+ * pane's column changes nothing.
  */
 import { describe, expect, it } from "vitest";
 import type { Point, Rect } from "../index";
@@ -313,5 +319,195 @@ describe("a painted strip is read as painted and moves nothing: properties over 
     expect(tally.fromHomeOrPlace, "two-step sequences from home or a place").toBeGreaterThan(1000);
     expect(tally.kept, "two-step check: every sequence keeps its hold").toBe(tally.sequences);
     expect(tally.mapPoints, "clause 5: open-pane points with nothing held").toBeGreaterThan(500);
+  });
+});
+
+// ---- A pane you see folded takes no drop (base basis): the hold does not change to a place of a pane that is a strip
+// both at the lift and in the frame drawn for the hold, unless the hold is already a place of that pane.
+
+/** The pane a place names; null for home. */
+const paneOfPlace = <T, K>(hit: TilingHit<T, K>, id: string): K | null => {
+  const h = hit.heldOf(id);
+  return h === null || h.kind === "home" ? null : h.at;
+};
+const r1 = (r: Rect): number[] => [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10);
+
+describe("a pane you see folded takes no drop: the first screen at 844 x 390", () => {
+  // The page's stage at an 844 x 390 viewport: 820 x 274 at (12, 63), so points are the viewport's.
+  const liveDrag = (stacked: boolean) => {
+    const options = { ...demoOptions(820, 274), area: { x: 12, y: 63, width: 820, height: 274 } };
+    const subject: TilingSubject<Key> = stacked ? { kind: "stack", stack: HERO } : { kind: "pane", pane: "intro" };
+    return tilingDrag<StackedSplit<Key>, Key>(stacked ? { split: DEMO_SPLIT, stacks: [HERO] } : { split: DEMO_SPLIT }, subject, options);
+  };
+  /** Points from `a` through each of `rest` in 1 px steps, every point sampled. */
+  const pathOf = (a: Point, ...rest: Point[]): Point[] => {
+    const out: Point[] = [a];
+    let from = a;
+    for (const b of rest) {
+      const n = Math.max(1, Math.ceil(Math.hypot(b.x - from.x, b.y - from.y)));
+      for (let i = 1; i <= n; i++) out.push({ x: from.x + ((b.x - from.x) * i) / n, y: from.y + ((b.y - from.y) * i) / n });
+      from = b;
+    }
+    return out;
+  };
+  const PICKUP = { x: 81.1, y: 118.5 };
+  for (const [label, stacked] of [
+    ["the stack held", true],
+    ["a plain pane held", false],
+  ] as const) {
+    for (const [approach, path] of [
+      ["straight to the strip's middle", pathOf(PICKUP, { x: 113, y: 327 })],
+      ["to the strip's bottom edge", pathOf(PICKUP, { x: 113, y: 335 })],
+      ["over home, then straight down", pathOf(PICKUP, { x: 113, y: 197 }, { x: 113, y: 327 })],
+    ] as const) {
+      it(`${label}, ${approach}, 1 px steps: home is held at every sample, the strip stays put and is named on arrival`, () => {
+        const drag = liveDrag(stacked);
+        const hit = drag.hit("base");
+        expect(r1(drag.lift.spines.get("discoverability")!), "the strip at the lift").toEqual([12, 317, 202.2, 20]);
+        expect(drag.base.layout.has("discoverability"), "the base opens it").toBe(true);
+        enter(hit, null);
+        const changes: string[] = [];
+        let s: TilingHold | null = null;
+        for (const p of path) {
+          const read = hit.read({ shown: hit.targets.find((t) => hit.placeOf(t, p) !== null) ?? null }, p);
+          const drawn = hit.drawn(read);
+          const strip = paintedSpines(drawn).get("discoverability");
+          const pure = hit.hold(s, p);
+          s = pure;
+          if (read.held?.kind !== "home" || name(pure) !== "home" || !strip || r1(strip).join() !== "12,317,202.2,20") {
+            changes.push(`${p.x.toFixed(1)},${p.y.toFixed(1)}: ${read.held ? JSON.stringify(read.held) : "nothing"}, strip ${strip ? r1(strip).join() : "gone"}`);
+          }
+        }
+        expect(changes, "the first screen: no sample changes the hold or moves the strip").toEqual([]);
+        const end = path[path.length - 1]!;
+        const last = hit.read({ shown: null }, { x: end.x, y: end.y + 0.25 });
+        expect(last.folded?.pane, "the strip is named on arrival").toBe("discoverability");
+        expect(hit.read({ shown: null }, { x: 113, y: 335 }).folded?.pane, "the read at the strip's bottom names it").toBe("discoverability");
+      });
+    }
+    it(`${label}: without the rule the gap above the strip took the drop below it; now a release there puts the pane back`, () => {
+      const drag = liveDrag(stacked);
+      const hit = drag.hit("base");
+      const home: TilingHold = { place: "home", from: mid(drag.home!) };
+      // With nothing held the base is drawn, discoverability is open there and its place below is offered.
+      const below = { x: 113, y: 312 };
+      expect(hit.placeAt(below), "the base's map there").toBe("beside:bottom:discoverability");
+      expect(name(hit.hold(null, below)), "with nothing held it is taken").toBe("beside:bottom:discoverability");
+      expect(name(hit.hold(home, below)), "from home it is refused, and home stays").toBe("home");
+      enter(hit, home);
+      const read = hit.read({ shown: null }, below);
+      expect([read.held?.kind, read.folded], "home held, no strip named off the strip").toEqual(["home", null]);
+      expect(hit.release(read).tree, "a release in the gap puts the pane back").toBe(drag.lift.tree);
+    });
+  }
+});
+
+describe("a pane you see folded takes no drop: properties over seeded folding trees", () => {
+  it("clause 7: a strip's own pane does not move it, two reads per point; elsewhere the hold is the measures' and the map's", () => {
+    const rnd = seeded(707);
+    const tally = { states: 0, points: 0, refusedPoints: 0, bites: 0, nothingHeld: 0, keptChecked: 0, ownPlaceStates: 0 };
+    // Each part of the clause on its own, so a failure names the part that broke.
+    const parts = { noPlace: [] as string[], twoReads: [] as string[], nothingHeld: [] as string[], elsewhere: [] as string[], read: [] as string[] };
+    const fail = (part: keyof typeof parts, why: string): void => void (parts[part].length < 6 && parts[part].push(why));
+    const edge = 6;
+    const travel = 24;
+    for (const c of population(93, 160)) {
+      for (const subject of subjectsOf(c)) {
+        const drag = tilingDrag(c.tree, subject, c.options);
+        if (drag.lift.folds.length === 0) continue;
+        const hit = drag.hit("base");
+        const states: (TilingHold | null)[] = [null];
+        if (drag.home) states.push({ place: "home", from: mid(drag.home) });
+        const seen = new Set<string>();
+        for (const t of hit.targets) {
+          const id = hit.placeAt(mid(t.hit));
+          if (id === null || id === "home" || seen.has(id)) continue;
+          seen.add(id);
+          states.push({ place: id, from: mid(t.hit) });
+        }
+        const a = c.options.area;
+        for (const s of states) {
+          const F = frameFor(drag, hit, s);
+          setOffsets(rnd, F, c.offsets);
+          const own = s === null ? null : paneOfPlace(hit, s.place);
+          // The panes the rule refuses from s: a strip at the lift and in F, not the pane s already holds a place of.
+          const refused = [...drag.lift.spines.keys()].filter((k) => F.spines.has(k) && k !== own);
+          if (own !== null && drag.lift.spines.has(own) && F.spines.has(own)) tally.ownPlaceStates++;
+          tally.states++;
+          const label = `${JSON.stringify(subject)} from ${name(s)}`;
+          // The stage on a grid, the base rect of each refused pane (where its places lie on the map), and around F's strips.
+          const points: Point[] = [];
+          for (let i = 0; i <= 14; i++) for (let j = 0; j <= 14; j++) points.push({ x: a.x + (a.width * i) / 14, y: a.y + (a.height * j) / 14 });
+          for (const k of refused) {
+            const r = drag.base.layout.get(k);
+            if (!r) continue;
+            for (let n = 0; n < 30; n++) points.push({ x: r.x + rnd() * r.width, y: r.y + rnd() * r.height });
+          }
+          for (const [, r] of paintedSpines(F, c.options.railOffset)) {
+            for (let n = 0; n < 8; n++) points.push({ x: r.x - 12 + rnd() * (r.width + 24), y: r.y - 12 + rnd() * (r.height + 24) });
+          }
+          for (const p of points) {
+            tally.points++;
+            const step = hit.hold(s, p);
+            const again = hit.hold(step, p);
+            if (name(again) !== name(step)) fail("twoReads", `two reads, ${label} at ${p.x.toFixed(1)},${p.y.toFixed(1)}: ${name(step)} then ${name(again)}`);
+            const map = hit.placeAt(p);
+            const mapPane = map === null ? null : paneOfPlace(hit, map);
+            const onRefused = mapPane !== null && refused.includes(mapPane);
+            if (onRefused) tally.refusedPoints++;
+            if (step !== null && step.place !== name(s)) {
+              const q = paneOfPlace(hit, step.place);
+              if (q !== null && refused.includes(q)) fail("noPlace", `clause 7, ${label} at ${p.x.toFixed(1)},${p.y.toFixed(1)}: the hold went to ${step.place}, a place of ${String(q)}, a strip at the lift and in the frame`);
+            }
+            if (s === null) {
+              // With nothing held the base is drawn: every pane it draws open takes its drop, as the map says.
+              tally.nothingHeld++;
+              if (!onRails(F, p) && name(step) !== (map ?? "nothing")) fail("nothingHeld", `nothing held, ${label} at ${p.x.toFixed(1)},${p.y.toFixed(1)}: ${name(step)}, the map ${map}`);
+              continue;
+            }
+            // Kept off F's strips, past both measures, where the map names another place: only the rule keeps it, and only
+            // for a refused pane.
+            if (name(step) !== s.place || map === null || map === s.place || onRails(F, p)) continue;
+            if (Math.abs(p.x - s.from.x) < travel && Math.abs(p.y - s.from.y) < travel) continue;
+            // Home's edge measure runs from its rect, also where a rail of the base covers it on the map.
+            const h = drag.home;
+            if (s.place === "home" && h && inRect({ x: h.x - edge, y: h.y - edge, width: h.width + 2 * edge, height: h.height + 2 * edge }, p)) continue;
+            let shows = false;
+            for (let dx = -edge; dx <= edge && !shows; dx += 0.5) for (let dy = -edge; dy <= edge && !shows; dy += 0.5) if (hit.placeAt({ x: p.x + dx, y: p.y + dy }) === s.place) shows = true;
+            if (shows) continue;
+            tally.keptChecked++;
+            if (onRefused) tally.bites++;
+            else fail("elsewhere", `clause 7 (as 26.12.9 elsewhere), ${label} at ${p.x.toFixed(1)},${p.y.toFixed(1)}: kept past both measures, the map reads ${map} (${String(mapPane)} is not refused)`);
+          }
+          // The stateful read, two reads per point at a refused pane's places: the hold stays and no strip is named off it.
+          for (const k of refused.slice(0, 2)) {
+            const r = drag.base.layout.get(k);
+            if (!r) continue;
+            const p = mid(r);
+            if (onRails(F, p) || !enter(hit, s)) continue;
+            // As an intent shows it: the target the held place is on.
+            const shownAt = () => ({ shown: hit.targets.find((t) => hit.placeOf(t, p) !== null) ?? null });
+            const first = hit.read(shownAt(), p);
+            const second = hit.read(shownAt(), p);
+            const shownS = s === null ? null : s.place === "home" ? "home" : JSON.stringify(hit.heldOf(s.place));
+            const got = first.held === null ? null : first.held.kind === "home" ? "home" : JSON.stringify(first.held);
+            if (JSON.stringify(first) !== JSON.stringify(second)) fail("twoReads", `two reads, ${label} at ${String(k)}'s middle: ${JSON.stringify(first)} then ${JSON.stringify(second)}`);
+            const mapPaneHere = hit.placeAt(p) === null ? null : paneOfPlace(hit, hit.placeAt(p)!);
+            if (mapPaneHere === k && got !== shownS) fail("read", `clause 7 (the read), ${label} at ${String(k)}'s middle: held ${got}, the hold was ${shownS}`);
+            if (mapPaneHere === k && first.folded !== null) fail("read", `clause 7 (the read), ${label}: a strip named off the strip`);
+          }
+        }
+      }
+    }
+    expect(parts.noPlace, "clause 7 (no place of the pane): the hold never changes to a place of a strip's own pane").toEqual([]);
+    expect(parts.twoReads, "clause 7 (two reads): a second read at the point equals the first").toEqual([]);
+    expect(parts.nothingHeld, "clause 7 (as before, nothing held): with nothing held the hold is the map's").toEqual([]);
+    expect(parts.elsewhere, "clause 7 (as before, elsewhere): only a strip's own pane is refused, past the measures").toEqual([]);
+    expect(parts.read, "clause 7 (the read): the read holds what the hold kept and names no strip off it").toEqual([]);
+    expect(tally.states, "hold states").toBeGreaterThan(300);
+    expect(tally.refusedPoints, "points on a refused pane's places").toBeGreaterThan(1000);
+    expect(tally.bites, "points the rule alone keeps").toBeGreaterThan(200);
+    expect(tally.nothingHeld, "points with nothing held").toBeGreaterThan(5000);
+    expect(tally.ownPlaceStates, "states that hold a place of a pane the frame draws as a strip").toBeGreaterThan(0);
   });
 });
