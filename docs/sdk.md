@@ -975,6 +975,7 @@ type TilingHeld<K> = { kind: "home"; } | { kind: "swap"; at: K; } | { kind: "bes
 interface TilingHit<T, K> {
   basis: TilingBasis;
   home: Rect | null;
+  cap: number;
   targets: TilingHitTarget<K>[];
   intent: TilingHitIntent<K>;
   placeAt(point: Point): string | null;
@@ -993,7 +994,7 @@ interface TilingHitConformance {
 }
 interface TilingHitFrame<T> { shown: T | null }
 interface TilingHitIntent<K> { tuning: { aimSpeed: number; dwell: number; switchHold: number; room…; placeOf: (target: TilingHitTarget<K>, point: Point, previous: string… }
-interface TilingHitOptions<K> { regions?: TilingHitRegions; key?: (pane: K) => string; edge?: number; travel?: number; cap?: number; neighborSwap?: number }
+interface TilingHitOptions<K> { regions?: TilingHitRegions; key?: (pane: K) => string; edge?: number; travel?: number; cap?: number; neighborSwap?: number; start?: "home" }
 type TilingHitProperty = (typeof TILING_HIT_PROPERTIES)[number]
 interface TilingHitRead<K> { held: TilingHeld<K> | null; refused: TilingHeld<K> | null; mark: TilingMark<K> | null }
 type TilingHitRegions = Pick<PaneRegionOptions, "center" | "centerX" | "centerY" | "centerMin" | "pixelRatio">
