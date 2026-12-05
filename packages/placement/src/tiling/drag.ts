@@ -74,7 +74,8 @@ export interface TilingDrag<T, K> {
    * per place: every call on one basis gives the same hit, with its one hold, and the first call's options stand. A
    * fresh hold is the pure `hit.hold(state, point)`. Under a fold, on the base basis, a pane you see folded takes no
    * drop: the hold does not change to a place of a pane drawn as a strip at the lift and in the frame drawn for the
-   * hold, unless it already holds a place of that pane.
+   * hold, unless it already holds a place of that pane. A hit made at a pickup starts at home: make it with
+   * `start: "home"`. A hit made in mid-drag starts from nothing held.
    */
   hit(basis: TilingBasis, options?: TilingHitOptions<K>): TilingHit<T, K>;
 }
