@@ -328,14 +328,19 @@ export function createTilingHit<T, K>(ctx: TilingHitContext<T, K>, basis: Tiling
   const drawnAs = (t: T, k: K): K => stackOf(t, k)?.active ?? k;
   const subjectDrawn = drawnAs(lift.tree, ctx.subjectKey);
 
-  /** The pane the base draws for `pane` of the basis: itself, or (the subject's own stack, on the lift) its stack's drawn member. */
+  // Under a fold, the panes the base folds: one the lift draws open is still a target there, every place refused `folded`.
+  const baseFolded = new Set(base.folds.flatMap((f) => f.panes));
+  /**
+   * The pane the base draws for `pane` of the basis: itself, or (the subject's own stack, on the lift) its stack's drawn
+   * member; on the lift, a pane the base folds is itself too (its places are refused `folded`, so a host can show it).
+   */
   const atOf = (pane: K): K | null => {
-    if (base.layout.has(pane)) return pane;
+    if (base.layout.has(pane) || baseFolded.has(pane)) return pane;
     const members = stackOf(laid.tree, pane)?.members ?? [];
     for (const m of members) {
       if (ctx.inSubject(m)) continue;
       const d = drawnAs(base.tree, m);
-      if (base.layout.has(d)) return d;
+      if (base.layout.has(d) || baseFolded.has(d)) return d;
     }
     return null;
   };
@@ -397,9 +402,12 @@ export function createTilingHit<T, K>(ctx: TilingHitContext<T, K>, basis: Tiling
   // Normalized, as every change's tree is (`changeOf`, `after`): the two are compared like with like.
   const liftArrangement = arrangementOf(ops.normalize ? ops.normalize(lift.tree) : lift.tree);
   const homeMemo = new Map<string, boolean>();
-  /** A live place whose release has the lift's arrangement: it is home. */
+  // A subject folded at the lift (carried in) opens on any drop, so no place is home for it, however alike.
+  const carriedIn = lift.spines.has(subjectDrawn);
+  /** A live place whose release has the lift's arrangement: it is home (never for a subject folded at the lift). */
   const homeLike = (p: Place<K>): boolean => {
     if (p === homePlace) return true;
+    if (carriedIn) return false;
     let v = homeMemo.get(p.id);
     if (v === undefined) {
       v = live(p) && (after(p.held).tree === lift.tree || arrangementOf(after(p.held).tree) === liftArrangement);

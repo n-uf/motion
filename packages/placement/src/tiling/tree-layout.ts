@@ -24,8 +24,8 @@ export interface FoldingSplitOptions<K> extends SplitOptions<K> {
  * fold chose. Every split outside a master split then needs an `axis` (throws otherwise); a master split never folds.
  * Where nothing folds and no boundary moves, the panes and splits are those without the fold on the same
  * `options.floor`: with `fold`, a kept split's net is on where there is no `floor` (a ratio of 0.02 lays out at 20 px of
- * 1000 without the fold, 50 px with it). A spine has a segment per folded pane that shows (weight 1). The drag and its
- * rules (`tilingDrag`, `canSplitPane`, `dropFits`, the conformance runs) refuse a fold. See `SplitFold`.
+ * 1000 without the fold, 50 px with it). A spine has a segment per folded pane that shows (weight 1). `tilingDrag` takes
+ * the fold too and lays every tree of a drag out here; the conformance runs refuse it. See `SplitFold`.
  */
 export function layoutSplitTree<K>(tree: Split<K> | null, area: Rect, options: FoldingSplitOptions<K> = {}): SplitLayout<K> {
   if (options.fold) return foldLayout(tree, area, options, options.fold);

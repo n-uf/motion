@@ -55,7 +55,8 @@ export interface SplitRoomOptions {
  * The room rule: whether a pane of rect `target` can take another on `side`, both at least `options.min` wide and
  * high. Along the split (width for left and right, height for top and bottom) the pane needs `2 * min` plus the
  * gutter (`gap` plus `handle`), across it `min`. The rect is the pane's as the host measures it, where it will be
- * when the dragged pane is lifted out. `canDropOnPane`'s first rule, for a side.
+ * when the dragged pane is lifted out. `canDropOnPane`'s first rule, for a side. Reads no fold: throws when `options`
+ * holds a `fold` key (under a fold the drag has no room rule).
  */
 export function canSplitPane(target: Rect, side: Side, options: SplitRoomOptions): DropVerdict {
   refuseFold(options, "canSplitPane");
@@ -70,22 +71,34 @@ export function canSplitPane(target: Rect, side: Side, options: SplitRoomOptions
   return { ok: true };
 }
 
-/** What `dropFits` reads: the `min` (as in `DropOptions`) and the `side` of `at` the drop is on, for the reason. */
-export interface DropFitsOptions {
+/**
+ * What `dropFits` reads: the `min` (as in `DropOptions`), the `side` of `at` the drop is on, for the reason, and under
+ * a fold the panes the projected layout folds.
+ */
+export interface DropFitsOptions<K = unknown> {
   readonly min: number;
   readonly side: Side;
+  /**
+   * The panes the projected layout folds (a folding layout's `folds`, their `panes`): a folded `at` is not judged, as
+   * the drop may fold it. `dragged` is judged whatever this holds: it must be drawn open. Default: none.
+   */
+  readonly folded?: ReadonlySet<K>;
 }
 
 /**
- * The fit rule: in `projected`, the rect of every pane in the layout the drop makes (the host's own projection of
- * `dropOnPane`'s tree), whether `dragged` and `at` are both there and at least `options.min` wide and high, to within
- * `EPS` (a floor of `min` lands at `min` up to float error). Fine when `area` has no width or no height (there is
- * nothing to measure). `canDropOnPane`'s last rule.
+ * The fit rule: in `projected`, the rect of every pane drawn open in the layout the drop makes (the host's own
+ * projection of `dropOnPane`'s tree), whether `dragged` and `at` are both there and at least `options.min` wide and
+ * high, to within `EPS` (a floor of `min` lands at `min` up to float error); an `at` in `options.folded` is not judged.
+ * Fine when `area` has no width or no height (there is nothing to measure). `canDropOnPane`'s last rule. Reads no fold
+ * (a folding host passes the folded panes as `folded`): throws when `options` holds a `fold` key.
  */
-export function dropFits<K>(projected: ReadonlyMap<K, Rect>, dragged: K, at: K, area: Rect, options: DropFitsOptions): DropVerdict {
+export function dropFits<K>(projected: ReadonlyMap<K, Rect>, dragged: K, at: K, area: Rect, options: DropFitsOptions<K>): DropVerdict {
   refuseFold(options, "dropFits");
   if (!(area.width > 0 && area.height > 0)) return { ok: true };
   const min = px(options.min);
+  const folded = options.folded;
   const fits = (r: Rect | undefined): boolean => !!r && r.width >= min - EPS && r.height >= min - EPS;
-  return fits(projected.get(dragged)) && fits(projected.get(at)) ? { ok: true } : { ok: false, reason: `${options.side} rejected: projected footprint of the two panes violates min ${min}px` };
+  return fits(projected.get(dragged)) && (fits(projected.get(at)) || folded?.has(at) === true)
+    ? { ok: true }
+    : { ok: false, reason: `${options.side} rejected: projected footprint of the two panes violates min ${min}px` };
 }
