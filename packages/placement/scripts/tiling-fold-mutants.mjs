@@ -324,6 +324,36 @@ const MUTANTS = [
     patches: [["src/tiling/tree-layout.ts", "if (options.fold) return foldLayout(tree, area, options, options.fold);", ""]],
     by: [LAYOUT, /cases that fold/],
   },
+  {
+    n: 48,
+    what: "tilingDrag takes a fold",
+    patches: [["src/tiling/drag.ts", 'refuseFold(options, "tilingDrag");', ""]],
+    by: [LAYOUT, /the drag refuses a fold: tilingDrag/],
+  },
+  {
+    n: 49,
+    what: "tilingConformance takes a fold",
+    patches: [["src/tiling/conformance.ts", 'refuseFold(options, "tilingConformance");', ""]],
+    by: [LAYOUT, /the drag refuses a fold: tilingConformance/],
+  },
+  {
+    n: 50,
+    what: "tilingHitConformance takes a fold",
+    patches: [["src/tiling/hit-conformance.ts", 'refuseFold(options, "tilingHitConformance");', ""]],
+    by: [LAYOUT, /the drag refuses a fold: tilingHitConformance/],
+  },
+  {
+    n: 51,
+    what: "canSplitPane takes a fold",
+    patches: [["src/tiling/drop.ts", 'refuseFold(options, "canSplitPane");', ""]],
+    by: [LAYOUT, /the drag refuses a fold: canSplitPane/],
+  },
+  {
+    n: 52,
+    what: "dropFits takes a fold",
+    patches: [["src/tiling/drop.ts", 'refuseFold(options, "dropFits");', ""]],
+    by: [LAYOUT, /the drag refuses a fold: dropFits/],
+  },
 ];
 
 await runMutants({ startVitest, packagePath: "packages/placement", mutants: MUTANTS, property: GOLDEN });

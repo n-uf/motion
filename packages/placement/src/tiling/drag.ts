@@ -15,6 +15,7 @@ import { EPS, type Rect } from "../geometry";
 import type { Side } from "../side";
 import { canSplitPane, dropFits, type DropOptions } from "./drop";
 import { createTilingHit, type TilingBasis, type TilingHit, type TilingHitOptions } from "./hit";
+import { refuseFold } from "./layout";
 import { layoutSplitTree } from "./tree-layout";
 import { panesOf } from "./split";
 import type { TilingAfter, TilingHeld, TilingLaidOut, TilingMove, TilingRefusal, TilingStack, TilingSubject, TilingTree } from "./tree";
@@ -73,6 +74,8 @@ const px = (v: number | undefined): number => (v !== undefined && Number.isFinit
  * Throws when the subject is not in `tree` (neither drawn nor a member of a drawn stack): a drag has nothing to lift.
  */
 export function tilingDrag<T, K>(tree: T, subject: TilingSubject<K>, options: TilingDragOptions<T, K>): TilingDrag<T, K> {
+  // The drag's hits and rooms read no spine yet: with a fold they would judge rects the layout does not draw.
+  refuseFold(options, "tilingDrag");
   const { ops, area } = options;
   const normalize = (t: T): T => (ops.normalize ? ops.normalize(t) : t);
   const lay = (t: T): TilingLaidOut<T, K> => {

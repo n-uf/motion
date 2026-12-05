@@ -4,6 +4,7 @@
  */
 import { EPS, overlap, type Rect } from "../geometry";
 import { PANE_SIDES } from "./regions";
+import { refuseFold } from "./layout";
 import { layoutSplitTree } from "./tree-layout";
 import { panesOf, type Split } from "./split";
 import { tilingDrag, type TilingDragOptions, type TilingHeld, type TilingSubject } from "./drag";
@@ -144,6 +145,7 @@ export function propertyTally<P extends string>(properties: readonly P[], limit:
  * so `normalize` (if any) must leave them as they are. Gives the first `limit` failures (default 20) in words.
  */
 export function tilingConformance<T, K>(trees: Iterable<T>, options: TilingDragOptions<T, K>, limit = 20): TilingConformance {
+  refuseFold(options, "tilingConformance");
   const { ops, area } = options;
   const { counts, failures, checkFor } = propertyTally(TILING_PROPERTIES, limit);
   const norm = (t: T): T => (ops.normalize ? ops.normalize(t) : t);
