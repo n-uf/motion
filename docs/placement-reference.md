@@ -555,7 +555,7 @@ layout when panes only reorder, and the split tree when a drop splits a pane on 
   each fold's `spine` are content positions; `railContentLength` is the rail's content length (the box's, unless the
   floor lengthened it), the same on every fold of the rail. `paintedSpines(layout, railOffset?)` gives the segments as
   painted: each moved back by its rail's offset along the edge and cut to the rail's box, absent when wholly off.
-  `railOffset(rail, index)` is asked with the fold heading the rail and its index; it runs from the box's top or left
+  `railOffset(rail, index)` is asked with the fold heading the rail and its index in that layout's `folds`; it runs from the box's top or left
   (on a right-to-left page too), its largest useful value is `railContentLength` less the box's length, it is never
   clamped, and a value that is not a finite number reads 0. Example: six panes folded on a 100 px rail with
   `segmentFloor: 30` lie at 0, 32, 64, 96, 128 and 160 (`railContentLength` 190); at offset 90 the last four are
@@ -794,11 +794,19 @@ hit, with its one hold, and the first call's options stand. The design page has 
   how many checks ran and failed, and `reported`, the rows counted and not failed, all on the base (`swapsBeside`, a
   swap whose landing lies beside the pointer; `insertsMoveOthers`, an insert or join that moves other panes; and
   `insertsMoveOthersBeside`, those of them whose landing does not contain the pointer). Under a fold it adds
-  `spine-no-place` and `named-case-refused`, and skips a subject the lift does not draw.
-- **Over a fold.** `TilingDragOptions.railOffset` is the host's rail offset, read at every read on the lift basis (the
-  base paints at 0). Every point of a rail's box takes no place and holds nothing; `read.folded` (and
-  `hit.foldedAt(point)`) is `{ rail, pane }`, the index of the fold heading the rail and the pane painted there (null
-  in a gap or past the last segment), null off every rail. The pointer near a rail's end does not move its content.
+  `spine-no-place` (per hold and the frame drawn for it) and `named-case-refused`, and skips a subject the lift does
+  not draw.
+- **Over a fold.** A painted strip is read as painted and moves nothing. The frame on screen is the lift on the lift
+  basis; on the base basis the base with nothing held, the lift at home, `after(held)` for a place.
+  `TilingDragOptions.railOffset` is the host's rail offset, asked at every read with the folds of that frame (the index
+  is that frame's own: key a rail by its fold's `id`; a fold with no `id` has no key that stays the same across
+  frames). Over a rail box of that frame `read.folded` is `{ rail, pane }`,
+  the index of the fold heading the rail and the pane painted there (null in a gap or past the last segment), and the
+  frame stays: on the lift basis nothing is held; on the base basis `hold(state, point)` gives `state` back, so home
+  stays home (a release puts the pane back), a held place stays held (a release commits it as previewed) and nothing
+  stays nothing. Off that frame's rails the hold is the basis's map (its own rails take no place): on the base basis the
+  open panes are tested against the base while another frame may be painted. `hit.foldedAt(point)` answers with
+  nothing held, and is pure. The pointer near a rail's end does not move its content.
   A subject on a spine at the lift has its lift rect, home's landing and `lift.spines` at content positions: a host
   that animates from them under a floor and an offset starts from `paintedSpines`.
 
