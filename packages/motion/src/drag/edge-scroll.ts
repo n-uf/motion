@@ -11,7 +11,7 @@ import type { Point, Rect } from "../shapes";
  * - **A step** (`edgeScrollStep`): `offset + depth × speed × dt / 1000`, clamped to `[0, maxOffset]`. Linear, no
  *   easing; a box whose content fits (`maxOffset` 0 or less) never moves.
  *
- * See docs/motion.md, "The drag and landing model".
+ * See docs/motion-reference.md, where the step is documented.
  */
 
 /** The axis the box's content moves along: `"x"`, left to right; `"y"`, top to bottom. */
