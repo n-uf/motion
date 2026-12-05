@@ -76,7 +76,7 @@ async function run(startVitest, packagePath, files, patches, bail, projects) {
       const file = id.split("?")[0];
       let out = code;
       patches.forEach(([path, from, to], i) => {
-        // (a path may leave the package: `../../packages/docos-sdk/src/x.ts` from apps/web, a module its test loads)
+        // (a path may leave the package: `../../packages/motion/src/x.ts` from apps/lab, a module its test loads)
         if (!file.endsWith(`/${posix.normalize(`${packagePath}/${path}`)}`)) return;
         if (out.split(from).length !== 2) throw new Error(`mutant patch ${i + 1} isn't in ${path} exactly once: ${from}`);
         out = out.replace(from, () => to);
@@ -110,7 +110,7 @@ async function run(startVitest, packagePath, files, patches, bail, projects) {
 
 /**
  * Runs the mutants the command line asks for (all but the equivalent ones, some by number, or `control`) and exits.
- * `packagePath`: the package's folder from the repository's root ("packages/desk-shell"); `property`: a test file that
+ * `packagePath`: the package's folder from the repository's root ("packages/placement"); `property`: a test file that
  * stops at its first failure (a seeded property), the others run whole
  */
 export async function runMutants({ startVitest, packagePath, mutants, property, argv = process.argv.slice(2) }) {
