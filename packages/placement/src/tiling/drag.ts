@@ -15,7 +15,7 @@ import { EPS, type Rect } from "../geometry";
 import type { Side } from "../side";
 import { canSplitPane, dropFits, type DropOptions } from "./drop";
 import { createTilingHit, type TilingBasis, type TilingHit, type TilingHitOptions } from "./hit";
-import { layoutSplitTree } from "./layout";
+import { layoutSplitTree } from "./tree-layout";
 import { panesOf } from "./split";
 import type { TilingAfter, TilingHeld, TilingLaidOut, TilingMove, TilingRefusal, TilingStack, TilingSubject, TilingTree } from "./tree";
 

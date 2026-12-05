@@ -4,7 +4,7 @@
  */
 import { EPS, type Rect } from "../geometry";
 import type { Side } from "../side";
-import { layoutSplit, type SplitOptions } from "./layout";
+import { layoutSplit, refuseFold, type SplitOptions } from "./layout";
 import type { PaneRegion } from "./regions";
 import { dropOnPane, panesOf, removePane, type Split } from "./split";
 
@@ -32,6 +32,7 @@ const px = (v: number | undefined): number => (v !== undefined && Number.isFinit
  *   not in the tree counts as one being added; an `at` that is not in it (or is `dragged`) has no place to split.
  */
 export function canDropOnPane<K>(tree: Split<K> | null, dragged: K, at: K, region: PaneRegion, area: Rect, options: DropOptions<K>): DropVerdict {
+  refuseFold(options, "canDropOnPane");
   if (region === "center") {
     if (dragged === at) return { ok: false, reason: "center swap blocked: a pane dropped on itself" };
     return panesOf(tree).includes(at) ? { ok: true } : { ok: false, reason: "center rejected: no pane to swap" };

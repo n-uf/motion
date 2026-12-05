@@ -4,7 +4,7 @@
  */
 import { EPS, overlap, type Rect } from "../geometry";
 import { PANE_SIDES } from "./regions";
-import { layoutSplitTree } from "./layout";
+import { layoutSplitTree } from "./tree-layout";
 import { panesOf, type Split } from "./split";
 import { tilingDrag, type TilingDragOptions, type TilingHeld, type TilingSubject } from "./drag";
 
