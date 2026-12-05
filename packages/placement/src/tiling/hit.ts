@@ -94,8 +94,8 @@ export interface TilingHitOptions<K> {
    * Where the drag's one hold starts. A hit made at a pickup starts at home: make it with `start: "home"`. A hit made
    * in mid-drag starts from nothing held. Left out, the hold starts from nothing held; with `"home"` its first step is
    * the hold rule from home taken at that point (`hold({ place: "home", from: point }, point)`), and with no home
-   * (`TilingHit.home` is null) it starts from nothing held as well. The start applies once, to the first step; a later read never applies it again.
-   * The pure `hold(state, point)` does not read it.
+   * (`TilingHit.home` is null) it starts from nothing held as well. The start applies once, to the first step; a later
+   * read never applies it again. The pure `hold(state, point)` does not read it.
    */
   readonly start?: "home";
 }
