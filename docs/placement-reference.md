@@ -756,8 +756,10 @@ hit, with its one hold, and the first call's options stand. The design page has 
   step is the hold rule from home, so the first read equals the read from home at that point (on the base basis, the
   frame a strip is read from is the lift, the frame drawn at home), and with no home (`hit.home` is null: a tab torn
   out of a stack that stays drawn, a pane folded at the lift) it starts from nothing held as well, so a host passes
-  `start: "home"` at every pickup without asking whether there is a home. The start applies once, to the first step;
-  a later read steps from the hold as it is. The pure `hold(state, point)` does not read it.
+  `start: "home"` at every pickup without asking whether there is a home. The option counts on the drag's first
+  `hit(basis)` call, as every hit option does: a later call on that basis gives the same hit, and its options are not
+  read. The start applies once, to the first step; a later read steps from the hold as it is. The pure
+  `hold(state, point)` does not read it.
 - **The intent's options.** `hit.intent` has no `home` (the intent's is optional; the hit holds home as a place), and
   `tuning` with `aimSpeed` unbounded, `dwell`, `switchHold`, `roomAfter`, `breakthrough` and `gapGrace` at 0, and `band`
   as wide as `edge` with `bandShare` 1, so the intent keeps every target the hit still holds and shows it; its `placeOf`
