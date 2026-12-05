@@ -1,6 +1,7 @@
 /**
- * The tiling fold's steps and count rule (src/tiling/fold-steps.ts), its layout (src/tiling/fold-plan.ts) and their red
- * controls: each mutant breaks one part of a rule, and a named assertion has to fail on it. Run with the repository's
+ * The tiling fold's steps and count rule (src/tiling/fold-steps.ts), its layout (src/tiling/fold-plan.ts), the drag over
+ * it (src/tiling/drag.ts, drop.ts, hit.ts) and their red controls: each mutant breaks one part of a rule, and a named
+ * assertion has to fail on it. Run with the repository's
  * mutant runner (scripts/mutants.mjs):
  *
  *   node scripts/tiling-fold-mutants.mjs            every mutant (in the package's folder)
@@ -14,8 +15,12 @@ const STEPS = "test/tiling-fold-steps.test.ts";
 const GOLDEN = "test/tiling-fold-steps-golden.test.ts";
 const LAYOUTS = "test/tiling-fold-golden.test.ts";
 const LAYOUT = "test/tiling-fold-properties.test.ts";
+const DRAG = "test/tiling-fold-drag.test.ts";
 const steps = "src/tiling/fold-steps.ts";
 const plan = "src/tiling/fold-plan.ts";
+const drag = "src/tiling/drag.ts";
+const drop = "src/tiling/drop.ts";
+const hit = "src/tiling/hit.ts";
 
 const MUTANTS = [
   {
@@ -324,41 +329,158 @@ const MUTANTS = [
     patches: [["src/tiling/tree-layout.ts", "if (options.fold) return foldLayout(tree, area, options, options.fold);", ""]],
     by: [LAYOUT, /cases that fold/],
   },
-  {
-    n: 48,
-    what: "tilingDrag takes a fold",
-    patches: [["src/tiling/drag.ts", 'refuseFold(options, "tilingDrag");', ""]],
-    by: [LAYOUT, /the drag refuses a fold: tilingDrag/],
-  },
+  // 48 (tilingDrag takes a fold) is retired: the drag takes one now.
   {
     n: 49,
     what: "tilingConformance takes a fold",
     patches: [["src/tiling/conformance.ts", 'refuseFold(options, "tilingConformance");', ""]],
-    by: [LAYOUT, /the drag refuses a fold: tilingConformance/],
+    by: [LAYOUT, /the conformance runs refuse a fold: tilingConformance/],
   },
   {
     n: 50,
     what: "tilingHitConformance takes a fold",
     patches: [["src/tiling/hit-conformance.ts", 'refuseFold(options, "tilingHitConformance");', ""]],
-    by: [LAYOUT, /the drag refuses a fold: tilingHitConformance/],
+    by: [LAYOUT, /the conformance runs refuse a fold: tilingHitConformance/],
   },
   {
     n: 51,
-    what: "canSplitPane takes a fold",
-    patches: [["src/tiling/drop.ts", 'refuseFold(options, "canSplitPane");', ""]],
-    by: [LAYOUT, /the drag refuses a fold: canSplitPane/],
+    what: "the room rule takes a fold and ignores it",
+    patches: [[drop, 'refuseFold(options, "canSplitPane");', ""]],
+    by: [LAYOUT, /the room rule refuses a fold: canSplitPane/],
   },
   {
     n: 52,
-    what: "dropFits takes a fold",
-    patches: [["src/tiling/drop.ts", 'refuseFold(options, "dropFits");', ""]],
-    by: [LAYOUT, /the drag refuses a fold: dropFits/],
+    what: "the fit rule takes a fold and ignores it",
+    patches: [[drop, 'refuseFold(options, "dropFits");', ""]],
+    by: [LAYOUT, /the fit rule refuses a fold: dropFits/],
   },
   {
     n: 53,
     what: "a pane that shows nothing gets a share of its fold's spine",
     patches: [[plan, "const shown = each.panes.filter((pane) => weight(pane) > 0);", "const shown = each.panes;"]],
     by: [LAYOUT, /weight 0: no spine segment/],
+  },
+  // The drag over a fold.
+  {
+    n: 54,
+    what: "the drag lays out without its orders: every layout with the host's",
+    patches: [[drag, "layoutSplitTree(ops.split(t), area, withOrder(options, order))", "layoutSplitTree(ops.split(t), area, options)"]],
+    by: [DRAG, /hit rects are the layout's: base/],
+  },
+  {
+    n: 55,
+    what: "the base with no keep order",
+    patches: [[drag, "const liftOrder = openFirst(lift);", "const liftOrder: K[] = [];"]],
+    by: [DRAG, /named case only: the base/],
+  },
+  {
+    n: 56,
+    what: "the drop commits with another order than its layout's (the lift's)",
+    patches: [[drag, "return { ...laid, held, refusal: null,", "return { ...laid, order: options.fold?.order ?? [], held, refusal: null,"]],
+    by: [DRAG, /the commit's order is its layout's/],
+  },
+  {
+    n: 57,
+    what: "a change's order without the subject first",
+    patches: [[drag, "const candidateOrder = keyed([[own], baseOrder]);", "const candidateOrder = keyed([baseOrder, [own]]);"]],
+    by: [DRAG, /candidate order: the subject first/],
+  },
+  {
+    n: 58,
+    what: "a pane the base folds reported as missing",
+    patches: [[drag, 'return baseFolded.has(at) ? { code: "folded" } : { code: "missing" };', 'return { code: "missing" };']],
+    by: [DRAG, /every pane the base folds is refused folded/],
+  },
+  {
+    n: 59,
+    what: "folded judged on the lift",
+    patches: [[drag, "return baseFolded.has(at) ?", "return liftFolded.has(at) ?"]],
+    by: [DRAG, /every pane the base folds is refused folded/],
+  },
+  {
+    n: 60,
+    what: "room codes under a fold",
+    // The room rule itself refuses a fold, so the mutant hands it the options without one.
+    patches: [
+      [drag, '?? (held.kind === "beside" && !options.fold ? roomFor(held.at, held.side) : null)', '?? (held.kind === "beside" ? roomFor(held.at, held.side) : null)'],
+      [drag, "if (canSplitPane(r, side, options).ok) return null;", "if (canSplitPane(r, side, { min: options.min, gap: options.gap, handle: options.handle }).ok) return null;"],
+    ],
+    by: [DRAG, /partner may fold: no room codes under a fold/],
+  },
+  {
+    n: 61,
+    what: "a folded partner refuses fit",
+    patches: [[drop, "(fits(projected.get(at)) || folded?.has(at) === true)", "fits(projected.get(at))"]],
+    by: [DRAG, /partner may fold: accepted with the partner folded/],
+  },
+  {
+    n: 62,
+    what: "home kept for a subject folded at the lift",
+    patches: [[drag, "const home = takesPane && lift.layout.has(liftKey) ? { ...liftRect } : null;", "const home = takesPane ? { ...liftRect } : null;"]],
+    by: [DRAG, /home null for a folded subject/],
+  },
+  {
+    n: 63,
+    what: "a subject folded at the lift is not in the tree",
+    patches: [[drag, "const liftRect = lift.layout.get(liftKey) ?? lift.spines.get(liftKey);", "const liftRect = lift.layout.get(liftKey);"]],
+    by: [DRAG, /is not in the tree/, /a subject folded at the lift/],
+  },
+  // Numbered after the hit's controls (72-79), registered here beside the other controls of a subject folded at the lift.
+  {
+    n: 80,
+    what: "a place with the lift's arrangement reads home for a subject folded at the lift",
+    patches: [[hit, "if (carriedIn) return false;", ""]],
+    by: [DRAG, /a subject folded at the lift: no place reads home/],
+  },
+  {
+    n: 64,
+    what: "the named case without a target on the lift basis",
+    patches: [[hit, "if (base.layout.has(pane) || baseFolded.has(pane)) return pane;", "if (base.layout.has(pane)) return pane;"]],
+    by: [DRAG, /named case target on the lift basis/],
+  },
+  {
+    n: 65,
+    what: "no pane reported opened",
+    patches: [[drag, "opened: [...laid.layout.keys()].filter((k) => liftFolded.has(k)),", "opened: [],"]],
+    by: [DRAG, /opened and closed: opened/],
+  },
+  {
+    n: 66,
+    what: "no pane reported closed",
+    patches: [[drag, "closed: [...lift.layout.keys()].filter((k) => folded.has(k))", "closed: []"]],
+    by: [DRAG, /opened and closed: closed/],
+  },
+  {
+    n: 67,
+    what: "without a fold the layouts carry the derived orders",
+    patches: [[drag, "order: options.fold ? order : []", "order"]],
+    by: [DRAG, /without a fold: no order/],
+  },
+  {
+    n: 68,
+    what: "a subject folded in a change's layout passes the fit rule",
+    patches: [[drop, "return fits(projected.get(dragged)) &&", "return (fits(projected.get(dragged)) || folded?.has(dragged) === true) &&"]],
+    by: [DRAG, /landing is open: the subject drawn open/],
+    equivalent:
+      "a change's order puts the subject first, and a folded split shows the side holding the first of the order, so every split holding the subject keeps it open: it is never folded in a change's layout",
+  },
+  {
+    n: 69,
+    what: "a torn stack's remnant the base folds has no target on the lift basis",
+    patches: [[hit, "if (base.layout.has(d) || baseFolded.has(d)) return d;", "if (base.layout.has(d)) return d;"]],
+    by: [DRAG, /remnant folded: the slot is a target on the lift basis/],
+  },
+  {
+    n: 70,
+    what: "a torn tab's stack mates not in its place in the base order",
+    patches: [[drag, "const baseOrder: readonly K[] = keyed([liftOrder.flatMap((k) => (k === liftKey ? [k, ...mates] : [k])), mates]);", "const baseOrder: readonly K[] = keyed([liftOrder, mates]);"]],
+    by: [DRAG, /torn tab: the mate takes the tab's place in the base order/],
+  },
+  {
+    n: 71,
+    what: "a change's order names the subject's key, not the key it is drawn as",
+    patches: [[drag, "const candidateOrder = keyed([[own], baseOrder]);", "const candidateOrder = keyed([[subjectKey], baseOrder]);"]],
+    by: [DRAG, /candidate order: the subject first/],
   },
 ];
 
