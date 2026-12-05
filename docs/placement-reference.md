@@ -536,7 +536,19 @@ layout when panes only reorder, and the split tree when a drop splits a pane on 
   A host that needs only the pane rects calls `layoutSplit`: it builds no split geometry (no box, no divider), and
   `layoutSplitTree` builds a divider only for a split with an `id`. The rects a layout returns are its own objects,
   never the caller's `area`. `pnpm --filter @n-uf/placement bench` times both against a hand-written layout.
-  A drop on a pane goes by the pane's drop region:
+- **A folding split tree**: `layoutSplitTree(tree, area, { ...options, fold })` (`FoldingSplitOptions`). `fold`
+  (`SplitFold`) is `{ floor(node, axis, split), spine, order, targetOrder?, weight? }`: each pane's fold floor (at
+  least 1 px is taken), the spine's thickness, the panes to keep open first, the order a spine's target is chosen by,
+  and 0 for a pane that shows nothing. Example: two panes side by side, each with a fold floor of 300 px along x, in
+  400 × 300, order `[0]`: the split cannot keep both, so pane 0 is open at `{ x: 0, y: 0, width: 386, height: 300 }`
+  and pane 1 is a 14 px spine on the right, `spines.get(1)` = `{ x: 386, y: 0, width: 14, height: 300 }`;
+  `folds[0]` is `{ open: "a", edge: "right", panes: [1], target: 1, railOf: 0, parent: null, … }`
+  (`SplitFoldGeometry`). `SplitLayout.spines` has a segment for each folded pane that shows; `SplitLayout.folds`
+  lists the folded splits outermost first, `railOf` and `parent` indices into it. Without `fold` both are empty.
+  `layoutSplit`, `splitNeed`, `canDropOnPane`, `canSplitPane`, `dropFits`, `tilingDrag`, `tilingConformance` and
+  `tilingHitConformance` throw when their options hold a `fold` key ("… does not fold a split tree: use
+  layoutSplitTree"). The rules are on [placement.md](./placement.md), *A folding split tree*.
+- A drop on a pane goes by the pane's drop region:
   `paneRegion(rect, point, previous)` is the center (34 % of each axis, at least 24 px) or one of four side trapezoids,
   and holds the previous region for 6 px past its boundary. `dropOnPane(tree, dragged, at, region)` swaps for the
   center and splits `at` on a side, writing that side's axis and ratio 0.5, so a side means the same on any pane.
