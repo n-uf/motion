@@ -537,17 +537,29 @@ layout when panes only reorder, and the split tree when a drop splits a pane on 
   `layoutSplitTree` builds a divider only for a split with an `id`. The rects a layout returns are its own objects,
   never the caller's `area`. `pnpm --filter @n-uf/placement bench` times both against a hand-written layout.
 - **A folding split tree**: `layoutSplitTree(tree, area, { ...options, fold })` (`FoldingSplitOptions`). `fold`
-  (`SplitFold`) is `{ floor(node, axis, split), spine, order, targetOrder?, weight? }`: each pane's fold floor (at
-  least 1 px is taken), the spine's thickness, the panes to keep open first, the order a spine's target is chosen by,
-  and 0 for a pane that shows nothing. Example: two panes side by side, each with a fold floor of 300 px along x, in
+  (`SplitFold`) is `{ floor(node, axis, split), spine, order, targetOrder?, weight?, segmentFloor? }`: each pane's
+  fold floor (at least 1 px is taken), the spine's thickness, the panes to keep open first, the order a spine's target
+  is chosen by, 0 for a pane that shows nothing, and a spine segment's least length. Example: two panes side by side, each with a fold floor of 300 px along x, in
   400 × 300, order `[0]`: the split cannot keep both, so pane 0 is open at `{ x: 0, y: 0, width: 386, height: 300 }`
   and pane 1 is a 14 px spine on the right, `spines.get(1)` = `{ x: 386, y: 0, width: 14, height: 300 }`;
   `folds[0]` is `{ open: "a", edge: "right", panes: [1], target: 1, railOf: 0, parent: null, … }`
   (`SplitFoldGeometry`). `SplitLayout.spines` has a segment for each folded pane that shows; `SplitLayout.folds`
   lists the folded splits outermost first, `railOf` and `parent` indices into it. Without `fold` both are empty.
-  `layoutSplit`, `splitNeed`, `canDropOnPane`, `canSplitPane`, `dropFits`, `tilingConformance` and
-  `tilingHitConformance` throw when their options hold a `fold` key ("… does not fold a split tree: use
-  layoutSplitTree"). The rules are on [placement.md](./placement.md), *A folding split tree*.
+  `layoutSplit`, `splitNeed`, `canDropOnPane`, `canSplitPane` and `dropFits` throw when their options hold a `fold`
+  key ("… does not fold a split tree: use layoutSplitTree"); the two conformance runs take one. The rules are on
+  [placement.md](./placement.md), *A folding split tree*.
+- **A segment floor and the painted rail.** With `segmentFloor`, the floor used is the smaller of it and the rail
+  box's length; on a rail whose shortest segment would fall under it, every segment is that long, 2 px apart from the
+  box's top or left, and a fold whose panes all show nothing takes one length with no segment. Where the segments
+  already reach it, the layout is the one without it; it never moves an open pane, a fold or an order. `spines` and
+  each fold's `spine` are content positions; `railContentLength` is the rail's content length (the box's, unless the
+  floor lengthened it), the same on every fold of the rail. `paintedSpines(layout, railOffset?)` gives the segments as
+  painted: each moved back by its rail's offset along the edge and cut to the rail's box, absent when wholly off.
+  `railOffset(rail, index)` is asked with the fold heading the rail and its index; it runs from the box's top or left
+  (on a right-to-left page too), its largest useful value is `railContentLength` less the box's length, it is never
+  clamped, and a value that is not a finite number reads 0. Example: six panes folded on a 100 px rail with
+  `segmentFloor: 30` lie at 0, 32, 64, 96, 128 and 160 (`railContentLength` 190); at offset 90 the last four are
+  painted, the third cut to 4 px at the box's top.
 - A drop on a pane goes by the pane's drop region:
   `paneRegion(rect, point, previous)` is the center (34 % of each axis, at least 24 px) or one of four side trapezoids,
   and holds the previous region for 6 px past its boundary. `dropOnPane(tree, dragged, at, region)` swaps for the
@@ -698,7 +710,10 @@ the hold), is `drag.hit(basis)`, described after the layout half below.
   subject is in every tree exactly once (out of the base, and every `after` holds the base's keys and the subject's,
   none twice, which catches an adapter whose `release` leaves the subject in); `beside` and `join` commit
   `normalize(change(release(tree)))`; a whole stack stays together; `normalize` is idempotent on every `after`; and the
-  drag never changes its tree. It returns `{ ok, failures, counts }`.
+  drag never changes its tree. It returns `{ ok, failures, counts }`. Under a fold it lays each tree out with the
+  drag's orders, adds `folded-refused` (every pane the base folds is refused `folded` for every kind of place), expects
+  no home for a subject on a spine, skips `swap-exchanges` (a swap can change which side of a fold shows) and skips a
+  subject the lift does not draw.
 
 ```ts
 import { splitTreeOps, tilingDrag, type StackedSplit } from "@n-uf/placement/tiling";
@@ -739,7 +754,7 @@ hit, with its one hold, and the first call's options stand. The design page has 
   as wide as `edge` with `bandShare` 1, so the intent keeps every target the hit still holds and shows it; its `placeOf`
   is the hit's (`previous` is not read). A host adds no time gate of its own. Home and a part are both priority 1: where
   the intent picks a part lying over home, the part's `placeOf` answers null, so home is shown.
-- **The reader.** `read(frame, point)` gives `{ held, refused, mark }`. `held` is a `TilingHeld` (`{ kind: "home" }` at
+- **The reader.** `read(frame, point)` gives `{ held, refused, mark, folded }` (`folded`: see *Over a fold* below). `held` is a `TilingHeld` (`{ kind: "home" }` at
   home), or null with nothing held outside home. `refused` is the refused place under the pointer, when nothing is held
   (its code: `drag.after(read.refused).refusal`). `mark` is a `TilingMark` on the lift basis for a held place other than
   home, else null, of the held place's kind: `{ kind: "beside", at, side, rect }` (the target pane's half), `{ kind:
@@ -778,7 +793,14 @@ hit, with its one hold, and the first call's options stand. The design page has 
   sweeps, and gives `{ ok, failures, counts, reported }`: the first `limit` failures (default 20) in words, per property
   how many checks ran and failed, and `reported`, the rows counted and not failed, all on the base (`swapsBeside`, a
   swap whose landing lies beside the pointer; `insertsMoveOthers`, an insert or join that moves other panes; and
-  `insertsMoveOthersBeside`, those of them whose landing does not contain the pointer).
+  `insertsMoveOthersBeside`, those of them whose landing does not contain the pointer). Under a fold it adds
+  `spine-no-place` and `named-case-refused`, and skips a subject the lift does not draw.
+- **Over a fold.** `TilingDragOptions.railOffset` is the host's rail offset, read at every read on the lift basis (the
+  base paints at 0). Every point of a rail's box takes no place and holds nothing; `read.folded` (and
+  `hit.foldedAt(point)`) is `{ rail, pane }`, the index of the fold heading the rail and the pane painted there (null
+  in a gap or past the last segment), null off every rail. The pointer near a rail's end does not move its content.
+  A subject on a spine at the lift has its lift rect, home's landing and `lift.spines` at content positions: a host
+  that animates from them under a floor and an offset starts from `paintedSpines`.
 
 ## Popup (`@n-uf/placement/popup`)
 
