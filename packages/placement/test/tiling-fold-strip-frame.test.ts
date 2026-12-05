@@ -549,7 +549,7 @@ describe("a strip is a strip only where it is painted: properties over seeded fo
     const rnd = seeded(117);
     const parts = { named: [] as string[], stays: [] as string[], keep: [] as string[], map: [] as string[], nothing: [] as string[] };
     const fail = (part: keyof typeof parts, why: string): void => void (parts[part].length < 6 && parts[part].push(why));
-    const tally = { points: 0, unseen: 0, unseenInHome: 0, painted: 0, nothingOnStrip: 0 };
+    const tally = { points: 0, unseen: 0, unseenInHome: 0, keepPlaces: 0, painted: 0, nothingOnStrip: 0 };
     for (const c of population(93, 120)) {
       for (const subject of subjectsOf(c)) {
         const drag = tilingDrag(c.tree, subject, c.options);
@@ -614,6 +614,40 @@ describe("a strip is a strip only where it is painted: properties over seeded fo
               if (got !== want && read.held !== null) fail("map", `${where}: the read holds ${got}, the hold is ${want}`);
             }
           }
+          // A held place inside its own keep stays at a rail of the basis its frame does not paint. The place is taken
+          // 0.25 px inside the middle of a pane's side; its zone's depth from that side is found on the map, and the hold
+          // is read straight out from the side within the edge measure (`edge`, at most `cap` of that depth), where the
+          // point lies on a rail of the basis.
+          if (basis !== "base") continue;
+          const edgeMeasure = hit.intent.tuning.band;
+          for (const r of laid.layout.values()) {
+            const sides: [Point, Point][] = [
+              [{ x: r.x + r.width / 2, y: r.y }, { x: 0, y: -1 }],
+              [{ x: r.x + r.width / 2, y: r.y + r.height }, { x: 0, y: 1 }],
+              [{ x: r.x, y: r.y + r.height / 2 }, { x: -1, y: 0 }],
+              [{ x: r.x + r.width, y: r.y + r.height / 2 }, { x: 1, y: 0 }],
+            ];
+            for (const [at, out] of sides) {
+              const along = (d: number): Point => ({ x: at.x + out.x * d, y: at.y + out.y * d });
+              const inner = along(-0.25);
+              const id = hit.placeAt(inner);
+              if (id === null || id === "home") continue;
+              // The zone's depth from the side, on the map (no deeper than it reaches without a break).
+              let depth = 0.25;
+              while (depth + 0.5 < Math.max(r.width, r.height) && hit.placeAt(along(-(depth + 0.5))) === id) depth += 0.5;
+              const keep = Math.min(edgeMeasure, hit.cap * depth) - 0.3;
+              const s: TilingHold = { place: id, from: inner };
+              const F = frameFor(drag, hit, s);
+              for (const d of [0, 0.5, 1, 1.5, 2, 3, 4, 5, 6]) {
+                if (d > keep) break;
+                const p = along(d);
+                if (!onRails(laid, p) || onRails(F, p)) continue;
+                tally.keepPlaces++;
+                const next = hit.hold(s, p);
+                if (name(next) !== id) fail("keep", `base, ${JSON.stringify(subject)} from ${id} at ${p.x.toFixed(2)},${p.y.toFixed(2)}: inside its keep, the hold went to ${name(next)}`);
+              }
+            }
+          }
         }
       }
     }
@@ -626,5 +660,6 @@ describe("a strip is a strip only where it is painted: properties over seeded fo
     expect(tally.nothingOnStrip, "points on a painted strip with nothing held").toBeGreaterThan(1000);
     expect(tally.unseen, "points on a rail of the basis the frame does not paint").toBeGreaterThan(1000);
     expect(tally.unseenInHome, "of them inside home, from home").toBeGreaterThan(0);
+    expect(tally.keepPlaces, "held places read inside their keep at a rail of the basis the frame does not paint").toBeGreaterThan(100);
   });
 });
