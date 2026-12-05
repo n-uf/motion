@@ -52,4 +52,5 @@ export {
 export { DRAG_PREVIEW_DEFAULT, guidesOf, PLACE_GUIDES_DEFAULT, previewPlan, type DragPreview, type PlaceGuides, type PreviewFrame, type PreviewMode, type PreviewPlan } from "./preview";
 export { createGripPress, type GripPress, type GripRelease } from "./grip";
 export { guideRects, MIN_BOX_LENGTH, type ClearRect, type GuideRectsOptions, type PlacedGuide } from "./guide-rects";
+export { EDGE_SCROLL_DEFAULTS, edgeScrollDepth, edgeScrollStep, type EdgeScrollAxis, type EdgeScrollTuning } from "./edge-scroll";
 export type { Point, Rect } from "../shapes";
