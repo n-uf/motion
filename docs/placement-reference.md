@@ -807,6 +807,10 @@ hit, with its one hold, and the first call's options stand. The design page has 
   stays nothing. Off that frame's rails the hold is the basis's map (its own rails take no place): on the base basis the
   open panes are tested against the base while another frame may be painted. `hit.foldedAt(point)` answers with
   nothing held, and is pure. The pointer near a rail's end does not move its content.
+  A pane you see folded takes no drop: on the base basis `hold(state, point)` does not change to a place of a pane
+  that is a strip both at the lift and in the frame drawn for `state`, unless `state` is already a place of that pane;
+  it gives `state` back there, and `read.folded` stays null off the strip. A pane open at the lift, or drawn open in
+  that frame (the base, with nothing held), is held as before.
   A subject on a spine at the lift has its lift rect, home's landing and `lift.spines` at content positions: a host
   that animates from them under a floor and an offset starts from `paintedSpines`.
 
