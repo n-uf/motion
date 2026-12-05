@@ -123,7 +123,12 @@ export async function runMutants({ startVitest, packagePath, mutants, property, 
     bad = failed.length;
     console.log(bad ? `control: ${bad} failed\n${failed.map((f) => `${f.where}: ${f.message}`.slice(0, 200)).join("\n")}` : "control: all green");
   } else {
-    // `--only <what>` (repeatable) picks mutants by their exact `what`; a name that matches none is an error.
+    // `--only <what>` (repeatable) picks mutants by their exact `what`; a name that matches none is an error, and so
+    // is `--only` with no name after it.
+    if (argv[argv.length - 1] === "--only") {
+      console.log("--only needs a mutant name after it");
+      process.exit(1);
+    }
     const only = argv.flatMap((a, i) => (a === "--only" && i + 1 < argv.length ? [argv[i + 1]] : []));
     const numbers = argv.filter((a, i) => a !== "--only" && argv[i - 1] !== "--only");
     const unknown = only.filter((w) => !mutants.some((x) => x.what === w));
