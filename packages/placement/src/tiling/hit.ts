@@ -31,8 +31,7 @@
  *   (home stays home, a held place stays held and a release commits it as previewed, nothing stays nothing). Off the
  *   frame's rails the hold follows the basis's zone map, and a rail of the basis that frame does not paint plays no
  *   part: a hold inside its own keep stays, and the place is the map's. With nothing held the frame is the basis's
- *   layout, so its strips take no drop. Strips are read from the frame on screen; places from the basis's map. So on the base basis the open panes are tested against the
- *   base while another frame may be painted; only a painted strip is read from the frame on screen.
+ *   layout, so its strips take no drop. Strips are read from the frame on screen; places from the basis's map.
  * - **A pane you see folded takes no drop** (under a fold, on the base basis). The hold does not change to a place
  *   whose pane is a strip both at the lift and in the frame drawn for the hold, unless the hold is already a place of
  *   that pane; where such a place is refused the hold stays as it is, and so does its frame. Off the strip the read
@@ -190,7 +189,10 @@ export interface TilingHit<T, K> {
   readonly home: Rect | null;
   /** Every target, fixed for the drag. */
   readonly targets: readonly TilingHitTarget<K>[];
-  /** The options for a drag intent (`createDragIntent({ ...hit.intent })`). Its `tuning.band` is the edge measure the hit resolved, px. */
+  /**
+   * The options for a drag intent (`createDragIntent({ ...hit.intent })`). Its `tuning.band` is the edge measure the
+   * hit resolved, px.
+   */
   readonly intent: TilingHitIntent<K>;
   /**
    * The cap the hit resolved: the most either measure is of the held zone's extent, per axis (`TilingHitOptions.cap`,

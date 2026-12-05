@@ -737,9 +737,10 @@ hit, with its one hold, and the first call's options stand. The design page has 
 [decision 0012](decisions/0012-one-zone-map-per-tiling-drag.md) the reasons.
 
 - **What it gives.** `basis`, `home` (the subject's lift rect, or null), `cap` (the cap it resolved, read-only),
-  `targets` (frozen), `intent` (the options for `createDragIntent({ ...hit.intent })`), and `placeAt(point)`, `hold(state, point)`, `heldOf(id)`, `placeOf(target,
-  point)`, `read(frame, point)`, `drawn(read)` and `release(read)`. The layout it hit-tests is `drag[hit.basis]`. A host
-  never parses a place id: `heldOf(id)` gives its `TilingHeld`.
+  `targets` (frozen), `intent` (the options for `createDragIntent({ ...hit.intent })`), and `placeAt(point)`,
+  `hold(state, point)`, `heldOf(id)`, `placeOf(target, point)`, `read(frame, point)`, `drawn(read)` and
+  `release(read)`. The layout it hit-tests is `drag[hit.basis]`. A host never parses a place id: `heldOf(id)` gives
+  its `TilingHeld`.
 - **Targets.** `home` (priority 1, the subject's lift rect); `pane:<key>` (priority 2, a pane's rect: its five regions,
   with the sides a run neighbor keeps); `part:<pane key>:<part key>` (priority 1, an adapter's part, a join, a slot giving
   the index). Each has `pane` and `at`, and `part` or `home` where it is one. A still pane has no target; on the lift
@@ -814,11 +815,11 @@ hit, with its one hold, and the first call's options stand. The design page has 
   stays home (a release puts the pane back), a held place stays held (a release commits it as previewed) and nothing
   stays nothing. Off that frame's rails the hold is the basis's map (the rails that take no place are those of the
   frame drawn for the hold): on the base basis the open panes are tested against the base while another frame may be
-  painted, and a rail of the base that frame does not paint plays no part: a hold inside its own keep stays there (home
-  pressed over a strip of the base that the lift does not paint stays home), and the place is the map's. Strips are read
-  from the frame on screen; places from the basis's map. With nothing held the frame is the base, so the base's strips
-  still take no drop, and `placeAt(point)`, the map with nothing held, gives null on them. `hit.foldedAt(point)` answers with
-  nothing held, and is pure. The pointer near a rail's end does not move its content.
+  painted, and a rail of the base that frame does not paint plays no part: a hold inside its own keep stays there
+  (home pressed over a strip of the base that the lift does not paint stays home), and the place is the map's. Strips
+  are read from the frame on screen; places from the basis's map. With nothing held the frame is the base, so the
+  base's strips still take no drop, and `placeAt(point)`, the map with nothing held, gives null on them.
+  `hit.foldedAt(point)` answers with nothing held, and is pure. The pointer near a rail's end does not move its content.
   A pane you see folded takes no drop: on the base basis `hold(state, point)` does not change to a place of a pane
   that is a strip both at the lift and in the frame drawn for `state`, unless `state` is already a place of that pane;
   it gives `state` back there, and `read.folded` stays null off the strip. A pane open at the lift, or drawn open in
