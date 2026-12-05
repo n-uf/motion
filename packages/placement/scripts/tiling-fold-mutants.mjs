@@ -16,7 +16,9 @@ const GOLDEN = "test/tiling-fold-steps-golden.test.ts";
 const LAYOUTS = "test/tiling-fold-golden.test.ts";
 const LAYOUT = "test/tiling-fold-properties.test.ts";
 const DRAG = "test/tiling-fold-drag.test.ts";
+const STRIP = "test/tiling-fold-hit.test.ts";
 const steps = "src/tiling/fold-steps.ts";
+const painted = "src/tiling/painted.ts";
 const plan = "src/tiling/fold-plan.ts";
 const drag = "src/tiling/drag.ts";
 const drop = "src/tiling/drop.ts";
@@ -329,19 +331,7 @@ const MUTANTS = [
     patches: [["src/tiling/tree-layout.ts", "if (options.fold) return foldLayout(tree, area, options, options.fold);", ""]],
     by: [LAYOUT, /cases that fold/],
   },
-  // 48 (tilingDrag takes a fold) is retired: the drag takes one now.
-  {
-    n: 49,
-    what: "tilingConformance takes a fold",
-    patches: [["src/tiling/conformance.ts", 'refuseFold(options, "tilingConformance");', ""]],
-    by: [LAYOUT, /the conformance runs refuse a fold: tilingConformance/],
-  },
-  {
-    n: 50,
-    what: "tilingHitConformance takes a fold",
-    patches: [["src/tiling/hit-conformance.ts", 'refuseFold(options, "tilingHitConformance");', ""]],
-    by: [LAYOUT, /the conformance runs refuse a fold: tilingHitConformance/],
-  },
+  // 48, 49 and 50 (tilingDrag and the two conformance runs take a fold) are retired: they take one now.
   {
     n: 51,
     what: "the room rule takes a fold and ignores it",
@@ -357,7 +347,7 @@ const MUTANTS = [
   {
     n: 53,
     what: "a pane that shows nothing gets a share of its fold's spine",
-    patches: [[plan, "const shown = each.panes.filter((pane) => weight(pane) > 0);", "const shown = each.panes;"]],
+    patches: [[plan, "const shownOf = (i: number): K[] => folds[i]!.panes.filter((pane) => weight(pane) > 0);", "const shownOf = (i: number): K[] => [...folds[i]!.panes];"]],
     by: [LAYOUT, /weight 0: no spine segment/],
   },
   // The drag over a fold.
@@ -481,6 +471,100 @@ const MUTANTS = [
     what: "a change's order names the subject's key, not the key it is drawn as",
     patches: [[drag, "const candidateOrder = keyed([[own], baseOrder]);", "const candidateOrder = keyed([[subjectKey], baseOrder]);"]],
     by: [DRAG, /candidate order: the subject first/],
+  },
+  // The hit over a fold, and the strip option (a segment floor and the host's rail offset).
+  {
+    n: 72,
+    what: "a spine offers a place",
+    patches: [
+      [hit, "if (onRail(p)) return { place: null, refused: null };", ""],
+      [hit, "if (onRail(p)) return null;", ""],
+    ],
+    by: [STRIP, /spine-no-place holds over a fold/],
+  },
+  {
+    n: 73,
+    what: "the named case without a target (the conformance run's property)",
+    patches: [[hit, "if (base.layout.has(pane) || baseFolded.has(pane)) return pane;", "if (base.layout.has(pane)) return pane;"]],
+    by: [STRIP, /named-case-refused holds over a fold/],
+  },
+  {
+    n: 74,
+    what: "the hit ignores the offset",
+    patches: [[hit, 'const offsets: RailOffset<K> | undefined = basis === "lift" ? ctx.railOffset : undefined;', "const offsets: RailOffset<K> | undefined = undefined;"]],
+    by: [STRIP, /strip \(1\): the hit's segment is the painted one/],
+  },
+  {
+    n: 75,
+    what: "the hit clamps the offset, the paint does not",
+    patches: [
+      [
+        hit,
+        'const offsets: RailOffset<K> | undefined = basis === "lift" ? ctx.railOffset : undefined;',
+        'const offsets: RailOffset<K> | undefined = basis === "lift" && ctx.railOffset ? (f, i) => Math.min(Math.max(ctx.railOffset!(f, i), 0), f.railContentLength - (f.axis === "x" ? f.rail.height : f.rail.width)) : undefined;',
+      ],
+    ],
+    by: [STRIP, /strip \(1\): the hit's segment is the painted one/],
+  },
+  {
+    n: 76,
+    what: "the hit reads the offset once per drag",
+    patches: [
+      [
+        hit,
+        'const offsets: RailOffset<K> | undefined = basis === "lift" ? ctx.railOffset : undefined;',
+        'const once = new Map<number, number>(); const offsets: RailOffset<K> | undefined = basis === "lift" && ctx.railOffset ? (f, i) => (once.has(i) ? once.get(i)! : (once.set(i, ctx.railOffset!(f, i)), once.get(i)!)) : undefined;',
+      ],
+    ],
+    by: [STRIP, /strip \(1\): the hit's segment is the painted one/],
+  },
+  {
+    n: 77,
+    what: "spines painted without the offset",
+    patches: [[painted, "(offset = offsetOf(layout.folds, fold.railOf, railOffset))", "(offset = 0)"]],
+    by: [STRIP, /strip \(1\): the host's drawn rects are the painted function's/],
+  },
+  {
+    n: 78,
+    what: "a floor changes an open pane",
+    patches: [[plan, "const spine = px(fold.spine);", "const spine = px(fold.spine) + (fold.segmentFloor ? 1 : 0);"]],
+    by: [STRIP, /strip \(4\): a floor moves nothing but segments/],
+  },
+  {
+    n: 79,
+    what: "one pane on a short rail runs past its box (the floor not cut to the rail's box)",
+    patches: [[plan, "const floor = Math.min(asked, length);", "const floor = asked;"]],
+    by: [STRIP, /strip \(3\): shares that reach the floor are kept/],
+  },
+  {
+    n: 81,
+    what: "a fold showing nothing takes no floor length on a floored rail",
+    patches: [[plan, "for (let u = 0; u < Math.max(1, shownOf(i).length); u++", "for (let u = 0; u < shownOf(i).length; u++"]],
+    by: [STRIP, /strip \(3\): a fold showing nothing is one floor length/],
+  },
+  {
+    n: 82,
+    what: "the floor applies by the rail's average segment, not its shortest",
+    patches: [
+      [
+        plan,
+        "const shortest = Math.min(...members.map((i, n) => (shownOf(i).length > 0 ? Math.min(...partsOf[n]!.map((r) => r[along])) : shares[n]![along])));",
+        "const all = members.flatMap((i, n) => (shownOf(i).length > 0 ? partsOf[n]!.map((r) => r[along]) : [shares[n]![along]])); const shortest = all.reduce((s, v) => s + v, 0) / all.length;",
+      ],
+    ],
+    by: [STRIP, /strip \(3\): a floor above the shortest segment lifts every segment to it/],
+  },
+  {
+    n: 83,
+    what: "an infinite offset is read as itself, not 0",
+    patches: [[painted, 'return typeof v === "number" && Number.isFinite(v) ? v : 0;', 'return typeof v === "number" && !Number.isNaN(v) ? v : 0;']],
+    by: [STRIP, /strip \(1\): the host's drawn rects are the painted function's/],
+  },
+  {
+    n: 84,
+    what: "the offset asked with another fold than the rail's head",
+    patches: [[painted, "const v = railOffset?.(folds[index]!, index);", "const v = railOffset?.(folds[folds.length - 1]!, index);"]],
+    by: [STRIP, /strip \(1\): the offset is asked with the rail's head fold and its index/],
   },
 ];
 
