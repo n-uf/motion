@@ -153,6 +153,57 @@ const MUTANTS = [
     patches: [[steps, "const open = Math.max(0, length - (rails.has(spineEdge) ? 0 : this.spineCost(node)));", "const open = Math.max(0, length);"]],
     by: [GOLDEN, /plain: differences/],
   },
+  {
+    n: 23,
+    what: "the memo is keyed without the weight",
+    patches: [[steps, "for (const answer of [fold.floor, fold.weight, options.fixed]) {", "for (const answer of [fold.floor, options.fixed]) {"]],
+    by: [STEPS, /the memo: another weight is counted afresh/],
+  },
+  {
+    n: 24,
+    what: "the memo is keyed without fixed",
+    patches: [[steps, "for (const answer of [fold.floor, fold.weight, options.fixed]) {", "for (const answer of [fold.floor, fold.weight]) {"]],
+    by: [STEPS, /the memo: another fixed is counted afresh/],
+  },
+  {
+    n: 25,
+    what: "the memo is keyed without fixedAcross",
+    patches: [
+      [steps, "let byLengths = level.get(options.fixedAcross ?? ABSENT)", "let byLengths = level.get(ABSENT)"],
+      [steps, "if (byLengths === undefined) level.set(options.fixedAcross ?? ABSENT,", "if (byLengths === undefined) level.set(ABSENT,"],
+    ],
+    by: [STEPS, /the memo: another fixedAcross is counted afresh/],
+  },
+  {
+    n: 26,
+    what: "the memo is keyed without the gap",
+    patches: [[steps, "const key = `${px(options.gap)}|${px(options.handle)}|", "const key = `|${px(options.handle)}|"]],
+    by: [STEPS, /the memo: another gap is counted afresh/],
+  },
+  {
+    n: 27,
+    what: "the memo is keyed without the handle",
+    patches: [[steps, "const key = `${px(options.gap)}|${px(options.handle)}|", "const key = `${px(options.gap)}||"]],
+    by: [STEPS, /the memo: another handle is counted afresh/],
+  },
+  {
+    n: 28,
+    what: "across: a side pinned along the axis keeps the rail on its edge",
+    patches: [[steps, "(this.pin(side, axis) === null ? edges : NO_RAILS)", "(this.pin(side, axis) === null ? edges : edges)"]],
+    by: [STEPS, /a side pinned along reaches no rail/],
+  },
+  {
+    n: 29,
+    what: "along, kept: a side counted at its pin across where its split is counted at Infinity",
+    patches: [[steps, "const p = Number.isFinite(counted) ? this.pin(side, otherAxis(axis)) : null;", "const p = this.pin(side, otherAxis(axis));"]],
+    by: [STEPS, /counted across at Infinity: every split across kept/],
+  },
+  {
+    n: 30,
+    what: "across: the steps keyed without the length across",
+    patches: [[steps, "|${form}|${bound}|${at}|${parent}`;", "|${form}|${bound}|${parent}`;"]],
+    by: [STEPS, /steps keyed by the length across/],
+  },
 ];
 
 await runMutants({ startVitest, packagePath: "packages/placement", mutants: MUTANTS, property: GOLDEN });
