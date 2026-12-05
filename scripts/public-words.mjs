@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // The public-repo rule, part of `pnpm check`: no names from the private list and no process words in any tracked text
 // file (scripts, workflows, root config and markdown, packages with their changelogs and change notes, apps, docs), all
-// but the lockfile, build output and binary files. This file holds the names only as hashes, so it passes itself. The names are kept only as SHA-256 hashes: each line is split into words (letters and digits), and each
-// word, and each run of two or three words joined by "-" or " ", is hashed lower-cased (and once as written, for the
-// names that count only in one case) and looked up. Each allowed hit is a whole phrase below, with why it stays.
+// but the lockfile, build output and binary or compressed files. The names are kept only as SHA-256 hashes, so this
+// file passes itself: each line is split into words (letters and digits), and each word, and each run of two or three
+// words joined by "-" or " ", is hashed lower-cased (and once as written, for the names that count only in one case)
+// and looked up. Each allowed hit is a whole phrase below, with why it stays.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -71,14 +72,14 @@ export function scan(line, lower = LOWER, exact = EXACT) {
   return null;
 }
 
-const BINARY = /\.(png|jpe?g|gif|webp|ico|woff2?|ttf|otf|pdf)$/i;
+const BINARY = /\.(png|jpe?g|gif|webp|ico|woff2?|ttf|otf|pdf|gz)$/i;
 /** Generated files: the lockfile and build output. */
 const GENERATED = /(^|\/)(dist|node_modules)\/|(^|\/)pnpm-lock\.yaml$/;
 
 /** The files the check reads: every tracked text file but the generated ones. */
 export function listFiles(root) {
-  return execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8" })
-    .split("\n")
+  return execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" })
+    .split("\0")
     .filter((f) => f && !BINARY.test(f) && !GENERATED.test(f));
 }
 
