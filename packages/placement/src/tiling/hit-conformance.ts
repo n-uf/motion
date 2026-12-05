@@ -25,7 +25,8 @@ export const TILING_HIT_PROPERTIES = [
   /**
    * A path within the edge measure of the held zone's visible part, or inside its pane (not over home) within the travel
    * measure of where it was taken, never changes the place; and a point past both (over home's rim on the base included,
-   * where a zone runs on beneath home) reads the zone map.
+   * where a zone runs on beneath home) reads the zone map, unless the map's place there names a pane drawn as a strip at
+   * the lift and in the frame drawn for the place (a pane you see folded takes no drop).
    */
   "hold-measures",
   /** A straight sweep meets each place but home (which shows nothing) at most once. */
@@ -602,6 +603,11 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
       // Over a strip of the frame drawn for the place, the place stays by the strip rule (spine-no-place), not a measure.
       const shownFrame = basis === "lift" ? drag.lift : drag.after(hit.heldOf(taken.place)!);
       if (shownFrame.folds.some((f, i) => f.railOf === i && inside(f.rail, p))) continue;
+      // A pane you see folded takes no drop: where the map's place names a pane drawn as a strip at the lift and in that
+      // frame, the place stays by that rule, not a measure.
+      const mapHeld = hit.placeAt(p) === null ? null : hit.heldOf(hit.placeAt(p)!);
+      const takenHeld = hit.heldOf(taken.place);
+      if (basis === "base" && mapHeld && mapHeld.kind !== "home" && drag.lift.spines.has(mapHeld.at) && shownFrame.spines.has(mapHeld.at) && !(takenHeld && takenHeld.kind !== "home" && takenHeld.at === mapHeld.at)) continue;
       // Over home the travel measure never keeps a place.
       if (!(home && inside(home, p)) && Math.abs(p.x - taken.from.x) < travel && Math.abs(p.y - taken.from.y) < travel) continue;
       if (probed++ >= 24) break;
