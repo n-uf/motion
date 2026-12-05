@@ -1,6 +1,7 @@
 # 0023: A folding split tree has one layout
 
-*In progress: the layout is built; the drag over it is next.*
+*In progress: the layout is built, and the drag's layouts and verdicts over it; the drag's hit and the conformance runs
+over it are next.*
 
 A tiling host on a small screen folds its split tree: where a split cannot keep both sides on their floors, one side
 stays open and the other is drawn as a spine, a thin strip on the edge where it sits. `layoutSplitTree(tree, area,
@@ -72,8 +73,8 @@ refusal for room can only mean "under its floor".
 > floors (a tie stays open, the middle chooses between equal pairs), each split judged at the length its parent counted
 > for it. The order picks only the side of a fold that shows. The same input gives the same layout; every open pane and
 > spine lies inside the area, none overlapping; every pane that shows is open once or on a spine once. `layoutSplit`,
-> `splitNeed`, `canDropOnPane`, `canSplitPane`, `dropFits`, `tilingDrag`, `tilingConformance` and
-> `tilingHitConformance` throw on a `fold`.
+> `splitNeed`, `canDropOnPane`, `canSplitPane`, `dropFits`, `tilingConformance` and `tilingHitConformance` throw on a
+> `fold`.
 
 - `fold.floor` is the host's whole fold floor, pins included; placement takes the larger of it and 1 px. A pin the fold
   counts is read through `fixed` along the parent's axis, else `fixedAcross`, at 1 px or more.
@@ -87,11 +88,16 @@ refusal for room can only mean "under its floor".
 - A flip preview (a spine opened) is the layout with the order "its target, then every pane open in the drawn layout,
   then the drawn order".
 - With open first, the order of a drag is "the carried pane, then the panes open at the lift, then the rest".
+- The drag lays every tree out with the fold: the lift with the host's order, the base with the panes open at the lift
+  first, each change with the subject first, then those; each result carries its order, and a commit stores the
+  change's. A pane the base folds is refused `folded` (the named case keeps its target on the lift basis, every place
+  refused); under a fold the one verdict on room is `fit`: the subject open and at least `min`, the pane dropped on
+  may fold. A subject folded at the lift has its spine segment as its lift rect and no home.
 
 ## Consequences
 
-- One source of geometry: a host draws `panes` and `spines`, and once the drag reads spines, a drag laid out with the
-  same options hits the same rects. Until then the drag and its rules refuse a fold.
+- One source of geometry: a host draws `panes` and `spines`, and a drag laid out with the same options judges the same
+  rects. Until the hit reads spines, the conformance runs refuse a fold.
 - **The cost of open first:** a carried pane held as a spine opens at the end, and the layout folds again once around
   it (Table B). Stable folds would have made that change on arrival instead, in more panes with the default placement.
 - **The named case:** the base can fold a split the lift kept (Table C); a pane open at the lift and folded in the base
