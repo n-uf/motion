@@ -5,6 +5,10 @@ within the month), the same scheme as `@n-uf/hypr-tiling`.
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.7
+
+No changes in `@n-uf/motion`. Released in step with `@n-uf/placement` and `@n-uf/docking`, which share the version.
+
 ## 26.12.6
 
 - **Added:** `LayoutMotion.rebase(dx, dy, { except })`: when the frame a host measures its rects in moves on screen by
