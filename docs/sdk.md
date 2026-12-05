@@ -864,7 +864,7 @@ interface WrapSpec { widths: number[]; row: number; gap?: number; lead?: number 
 
 ### `@n-uf/placement/tiling`
 
-Panes that divide an area: order layouts, the split tree, the drop rules and regions, and a tiling drag (`tilingDrag`: its layout half and its hit half, its adapter and their conformance runs).
+Panes that divide an area: order layouts, the split tree, the drop rules and regions, and a tiling drag (`tilingDrag`: its layout half and its hit half, its adapter and their conformance runs). Only `layoutSplitTree` folds a split tree: `layoutSplit`, `splitNeed`, `canDropOnPane`, `canSplitPane`, `dropFits`, `tilingDrag`, `tilingConformance` and `tilingHitConformance` throw when their options hold a `fold` key.
 
 Functions:
 
@@ -878,7 +878,7 @@ dropOnPane<K>(tree: Split<K> | null, dragged: K, at: K, region: PaneRegion): Spl
 giveWay<K>(panes: K[], layout: (kept: K[]) => ReadonlyMap<K, Rect>, min: (pane: K) => Size, age: (pane: K) => number): { kept: K[]; floats: K[]; }
 grid<K>(panes: K[], area: Rect, options?: TileOptions): Map<K, Rect>
 layoutSplit<K>(tree: Split<K> | null, area: Rect, options?: SplitOptions<K>): Map<K, Rect>
-layoutSplitTree<K>(tree: Split<K> | null, area: Rect, options?: SplitOptions<K>): SplitLayout<K>
+layoutSplitTree<K>(tree: Split<K> | null, area: Rect, options?: FoldingSplitOptions<K>): SplitLayout<K>
 masterCount(count: number | undefined, n: number): number
 masterRatio(v: number | undefined): number
 masterStack<K>(panes: K[], area: Rect, options?: OrderOptions): Map<K, Rect>
@@ -919,6 +919,7 @@ interface DropFitsOptions { min: number; side: Side }
 interface DropOptions<K> extends SplitOptions<K> { min: number }
 interface DropVerdict { ok: boolean; reason?: string }
 interface FixedLength { length: number; keep?: boolean }
+interface FoldingSplitOptions<K> extends SplitOptions<K> { fold?: SplitFold<K> }
 interface MasterOptions { count?: number; side?: Side }
 interface MinLength { min: number; net?: boolean }
 type OrderLayout = <K>(panes: K[], area: Rect, options?: OrderOptions) => Map<K, Rect>
@@ -932,8 +933,16 @@ interface PaneTargetsOptions<K> { except?: K; key?: (pane: K) => string }
 interface Rect { x: number; y: number; width: number; height: number }
 type Split<K> = { pane: K; } | { a: Split<K>; b: Split<K>; axis?: Axis; ratio?: number; gap?: number; id?: string; master?: MasterOptions; }
 interface SplitDecision { a: number; b: number; ratio: number; step: SplitStep; divider: boolean }
+interface SplitFold<K> {
+  floor: (node: Split<K>, axis: Axis, split: Split<K> | null) => number;
+  spine: number;
+  order: readonly K[];
+  targetOrder?: readonly K[];
+  weight?: (pane: K) => 0 | 1;
+}
+interface SplitFoldGeometry<K> { id: string | undefined; axis: Axis; open: "a" | "b"; edge: Side; rect: Rect; openRect: Rect; spine: Rect; rail: Rect; railOf: number; parent: number | null; panes: readonly K[]; target: K | null }
 interface SplitGeometry { rect: Rect; axis: "x" | "y"; ratio: number; divider: Rect | null; step: SplitStep; needs: readonly [number, number] | null }
-interface SplitLayout<K> { panes: Map<K, Rect>; splits: Map<string, SplitGeometry> }
+interface SplitLayout<K> { panes: Map<K, Rect>; splits: Map<string, SplitGeometry>; spines: Map<K, Rect>; folds: readonly SplitFoldGeometry<K>[] }
 interface SplitOptions<K> extends TileOptions {
   fixed?: (child: Split<K>, axis: Axis) => FixedLength | undefined;
   fixedAcross?: (child: Split<K>, axis: Axis) => number | undefined;
