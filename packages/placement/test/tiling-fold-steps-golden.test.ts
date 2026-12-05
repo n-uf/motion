@@ -40,6 +40,7 @@ const corpus = JSON.parse(gunzipSync(readFileSync(new URL("./fixtures/tiling-fol
   source: string;
   groups: Group[];
 };
+const generator = readFileSync(new URL("../scripts/tiling-fold-golden.mjs", import.meta.url), "utf8");
 const num = (n: Num): number => (n === "Infinity" ? Infinity : n);
 const other = (axis: Axis): Axis => (axis === "x" ? "y" : "x");
 
@@ -121,8 +122,13 @@ function replay(family: string): { compared: number; differ: string[] } {
 }
 
 describe("./tiling: the fold's steps and count rule equal their golden corpus", () => {
-  it("names its source", () => {
-    expect(corpus.source, "the corpus's source").toMatch(/^hypr-tiling [0-9a-f]{40}$/);
+  it("names its source, the generator's, and holds the whole population", () => {
+    const named = /const SOURCE = "([^"]+)";/.exec(generator)?.[1];
+    expect(named, "the generator names a commit").toMatch(/^hypr-tiling [0-9a-f]{40}$/);
+    expect(corpus.source, "the corpus's source is the generator's").toBe(named);
+    expect(corpus.groups.length, "totals: trees and configs").toBe(547);
+    expect(corpus.groups.reduce((n, g) => n + g.queries.length, 0), "totals: step lists").toBe(34_138);
+    expect(corpus.groups.reduce((n, g) => n + g.judged.length, 0), "totals: judged splits").toBe(10_698);
   });
 
   it.each([
