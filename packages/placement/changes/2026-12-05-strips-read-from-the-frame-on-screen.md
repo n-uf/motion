@@ -7,3 +7,7 @@
   map's, so such a press stays home. A painted strip keeps the hold and is named, as before; with nothing held the frame
   is the base, so its strips still take no drop, and `placeAt(point)` still gives null on them. The lift basis is
   unchanged. Only a host with folds (`TilingDragOptions.fold`) can see this.
+- **Changed:** the zone map under `placeAt`, `hold` and `read` reads no rail; only the frame drawn for the hold does.
+  So `read(frame, point).refused` follows the same rule: at a point on a rail of the base that the frame drawn for the
+  hold does not paint, a read that holds nothing names the refused place under the pointer in `refused`, as anywhere
+  off a painted strip (before, it was null on every rail of the base).
