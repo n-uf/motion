@@ -5,6 +5,30 @@ Versions are calendar versions, `YY.M.R` (year, month of the release, counter wi
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.11
+
+- **Added:** `TilingHitOptions.start`. A hit made at a pickup starts at home: make it with `start: "home"`. A hit made
+  in mid-drag starts from nothing held. With `"home"` the drag's one hold holds home before its first step, so the
+  first read is the read from home at that point (on the base basis a strip is read from the lift, the frame drawn at
+  home). With no home (`hit.home` is null) it starts from nothing held, as when the option is left out. The option
+  counts on the drag's first `hit(basis)` call, as every hit option does. The start applies once, to the first step;
+  the pure `hold(state, point)` does not read it.
+- **Added:** `TilingHit.cap`, the cap the hit resolved (`TilingHitOptions.cap`, default 0.25, never below 0), read-only,
+  beside the edge measure it resolved (`intent.tuning.band`).
+- **Changed (breaking in behavior, not in types):** strips are read from the frame on screen; places from the basis's
+  map. Before: "Off that frame's rails the hold is the basis's map (its own rails take no place)", so on the base basis a
+  rail of the base let any hold go, also where the frame on screen (the lift at home, `after(held)` for a place) paints
+  no strip there: a press on home over a strip of the base that the lift does not paint let home go. Now: "Off that
+  frame's rails the hold is the basis's map (the rails that take no place are those of the frame drawn for the hold)".
+  A rail of the base the frame does not paint plays no part: a hold inside its own keep stays, and the place is the
+  map's, so such a press stays home. A painted strip keeps the hold and is named, as before; with nothing held the frame
+  is the base, so its strips still take no drop, and `placeAt(point)` still gives null on them. The lift basis is
+  unchanged. Only a host with folds (`TilingDragOptions.fold`) can see this.
+- **Changed:** the zone map under `placeAt`, `hold` and `read` reads no rail; only the frame drawn for the hold does.
+  So `read(frame, point).refused` follows the same rule: at a point on a rail of the base that the frame drawn for the
+  hold does not paint, a read that holds nothing names the refused place under the pointer in `refused`, as anywhere
+  off a painted strip (before, it was null on every rail of the base).
+
 ## 26.12.10
 
 - **Changed (breaking in behavior, not in types):** under a fold, on the base basis, a pane you see folded takes no
