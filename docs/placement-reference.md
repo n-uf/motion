@@ -545,7 +545,7 @@ layout when panes only reorder, and the split tree when a drop splits a pane on 
   `folds[0]` is `{ open: "a", edge: "right", panes: [1], target: 1, railOf: 0, parent: null, … }`
   (`SplitFoldGeometry`). `SplitLayout.spines` has a segment for each folded pane that shows; `SplitLayout.folds`
   lists the folded splits outermost first, `railOf` and `parent` indices into it. Without `fold` both are empty.
-  `layoutSplit`, `splitNeed`, `canDropOnPane`, `canSplitPane`, `dropFits`, `tilingDrag`, `tilingConformance` and
+  `layoutSplit`, `splitNeed`, `canDropOnPane`, `canSplitPane`, `dropFits`, `tilingConformance` and
   `tilingHitConformance` throw when their options hold a `fold` key ("… does not fold a split tree: use
   layoutSplitTree"). The rules are on [placement.md](./placement.md), *A folding split tree*.
 - A drop on a pane goes by the pane's drop region:
@@ -585,9 +585,10 @@ layout when panes only reorder, and the split tree when a drop splits a pane on 
   `canSplitPane(target, side, { min, gap?, handle? })` is the room rule for the rect of the target (as the host
   measures it with `dragged` lifted out): along the split (width for left and right, height for top and bottom) at
   least `2 * min` plus the gutter (`gap` plus `handle`), across it at least `min`. `dropFits(projected, dragged, at,
-  area, { min, side })` is the fit rule for `projected`, a map of pane to rect for the layout the drop makes: both
-  panes are in it and at least `min` wide and high (fine, with nothing to measure, when `area` has no width or no
-  height; `side` only words the reason). Both give `{ ok, reason? }` with the reasons `canDropOnPane` gives, and a
+  area, { min, side, folded? })` is the fit rule for `projected`, a map of pane to rect for the layout the drop makes:
+  both panes are in it and at least `min` wide and high, but an `at` in `folded` (the panes a folding layout folds,
+  its `folds`' `panes`) is not judged (fine, with nothing to measure, when `area` has no width or no height; `side`
+  only words the reason). Both give `{ ok, reason? }` with the reasons `canDropOnPane` gives, and a
   `min`, `gap` or `handle` that is negative or not finite is 0.
 - `paneRegion(rect, point, previous, { paneCenter })` takes the pane's center rectangle as the host already has it
   (a `PaneCenter`, pane-local px, what `paneCenter(size, options)` gives) and uses it in place of measuring, so
@@ -651,21 +652,36 @@ the hold), is `drag.hit(basis)`, described after the layout half below.
   the member goes to the pane's old slot. A member torn out of a stack, swapped with a lone pane, leaves that pane in its
   place in the stack. A whole stack subject trades its slot with `at`'s; two stacks trade places, each whole.
 - **Options.** `ops`, `area`, `min` (the least pane width and height a side, a swap or a join keeps), the `SplitOptions` the host
-  lays out with (`gap`, `handle`, `floor`, `fixed`, `fixedAcross`), and `still(pane)` for panes that take no drop.
+  lays out with (`gap`, `handle`, `floor`, `fixed`, `fixedAcross`), `fold` (`SplitFold`, as `layoutSplitTree` takes it;
+  `fold.order` is the lift's order), and `still(pane)` for panes that take no drop.
 - **The subject.** `{ kind: "pane", pane }` (a member of a stack is torn out of it), or `{ kind: "stack", stack }` with
   the stack as `stackOf` reported it at the lift, so `beside` and `join` have its members after its release. A subject
-  that is not in the tree (neither drawn nor a member of a drawn stack) throws.
-- **What it gives.** `lift` and `base` (each `{ tree, layout, splits }`: the lift tree, and the tree with the subject
-  released, laid out with `layoutSplitTree`); `home`, the gap the release leaves (the subject's lift rect when the
-  release takes a drawn pane away, null for a member torn out of a stack that stays drawn); and `after(held)` for
-  `{ kind: "home" }`, `{ kind: "swap", at }`, `{ kind: "beside", at, side }` and `{ kind: "join", at, index? }`, `at`
-  a pane drawn in the base. `after(held)` gives `{ held, tree, layout, splits, landing, moved, refusal }`: the tree a
-  release commits (normalized, but home's, which is the lift tree itself), its layout, the subject's rect there, every
-  other pane whose rect differs from the lift's (`{ pane, from, to }`), and the refusal or null. Each held place is
-  remembered: the same place gives the same object.
-- **Refusals.** `self`, `still`, `missing`, `join`, `room-along` / `room-across` (`{ need, have }`, px, from
-  `canSplitPane` on `at`'s base rect) and `fit` (`{ pane }`: in the layout a side, a swap or a join makes, the subject
-  or `at` is below `min`, `dropFits`' rule; a swap hands each the other's rect, so either may fall below it). A refused
+  that is not in the tree (neither drawn, open or on a spine, nor a member of a drawn stack) throws.
+- **What it gives.** `lift` and `base` (each `{ tree, layout, splits, spines, folds, order }`: the lift tree, and the
+  tree with the subject released, laid out with `layoutSplitTree`); `home`, the gap the release leaves (the subject's
+  lift rect when the release takes a drawn pane away, null for a member torn out of a stack that stays drawn and for a
+  subject folded at the lift); and `after(held)` for `{ kind: "home" }`, `{ kind: "swap", at }`, `{ kind: "beside", at,
+  side }` and `{ kind: "join", at, index? }`, `at` a pane drawn in the base. `after(held)` gives `{ held, tree, layout,
+  splits, spines, folds, order, landing, moved, opened, closed, refusal }`: the tree a release commits (normalized, but
+  home's, which is the lift tree itself), its layout, the subject's rect there, every other pane drawn open here and at
+  the lift whose rect differs from the lift's (`{ pane, from, to }`), the panes it opens and folds against the lift,
+  and the refusal or null. Each held place is remembered: the same place gives the same object.
+- **Over a fold.** Each layout is folded with its own order: the lift with `fold.order`; the base with the panes open
+  at the lift (in its order), then the rest, a tab torn out of a stack leaving its stack mates in its place; a change
+  with the subject, then the panes open at the lift, then the rest. A pane open at the lift folds in the base or a
+  change only where that layout folds a split the lift did not, or, for a subject folded at the lift, opens the
+  subject's side. `order` is that order (empty without a fold), so laying `tree` out again with it gives the same layout. A
+  subject folded at the lift (a pane carried in) has its spine segment as its lift rect and home's landing, and no
+  `home`; no place reads as home for it, even one with the lift's arrangement, as every drop opens it. `opened` lists the panes folded at the lift and open here (the subject included), `closed` the panes open at
+  the lift and folded here; both empty without a fold, at home and for a refused place. Example: three columns with
+  300 px fold floors in 700 × 400, order `[0, 1, 2]`: panes 0 and 1 are open and 2 is a spine. Dragging 2, home is
+  null; `after({ kind: "beside", at: 0, side: "right" })` is accepted, its `order` `[2, 0, 1]`, its `opened` `[2]`.
+- **Refusals.** `self`, `still`, `missing` (`at` is not in the base's tree), `folded` (under a fold, `at` is in the
+  base's tree and folded there: refused for every kind of place, also a pane the lift draws open, which keeps its
+  target on the lift basis with every place refused), `join`, `room-along` / `room-across` (`{ need, have }`, px, from
+  `canSplitPane` on `at`'s base rect; never under a fold) and `fit` (`{ pane }`: in the layout a side, a swap or a join
+  makes, the subject or `at` is below `min`, `dropFits`' rule; a swap hands each the other's rect, so either may fall
+  below it; under a fold the subject must also be drawn open, and `at` may fold, then it is not judged). A refused
   place's `tree` and `layout` are the lift's, `landing` is null and nothing moves: its release commits nothing. For a
   refused place, draw `base`, not `after().layout`.
 - **The draw rule.** Nothing held, or a refused place: the base. A place held: `after(held).layout` (`hit.drawn(read)`
