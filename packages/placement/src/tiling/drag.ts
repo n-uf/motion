@@ -38,10 +38,14 @@ export interface TilingDragOptions<T, K> extends DropOptions<K>, FoldingSplitOpt
   readonly still?: (pane: K) => boolean;
   /**
    * Under a fold whose rails' content runs past their boxes (`SplitFold.segmentFloor`), how far the host has moved each
-   * rail of the lift layout (`RailOffset`): asked only with the lift's folds, the fold heading the rail and its index
-   * (the lift is `layoutSplitTree`'s answer for the same input, so the index is the host's key, not the fold's `id`,
-   * which may be undefined). Read at every hit read (`hit.read`, `hit.foldedAt`), never kept: an offset change is a
-   * reason to read again. Not clamped; a value that is not a finite number reads 0. Default: 0 everywhere.
+   * rail of the frame it draws (`RailOffset`): asked with the folds of the frame drawn for the hold being read (the
+   * lift on the lift basis; on the base basis the base with nothing held, the lift at home, `after(held)` for a place),
+   * the fold heading the rail and its index in that frame's `folds`. The index is that frame's own, so a host whose
+   * frames differ keys each rail by the fold's `id` (the folded split's own `id`); a fold with no `id` has no key that
+   * stays the same across frames. Read at every hit read
+   * (`hit.read`, `hit.foldedAt`), never kept: an offset change, and every change of the frame drawn, is a reason to read
+   * again. Pass the hold whose frame is painted: a read between a hold change and its paint asks for rails not drawn
+   * yet. Not clamped; a value that is not a finite number reads 0. Default: 0 everywhere.
    */
   readonly railOffset?: RailOffset<K>;
 }
