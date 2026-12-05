@@ -736,8 +736,8 @@ hit, with its one hold, and the first call's options stand. The design page has 
 `@n-uf/motion/drag` and with the pure hold alone (*A tiling drag's hit half*);
 [decision 0012](decisions/0012-one-zone-map-per-tiling-drag.md) the reasons.
 
-- **What it gives.** `basis`, `home` (the subject's lift rect, or null), `targets` (frozen), `intent` (the options for
-  `createDragIntent({ ...hit.intent })`), and `placeAt(point)`, `hold(state, point)`, `heldOf(id)`, `placeOf(target,
+- **What it gives.** `basis`, `home` (the subject's lift rect, or null), `cap` (the cap it resolved, read-only),
+  `targets` (frozen), `intent` (the options for `createDragIntent({ ...hit.intent })`), and `placeAt(point)`, `hold(state, point)`, `heldOf(id)`, `placeOf(target,
   point)`, `read(frame, point)`, `drawn(read)` and `release(read)`. The layout it hit-tests is `drag[hit.basis]`. A host
   never parses a place id: `heldOf(id)` gives its `TilingHeld`.
 - **Targets.** `home` (priority 1, the subject's lift rect); `pane:<key>` (priority 2, a pane's rect: its five regions,
@@ -748,7 +748,15 @@ hit, with its one hold, and the first call's options stand. The design page has 
 - **Options.** `regions` (`TilingHitRegions`: `center`, `centerX`, `centerY`, `centerMin` and `pixelRatio`, the
   `PaneRegionOptions` the hit reads; the sides are its own and it keeps no hysteresis), `edge` (6), `travel` (24) and
   `cap` (0.25), the hold rule's measures, and `neighborSwap` (0.56), a run neighbor's swap share across its run;
-  `TILING_HIT_DEFAULTS` has them. A negative `edge`, `travel` or `cap` is 0.
+  `TILING_HIT_DEFAULTS` has them. A negative `edge`, `travel` or `cap` is 0. The hit shows what it resolved: the edge
+  measure is `hit.intent.tuning.band`, the cap `hit.cap`. `start` sets where the hold starts (below).
+- **Where the hold starts.** A hit made at a pickup starts at home: make it with `start: "home"`. A hit made in
+  mid-drag starts from nothing held. Left out, the drag's one hold starts from nothing held. With `"home"` its first
+  step is the hold rule from home, so the first read equals the read from home at that point (on the base basis, the
+  frame a strip is read from is the lift, the frame drawn at home), and with no home (`hit.home` is null: a tab torn
+  out of a stack that stays drawn, a pane folded at the lift) it starts from nothing held as well, so a host passes
+  `start: "home"` at every pickup without asking whether there is a home. The start applies once, to the first step;
+  a later read steps from the hold as it is. The pure `hold(state, point)` does not read it.
 - **The intent's options.** `hit.intent` has no `home` (the intent's is optional; the hit holds home as a place), and
   `tuning` with `aimSpeed` unbounded, `dwell`, `switchHold`, `roomAfter`, `breakthrough` and `gapGrace` at 0, and `band`
   as wide as `edge` with `bandShare` 1, so the intent keeps every target the hit still holds and shows it; its `placeOf`
