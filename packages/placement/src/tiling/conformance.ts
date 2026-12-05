@@ -4,8 +4,7 @@
  */
 import { EPS, overlap, type Rect } from "../geometry";
 import { PANE_SIDES } from "./regions";
-import { refuseFold } from "./layout";
-import { layoutSplitTree } from "./tree-layout";
+import { layoutSplitTree, withOrder } from "./tree-layout";
 import { panesOf, type Split } from "./split";
 import { tilingDrag, type TilingDragOptions, type TilingHeld, type TilingSubject } from "./drag";
 
@@ -13,13 +12,23 @@ import { tilingDrag, type TilingDragOptions, type TilingHeld, type TilingSubject
 export const TILING_PROPERTIES = [
   /** `after(home).tree` is the lift tree itself, its layout the lift's, never normalized. */
   "home-is-lift",
-  /** `home` is the subject's lift rect when the release takes a drawn pane away, else null. */
+  /** `home` is the subject's lift rect when the release takes a drawn pane away and the lift draws the subject open, else null (a subject on a spine has none). */
   "home-is-the-gap",
   /** Home lies only over base panes whose rect changed when the subject was released. */
   "home-over-changed",
-  /** `after(held).layout` is `after(held).tree` laid out; the landing is the subject's rect there; a refused place is the lift. */
+  /**
+   * `after(held).layout` is `after(held).tree` laid out (under a fold with `after(held).order`, its spines and folds
+   * too); the landing is the subject's rect there, drawn open (home's, for a subject on a spine at the lift: its
+   * segment); a refused place is the lift.
+   */
   "one-layout",
-  /** A swap puts the partner in the subject's lift rect and the subject in the partner's, and the others keep theirs. Not checked under per-child layout callbacks (`fixed`, `fixedAcross`, `floor`), which may move the ratios. */
+  /** Under a fold, every pane the base folds is refused `folded` for every kind of place (a swap with the stack a tab is torn from stays `self`). */
+  "folded-refused",
+  /**
+   * A swap puts the partner in the subject's lift rect and the subject in the partner's, and the others keep theirs.
+   * Not checked under per-child layout callbacks (`fixed`, `fixedAcross`, `floor`), which may move the ratios, nor
+   * under a fold (a swap can change which pane comes first, and so which side of a fold shows).
+   */
   "swap-exchanges",
   /** A swap puts the partner in the subject's old slot of the split (as it is drawn there) and the subject in the partner's. Checked under every option, the per-child callbacks included. */
   "swap-trades-slots",
@@ -106,8 +115,23 @@ function paneAt<K>(split: Split<K> | null, path: readonly ("a" | "b")[]): K | un
 
 const sameList = <K>(a: readonly K[], b: readonly K[]): boolean => a.length === b.length && a.every((k, i) => Object.is(k, b[i]));
 
-const show = (h: TilingHeld<unknown>): string =>
+/** A held place in words, for a failure. @internal */
+export const showHeld = (h: TilingHeld<unknown>): string =>
   h.kind === "home" ? "home" : `${h.kind} ${String(h.at)}${h.kind === "beside" ? ` ${h.side}` : h.kind === "join" && h.index !== undefined ? ` @${h.index}` : ""}`;
+const show = showHeld;
+
+/**
+ * Whether the lift draws `subject` (open, or on a spine): under a fold a pane that shows nothing (weight 0) and is
+ * folded is drawn nowhere, so it cannot be lifted. @internal
+ */
+export function liftable<T, K>(tree: T, subject: TilingSubject<K>, options: TilingDragOptions<T, K>): boolean {
+  if (!options.fold) return true;
+  const { ops } = options;
+  const key = subject.kind === "pane" ? subject.pane : subject.stack.active;
+  const drawn = ops.stackOf?.(tree, key)?.active ?? key;
+  const lift = layoutSplitTree(ops.split(tree), options.area, options);
+  return lift.panes.has(drawn) || lift.spines.has(drawn);
+}
 
 /** Every subject a tree offers: each pane drawn alone, each stack whole, and each member of a stack torn out of it. */
 export function tilingSubjects<T, K>(tree: T, options: Pick<TilingDragOptions<T, K>, "ops">): TilingSubject<K>[] {
@@ -145,11 +169,10 @@ export function propertyTally<P extends string>(properties: readonly P[], limit:
  * so `normalize` (if any) must leave them as they are. Gives the first `limit` failures (default 20) in words.
  */
 export function tilingConformance<T, K>(trees: Iterable<T>, options: TilingDragOptions<T, K>, limit = 20): TilingConformance {
-  refuseFold(options, "tilingConformance");
   const { ops, area } = options;
   const { counts, failures, checkFor } = propertyTally(TILING_PROPERTIES, limit);
   const norm = (t: T): T => (ops.normalize ? ops.normalize(t) : t);
-  const lay = (t: T) => layoutSplitTree(ops.split(t), area, options).panes;
+  const lay = (t: T, order: readonly K[]) => layoutSplitTree(ops.split(t), area, withOrder(options, order));
   const drawnAs = (t: T, k: K): K => ops.stackOf?.(t, k)?.active ?? k;
   const callbacks = !!(options.fixed || options.fixedAcross || options.floor);
   /** Every key of `t`: each drawn pane, a stack counted as its members. */
@@ -160,6 +183,7 @@ export function tilingConformance<T, K>(trees: Iterable<T>, options: TilingDragO
   for (const tree of trees) {
     const snapshot = copy(tree);
     for (const subject of tilingSubjects(tree, options)) {
+      if (!liftable(tree, subject, options)) continue;
       const check = checkFor(`tree ${n}, ${subject.kind === "pane" ? `pane ${String(subject.pane)}` : `stack ${subject.stack.id}`}`);
       const drag = tilingDrag(tree, subject, options);
       const key = subject.kind === "pane" ? subject.pane : subject.stack.active;
@@ -177,7 +201,9 @@ export function tilingConformance<T, K>(trees: Iterable<T>, options: TilingDragO
       const home = drag.after({ kind: "home" });
       check("home-is-lift", home.tree === tree && sameData(home.layout, drag.lift.layout) && home.refusal === null, () => "after(home) is not the lift tree laid out");
       const takes = panesOf(ops.split(drag.base.tree)).length < panesOf(ops.split(tree)).length;
-      check("home-is-the-gap", takes ? near(drag.home, subjectLift, EPS) : drag.home === null, () => `home ${JSON.stringify(drag.home)}, the release ${takes ? "takes" : "takes no"} drawn pane`);
+      // A subject on a spine at the lift leaves no gap: its segment is no home.
+      const gap = takes && subjectLift !== undefined;
+      check("home-is-the-gap", gap ? near(drag.home, subjectLift, EPS) : drag.home === null, () => `home ${JSON.stringify(drag.home)}, the release ${takes ? "takes" : "takes no"} drawn pane${subjectLift ? "" : " (the subject is folded at the lift)"}`);
       if (drag.home) {
         for (const [pane, r] of drag.base.layout) {
           if (overlap(drag.home, r) <= EPS) continue;
@@ -190,6 +216,16 @@ export function tilingConformance<T, K>(trees: Iterable<T>, options: TilingDragO
       for (const at of drag.base.layout.keys()) {
         held.push({ kind: "swap", at }, ...PANE_SIDES.map((side): TilingHeld<K> => ({ kind: "beside", at, side })));
         if (ops.join) held.push({ kind: "join", at }, { kind: "join", at, index: 0 });
+      }
+      // Under a fold, every pane the base folds, for every kind of place: refused `folded`.
+      for (const at of new Set(drag.base.folds.flatMap((f) => f.panes))) {
+        const kinds: TilingHeld<K>[] = [{ kind: "swap", at }, ...PANE_SIDES.map((side): TilingHeld<K> => ({ kind: "beside", at, side })), ...(ops.join ? [{ kind: "join", at } as const] : [])];
+        for (const h of kinds) {
+          const code = drag.after(h).refusal?.code;
+          // A swap with the stack a tab is torn from is the subject's own place: `self`, folded or not.
+          const own = h.kind === "swap" && subject.kind === "pane" && !!ops.stackOf && ops.stackOf(tree, subject.pane)?.id === ops.stackOf(tree, at)?.id && !!ops.stackOf(tree, at);
+          check("folded-refused", code === "folded" || (own && code === "self"), () => `${show(h)}: the base folds ${String(at)}, refused ${code ?? "nothing"}`);
+        }
       }
       for (const h of held) {
         const a = drag.after(h);
@@ -208,10 +244,18 @@ export function tilingConformance<T, K>(trees: Iterable<T>, options: TilingDragO
           continue;
         }
         const own = drawnAs(a.tree, key);
-        check("one-layout", sameData(a.layout, lay(a.tree)) && near(a.landing, a.layout.get(own), EPS), () => `${show(h)}: the layout or the landing is not after().tree's`);
+        const again = lay(a.tree, a.order);
+        // Home of a subject on a spine at the lift lands where it was: its segment.
+        const lands = near(a.landing, h.kind === "home" ? (a.layout.get(own) ?? a.spines.get(own)) : a.layout.get(own), EPS);
+        check(
+          "one-layout",
+          sameData(a.layout, again.panes) && sameData(a.spines, again.spines) && sameData(a.folds, again.folds) && lands,
+          () => `${show(h)}: the layout or the landing is not after().tree's, laid out with after().order`,
+        );
         // Per-child layout callbacks (floors, fixed lengths) read which pane is where, so a swap may move the split
-        // ratios themselves: the exchange is then what those callbacks make of it, and is not checked.
-        if (h.kind === "swap" && !callbacks) {
+        // ratios themselves: the exchange is then what those callbacks make of it, and is not checked. Under a fold a
+        // swap can change which pane comes first, and so which side of a fold shows: not checked either.
+        if (h.kind === "swap" && !callbacks && !options.fold) {
           const partner = drawnAs(a.tree, h.at);
           const exchanged = near(a.layout.get(partner), subjectLift) && near(a.layout.get(own), liftOf(h.at));
           const others = [...a.layout].every(([p, r]) => p === own || p === partner || near(r, liftOf(p)));

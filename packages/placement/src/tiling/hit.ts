@@ -30,6 +30,7 @@
 import { contains, type Point, type Rect } from "../geometry";
 import type { Axis, Side } from "../side";
 import type { Target } from "../target";
+import { railAt, type RailOffset } from "./painted";
 import { paneRegion, paneRegionShapes, type PaneRegion, type PaneRegionOptions } from "./regions";
 import { panesOf, type Split } from "./split";
 import type { TilingAfter, TilingHeld, TilingLaidOut, TilingTree } from "./tree";
@@ -106,6 +107,16 @@ export type TilingMark<K> =
   | { readonly kind: "swap"; readonly at: K; readonly rect: Rect; readonly wash: Rect | null }
   | { readonly kind: "join"; readonly at: K; readonly rect: Rect; readonly slot: Rect | null };
 
+/**
+ * A point over a rail of a folding layout (`SplitLayout.folds`): the rail (the index in the basis's `folds` of the fold
+ * heading it) and the pane whose spine segment is painted there (`paintedSpines`), null in a gap or past the last
+ * segment. A rail takes no drop: the whole of its box is refused.
+ */
+export interface TilingFolded<K> {
+  readonly rail: number;
+  readonly pane: K | null;
+}
+
 /** What a frame reads off the hit. */
 export interface TilingHitRead<K> {
   /** The held place, home included; null when nothing is held outside home. */
@@ -114,6 +125,8 @@ export interface TilingHitRead<K> {
   readonly refused: TilingHeld<K> | null;
   /** The lift basis's mark for the held place; null on the base basis, at home, and with nothing held. */
   readonly mark: TilingMark<K> | null;
+  /** Under a fold, the rail under the pointer and the pane painted there (`hit.foldedAt`); null off every rail. Nothing is held over a rail. */
+  readonly folded: TilingFolded<K> | null;
 }
 
 /**
@@ -160,8 +173,14 @@ export interface TilingHit<T, K> {
    * over home the intent may pick the part; its `placeOf` then answers null, and home wins.
    */
   placeOf(target: TilingHitTarget<K>, point: Point, previous?: string | null): string | null;
-  /** The intent's frame at `point`, read: the held place, the refused one, and the lift basis's mark. */
+  /** The intent's frame at `point`, read: the held place, the refused one, the lift basis's mark, and the rail under the pointer. */
   read(frame: TilingHitFrame<TilingHitTarget<K>>, point: Point): TilingHitRead<K>;
+  /**
+   * Under a fold, the rail of the basis's layout whose box holds `point`, and the pane painted there; null off every
+   * rail. On the lift basis the rails are painted at the drag's `railOffset`, read anew at every call; on the base
+   * basis at none. Pure.
+   */
+  foldedAt(point: Point): TilingFolded<K> | null;
   /** What a frame draws: the lift on the lift basis; on the base basis `after(held)`, the lift at home, the base with nothing held. */
   drawn(read: TilingHitRead<K>): TilingLaidOut<T, K>;
   /** What a release commits: `after(held)`, else home's. */
@@ -183,6 +202,8 @@ export interface TilingHitContext<T, K> {
   readonly lay: (tree: T) => TilingLaidOut<T, K>;
   /** The tree a swap or a side makes, whatever room it has (normalized). */
   readonly changeOf: (held: { kind: "swap"; at: K } | { kind: "beside"; at: K; side: Side }) => T;
+  /** The host's offset of each rail of the lift layout (`TilingDragOptions.railOffset`). */
+  readonly railOffset?: RailOffset<K>;
 }
 
 /** A zone's convex piece, its extent, and the zones above it (what of the piece they cover is not its visible part). */
@@ -330,6 +351,12 @@ export function createTilingHit<T, K>(ctx: TilingHitContext<T, K>, basis: Tiling
 
   // Under a fold, the panes the base folds: one the lift draws open is still a target there, every place refused `folded`.
   const baseFolded = new Set(base.folds.flatMap((f) => f.panes));
+  // The rails of the basis: a box takes no drop, wherever its segments are painted. The host's offsets move the lift's
+  // rails only, and are read at every call, never kept.
+  const railBoxes = laid.folds.filter((f, i) => f.railOf === i).map((f) => f.rail);
+  const onRail = (p: Point): boolean => railBoxes.some((r) => inside(r, p));
+  const offsets: RailOffset<K> | undefined = basis === "lift" ? ctx.railOffset : undefined;
+  const foldedAt = (p: Point): TilingFolded<K> | null => (onRail(p) ? railAt(laid, p, offsets) : null);
   /**
    * The pane the base draws for `pane` of the basis: itself, or (the subject's own stack, on the lift) its stack's drawn
    * member; on the lift, a pane the base folds is itself too (its places are refused `folded`, so a host can show it).
@@ -519,6 +546,8 @@ export function createTilingHit<T, K>(ctx: TilingHitContext<T, K>, basis: Tiling
 
   /** The topmost live place at `p` (no hold, home-likeness not applied), and the refused place it fell through. */
   const rawAt = (p: Point): { readonly place: Place<K> | null; readonly refused: Place<K> | null } => {
+    // A rail takes no drop, its edges included (where an open pane's edge meets it).
+    if (onRail(p)) return { place: null, refused: null };
     if (home && inside(home, p)) return { place: homePlace, refused: null };
     const pane = panes.find((ph) => inside(ph.body.hit, p));
     if (!pane) return { place: null, refused: null };
@@ -574,6 +603,8 @@ export function createTilingHit<T, K>(ctx: TilingHitContext<T, K>, basis: Tiling
     return ((p.x - from.x) / rx) ** 2 + ((p.y - from.y) / ry) ** 2 < 1;
   };
   const hold = (state: TilingHold | null, p: Point): TilingHold | null => {
+    // Over a rail nothing is held, whatever was: the whole box reads the spine.
+    if (onRail(p)) return null;
     const now = effective(rawAt(p).place);
     if (state) {
       if (now && now.id === state.place) return state;
@@ -611,7 +642,7 @@ export function createTilingHit<T, K>(ctx: TilingHitContext<T, K>, basis: Tiling
     const shown = place && place !== homePlace && frame.shown && place.owners.has(frame.shown.id) ? place : null;
     const held: TilingHeld<K> | null = place === homePlace ? HOME : (shown?.held ?? null);
     const refused = held ? null : (rawAt(p).refused?.held ?? null);
-    return { held, refused, mark: basis === "lift" && shown ? markOf(shown) : null };
+    return { held, refused, mark: basis === "lift" && shown ? markOf(shown) : null, folded: foldedAt(p) };
   };
 
   return {
@@ -627,6 +658,7 @@ export function createTilingHit<T, K>(ctx: TilingHitContext<T, K>, basis: Tiling
     heldOf: (id) => byId.get(id)?.held ?? null,
     placeOf: (t, p) => placeOf(t, p),
     read,
+    foldedAt,
     drawn: (r) => (basis === "lift" ? lift : r.held === null ? base : r.held.kind === "home" ? lift : after(r.held)),
     release: (r) => after(r.held ?? HOME),
   };

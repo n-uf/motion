@@ -181,14 +181,13 @@ describe("layoutSplitTree with a fold: properties over seeded trees", () => {
     }
   });
 
-  it("the conformance runs refuse a fold; the drag and its rules take one", () => {
+  it("the conformance runs, the drag and its rules take a fold", () => {
     const area: Rect = { x: 0, y: 0, width: 800, height: 600 };
     const tree: StackedSplit<string> = { split: { axis: "x", a: { pane: "a" }, b: { pane: "b" } } };
     const fold: SplitFold<string> = { floor: () => 100, spine: 14, order: ["a"] };
     const options: TilingDragOptions<StackedSplit<string>, string> = { ops: splitTreeOps<string>(), area, min: 10, fold };
-    const refused = (name: string): RegExp => new RegExp(`${name} does not fold a split tree: use layoutSplitTree`);
-    expect(() => tilingConformance([tree], options), "the conformance runs refuse a fold: tilingConformance").toThrow(refused("tilingConformance"));
-    expect(() => tilingHitConformance([tree], options), "the conformance runs refuse a fold: tilingHitConformance").toThrow(refused("tilingHitConformance"));
+    expect(tilingConformance([tree], options).failures, "the conformance runs take a fold: tilingConformance").toEqual([]);
+    expect(tilingHitConformance([tree], options).failures, "the conformance runs take a fold: tilingHitConformance").toEqual([]);
     expect(() => tilingDrag(tree, { kind: "pane", pane: "a" }, options), "the drag takes a fold: tilingDrag").not.toThrow();
     // The rules read no fold (under a fold the drag has no room rule, and passes `dropFits` the folded panes): a fold
     // key is refused, never ignored.

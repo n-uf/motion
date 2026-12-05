@@ -24,6 +24,14 @@ export interface SplitFold<K> {
   readonly targetOrder?: readonly K[];
   /** What a pane counts when panes kept open are counted: 1, or 0 for a pane that shows nothing. Default 1. */
   readonly weight?: (pane: K) => 0 | 1;
+  /**
+   * A spine segment's least length along its rail, px. Absent or 0: a rail's segments share its box, however short.
+   * Above 0, the floor used is the smaller of it and the rail box's length; where a rail's shortest segment would fall
+   * under it, every segment on that rail is that floor long, 2 px apart, and the rail's content runs past its box
+   * (`SplitFoldGeometry.railContentLength`; the host shows a part of it, `paintedSpines`). A fold on the rail whose
+   * panes all show nothing takes one floor length and has no segment. The floor moves nothing but segments.
+   */
+  readonly segmentFloor?: number;
 }
 
 /** One folded split of a laid-out tree (`SplitLayout.folds`). */
@@ -43,10 +51,20 @@ export interface SplitFoldGeometry<K> {
    * fold's rail gives up nothing, so its open side is the split's whole box.
    */
   readonly openRect: Rect;
-  /** The spine's box: its part of the rail, the whole rail when the rail holds this fold alone. */
+  /**
+   * The spine: its part of the rail's content, the whole rail when the rail holds this fold alone. A content position:
+   * placed from the rail box's top or left as if the content were not moved; it is where the spine is painted only
+   * where the content fits the box (`railContentLength`) and the host's offset is 0, else see `paintedSpines`.
+   */
   readonly spine: Rect;
-  /** The whole rail's box, on `edge`, the spine's thickness across the split's axis. */
+  /** The whole rail's box, on `edge`, the spine's thickness across the split's axis: where its content is painted. */
   readonly rail: Rect;
+  /**
+   * The rail's content length along its edge: the box's length, unless a segment floor (`SplitFold.segmentFloor`)
+   * lengthened it. The same on every fold of one rail. A host that moves the content by hand moves it by 0 to this
+   * length less the box's.
+   */
+  readonly railContentLength: number;
   /**
    * The index in `folds` of the fold heading the rail this spine is drawn in: its own, or that of the enclosing fold on
    * the same edge whose rail it joined (a fold whose box starts where that fold's open side starts on the edge, and

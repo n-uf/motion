@@ -85,7 +85,10 @@ export interface SplitGeometry {
 /**
  * A tree laid out: every open pane's rect, the geometry of each split that has an `id` and is drawn with its two sides,
  * and, under a fold (`layoutSplitTree`'s `fold`), each folded pane's segment of its spine and the folds, outermost
- * first. Without a fold, `spines` and `folds` are empty.
+ * first. Without a fold, `spines` and `folds` are empty. A segment in `spines` is a content position, placed from its
+ * rail box's top or left: it is where the segment is painted only where the rail's content fits its box
+ * (`SplitFoldGeometry.railContentLength`) and the host's offset is 0; `paintedSpines` gives where each is painted at a
+ * rail offset.
  */
 export interface SplitLayout<K> {
   readonly panes: Map<K, Rect>;

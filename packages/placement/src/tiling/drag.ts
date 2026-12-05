@@ -18,7 +18,8 @@ import type { Side } from "../side";
 import { canSplitPane, dropFits, type DropOptions } from "./drop";
 import type { SplitFoldGeometry } from "./fold";
 import { createTilingHit, type TilingBasis, type TilingHit, type TilingHitOptions } from "./hit";
-import { layoutSplitTree, type FoldingSplitOptions } from "./tree-layout";
+import type { RailOffset } from "./painted";
+import { layoutSplitTree, withOrder, type FoldingSplitOptions } from "./tree-layout";
 import { panesOf } from "./split";
 import type { TilingAfter, TilingHeld, TilingLaidOut, TilingMove, TilingRefusal, TilingStack, TilingSubject, TilingTree } from "./tree";
 
@@ -35,6 +36,14 @@ export interface TilingDragOptions<T, K> extends DropOptions<K>, FoldingSplitOpt
   readonly area: Rect;
   /** Panes that take no drop (a swap, a side or a join on one is refused `"still"`). Default: none. */
   readonly still?: (pane: K) => boolean;
+  /**
+   * Under a fold whose rails' content runs past their boxes (`SplitFold.segmentFloor`), how far the host has moved each
+   * rail of the lift layout (`RailOffset`): asked only with the lift's folds, the fold heading the rail and its index
+   * (the lift is `layoutSplitTree`'s answer for the same input, so the index is the host's key, not the fold's `id`,
+   * which may be undefined). Read at every hit read (`hit.read`, `hit.foldedAt`), never kept: an offset change is a
+   * reason to read again. Not clamped; a value that is not a finite number reads 0. Default: 0 everywhere.
+   */
+  readonly railOffset?: RailOffset<K>;
 }
 
 /**
@@ -68,10 +77,6 @@ const sameRect = (a: Rect, b: Rect): boolean => Math.abs(a.x - b.x) <= EPS && Ma
 
 /** A px option as the drop rules read it: finite and above 0, else 0. */
 const px = (v: number | undefined): number => (v !== undefined && Number.isFinite(v) && v > 0 ? v : 0);
-
-/** The options with the fold's order set to `order`; the same options without a fold. */
-const withOrder = <K>(options: FoldingSplitOptions<K>, order: readonly K[]): FoldingSplitOptions<K> =>
-  options.fold ? { ...options, fold: { ...options.fold, order } } : options;
 
 /** Every pane a layout folds: its folds' panes (on a spine, or showing nothing). */
 const foldedOf = <K>(folds: readonly SplitFoldGeometry<K>[]): Set<K> => new Set(folds.flatMap((f) => f.panes));
@@ -240,7 +245,7 @@ export function tilingDrag<T, K>(tree: T, subject: TilingSubject<K>, options: Ti
   const hits = new Map<TilingBasis, TilingHit<T, K>>();
   const hit = (basis: TilingBasis, hitOptions?: TilingHitOptions<K>): TilingHit<T, K> => {
     let h = hits.get(basis);
-    if (!h) hits.set(basis, (h = createTilingHit({ ops, lift, base, home, subjectKey, inSubject, ...(options.still ? { still: options.still } : {}), after, lay: (t: T) => lay(t, baseOrder), changeOf }, basis, hitOptions)));
+    if (!h) hits.set(basis, (h = createTilingHit({ ops, lift, base, home, subjectKey, inSubject, ...(options.still ? { still: options.still } : {}), ...(options.railOffset ? { railOffset: options.railOffset } : {}), after, lay: (t: T) => lay(t, baseOrder), changeOf }, basis, hitOptions)));
     return h;
   };
 

@@ -10,7 +10,8 @@
  *   side or swaps with it (`paneTargets`, `paneRegion`, `dropOnPane`), and `canDropOnPane` says whether it leaves
  *   room (a host with its own projected layout asks the two rules apart: `canSplitPane` and `dropFits`);
  *   `splitFromOrder` builds dwindle (split along the longer side). With a `fold` (`SplitFold`), `layoutSplitTree` folds
- *   a split that cannot keep its panes on their fold floors: one side open, the other a spine (`spines`, `folds`).
+ *   a split that cannot keep its panes on their fold floors: one side open, the other a spine (`spines`, `folds`);
+ *   `paintedSpines` gives where a rail's segments are painted at the host's offsets.
  *
  * A drag of a pane or a stack has one layout per held place: `tilingDrag(tree, subject, { ops, area, min })` over a
  * `TilingTree` adapter (the host's tree and changes; `splitTreeOps` is the reference one over `StackedSplit`) gives
@@ -32,11 +33,13 @@ export { canDropOnPane, canSplitPane, dropFits, type DropFitsOptions, type DropO
 export { layoutSplit, splitNeed, type FixedLength, type MinLength, type SplitGeometry, type SplitLayout, type SplitOptions } from "./layout";
 export { layoutSplitTree, type FoldingSplitOptions } from "./tree-layout";
 export type { SplitFold, SplitFoldGeometry } from "./fold";
+export { paintedSpines, type FoldedLayout, type RailOffset } from "./painted";
 export { decideSplit, type SplitDecision, type SplitSide, type SplitStep } from "./split-decision";
 export { PANE_REGION_DEFAULTS, PANE_SIDES, paneCenter, paneRegion, paneRegionShapes, type PaneCenter, type PaneRegion, type PaneRegionOptions } from "./regions";
 export {
   TILING_HIT_DEFAULTS,
   type TilingBasis,
+  type TilingFolded,
   type TilingHit,
   type TilingHitFrame,
   type TilingHitIntent,
