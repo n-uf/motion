@@ -137,10 +137,19 @@ interface StepMemo {
   readonly pinned: WeakMap<object, Map<Axis, boolean>>;
 }
 
-/** By the host's `floor`, then by its other answers (`weight`, `fixed`, `fixedAcross`) and lengths (gap, handle, spine). */
-const MEMOS = new WeakMap<object, Map<string, StepMemo>>();
+/** A host's answers by identity, one level each: `floor`, `weight`, `fixed`, then `fixedAcross` to the lengths. */
+type ByAnswer = WeakMap<object, ByAnswer | Map<string, StepMemo>>;
 
-/** A number per object, for keys: a function or a node, given on first use and kept while the object lives. */
+/**
+ * By the host's `floor`, then `weight`, `fixed` and `fixedAcross` (by identity, a level each, so an answer the host
+ * drops frees what it keyed), then the lengths (gap, handle, spine).
+ */
+const MEMOS: ByAnswer = new WeakMap();
+
+/** Stands for an answer the host does not give. */
+const ABSENT = {};
+
+/** A number per object, for keys: a node, given on first use and kept while the object lives. */
 const IDS = new WeakMap<object, number>();
 let nextId = 0;
 const idOf = (o: object | undefined): string => {
@@ -154,11 +163,17 @@ const idOf = (o: object | undefined): string => {
 const ACROSS = new WeakMap<object, Map<Axis, boolean>>();
 
 function memoOf<K>(options: SplitOptions<K>, fold: SplitFold<K>): StepMemo {
-  let byRest = MEMOS.get(fold.floor);
-  if (byRest === undefined) MEMOS.set(fold.floor, (byRest = new Map<string, StepMemo>()));
-  const key = `${idOf(fold.weight)}|${idOf(options.fixed)}|${idOf(options.fixedAcross)}|${px(options.gap)}|${px(options.handle)}|${px(fold.spine)}`;
-  let memo = byRest.get(key);
-  if (memo === undefined) byRest.set(key, (memo = { steps: new WeakMap(), pinned: new WeakMap() }));
+  let level = MEMOS;
+  for (const answer of [fold.floor, fold.weight, options.fixed]) {
+    let next = level.get(answer ?? ABSENT) as ByAnswer | undefined;
+    if (next === undefined) level.set(answer ?? ABSENT, (next = new WeakMap()));
+    level = next;
+  }
+  let byLengths = level.get(options.fixedAcross ?? ABSENT) as Map<string, StepMemo> | undefined;
+  if (byLengths === undefined) level.set(options.fixedAcross ?? ABSENT, (byLengths = new Map<string, StepMemo>()));
+  const key = `${px(options.gap)}|${px(options.handle)}|${px(fold.spine)}`;
+  let memo = byLengths.get(key);
+  if (memo === undefined) byLengths.set(key, (memo = { steps: new WeakMap(), pinned: new WeakMap() }));
   return memo;
 }
 
