@@ -37,6 +37,10 @@
  *   names no strip (`folded` is null). It is one check on the place's pane, no geometry: a pane open at the lift, a
  *   pane the frame draws open (with nothing held the base is drawn), the lift basis and a layout without a fold are
  *   held as before. So the place beside such a pane is reached only from a frame that draws it open.
+ * - **Where the hold starts**: a hit made at a pickup starts at home: make it with `start: "home"`. A hit made in
+ *   mid-drag starts from nothing held. The start applies once, to the first step of the drag's one hold; with no home it
+ *   is nothing held, so a host never branches on `home`. The resolved cap is `hit.cap`, beside the edge measure
+ *   (`hit.intent.tuning.band`).
  *
  * See docs/placement.md, Entry: tiling, "A tiling drag's hit half".
  */
@@ -85,6 +89,14 @@ export interface TilingHitOptions<K> {
   readonly cap?: number;
   /** A run neighbor's swap across the run, a share of its extent there (default 0.56): each side strip is half the rest. */
   readonly neighborSwap?: number;
+  /**
+   * Where the drag's one hold starts. A hit made at a pickup starts at home: make it with `start: "home"`. A hit made
+   * in mid-drag starts from nothing held. Left out, the hold starts from nothing held; with `"home"` its first step is
+   * the hold rule from home (`hold({ place: "home", from }, point)`), and with no home (`TilingHit.home` is null) it
+   * starts from nothing held as well. The start applies once, to the first step; a later read never applies it again.
+   * The pure `hold(state, point)` does not read it.
+   */
+  readonly start?: "home";
 }
 
 /**
@@ -176,8 +188,13 @@ export interface TilingHit<T, K> {
   readonly home: Rect | null;
   /** Every target, fixed for the drag. */
   readonly targets: readonly TilingHitTarget<K>[];
-  /** The options for a drag intent (`createDragIntent({ ...hit.intent })`). */
+  /** The options for a drag intent (`createDragIntent({ ...hit.intent })`). Its `tuning.band` is the edge measure the hit resolved, px. */
   readonly intent: TilingHitIntent<K>;
+  /**
+   * The cap the hit resolved: the most either measure is of the held zone's extent, per axis (`TilingHitOptions.cap`,
+   * default 0.25, never below 0). Read-only; the edge measure beside it is `intent.tuning.band`.
+   */
+  readonly cap: number;
   /** The zone map: the place id at `point` with nothing held (`"home"` for home), or null. Pure. */
   placeAt(point: Point): string | null;
   /**
@@ -672,11 +689,17 @@ export function createTilingHit<T, K>(ctx: TilingHitContext<T, K>, basis: Tiling
 
   // The drag's one hold, stepped once per point.
   let state: TilingHold | null = null;
+  // `start: "home"` holds home before the first step, once; with no home the hold starts from nothing held.
+  let startAtHome = options.start === "home" && home !== null;
   // The hold the step at the last point started from: its frame is the one the pointer was over.
   let stepFrom: TilingHold | null = null;
   let last: Point | null = null;
   const current = (p: Point): TilingHold | null => {
     if (!last || last.x !== p.x || last.y !== p.y) {
+      if (startAtHome) {
+        startAtHome = false;
+        state = { place: "home", from: { x: p.x, y: p.y } };
+      }
       stepFrom = state;
       state = hold(state, p);
       last = { x: p.x, y: p.y };
@@ -711,6 +734,7 @@ export function createTilingHit<T, K>(ctx: TilingHitContext<T, K>, basis: Tiling
   return {
     basis,
     home: home ? { ...home } : null,
+    cap,
     targets,
     intent: {
       tuning: { aimSpeed: Infinity, dwell: 0, switchHold: 0, roomAfter: 0, band: edge, bandShare: 1, breakthrough: 0, gapGrace: 0 },
