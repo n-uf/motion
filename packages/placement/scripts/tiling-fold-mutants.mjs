@@ -685,6 +685,18 @@ const MUTANTS = [
     // The strip rule as it stood: with nothing held a hold taken on a strip of the base moves the frame off it.
     by: [FRAME, /clause 2 \(the frame\)/, /the five clauses/],
   },
+  {
+    n: 101,
+    what: "strips: a kept place moves to the map's place at a rail of the basis the frame does not paint",
+    patches: [
+      [
+        hit,
+        "    const now = effective(rawAt(p).place);\n    if (state) {",
+        '    const now = effective(rawAt(p).place);\n    if (state && state.place !== "home" && onRail(p) && now) return { place: now.id, from: p };\n    if (state) {',
+      ],
+    ],
+    by: [FRAME, /strips \(keep\)/, /a strip is a strip only where it is painted/],
+  },
 ];
 
 await runMutants({ startVitest, packagePath: "packages/placement", mutants: MUTANTS, property: GOLDEN });
