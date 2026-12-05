@@ -1,0 +1,30 @@
+/**
+ * `layoutSplitTree`: the split tree laid out, folding or not. One function lays the tree out, so what a host draws,
+ * what a drag hits and what is judged to fit all come from it. See docs/placement.md, Entry: tiling.
+ */
+import type { Rect } from "../geometry";
+import type { SplitFold } from "./fold";
+import { foldLayout } from "./fold-plan";
+import { laySplitTree, type SplitLayout, type SplitOptions } from "./layout";
+import type { Split } from "./split";
+
+/** `SplitOptions` plus the fold, which only `layoutSplitTree` takes: `layoutSplit`, `splitNeed` and `canDropOnPane` throw on it. */
+export interface FoldingSplitOptions<K> extends SplitOptions<K> {
+  readonly fold?: SplitFold<K>;
+}
+
+/**
+ * `layoutSplit` and the geometry of every split that has an `id` (a repeated id keeps the one laid out last: a split
+ * under another, or a later one beside it): the box it divides, its axis and ratio in effect (after the floors), and its
+ * divider, the gutter strip between its two sides. A split that lays out as master and stack is reported too, its
+ * nested splits are not.
+ *
+ * With `fold`, a split that cannot keep its panes on their fold floors may fold: one side stays open and the other is
+ * drawn as a spine (`spines`, `folds`); a folded split is not in `splits`, and a kept split's `needs` are the pair the
+ * fold chose. Every split outside a master split then needs an `axis` (throws otherwise); a master split never folds.
+ * Where nothing folds and no boundary moves, the panes and splits are those without the fold. See `SplitFold`.
+ */
+export function layoutSplitTree<K>(tree: Split<K> | null, area: Rect, options: FoldingSplitOptions<K> = {}): SplitLayout<K> {
+  if (options.fold) return foldLayout(tree, area, options, options.fold);
+  return { ...laySplitTree(tree, area, options), spines: new Map(), folds: [] };
+}

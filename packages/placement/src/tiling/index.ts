@@ -9,7 +9,8 @@
  *   `splitNeed` the least a tree lands at. A split may lay its panes out as master and stack. A drop splits a pane on a
  *   side or swaps with it (`paneTargets`, `paneRegion`, `dropOnPane`), and `canDropOnPane` says whether it leaves
  *   room (a host with its own projected layout asks the two rules apart: `canSplitPane` and `dropFits`);
- *   `splitFromOrder` builds dwindle (split along the longer side).
+ *   `splitFromOrder` builds dwindle (split along the longer side). With a `fold` (`SplitFold`), `layoutSplitTree` folds
+ *   a split that cannot keep its panes on their fold floors: one side open, the other a spine (`spines`, `folds`).
  *
  * A drag of a pane or a stack has one layout per held place: `tilingDrag(tree, subject, { ops, area, min })` over a
  * `TilingTree` adapter (the host's tree and changes; `splitTreeOps` is the reference one over `StackedSplit`) gives
@@ -28,7 +29,9 @@ export type { Rect } from "../geometry";
 export { columns, grid, masterCount, masterRatio, masterStack, type MasterOptions, type OrderLayout, type OrderOptions, type TileOptions } from "./order";
 export { dropOnPane, panesOf, removePane, splitFromOrder, splitPane, swapPanes, type Split } from "./split";
 export { canDropOnPane, canSplitPane, dropFits, type DropFitsOptions, type DropOptions, type DropVerdict, type SplitRoomOptions } from "./drop";
-export { layoutSplit, layoutSplitTree, splitNeed, type FixedLength, type MinLength, type SplitGeometry, type SplitLayout, type SplitOptions } from "./layout";
+export { layoutSplit, splitNeed, type FixedLength, type MinLength, type SplitGeometry, type SplitLayout, type SplitOptions } from "./layout";
+export { layoutSplitTree, type FoldingSplitOptions } from "./tree-layout";
+export type { SplitFold, SplitFoldGeometry } from "./fold";
 export { decideSplit, type SplitDecision, type SplitSide, type SplitStep } from "./split-decision";
 export { PANE_REGION_DEFAULTS, PANE_SIDES, paneCenter, paneRegion, paneRegionShapes, type PaneCenter, type PaneRegion, type PaneRegionOptions } from "./regions";
 export {

@@ -4,6 +4,7 @@
  */
 import type { Rect } from "../geometry";
 import type { Axis } from "../side";
+import type { SplitFoldGeometry } from "./fold";
 import { masterCount, masterRatio, masterStack, type MasterOptions, type TileOptions } from "./order";
 import { panesOf, type Split } from "./split";
 import { decideSplit, ratioFitExtent, type FixedLength, type SplitSide, type SplitStep } from "./split-decision";
@@ -81,10 +82,21 @@ export interface SplitGeometry {
   readonly needs: readonly [number, number] | null;
 }
 
-/** A tree laid out: every pane's rect, and the geometry of each split that has an `id`. */
+/**
+ * A tree laid out: every open pane's rect, the geometry of each split that has an `id` and is drawn with its two sides,
+ * and, under a fold (`layoutSplitTree`'s `fold`), each folded pane's segment of its spine and the folds, outermost
+ * first. Without a fold, `spines` and `folds` are empty.
+ */
 export interface SplitLayout<K> {
   readonly panes: Map<K, Rect>;
   readonly splits: Map<string, SplitGeometry>;
+  readonly spines: Map<K, Rect>;
+  readonly folds: readonly SplitFoldGeometry<K>[];
+}
+
+/** Throws where a split tree's fold reaches a function that lays the tree out without it. */
+export function refuseFold(options: object, name: string): void {
+  if ("fold" in options) throw new Error(`${name} does not fold a split tree: use layoutSplitTree`);
 }
 
 interface Ctx<K> {
@@ -94,6 +106,8 @@ interface Ctx<K> {
   readonly panes: Map<K, Rect>;
   /** Where the geometry of the named splits goes; null for `layoutSplit`, which reports panes only and builds none. */
   readonly splits: Map<string, SplitGeometry> | null;
+  /** Where each decided split's ratio in effect goes, by node; null unless asked (`laySplitTree`). */
+  readonly ratios: Map<Split<K>, number> | null;
   /** The host's answers and the needs, for this layout. */
   readonly needs: Needs<K>;
 }
@@ -206,6 +220,7 @@ class Needs<K> {
  * `SplitGeometry.needs`, measured by its split. Not `StackFit.need` (what a stack's forms need).
  */
 export function splitNeed<K>(tree: Split<K> | null, axis: Axis, options: SplitOptions<K> = {}): number {
+  refuseFold(options, "splitNeed");
   if (!tree || !options.floor) return 0;
   return new Needs(options, px(options.gap), px(options.handle)).of(tree, axis, null);
 }
@@ -224,23 +239,28 @@ export function splitNeed<K>(tree: Split<K> | null, axis: Axis, options: SplitOp
  * is, so pass an area with no negative side.
  */
 export function layoutSplit<K>(tree: Split<K> | null, area: Rect, options: SplitOptions<K> = {}): Map<K, Rect> {
+  refuseFold(options, "layoutSplit");
   const gap = px(options.gap);
   const handle = px(options.handle);
-  const ctx: Ctx<K> = { options, gap, handle, panes: new Map(), splits: null, needs: new Needs(options, gap, handle) };
+  const ctx: Ctx<K> = { options, gap, handle, panes: new Map(), splits: null, ratios: null, needs: new Needs(options, gap, handle) };
   lay(tree, area, ctx, false);
   return ctx.panes;
 }
 
 /**
- * `layoutSplit` and the geometry of every split that has an `id` (a repeated id keeps the one laid out last: a split under another, or a later one beside it): the box it divides,
- * its axis and ratio in effect (after the floors), and its divider, the gutter strip between its two sides. A split
- * that lays out as master and stack is reported too, its nested splits are not.
+ * The split tree laid out with no fold: `layoutSplit` and the geometry of every split that has an `id` (`layoutSplitTree`
+ * without `fold`). `ratios`, when given, takes each decided split's ratio in effect, by node. Internal.
  */
-export function layoutSplitTree<K>(tree: Split<K> | null, area: Rect, options: SplitOptions<K> = {}): SplitLayout<K> {
+export function laySplitTree<K>(
+  tree: Split<K> | null,
+  area: Rect,
+  options: SplitOptions<K>,
+  ratios: Map<Split<K>, number> | null = null,
+): { panes: Map<K, Rect>; splits: Map<string, SplitGeometry> } {
   const splits = new Map<string, SplitGeometry>();
   const gap = px(options.gap);
   const handle = px(options.handle);
-  const ctx: Ctx<K> = { options, gap, handle, panes: new Map(), splits, needs: new Needs(options, gap, handle) };
+  const ctx: Ctx<K> = { options, gap, handle, panes: new Map(), splits, ratios, needs: new Needs(options, gap, handle) };
   lay(tree, area, ctx, false);
   return { panes: ctx.panes, splits };
 }
@@ -308,6 +328,7 @@ function lay<K>(tree: Split<K> | null, area: Rect, ctx: Ctx<K>, owned: boolean):
   const a = sideOf(tree.a);
   const b = sideOf(tree.b);
   const d = decideSplit(extent, gutter, tree.ratio, a, b);
+  ctx.ratios?.set(tree, d.ratio);
   // The second side starts after the first and the gutter; under the gap rule, half a gutter past the ratio's middle.
   const startB = d.step === "no-room" ? origin + Math.max(0, extent) : d.step === "ratio" ? origin + extent * d.ratio + gutter / 2 : origin + d.a + gutter;
   // The geometry is built only for a named split and only when the caller asked for it (`layoutSplitTree`).

@@ -67,7 +67,7 @@ describe("split ids and layoutSplitTree", () => {
     const plain: Split<number> = { a: leaf(1), b: leaf(2) };
     expect(layoutSplitTree(plain, AREA).splits.size).toBe(0);
     expect(layoutSplitTree(tree, AREA, { gap: 6 }).panes).toEqual(layoutSplit(tree, AREA, { gap: 6 }));
-    expect(layoutSplitTree(null, AREA)).toEqual({ panes: new Map(), splits: new Map() });
+    expect(layoutSplitTree(null, AREA)).toEqual({ panes: new Map(), splits: new Map(), spines: new Map(), folds: [] });
   });
 
   it("a divider with no room is clipped to the box", () => {
