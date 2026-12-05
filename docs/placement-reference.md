@@ -743,8 +743,8 @@ hit, with its one hold, and the first call's options stand. The design page has 
   its `TilingHeld`.
 - **Reads that keep no state.** `placeAt(point)` and `foldedAt(point)` answer for nothing held; `hold(state, point)`
   answers for the state it is given. None of them reads or moves the drag's one hold. The map under them (the topmost
-  live zone at a point) reads no rail: a rail takes no place only through the frame drawn for the hold, the base for
-  `placeAt` and the frame drawn for `state` for `hold`.
+  live zone at a point) reads no rail: a rail takes no place only through the frame drawn for the hold: the basis's
+  layout for `placeAt` (whose strips `foldedAt` names), and the frame drawn for `state` for `hold`.
 - **Targets.** `home` (priority 1, the subject's lift rect); `pane:<key>` (priority 2, a pane's rect: its five regions,
   with the sides a run neighbor keeps); `part:<pane key>:<part key>` (priority 1, an adapter's part, a join, a slot giving
   the index). Each has `pane` and `at`, and `part` or `home` where it is one. A still pane has no target; on the lift
