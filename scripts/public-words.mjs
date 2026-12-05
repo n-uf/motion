@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// The public-repo rule, part of `pnpm check`: no names from the private list and no process words in `packages/` or
-// `apps/`. The names are kept only as SHA-256 hashes: each line is split into words (letters and digits), and each
+// The public-repo rule, part of `pnpm check`: no names from the private list and no process words in any tracked text
+// file (scripts, workflows, root config and markdown, packages with their changelogs and change notes, apps, docs), all
+// but the lockfile, build output and binary files. This file holds the names only as hashes, so it passes itself. The names are kept only as SHA-256 hashes: each line is split into words (letters and digits), and each
 // word, and each run of two or three words joined by "-" or " ", is hashed lower-cased (and once as written, for the
 // names that count only in one case) and looked up. Each allowed hit is a whole phrase below, with why it stays.
 import { createHash } from "node:crypto";
@@ -26,6 +27,19 @@ export const LOWER = new Set([
   "fd89a2f18bdb5c049e7aaeed3c8c90ed518542701a907facbcff950abab80c18",
   "2bffe03e18a235b7678f1e5bfb07880e7575f7665f329eb2635641b2f932f902",
   "f2f76cf8c340a80541fc3654980a999c87f4cb59a8596afd31cb463eac796eab",
+  "96eb17bd61f0cd0b5dc51a45230990c4f87f6a7c3543c6a1b8c13f584c87daf7",
+  "acdebb5263d45f2c535fa755a8f80d79ef84650dd4217f59ffb5800999eb153b",
+  "974e0da77379d0315b09d89888e8466db993d8bbe2494967d6259de849562577",
+  "13c11f93029ad8f07a96f924a6fda69def856dacc3f8bbb3d18a4d3d2082bd64",
+  "1df0b97d46e62fc8fa72098e4c044114dc809f120b6f4727430f8d2d6958c53e",
+  "405c79c912d72737feaec53c3952b697308bbc890ab8625b43f7622d10f34360",
+  "d774c1869cf4ac30b016a6f8309058958fe5c32dbbbe3d09cf395f3336905f59",
+  "176debcf1c64d9bfc3721e864d75e789f007d89146df797e9e792e7c283133a5",
+  "9bd69525dc3bfa36cb32c6b8e306cec1c7b56fd76e4c4e0a2ccc680b91f53438",
+  "cf0e251f56fc35b87260e261e65cdd35ebab26e6af484bd6c6781812b173a55f",
+  "de63e92446a61f6a81aae436655e65675d05ab7aec5407302c7f36c7e5375253",
+  "9aaba0c9030954bf85b0ba38617aec5ffc4d6e9a7a6850ee98f523866b4c49a9",
+  "49b709472c033498dcaaec2eb209477910eeaf4d4d287cf991e6cfe06bbd3ab0",
 ]);
 /** The hashes of the names that count only as written (an ordinary word in another case). */
 export const EXACT = new Set(["0905f7f59021c2a85f1c0a50d7c252a3e6c6ee006514f01d7264097f1fd4337a"]);
@@ -57,13 +71,21 @@ export function scan(line, lower = LOWER, exact = EXACT) {
   return null;
 }
 
-// Run as the check (imported, it only lends `scan` to its test).
+const BINARY = /\.(png|jpe?g|gif|webp|ico|woff2?|ttf|otf|pdf)$/i;
+/** Generated files: the lockfile and build output. */
+const GENERATED = /(^|\/)(dist|node_modules)\/|(^|\/)pnpm-lock\.yaml$/;
+
+/** The files the check reads: every tracked text file but the generated ones. */
+export function listFiles(root) {
+  return execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8" })
+    .split("\n")
+    .filter((f) => f && !BINARY.test(f) && !GENERATED.test(f));
+}
+
+// Run as the check (imported, it only lends `scan` and `listFiles` to its test).
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-  const BINARY = /\.(png|jpe?g|gif|webp|ico|woff2?|ttf|otf|pdf)$/i;
-  const files = execFileSync("git", ["ls-files", "packages", "apps", "docs", "README.md"], { cwd: root, encoding: "utf8" })
-    .split("\n")
-    .filter((f) => f && !BINARY.test(f) && !/(^|\/)(dist|node_modules)\//.test(f));
+  const files = listFiles(root);
   const hits = [];
   for (const f of files) {
     const lines = readFileSync(join(root, f), "utf8").split("\n");
