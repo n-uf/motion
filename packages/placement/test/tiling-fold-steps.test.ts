@@ -159,6 +159,36 @@ describe("the steps of a split tree", () => {
     expect(short, "steps keyed by the bound across").toEqual([step(214, 1), step(382, 2), step(504, 3)]);
   });
 
+  it("counted across: at Infinity every split across is kept, a side's shorter pin notwithstanding; at a length, the pin counts", () => {
+    // Pane 0 over a row of panes 1 and 2, the row 80 px long across (its length along x, read through fixedAcross).
+    const row = x(pane(1), pane(2));
+    const tree = y(pane(0), row);
+    const across = new Map([[row, { y: 80 }]]);
+    expect(host(tree, { across }).steps(tree, "y", null, NONE).at(-1), "counted across at Infinity: every split across kept").toEqual(step(382, 3));
+    expect(host(tree, { across }).steps(tree, "y", null, NONE, "any", Infinity, 1000).at(-1), "counted across at a length: the row at its pin").toEqual(step(382, 2));
+  });
+
+  it("the steps are keyed by the length across", () => {
+    const row = x(pane(1), pane(2));
+    const tree = y(pane(0), row);
+    const once = host(tree, { across: new Map([[row, { y: 80 }]]) });
+    expect(once.steps(tree, "y", null, NONE, "any", Infinity, 1000).at(-1), "the length across: the row at its pin").toEqual(step(382, 2));
+    // Asked again at Infinity, on the warm memo.
+    expect(once.steps(tree, "y", null, NONE).at(-1), "steps keyed by the length across").toEqual(step(382, 3));
+  });
+
+  it("a side pinned along the axis, inside a split across, reaches no rail on the edge it touches", () => {
+    // Along y, at 200 px across: the root folds; shown, `left` has the root's spine on its right, a rail. Pinned 150
+    // px along y, short of the 300 px box, `left` is drawn short of that rail, so its own spine pays its thickness.
+    const left = x(y(pane(0), pane(1)), x(pane(2), pane(3)));
+    const tree = x(left, y(pane(4), pane(5)));
+    const floors: Record<number, number> = { 1: 40, 2: 150, 3: 40 };
+    const fold: SplitFold<number> = { floor: (node, axis) => ("pane" in node && axis === "x" ? (floors[node.pane] ?? 30) : 30), spine: 14, order: [] };
+    const options: SplitOptions<number> = { gap: 0, handle: 0, fixedAcross: (child, axis) => (child === left && axis === "x" ? 150 : undefined) };
+    const steps = new FoldSteps(tree, options, fold).steps(tree, "y", null, new Set<Side>(["right"]), "any", 300, 200);
+    expect(steps, "a side pinned along reaches no rail").toEqual([step(44, 1)]);
+  });
+
   it("a split pinned across, no shorter than its box, against a left rail: folded, its spine joins the rail (20 + 14 + 180 = 214 px), as without the pin", () => {
     const inner = x(pane(1), x(pane(2), pane(3)));
     const tree = y(inner, pane(4));
@@ -210,6 +240,30 @@ describe("the memo", () => {
     const one = new FoldSteps(tree, { gap: 14, handle: 8 }, { floor, spine: 20, order: [0] });
     const two = new FoldSteps(tree, { gap: 14, handle: 8 }, { floor, spine: 20, order: [1, 0] });
     expect(two.steps(tree, "x", null, NONE), "another order reads the memo").toBe(one.steps(tree, "x", null, NONE));
+  });
+
+  // Two step counts sharing the host's floor, apart in one other part each: the second is counted afresh.
+  const floor: SplitFold<number>["floor"] = (node) => ("pane" in node && node.pane === 1 ? 100 : 180);
+  const fixed: SplitOptions<number>["fixed"] = () => undefined;
+  const fixedAcross: SplitOptions<number>["fixedAcross"] = () => undefined;
+  const weight: NonNullable<SplitFold<number>["weight"]> = () => 1;
+  const inner = x(pane(1), pane(2));
+  const parts: readonly [string, Node, Partial<SplitOptions<number>>, Partial<SplitFold<number>>, readonly FoldStep[], readonly FoldStep[]][] = [
+    ["weight", tree, {}, { weight: (key) => (key === 0 ? 0 : 1) }, [step(214, 1), step(302, 2)], [step(214, 0), step(302, 1)]],
+    ["fixed", x(inner, pane(3)), { fixed: (child) => (child === inner ? { length: 250 } : undefined) }, {}, [step(214, 1), step(302, 2)], [step(214, 1)]],
+    ["fixedAcross", y(inner, pane(3)), { fixedAcross: (child) => (child === inner ? 250 : undefined) }, {}, [step(214, 1), step(302, 2)], [step(214, 1)]],
+    ["gap", tree, { gap: 30 }, {}, [step(214, 1), step(302, 2)], [step(230, 1), step(318, 2)]],
+    ["handle", tree, { handle: 20 }, {}, [step(214, 1), step(302, 2)], [step(214, 1), step(314, 2)]],
+  ];
+  it.each(parts)("another %s is counted afresh", (part, root, options, foldPart, first, second) => {
+    const node = root === tree ? tree : inner;
+    const base = { gap: 14, handle: 8, fixed, fixedAcross };
+    const baseFold: SplitFold<number> = { floor, spine: 20, order: [], weight };
+    const boundary = node === root ? null : root;
+    const one = new FoldSteps(root, base, baseFold).steps(node, "x", boundary, NONE);
+    const two = new FoldSteps(root, { ...base, ...options }, { ...baseFold, ...foldPart }).steps(node, "x", boundary, NONE);
+    expect(one, `the memo: ${part} as it was`).toEqual(first);
+    expect(two, `the memo: another ${part} is counted afresh`).toEqual(second);
   });
 
   it("another spine is counted afresh", () => {
