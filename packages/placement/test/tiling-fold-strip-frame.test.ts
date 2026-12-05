@@ -301,7 +301,12 @@ describe("a painted strip is read as painted and moves nothing: properties over 
               tally.offStrip++;
               const next = hit.hold(s, p);
               const map = hit.placeAt(p);
-              if (next !== null && next.place !== name(s) && next.place !== map) fail(`clause 5, ${label}: off the strips the hold went to ${next.place}, the map says ${map}`);
+              // `placeAt` is the map with nothing held, whose frame's strips take no drop. On a rail of the basis that F
+              // does not paint, the rail plays no part: the place is the one whose zone lies under it (home, or a place
+              // on the pane under the point).
+              const under = (id: string): boolean => (id === "home" ? !!drag.home && inRect(drag.home, p) : hit.targets.some((t) => !t.home && inRect(t.hit, p) && t.at === paneOfPlace(hit, id)));
+              const mapHere = (id: string): boolean => id === map || (onRails(laid, p) && under(id));
+              if (next !== null && next.place !== name(s) && !mapHere(next.place)) fail(`clause 5, ${label}: off the strips the hold went to ${next.place}, the map says ${map}`);
               if (s !== null || onRails(laid, p) || (drag.home && inRect(drag.home, p))) continue;
               if (![...laid.layout.values()].some((r) => inRect(r, p))) continue;
               tally.mapPoints++;

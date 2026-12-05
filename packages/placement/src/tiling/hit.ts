@@ -29,7 +29,9 @@
  *   place. Over a rail of that frame, at the host's offset, the read names the pane painted there and the frame stays:
  *   on the lift basis nothing is held (the lift is drawn whatever is held), on the base basis the hold stays as it was
  *   (home stays home, a held place stays held and a release commits it as previewed, nothing stays nothing). Off the
- *   frame's rails the hold follows the basis's zone map. So on the base basis the open panes are tested against the
+ *   frame's rails the hold follows the basis's zone map, and a rail of the basis that frame does not paint plays no
+ *   part: a hold inside its own keep stays, and the place is the map's. With nothing held the frame is the basis's
+ *   layout, so its strips take no drop. Strips are read from the frame on screen; places from the basis's map. So on the base basis the open panes are tested against the
  *   base while another frame may be painted; only a painted strip is read from the frame on screen.
  * - **A pane you see folded takes no drop** (under a fold, on the base basis). The hold does not change to a place
  *   whose pane is a strip both at the lift and in the frame drawn for the hold, unless the hold is already a place of
@@ -586,10 +588,11 @@ export function createTilingHit<T, K>(ctx: TilingHitContext<T, K>, basis: Tiling
   }
   Object.freeze(targets);
 
-  /** The topmost live place at `p` (no hold, home-likeness not applied), and the refused place it fell through. */
+  /**
+   * The topmost live place at `p` on the basis's map (no hold, home-likeness not applied), and the refused place it fell
+   * through. It reads no rail: strips are read from the frame on screen (`hold`, `placeAt` with nothing held).
+   */
   const rawAt = (p: Point): { readonly place: Place<K> | null; readonly refused: Place<K> | null } => {
-    // A rail takes no drop, its edges included (where an open pane's edge meets it).
-    if (onRail(p)) return { place: null, refused: null };
     if (home && inside(home, p)) return { place: homePlace, refused: null };
     const pane = panes.find((ph) => inside(ph.body.hit, p));
     if (!pane) return { place: null, refused: null };
@@ -608,7 +611,9 @@ export function createTilingHit<T, K>(ctx: TilingHitContext<T, K>, basis: Tiling
     return live(place) ? { place, refused: null } : { place: null, refused: refused ?? place };
   };
   const effective = (p: Place<K> | null): Place<K> | null => (p && homeLike(p) ? homePlace : p);
-  const placeAt = (p: Point): string | null => effective(rawAt(p).place)?.id ?? null;
+  // With nothing held the frame drawn is the basis's layout: its rails take no drop, their edges included (where an open
+  // pane's edge meets one).
+  const placeAt = (p: Point): string | null => (onRail(p) ? null : (effective(rawAt(p).place)?.id ?? null));
 
   let homeLikeAll: Place<K>[] | null = null;
   /** Every zone of home: its rect, and every place that gives the lift back. */
@@ -672,10 +677,11 @@ export function createTilingHit<T, K>(ctx: TilingHitContext<T, K>, basis: Tiling
   };
   const hold = (state: TilingHold | null, p: Point): TilingHold | null => {
     // A painted strip moves nothing: over a rail of the frame drawn for `state` the frame stays. The lift basis draws the
-    // lift whatever is held, and holds nothing there; on the base basis the hold stays, so its frame does.
+    // lift whatever is held, and holds nothing there; on the base basis the hold stays, so its frame does. With nothing
+    // held that frame is the basis's layout, so its strips take no drop.
     if (onRailOf(frameOf(state), p)) return basis === "lift" ? null : state;
-    // Off the frame's rails, the basis's map: its own rails take no drop.
-    if (onRail(p)) return null;
+    // Strips are read from the frame on screen; places from the basis's map. Off that frame's rails a rail of the basis
+    // plays no part: a hold inside its own keep stays, and the place is the map's.
     const now = effective(rawAt(p).place);
     if (state) {
       if (now && now.id === state.place) return state;
