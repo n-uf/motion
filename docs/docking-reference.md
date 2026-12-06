@@ -633,11 +633,19 @@ one rail (`layout.rails[side]`, each member at its `rail` form's length, in ring
 first column. A column folds:
 
 - by give-way: while the content is narrower than `state.contentMin.width` (after `inset`, and a `gutter` after each side
-  edge and rail), dynamic columns shrink toward their minimum (the edge's `cross.min` and the widest open setter's
-  `cross.min`: a stack costs its widest member's minimum), then fold whole, unkept before kept, the one whose newest use
-  is oldest first, the outer first, the left first (`column-shrunk`, `column-folded`, `kept-folded`). Under `previous`,
-  what gave way stays so while the content still fits, room that comes back unfolds in the reverse order, and ages alone
-  change nothing. Still too narrow: `content-narrow`; under `contentMin.height` (overlay bars counted): `content-short`.
+  edge and rail), dynamic columns give way. Columns give way a tier at a time: first the columns holding no panel the
+  host declared last (`state.givesWayLast`), then the ones that do. Within a tier, as before: the columns shrink toward
+  their minimums (the edge's `cross.min` and the widest open setter's `cross.min`: a stack costs its widest member's
+  minimum), then fold whole, in give-way order, unkept before kept. A column of the last tier gives nothing while a
+  column of the first tier that can give way is still open. The give-way order: unkept before kept, the one whose
+  newest use is oldest first, the outer first, the left first (`column-shrunk`, `column-folded`, `kept-folded`). A
+  column holds a declared panel as it holds a kept item: one of the items it shows is one, so a column with a declared
+  panel and an undeclared one is in the last tier. Both sides are one tier. The columns that never give way hold no
+  tier open: an anchor, a side toolbar bar or compact rail, any static edge without `giveWay`, and a column folded
+  whole by hand. With no declaration, or every open column declared, give-way is as it was. Under `previous`, what
+  gave way stays so while the content still fits, room that comes back unfolds in the reverse order, and ages alone
+  change nothing; `previous` never keeps a declared column narrow or folded while a column of the first tier is open,
+  so the first solve after a panel is declared may fold another column at once. Still too narrow: `content-narrow`; under `contentMin.height` (overlay bars counted): `content-short`.
   With `contentMin.chromeWidth`, a lower floor for chrome, the content gives way first: compact rails and side toolbar
   bars may take it down to that floor while the columns keep their width and move aside, and only below it does a
   column shrink, then fold. A compact rail or a side toolbar bar is chrome only where its side has a column template or

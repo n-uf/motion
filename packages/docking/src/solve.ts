@@ -28,9 +28,10 @@
  *    `orient`, its other size kept.
  *
  * 6. **Dynamic columns** (`DockEdge.column`, on a side with `DockState.rails[side]`): while the content is narrower than
- *    `contentMin.width` (after `inset` and a `gutter` after each side edge and rail), they shrink toward their minimum
- *    (the edge's `cross.min` and the widest open setter's), then fold whole into their side's one rail, unkept before
- *    kept, the oldest newest use first, the outer first, the left first. A column whose members are all folded by hand
+ *    `contentMin.width` (after `inset` and a `gutter` after each side edge and rail), they give way a tier at a time:
+ *    first the columns holding no panel the host declared last (`givesWayLast`), then the ones that do. Within a tier
+ *    they shrink toward their minimum (the edge's `cross.min` and the widest open setter's), then fold whole into their
+ *    side's one rail, unkept before kept, the oldest newest use first, the outer first, the left first. A column whose members are all folded by hand
  *    goes to the rail too, or with `handFold: "ride"` and one member it rides as a title bar over the side's first open
  *    column, at its width, taking none. The rail lies just outside the side's first column, its segments (each member's
  *    `rail` form) in ring order.
