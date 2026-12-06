@@ -519,7 +519,10 @@ function build(state: DockState, dragged: string, options: DockLaneOptions): Bas
   // Each lane's marks as seen: the window as seen is one layout (`marksIn`'s rule over it), the held item drawn nowhere.
   // `dockDrag`'s rest reads these.
   // Marks lie in the lane's rect as drawn (a new column's band, not its hit rect: `newColumnHit`).
-  const laneList = newColumnsGiveWay(built.map((l) => settle(l, seen, state, dragged, built, options.emptyLanes, laneRectOver(byLane.get(l.id)!, seen, marking).rect)), (l) => l.id, state);
+  const settled = newColumnsGiveWay(built.map((l) => settle(l, seen, state, dragged, built, options.emptyLanes, laneRectOver(byLane.get(l.id)!, seen, marking).rect)), (l) => l.id, state);
+  // A new-column line owns its zone, as a drawn rail owns its rect: a column's lane is not hit inside it.
+  const zones = settled.filter((l) => byLane.get(l.id)?.[0]?.target.place.kind === "column").map((l) => l.rect);
+  const laneList = settled.map((l) => (halves.has(l.id) ? lessZones(l, zones) : l));
   const onLanes = new Set(laneList.map((l) => l.id));
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- guard for a rail entry left undefined in a layout built by JavaScript callers
   const rails = Object.values(seen.rails).flatMap((r) => (r && r.rect.width > EPS && r.rect.height > EPS ? [r.rect] : []));
@@ -555,6 +558,19 @@ function build(state: DockState, dragged: string, options: DockLaneOptions): Bas
       refusals: rs,
     },
   };
+}
+
+/**
+ * A column's lane less the zones of the new-column lines `targets()` offers inside it (`zones`: their lanes' hit rects):
+ * one lane is hit there, the line's. A zone runs down the column's whole stretch, so what is left is one rect, the
+ * column's side away from the line; where a cut would leave more than one piece, the largest. Only the hit rect: the
+ * marks and the stretches along the column stay as drawn.
+ */
+function lessZones(lane: DockLane, zones: readonly Rect[]): DockLane {
+  const over = zones.filter((z) => z.x < lane.rect.x + lane.rect.width - EPS && lane.rect.x < z.x + z.width - EPS && z.y < lane.rect.y + lane.rect.height - EPS && lane.rect.y < z.y + z.height - EPS);
+  if (over.length === 0) return lane;
+  const pieces = over.reduce<Rect[]>((ps, z) => ps.flatMap((p) => subtract(p, z)), [lane.rect]).filter((p) => p.width > EPS && p.height > EPS);
+  return pieces.length === 0 ? lane : { ...lane, rect: pieces.reduce((m, p) => (area(p) > area(m) ? p : m)) };
 }
 
 /**
