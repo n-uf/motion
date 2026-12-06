@@ -100,10 +100,11 @@ function windowRows(): CaseRow[] {
   // minimum) and Findings declared last (`givesWayLast`). The rows above draw every card at its minimum, where a
   // declaration moves nothing. Here Findings keeps its natural width while a first-tier column is open, so the pair
   // and the three fit only from a wider window: A 808 to 908 (Findings' natural 320 against its minimum 220), B 720
-  // to 840 (320 against 200).
-  const declared = (spec: WinSpec, naturals: Naturals, name: string, o: WinOptions, width: number, c: Cols, min?: number): void => {
+  // to 840 (320 against 200). One pixel narrower the left column folds, which it would not without the declaration (the
+  // threshold would stay 808 / 720), so the pair of rows fails a host that drops the declaration.
+  const declared = (spec: WinSpec, naturals: Naturals, name: string, o: WinOptions, width: number, c: Cols, min?: number, r: Rails = {}): void => {
     const w = spec === WINDOW_A ? "a" : "b";
-    const row = at(`window-${w}-${name}-declared-${width}`, `Window ${w.toUpperCase()}, ${name}, natural widths, Findings declared last, ${width} px`, `window-${w}`, spec, o, width, c, {}, min);
+    const row = at(`window-${w}-${name}-declared-${width}`, `Window ${w.toUpperCase()}, ${name}, natural widths, Findings declared last, ${width} px`, `window-${w}`, spec, o, width, c, r, min);
     const items = Object.fromEntries(
       Object.entries(row.state.items).map(([id, it]) => {
         const cross = naturals[id];
@@ -117,6 +118,10 @@ function windowRows(): CaseRow[] {
   declared(WINDOW_A, NATURALS_A, "pair", PAIR, 908, { left: [["annotations"]], right: [["findings"]] });
   declared(WINDOW_B, NATURALS_B, "three", {}, 840, open3, 320);
   declared(WINDOW_B, NATURALS_B, "pair", PAIR, 840, { left: [["annotations"]], right: [["findings"]] });
+  declared(WINDOW_A, NATURALS_A, "three", {}, 907, leftFolded3, undefined, railsLeft3);
+  declared(WINDOW_A, NATURALS_A, "pair", PAIR, 907, { right: [["findings"]] }, undefined, { left: ["annotations"] });
+  declared(WINDOW_B, NATURALS_B, "three", {}, 839, leftFolded3, undefined, railsLeft3);
+  declared(WINDOW_B, NATURALS_B, "pair", PAIR, 839, { right: [["findings"]] }, undefined, { left: ["annotations"] });
   return rows;
 }
 
