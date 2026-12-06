@@ -161,7 +161,7 @@ export interface LandingCase {
      * The Near guides' rule (`nearGuideIssues`): on every frame that shows a guide of lane L, one of these holds. (a) L
      * holds the pointer: a release lands in L, or, on L's own refused stretch, the frame's region is refused with L as
      * its lane. (b) L is pending (the frame's `pending`): a release floats or goes home. (c) The pointer is in open
-     * space within `NEAR_REACH` of L's rect: a release floats. So no Near guide ever shows over a refused place outside
+     * space within `NEAR_REACH` of where L is hit (its `hits`): a release floats. So no Near guide ever shows over a refused place outside
      * L. A host that doesn't report guides isn't checked.
      */
     readonly nearGuides?: true;
@@ -291,7 +291,8 @@ function homeIssues(item: string, before: DockLayout, after: DockLayout): string
 /**
  * The Near guides' rule over `frames` (`LandingCase.moving.nearGuides`): on every frame that shows a guide of lane L,
  * (a) L holds the pointer (the frame's lane is L, in its lane or on its own refused stretch), or (b) L is pending, or
- * (c) the pointer is in open space within `NEAR_REACH` of L's rect (as `lanes()` gives it for the row's state). Anything
+ * (c) the pointer is in open space within `NEAR_REACH` of where L is hit (its `hits`, as `lanes()` gives them for the
+ * row's state). Anything
  * else is a guide for a place the pointer cannot enter: over a refused place outside L, or in open space further off.
  * The frames of a host that doesn't report guides show none, so nothing is checked. Exported so a sweep of paths can
  * check them all with it.
@@ -299,22 +300,23 @@ function homeIssues(item: string, before: DockLayout, after: DockLayout): string
 export function nearGuideIssues(row: LandingCase, frames: readonly LandingCaseFrame[], before?: DockLayout, stretchPositions?: DockLaneOptions["stretchPositions"]): string[] {
   const out: string[] = [];
   let seen: DockRegions | undefined;
-  /** A lane's rect as seen (the model reads it so over open space, where no spot is held). */
-  const rectOf = (lane: string): Rect | undefined => {
+  /** Where a lane is hit, as seen (the model measures the approach to it so over open space, where no spot is held). */
+  const hitsOf = (lane: string): readonly Rect[] | undefined => {
     if (!seen) {
       const previous = before ?? solve(row.state);
       const own = previous.items[row.item];
       const press = row.path[0]!;
       seen = lanes(row.state, row.item, { previous, ...(own ? { grab: { x: press.x - own.rect.x, y: press.y - own.rect.y } } : {}), ...(stretchPositions ? { stretchPositions } : {}) });
     }
-    return seen.lanes.find((l) => l.id === lane)?.rect;
+    return seen.lanes.find((l) => l.id === lane)?.hits;
   };
   for (const f of frames) {
     if (!f.guides || f.guides.length === 0) continue;
     for (const lane of new Set(f.guides.map((g) => g.lane))) {
       const holds = f.lane === lane && (f.region === "lane" || f.region === "refused");
-      const r = f.region === "open" && !holds && f.pending !== lane ? rectOf(lane) : undefined;
-      if (holds || f.pending === lane || (r && gapTo(r, f.point) <= NEAR_REACH + 0.5)) continue;
+      const hits = f.region === "open" && !holds && f.pending !== lane ? hitsOf(lane) : undefined;
+      const near = hits !== undefined && hits.some((r) => gapTo(r, f.point) <= NEAR_REACH + 0.5);
+      if (holds || f.pending === lane || near) continue;
       out.push(`at ${Math.round(f.point.x)},${Math.round(f.point.y)}: a Near guide of ${lane} over ${f.region}${f.lane ? ` in ${f.lane}` : ""}, where the pointer neither holds ${lane}, nor is pending in it, nor is in open space within ${NEAR_REACH} px of it`);
       break;
     }
