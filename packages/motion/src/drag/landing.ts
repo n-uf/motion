@@ -16,6 +16,9 @@ import type { LandingRegion } from "./region";
  *
  * - **The stage's edge** is the easiest place to dock: a pointer past the stage by up to `edge` px counts as on its
  *   edge, so it lies deep inside a lane drawn against that edge; beyond, it is nowhere.
+ * - **A lane is hit in its `hits`** (else its `rect`): every measure of the pointer below reads the hit area, so "its
+ *   rect" there is its hit area; where two of its own hit rects meet there is no side. `rect` is where the lane is drawn,
+ *   read only for whether a refused place lies within the lane.
  * - **A lane holds** while the pointer is inside its rect grown by `exit`, whatever lies under it. Inside, over a spot's
  *   stretch it is at that spot; over a refused stretch of the lane, refused ("Can't go here"). (Docking's `lanes()`
  *   joins a refused stretch shorter than the item to its spots.)
