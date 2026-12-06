@@ -469,6 +469,32 @@ function entryOf(r: Rect, a: Point, b: Point): number {
   const enter = (from: number, to: number, lo: number, hi: number): number => (from < lo ? (lo - from) / (to - from) : from > hi ? (hi - from) / (to - from) : 0);
   return Math.min(1, Math.max(0, enter(a.x, b.x, r.x, r.x + r.width), enter(a.y, b.y, r.y, r.y + r.height)));
 }
+/** Whether the step from `a` to `b` meets `r` at all. */
+function meets(r: Rect, a: Point, b: Point): boolean {
+  let t0 = 0;
+  let t1 = 1;
+  for (const [from, to, lo, hi] of [
+    [a.x, b.x, r.x, r.x + r.width],
+    [a.y, b.y, r.y, r.y + r.height],
+  ] as const) {
+    const d = to - from;
+    if (d === 0) {
+      if (from < lo || from > hi) return false;
+      continue;
+    }
+    const u = (lo - from) / d;
+    const v = (hi - from) / d;
+    t0 = Math.max(t0, Math.min(u, v));
+    t1 = Math.min(t1, Math.max(u, v));
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+/**
+ * Where the step from `a` (outside the lane's hit area) to `b` (inside it) first crosses into the hit area, as a share of
+ * the step: the earliest crossing into any of its hit rects the step meets.
+ */
+const entryInto = (lane: LandingLane, a: Point, b: Point): number => Math.min(...hitsOf(lane).filter((r) => meets(r, a, b)).map((r) => entryOf(r, a, b)), 1);
 const distanceTo = (r: Rect, p: Point): number => Math.hypot(Math.max(r.x - p.x, 0, p.x - (r.x + r.width)), Math.max(r.y - p.y, 0, p.y - (r.y + r.height)));
 const alongOf = (lane: LandingLane, p: Point): number => (lane.axis === "x" ? p.x : p.y);
 const acrossOf = (lane: LandingLane, p: Point): number => (lane.axis === "x" ? p.y : p.x);
@@ -769,7 +795,7 @@ export function createLandingModel(options: LandingOptions): LandingModel {
       // of across the lane's edge counts what those frames would have.
       // (Nor does the release's own sample after a time no frame drew: a crawl over it may read as frames the host lost.)
       const counts = !unseen && hand.steady && hand.speed <= gates.slideSpeed;
-      const u = !was && inL && from && fromRaw ? entryOf(hitAt(l, p), from, p) : 0;
+      const u = !was && inL && from && fromRaw ? entryInto(l, from, p) : 0;
       const by =
         was ? { along: go, across: over }
         : u > 0 && from && fromRaw ? { along: Math.abs(alongOf(l, p) - alongOf(l, lerp(from, p, u))), across: Math.abs(acrossOf(l, raw) - acrossOf(l, lerp(fromRaw, raw, u))) }
