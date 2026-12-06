@@ -1,12 +1,14 @@
 /**
  * The windows the one-layout sweep lifts a toolbar in: every guide-continuity window (`./lift-windows`) and the windows
  * captured at a lift in `fixtures/one-layout-windows.json` (the libraries lab's document window and two host kits'
- * layouts, five and six), each with the host's own `previous` layout and drag options.
+ * layouts, five and six), each with the host's own `previous` layout and drag options; and panel drags in two host
+ * scenes with a panel declared to give way last.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { solve, type DockLaneOptions, type DockLayout, type DockState } from "../src";
+import { PANELS, SCENES, sceneAt } from "./gives-way-last-scenes";
 import { windows as liftWindows, type Window } from "./lift-windows";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -23,7 +25,27 @@ export function sweepWindows(): SweepWindow[] {
     windows: { name: string; dragged: string; state: DockState; options: DockLaneOptions; previous: DockLayout }[];
   };
   for (const w of captured.windows) out.push({ name: `captured ${w.name}`, state: w.state, dragged: w.dragged, options: w.options, previous: w.previous });
-  return [...out, ...panelWindows(), ...twoColumnWindows()];
+  return [...out, ...panelWindows(), ...twoColumnWindows(), ...declaredWindows()];
+}
+
+/**
+ * Give-way tiers under a drag: the two-left-column host scenes (values A / B, `./gives-way-last-scenes`) with Findings
+ * declared last (`givesWayLast`) among two undeclared panels, at widths where give-way acts (the first tier shrunk,
+ * folding, folded), each panel lifted: Findings out of its own column and into the others, Pages and Annotations
+ * beside it. Each with its own layout as `previous`, and with the layout from before the declaration.
+ */
+function declaredWindows(): SweepWindow[] {
+  const out: SweepWindow[] = [];
+  for (const scene of SCENES)
+    for (const width of [1100, 1000, 900, 800]) {
+      const state = sceneAt(scene, width, { declare: ["findings"] });
+      for (const p of PANELS) {
+        const options = { endReach: 24, emptyLanes: "real" } as const;
+        out.push({ name: `gives way last: ${scene} at ${width}, Findings declared, ${p}`, state, dragged: p, options, previous: solve(state) });
+        out.push({ name: `gives way last: ${scene} at ${width}, Findings just declared, ${p}`, state, dragged: p, options, previous: solve(sceneAt(scene, width)) });
+      }
+    }
+  return out;
 }
 
 /**
