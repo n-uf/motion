@@ -341,6 +341,35 @@ export function isSideBar(state: DockState, e: DockEdge): boolean {
 export const isSideColumn = (state: DockState, e: DockEdge): boolean => (e.side === "left" || e.side === "right") && !e.compact && e.accepts.length > 0 && !isSideBar(state, e);
 
 /**
+ * The most columns a side may hold (`DockState.sideColumns`), the one reading every reader goes through: the target
+ * rule, `mergeSideColumns`'s default and a host. `Infinity` for no cap (absent or `Infinity`); `"one"`: 1; a whole number
+ * of 1 or more: itself; any other number rounded down, never below 1; not a number: 1. Never throws.
+ */
+export function sideColumnCap(state: Pick<DockState, "sideColumns">): number {
+  return capOf(state.sideColumns);
+}
+
+/** A cap as `sideColumnCap` reads it, from the declared value (or `mergeSideColumns`'s `max`). */
+export function capOf(v: unknown): number {
+  if (v === undefined || v === Infinity) return Infinity;
+  if (v === "one") return 1;
+  if (typeof v !== "number" || Number.isNaN(v)) return 1;
+  return Math.max(1, Math.floor(v));
+}
+
+/**
+ * The columns `side` holds in `state` (`isSideColumn`): each edge holding an item, folded or not, closed ones included,
+ * and each declared column edge (not a dynamic one, `column`), empty or not. Given the state with the dragged item
+ * lifted, it is the count the cap weighs: a dynamic column the lift empties is gone from it.
+ */
+export function sideColumnCount(state: DockState, side: "left" | "right"): number {
+  return state.edges.filter((e) => e.side === side && isSideColumn(state, e) && (e.items.length > 0 || e.column !== true)).length;
+}
+
+/** Whether `side` may gain a column: it holds fewer than its cap (`sideColumnCap`). */
+export const columnRoom = (state: DockState, side: "left" | "right"): boolean => sideColumnCount(state, side) < sideColumnCap(state);
+
+/**
  * An edge whose items keep their length and whose zones only align them: a top or bottom bar, a compact rail, a side
  * toolbar bar. A panel column, where growing cards fill the edge, is not one.
  */
