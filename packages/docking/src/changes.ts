@@ -13,7 +13,8 @@
  *   shows in the rail (on a side with no declared rail, `DockState.rails`, its rail is its outermost column that takes the
  *   kind, "the column drawn as a rail": the item docks at the end of its start zone as a collapsed header, folded by
  *   hand, a rail tile once nothing there sets the width); `{ kind: "float", rect?, anchor? }` floats it. A dynamic column an item leaves empty is deleted
- *   and its side's rings are closed up.
+ *   and its side's rings are closed up. A column or rail place on a side that holds its cap of columns with the item
+ *   lifted (`DockState.sideColumns`) changes nothing: no change makes a column past the cap.
  * - `homeFor(state, id, start)`: the place a start state gives the item, for `moveTo`.
  * - `floatAt(state, id, rect?, orient?)`: floats it on top at `rect` (its size becomes its `floatSizes` for the orient
  *   it floats in); with no rect, at its `floatSizeOf` size anchored to the content's top-right corner: its `floatSizes`
@@ -35,7 +36,7 @@
  */
 import { clampInto, type Rect, type Size } from "@n-uf/placement";
 import { fitResize, type ResizeEdges } from "./float-resize";
-import { axesOf, axisOf, columnFromTemplate, declaresFloatSizes, floatOrientOf, placingOf, floatShape, floatSizeOf, floatSizesOf, foldedIndex, formsOf, isHandFolded, isSideColumn, isSince, namesZone, railColumnOf, railModeOf, sizedByHand, zoneIn, zoneTakes } from "./helpers";
+import { axesOf, axisOf, capOf, columnFromTemplate, columnRoom, declaresFloatSizes, sideColumnCap, sideColumnCount, floatOrientOf, placingOf, floatShape, floatSizeOf, floatSizesOf, foldedIndex, formsOf, isHandFolded, isSideColumn, isSince, namesZone, railColumnOf, railModeOf, sizedByHand, zoneIn, zoneTakes } from "./helpers";
 import { solve } from "./solve";
 import { RAIL_MODES, type DockEdge, type FloatAnchorAt, type Orient, type RailMode, type DockState, type DockFloat, type DockItem, type Side, type Zone } from "./model";
 
@@ -229,6 +230,8 @@ function insertColumn(state0: DockState, id: string, side: "left" | "right", rin
   if (!zoneTakes(col, "start", kind)) return null;
   // The item keeps its own zone (`align`): it lies in it where the new column takes it there, else in the first zone
   // that does (`zoneIn`), as in any edge.
+  // The cap (`DockState.sideColumns`): a side that holds its cap of columns with the item lifted gains none.
+  if (!columnRoom(state0, side)) return null;
   const shifted = state.edges.map((e) => (e.side === side && e.ring >= r ? { ...e, ring: e.ring + 1 } : e));
   return { ...state, edges: closeRings([...shifted, col], new Set([side])) };
 }
@@ -517,7 +520,8 @@ export function setRailMode(state: DockState, side: "left" | "right", mode: Rail
 /**
  * The edge moved to the other side of its axis (left ⇄ right, top ⇄ bottom), as its side's outermost edge: ring 0, before
  * that side's other edges (whose rings close up behind it; the side it left closes up too). Its items, size and options
- * go with it. Unchanged for an unknown edge, the side it is on, or a side across its axis. Like every change it does not
+ * go with it. Unchanged for an unknown edge, the side it is on, or a side across its axis, and for an edge that would be
+ * a column there (`isSideColumn`) on a side that holds its cap of columns already (`DockState.sideColumns`). Like every change it does not
  * tick the use clock: a host that moves an edge by hand calls `markUsed()` on its items afterwards, as a drop does.
  */
 export function setSide(state: DockState, edgeId: string, side: Side): DockState {
@@ -525,7 +529,10 @@ export function setSide(state: DockState, edgeId: string, side: Side): DockState
   if (!edge || edge.side === side || axisOf(edge.side) !== axisOf(side)) return state;
   const moved: DockEdge = { ...edge, side, ring: 0 };
   const others = state.edges.filter((e) => e !== edge).map((e) => (e.side === side ? { ...e, ring: e.ring + 1 } : e));
-  return { ...state, edges: closeRings([moved, ...others], new Set([edge.side, side])) };
+  const after: DockState = { ...state, edges: closeRings([moved, ...others], new Set([edge.side, side])) };
+  // The cap (`DockState.sideColumns`): an edge that is a column where it arrives goes only to a side with room for one.
+  if ((side === "left" || side === "right") && sideColumnCount(after, side) > sideColumnCount(state, side) && !columnRoom(state, side)) return state;
+  return after;
 }
 
 /**
@@ -533,7 +540,8 @@ export function setSide(state: DockState, edgeId: string, side: Side): DockState
  * position: its zone and place in the same edge (before the first item that followed it there and is still there), a
  * new column at its ring when its column is gone (a column under the same id that holds none of the start column's
  * items is another column), or its float rect (and anchor). Null when `start` places it nowhere
- * or in an edge `state` no longer has that isn't a column. `moveTo(state, id, place)` puts it there.
+ * or in an edge `state` no longer has that isn't a column. `moveTo(state, id, place)` puts it there; a new column on a
+ * side at its cap (`DockState.sideColumns`) it refuses, so Dock then leaves the item where it is.
  */
 export function homeFor(state: DockState, id: string, start: DockState): Place | null {
   for (const e of start.edges) {
