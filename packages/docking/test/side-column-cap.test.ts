@@ -17,7 +17,9 @@ import {
   moveTo,
   openItem,
   orientFloat,
+  parseTargetId,
   raiseFloat,
+  refusals,
   resetBetween,
   resetLengths,
   resizeBetween,
@@ -29,6 +31,7 @@ import {
   solve,
   stops,
   targets,
+  virtualEdgeId,
   type DockEdge,
   type DockState,
 } from "../src";
@@ -107,6 +110,29 @@ describe("the cap", () => {
       for (const side of SIDES) outs.push([`setRailMode ${side} icons`, setRailMode(s, side, "icons")], [`setRailMode ${side} titles`, setRailMode(s, side, "titles")]);
       outs.push(["mergeSideColumns", mergeSideColumns(s)]);
       for (const [what, out] of outs) expect(within(out, cap), `${name}: ${what}: a change keeps each side within its cap`).toBe(true);
+    }
+  });
+
+  it("a new-column line is offered on a side exactly when the side, the item lifted, holds fewer columns than its cap", () => {
+    for (const { name, s, cap } of capStates()) {
+      for (const id of Object.keys(s.items)) {
+        const offered = targets(s, id, { previous: solve(s) });
+        // A line the window has no room for is still offered: as a refusal on the side's line edge.
+        const refused = refusals(s, id, { previous: solve(s) });
+        const rest = liftItem(s, id);
+        for (const side of SIDES) {
+          // The item alone in its column on this side: a line there may put it back where it is (its own column's ring,
+          // folded or open as before), and a line that is home's is home's tile, not a line. The spot cases below cover
+          // that side (a lone panel on a full side gets lines).
+          const own = s.edges.find((e) => e.items.includes(id));
+          if (own?.side === side && own.items.length === 1) continue;
+          // A line on the side, as a new-column target or as home's.
+          const line =
+            offered.some((t) => parseTargetId(t.id)?.kind === "column" && (t.place.kind === "column" ? t.place.side === side : t.id.startsWith(`column:${side}:`))) ||
+            refused.some((r) => r.edge === virtualEdgeId("column", side));
+          expect(line, `${name}: ${id} to the ${side}: a line is offered exactly when the side is below its cap`).toBe(held(rest, side) < cap);
+        }
+      }
     }
   });
 
