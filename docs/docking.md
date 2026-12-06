@@ -144,7 +144,9 @@ Changes are pure: each takes a dock state and returns a dock state. One that can
 - `homeFor` and `dockHome` find and restore the place a start state gives an item ("Dock", "Put back", "Reset position").
 - `floatAt`, `raiseFloat`, `orientFloat`, `resizeEdge` (an edge's size across), `resizeFloat` (a float's rect through `fitResize`), `liftItem` (the state with an item out of every edge and float; the room it kept, `DockItem.space`, goes to the next placed item in its zone, which stays where it is). `moveTo` docked into a placed neighbor's room consumes it, and `floatAt` lifts first. `orientFloat` turns a float and gives its frame the size the new orient draws it at (a size is kept for each orient, `DockItem.floatSizes`), so a toolbar float turned to a row is framed at its row, never at its old rect.
 - `foldItem` / `canFold` (fold by hand to the item's first `folded` form), `markUsed`, `keepItem`, `openItem`, `closeItem`.
-- `setSide` moves an edge to the other side of its axis; `setRailMode`; `mergeSideColumns` merges a side's columns into one for `sideColumns: "one"`.
+- `setSide` moves an edge to the other side of its axis; `setRailMode`; `mergeSideColumns(state, max?)` merges each side's columns past `max` into its `max`-th (by ring), `max` left out being the declared cap (`sideColumns`), or 1 with none. It moves items whole (no `used` or `kept` changes); lowering the cap merges nothing, so a host that lowers it calls the merge.
+
+**The side column cap.** `sideColumns` is the most columns a side may hold, read by one function, `sideColumnCap(state)` (absent or `Infinity`: no cap; `"one"`, deprecated: 1; a whole number of 1 or more: itself; any other number rounded down, never below 1; not a number: 1). A side never gains a column past it: the count is the columns the side would hold if the dragged item were dropped on another side (folded ones and declared ones, empty or not, counted; one the lift empties not, unless declared). A drag offers a new-column line exactly when the count is below the cap, a rail stop on a full side only where it makes no column, and no change function makes one past it. The layout draws what the state holds, and a host declares no more column edges on a side than its cap. The rules in full: [docking-reference.md](./docking-reference.md), "A cap on a side's columns".
 
 ## Targets and refusals
 
@@ -325,6 +327,7 @@ A host writes its items' forms in `@n-uf/placement/stack`'s vocabulary (the type
 | `edgeTakes`, `zoneTakes`, `zonesTaking`, `namesZone`, `zoneIn` | Whether an edge takes a kind anywhere, in a zone, in which zones; whether a drop on it names a zone; the zone an item lies in on an edge. | The one test targets and refusals ask. |
 | `railDrawn` | Whether a side's rail is drawn: it shows a tile or its » (every member in the » still draws it). | The one reading of "a rail shows"; `segments` alone is empty while every member is in the ». |
 | `railModeOf`, `isSideBar`, `isOutsideSideBar`, `isSideColumn` | How a side's rails show items; whether a side edge is a toolbar bar, one outside the inset, or a panel column. | An edge is a toolbar bar only on a side that has a column template or a rail to tell it from a panel column. |
+| `sideColumnCap` | The most columns a side may hold (`DockState.sideColumns`): `Infinity` for no cap. | The one reading of the declaration: the target rule, `mergeSideColumns`'s default and a host all go through it. Never throws. |
 
 `fitFloat` and `FloatFit` are placement's (`@n-uf/placement/stack`); the model calls them for every float.
 

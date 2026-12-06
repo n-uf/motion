@@ -4,7 +4,7 @@ Every public entry of the three packages, with its exported functions, constants
 return shapes, condensed. It was generated from the code at `5357398e`: the `exports` map of each package's
 `package.json` named the entries, and each entry file's exports were read with the TypeScript compiler. The generator
 is not in this repository; since then the page has been edited by hand, a listing line at a time, where a change added
-to the API (`TilingHitOptions.start` and `TilingHit.cap` are the latest), so a listing can lag the code: the entry
+to the API (`DockState.sideColumns` as a count, `sideColumnCap` and `mergeSideColumns`'s `max` are the latest), so a listing can lag the code: the entry
 files have the exact types. What each export does, and the rules behind it, are on the design pages
 ([motion.md](./motion.md), [placement.md](./placement.md), [docking.md](./docking.md)) and the reference pages; how
 the packages and their folders fit is [structure.md](./structure.md); the concept across the three is
@@ -1079,7 +1079,7 @@ keepItem(state: DockState, id: string, on: boolean): DockState
 lanes(state: DockState, dragged: string, options?: DockLaneOptions): DockRegions
 liftItem(state: DockState, id: string): DockState
 markUsed(state: DockState, id: string): DockState
-mergeSideColumns(state: DockState): DockState
+mergeSideColumns(state: DockState, max?: number): DockState
 moveTo(state: DockState, id: string, place: Place): DockState
 namesZone(edge: ZoneDecl, kind: Kind): boolean
 openItem(state: DockState, id: string): DockState
@@ -1100,6 +1100,7 @@ resizeEdge(state: DockState, edgeId: string, size: number): DockState
 resizeFloat(state: DockState, floatId: string, rect: Rect, moving?: ResizeEdges): DockState
 setRailMode(state: DockState, side: "left" | "right", mode: RailMode): DockState
 setSide(state: DockState, edgeId: string, side: Side): DockState
+sideColumnCap(state: Pick<DockState, "sideColumns">): number
 solve(given: DockState, options?: SolveOptions): DockLayout
 stops(state: DockState, dragged: string, options?: DockDropOptions): DockDrop[]
 storeDockState(state: DockState): StoredDockState
@@ -1315,7 +1316,7 @@ interface DockState {
   railModes?: Partial<Record<"left" | "right", RailMode>>;
   railDrop?: Readonly<Partial<Record<string, RailDropPolicy>>>;
   foldedColumnDrop?: "end";
-  sideColumns?: "one";
+  sideColumns?: number | "one";
   barZones?: "nearest";
   contentMin?: { width: number; height: number; chromeWidth?: number; };
   handFold?: "bar" | "ride";
