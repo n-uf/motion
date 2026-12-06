@@ -19,6 +19,7 @@ import {
   setSide,
   sideColumnCap,
   solve,
+  stops,
   targets,
   type DockEdge,
   type DockState,
@@ -101,6 +102,10 @@ describe("the cap", () => {
     expect(lines(capWindow(1440, { sideColumns: 3 }), "c", "left").length, "a side below its cap offers lines").toBe(3);
     expect(lines(capWindow(1440, { sideColumns: 2, floating: true }), "d", "right").length, "a side below its cap offers lines").toBeGreaterThan(0);
     expect(lines(capWindow(1440, { sideColumns: 2, floating: true }), "d", "left"), "a full side offers no line").toEqual([]);
+    // "Move to ›" and the arrow keys read the same places.
+    const full = capWindow(1440, { sideColumns: 2, floating: true });
+    expect(stops(full, "d").filter((t) => (t.place.kind === "column" || t.place.kind === "rail") && t.place.side === "left"), "a full side offers no keyboard stop that makes a column").toEqual([]);
+    expect(stops(full, "d").some((t) => t.place.kind === "column" && t.place.side === "right"), "a side below its cap offers a keyboard stop for a new column").toBe(true);
   });
 
   it("folded columns count", () => {
