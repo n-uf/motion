@@ -42,8 +42,8 @@
  * 26.12.13 had two lanes under it. No walk first differs at a point farther than `depth` from a line's zone. After a
  * listed, checked point, the same walk's later frames may differ; they are listed with it, and what a release commits
  * there stays under clause 6. **The rule over a refused place**: over a refused place, wherever the lanes under the
- * pointer are the ones 26.12.13 had there, the frame takes what it took in 26.12.13. Where the lanes changed (two
- * before, one now), the frame is counted by kind: what was entered before and what is entered now. On the last frame of
+ * pointer are the ones 26.12.13 had there, the frame takes what it took in 26.12.13. Where the lanes changed (fewer
+ * now), the frame is counted by kind: what was entered before and what is entered now. On the last frame of
  * a slow rest, none of them names a pending lane while a release there lands nowhere. The frames before the gate opens
  * are counted: those in probes whose lanes changed, and those equal to 26.12.13's.
  *

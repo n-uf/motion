@@ -256,7 +256,7 @@ const drag = dockDrag(state, "toolbar", { previous, grab }); // one closure for 
 
 `shown(frame)` reads that rule and `guides(frame)` is cut in it. A host passes the landing model's `room` in the frame it hands them, and false where it draws no room for a spot.
 
-Ids. A spot id is `<lane>/<zone>/<item before or ^>|<item after or $>`, an empty edge's `<lane>/<zone>`, a pitched spot's `…@<pitches from its neighbor>` (`@0` keeping no space; a stretch's end keeping some space `…@to:<neighbor>`), a spot over a neighbor itself `…@in:<neighbor>`, a sliding spot's `…@slide`, a virtual lane's `<lane>/line` or `<lane>/end`. A new column's lane id is `column:<side>:<column>` for the line outside that column and `column:<side>:<column>:inner` for the line inside it; its spot id is the lane id and `/line`.
+Ids. A spot id is `<lane>/<zone>/<item before or ^>|<item after or $>`, an empty edge's `<lane>/<zone>`, a pitched spot's `…@<pitches from its neighbor>` (`@0` keeping no space; a stretch's end keeping some space `…@to:<neighbor>`), a spot over a neighbor itself `…@in:<neighbor>`, a sliding spot's `…@slide`, a virtual lane's `<lane>/line` or `<lane>/end`. A new column's lane id is `column:<side>:<column>` for the line outside that column, `column:<side>:<column>:inner` for the line inside it, and `column:<side>:$` for a side's one line with no column seen beside it; its spot id is the lane id and `/line`.
 
 `owns` marks a lane whose rect is its own: a rail drop strip at the window's side (`DockState.railDrop`), which every other target of the drag gives up, so a landing model gives it the pointer inside it over any lane it overlaps.
 
