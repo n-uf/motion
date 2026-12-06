@@ -40,6 +40,11 @@ function at(id: string, title: string, group: CaseGroup, spec: WinSpec, o: WinOp
 const ALL_THREE = { left: ["pages", "annotations"], right: ["findings"] };
 const PAIR: WinOptions = { columns: { left: [["annotations"]], right: [["findings"]] } };
 
+type Naturals = Readonly<Record<string, { readonly natural: number; readonly min: number }>>;
+/** The panels' natural and least widths a host gives them, in window A and in window B. */
+const NATURALS_A: Naturals = { pages: { natural: 300, min: 110 }, annotations: { natural: 320, min: 220 }, findings: { natural: 320, min: 220 } };
+const NATURALS_B: Naturals = { pages: { natural: 280, min: 118 }, annotations: { natural: 320, min: 200 }, findings: { natural: 320, min: 200 } };
+
 function windowRows(): CaseRow[] {
   const rows: CaseRow[] = [];
   const A = (name: string, o: WinOptions, w: number, c: Cols, r: Rails, min?: number, walk?: number): void => {
@@ -91,18 +96,27 @@ function windowRows(): CaseRow[] {
   B("pair", PAIR, 552, { right: [["findings"]] }, { left: ["annotations"] });
   B("pair", PAIR, 551, {}, { left: ["annotations"], right: ["findings"] });
 
-  // The same four widest rows with the third panel declared last (`givesWayLast: ["findings"]`): every column already
-  // stands at its minimum there, so the tiers move no threshold and the pair or the three fit at the same width.
-  for (const id of ["window-a-three-808", "window-a-pair-808", "window-b-three-720", "window-b-pair-720"]) {
-    const row = rows.find((r) => r.id === id)!;
-    rows.push({
-      ...row,
-      id: id.replace(/-(\d+)$/, "-declared-$1"),
-      title: `${row.title}, Findings declared last`,
-      expect: `${row.expect} Findings declared last (\`givesWayLast\`) changes nothing here.`,
-      state: { ...row.state, givesWayLast: ["findings"] },
-    });
-  }
+  // The four widest rows again with the panels at the natural widths a host gives them (each card wider than its
+  // minimum) and Findings declared last (`givesWayLast`). The rows above draw every card at its minimum, where a
+  // declaration moves nothing. Here Findings keeps its natural width while a first-tier column is open, so the pair
+  // and the three fit only from a wider window: A 808 to 908 (Findings' natural 320 against its minimum 220), B 720
+  // to 840 (320 against 200).
+  const declared = (spec: WinSpec, naturals: Naturals, name: string, o: WinOptions, width: number, c: Cols, min?: number): void => {
+    const w = spec === WINDOW_A ? "a" : "b";
+    const row = at(`window-${w}-${name}-declared-${width}`, `Window ${w.toUpperCase()}, ${name}, natural widths, Findings declared last, ${width} px`, `window-${w}`, spec, o, width, c, {}, min);
+    const items = Object.fromEntries(
+      Object.entries(row.state.items).map(([id, it]) => {
+        const cross = naturals[id];
+        const forms = it.forms.column ?? [];
+        return [id, cross && forms[0] ? { ...it, forms: { ...it.forms, column: [{ ...forms[0], cross }, ...forms.slice(1)] } } : it];
+      }),
+    );
+    rows.push({ ...row, expect: `${row.expect} Every card at its natural width, Findings declared last.`, state: { ...row.state, items, givesWayLast: ["findings"] } });
+  };
+  declared(WINDOW_A, NATURALS_A, "three", {}, 908, open3, 320);
+  declared(WINDOW_A, NATURALS_A, "pair", PAIR, 908, { left: [["annotations"]], right: [["findings"]] });
+  declared(WINDOW_B, NATURALS_B, "three", {}, 840, open3, 320);
+  declared(WINDOW_B, NATURALS_B, "pair", PAIR, 840, { left: [["annotations"]], right: [["findings"]] });
   return rows;
 }
 
