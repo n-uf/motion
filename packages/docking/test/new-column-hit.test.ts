@@ -378,7 +378,7 @@ for (const w of hitWindows()) {
       const o = under[0]!.rect;
       if (!over.every((r) => within(r, { x: o.x - 1, y: o.y - 1, width: o.width + 2, height: o.height + 2 }))) continue;
       count("refused frames in one lane left by within");
-      if (f.pending && !f.landing) count("refused frames in one lane left by within, pending with no landing");
+      if (f.pending && !f.landing) count(`refused frames in one lane left by within, pending with no landing, ${base.probes[p.name]?.lanes === p.lanes ? "lanes as in 26.12.13" : "lanes changed"}`);
     }
     const b = base.probes[p.name];
     if (!b) {
