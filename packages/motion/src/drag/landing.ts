@@ -41,9 +41,12 @@ import type { LandingRegion } from "./region";
  *   speed is known and steady (a span and a half, 72 ms at 125 Hz, 120 ms at 60 Hz). The hold through a touching lane is
  *   for crossing a corner: more than `exit + path` from the held lane's rect (the full `exit`, whatever lane lies there)
  *   the frame is held but refused (the lane kept for its guides; no spot, no landing, nothing pending; a release goes
- *   home), sticky until the pointer is back within `exit + path - spot`. Over a refused place (a lane's band lying over a column that takes nothing: an empty
- *   side rail's) a lane is entered on the first slow step there (not on the lift), as there is nothing else to mean
- *   there; a fly-through still opens no room. A touching lane's takeover reads the same rule, so a held lane never
+ *   home), sticky until the pointer is back within `exit + path - spot`. **Refusal holds no lane shut.** Over a refused
+ *   place (a lane's band lying over a column that takes nothing: an empty side rail's) a lane is entered on the first
+ *   slow step there (not on the lift), as there is nothing else to mean there. The same holds just off one: while what
+ *   the pointer was on the way in is refused and it is inside exactly one lane, that lane is entered on the first slow
+ *   step that ends in it. A fly-through still opens no room: a step faster than `stepSpeed` enters nothing. Where two
+ *   lanes lie under the pointer, the two gates decide as before. A touching lane's takeover reads the same rule, so a held lane never
  *   pre-empts it. After a fling (the hand's speed above `slideSpeed`) no lane is entered by a slow-step gate (still,
  *   over-refused) until the hand has read slow (or rested) for `pause`: jitter right after a flick docks nothing, while
  *   on the stage's edge a fling is taken at once.
@@ -359,8 +362,9 @@ export interface LandingFrame {
   readonly shift: boolean;
   /**
    * The lane the pointer is inside but hasn't entered (its gate not passed yet: a fast pass, or the moment before a slow
-   * step), else absent. A host shows no "Can't go here" while it is set, though a release now lands nowhere: the place
-   * under the pointer is a lane's, not a refused one.
+   * step), else absent. A host shows no "Can't go here" while it is set: the place under the pointer is a lane's, not a
+   * refused one. Where what it was on the way in is refused, a release lands nowhere; that lasts only until the first
+   * slow step inside exactly one lane.
    */
   readonly pending?: string;
 }
