@@ -554,21 +554,21 @@ function build(state: DockState, dragged: string, options: DockLaneOptions): Bas
 }
 
 /**
- * A new column's lane gives way to the side's drawn rail, as the layout as seen draws it: the rail owns its rect (a
- * column line's zone starts where the rail ends, and the rest of the rail is the rail's, home for a tile of it), so the
- * lane's hit rect is what is left of it less the rail (the largest piece, as a target's `hit` is), never over the rail,
- * though the column's box lands where a lifted tile's rail was. Only the hit rect (what a pointer is in) is cut; the
- * lane's marks are laid in the layout that makes the column. A new column's lane is one whose spots' drops are a
- * `column` place (`raws`: the lane's raw spots).
+ * A new column's lane is hit only where `targets()` offers its line: its hit rect is the hull of its targets' hits over
+ * the layout as seen, less the side's drawn rail (the largest piece, as a target's `hit` is). The rail owns its rect (a
+ * column line's zone starts where the rail ends, and the rest of the rail is the rail's, home for a tile of it). The
+ * place its box lands on is where its marks are drawn (`marksIn`, from the band), never where it is hit. Only the hit
+ * rect (what a pointer is in) is set here. A new column's lane is one whose spots' drops are a `column` place (`raws`:
+ * the lane's raw spots).
  */
 function clearOfRail(lane: DockLane, seen: DockLayout, raws: readonly Raw[] | undefined): DockLane {
   const place = raws?.[0]?.target.place;
-  const rail = place?.kind === "column" ? seen.rails[place.side] : undefined;
-  if (!railDrawn(rail)) return lane;
-  const pieces = subtract(lane.rect, rail.rect);
-  if (pieces.length === 0) return lane;
-  const largest = pieces.reduce((m, p) => (area(p) > area(m) ? p : m));
-  return largest === lane.rect ? lane : { ...lane, rect: largest };
+  if (place?.kind !== "column") return lane;
+  const hits = raws!.map((r) => r.hit).reduce(hull);
+  const rail = seen.rails[place.side];
+  const pieces = railDrawn(rail) ? subtract(hits, rail.rect) : [hits];
+  const largest = pieces.length === 0 ? hits : pieces.reduce((m, p) => (area(p) > area(m) ? p : m));
+  return { ...lane, rect: largest };
 }
 
 /**
