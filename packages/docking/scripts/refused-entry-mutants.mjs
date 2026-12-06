@@ -39,8 +39,13 @@ const MUTANTS = [
   },
   {
     n: 4,
+    // A lift never carries a refused way in (it starts unset, and `hide()` ends it), so firing on a first sample shows
+    // only where the refusal is also carried through `hide()`: the sample after the view moved is the lift it fires on.
     what: "On the lift: a first sample (its step unknown) enters",
-    patches: [[landing, BRANCH, BRANCH.replace("Number.isFinite(step) && step <= gates.stepSpeed && settled", "((Number.isFinite(step) && step <= gates.stepSpeed && settled) || from === null)")]],
+    patches: [
+      [landing, BRANCH, BRANCH.replace("Number.isFinite(step) && step <= gates.stepSpeed && settled", "((Number.isFinite(step) && step <= gates.stepSpeed && settled) || from === null)")],
+      [landing, "      wayInRefused = false;\n      farHeld = false;", "      farHeld = false;"],
+    ],
     by: [T, /refused place, clause 4/],
   },
   {
