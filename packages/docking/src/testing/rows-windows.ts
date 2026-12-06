@@ -90,6 +90,19 @@ function windowRows(): CaseRow[] {
   B("pair", PAIR, 590, { right: [["findings"]] }, { left: ["annotations"] });
   B("pair", PAIR, 552, { right: [["findings"]] }, { left: ["annotations"] });
   B("pair", PAIR, 551, {}, { left: ["annotations"], right: ["findings"] });
+
+  // The same four widest rows with the third panel declared last (`givesWayLast: ["findings"]`): every column already
+  // stands at its minimum there, so the tiers move no threshold and the pair or the three fit at the same width.
+  for (const id of ["window-a-three-808", "window-a-pair-808", "window-b-three-720", "window-b-pair-720"]) {
+    const row = rows.find((r) => r.id === id)!;
+    rows.push({
+      ...row,
+      id: id.replace(/-(\d+)$/, "-declared-$1"),
+      title: `${row.title}, Findings declared last`,
+      expect: `${row.expect} Findings declared last (\`givesWayLast\`) changes nothing here.`,
+      state: { ...row.state, givesWayLast: ["findings"] },
+    });
+  }
   return rows;
 }
 
