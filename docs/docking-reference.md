@@ -345,7 +345,9 @@ cap; on a full side an item goes into one of its columns by its gaps, or nowhere
 (`rail:<side>:<ring>`) makes a new column, folded by hand, so a full side offers one only where it puts the item into a
 column that exists (under `foldedColumnDrop: "end"`, the end of the last folded column) or where the item is folded into
 that rail already (every stop is home then); it never makes a column there. With both columns of a full side folded, a
-drag to that side finds its rail's tiles but no line and no open column.
+drag to that side finds its rail's tiles but no line and no open column. In a state over its cap, the targets promise
+only that none makes a column. Merge first. A release where no target is offered leaves the panel where it was (the
+drag at rest commits the window as seen).
 
 No change function makes a column past the cap from a state within it: `moveTo` with a column or rail place on a full
 side returns the state it was given, so `dockHome` (whose home may be a column that is gone) leaves the item where it is;
