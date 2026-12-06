@@ -194,7 +194,7 @@ it("before and after", () => {
   }
   const report = [
     ...Object.entries(counts).map(([k, v]) => `${k}: ${v}`),
-    ...Object.entries(lists).map(([k, v]) => `${k} (${v.length}):\n  ${(k === "per line" ? [...v].sort((a, c) => Number(a.split(" | ")[0]) - Number(c.split(" | ")[0])) : v).slice(0, 60).join("\n  ")}`),
+    ...Object.entries(lists).map(([k, v]) => `${k} (${v.length}):\n  ${(k === "per line" ? [...v].sort((a, c) => Number(a.split(" | ")[0]) - Number(c.split(" | ")[0])) : v).slice(0, process.env.NCH_ALL ? undefined : 60).join("\n  ")}`),
   ].join("\n");
   console.log(report);
   if (process.env.NCH_OUT) writeFileSync(process.env.NCH_OUT, report + "\n");
