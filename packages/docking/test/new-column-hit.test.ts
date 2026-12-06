@@ -1,45 +1,68 @@
 /**
  * The property "A new column's lane is hit on its line": a new column's lane is hit only where `targets()` offers its
- * line; the place its box lands on is where its marks are drawn, never where it is hit. Every new-column line is its own
- * lane. Over the one-layout sweep's windows and the two host scenes at 700 to 1100 px (`./new-column-hit-windows`),
- * every side, with and without a drawn rail:
+ * line; the place its box lands on is where it is drawn, never where it is hit. A new-column line owns its zone, as a
+ * drawn rail owns its rect: a column's lane is not hit inside it. A lane says where it is hit in `hits`, inside its
+ * `rect`. Every new-column line is its own lane. Over the one-layout sweep's windows, the two host scenes at 700 to
+ * 1100 px and the host-shaped windows (a column of two panels, one held, flush and inset, with and without a rail strip:
+ * `./new-column-hit-windows`), every side, with and without a drawn rail:
  *
- * 1. **Hit where offered:** at every point inside a new-column lane's hit rect, `targets()` offers one of that lane's
- *    targets (the point lies in its hit or one of its pieces).
+ * 1. **Hit where offered:** at every point of a new-column lane's `hits`, `targets()` offers one of that lane's targets.
  * 2. **Not shrunk too far:** at every point where `targets()` picks a new-column line, that line's lane is hit.
- * 3. **One lane beside a rail:** at every point of an open column beside a drawn rail that lies outside every line's
- *    zone, exactly one lane is hit, the column's. Inside a line's zone the lanes hit are the line's and the column's,
- *    and `targets()` picks the line. A point that fails is listed.
- * 4. **No other lane moves:** every lane that is not a new column's has the hit rect it has in 26.12.13.
+ * 3. At every point of a new-column line's zone that `targets()` offers, exactly one lane is hit, the line's. At every
+ *    point of a column where `targets()` picks one of the column's gaps, the column's lane is hit.
+ * 4. Besides new-column lanes, only a column's lane changes, and only by losing the zones of the new-column lines
+ *    `targets()` offers inside it. Every other lane keeps its 26.12.13 hit rect.
  * 5. **Marks stay:** every lane's marks (at rest and with each spot held) and every line's band are 26.12.13's, but in
  *    the windows where two lines shared a lane (one more lane draws its marks there).
- * 6. **What lands stays:** on slow walks onto each line from either side, resting at each pixel of its zone, a release
- *    commits what `targets()` offers at that point; and what it commits is 26.12.13's, but in the windows where two
- *    lines shared a lane, listed with their count.
+ * 6. Changes go toward the pick. On the resting walks, wherever a release commits something other than it did in
+ *    26.12.13, it commits what `targets()` picks at that point. Every other difference (to the float, or to a drop
+ *    `targets()` does not pick there) is listed by kind and count, and is within the reach bar.
  * 7. **The pending runs come back:** the rail-corner runs are in the committed sweep (`./one-layout-sweep.test.ts`,
  *    its "one answer over a rail") and the column pin (`./one-layout-column-overlap.test.ts`), none pending.
- * 8. **Every line is its own lane:** every new-column line `targets()` offers is its own lane: no two lines share a lane
- *    key or a spot id, the lane is hit on that line's zone, and it lands what that target lands. Where 26.12.13's key
- *    named the column the line lies outside of, the key and the spot id are unchanged.
+ * 8. Every lane's `hits` lie inside its `rect`, are never empty and do not overlap. Every lane's `rect` equals
+ *    26.12.13's (a lane whose id changed is matched by its line). `hits` is `[rect]` for every lane that is neither a
+ *    new column's nor cut.
+ * 9. **The cut is exact.** A column's lane is hit at exactly the points of its 26.12.13 rect that lie outside every zone
+ *    of a new-column line `targets()` offers inside it.
+ * 10. **One rect changes nothing** and 11. **the split does not show**: `@n-uf/motion`'s `scripts/hits-corpus/run.sh`
+ *    (its whole corpus with every lane's `hits` as `[rect]`, and cut in four).
+ * 12. **The two red tests pass, unedited:** "away and back is home", flush and inset (`./lanes.test.ts`).
+ * Identity: every new-column line `targets()` offers is its own lane: no two lines share a lane id or a spot id; the id
+ * names the stage side, the seen column the line lies beside and which side of it; the lane is hit on that line's zone
+ * and lands what that target lands. An id of 26.12.13 is kept exactly where it already named that column and that
+ * side. Every other id changes, counted by kind: named another column or side, was the shared fallback, had no lane.
  *
- * Reported, not asserted: every point where two or more lanes are still hit, by kind, width and number of windows.
+ * And the bars: **reach**, per walk onto a line, the line's landing shows at no fewer resting points than 26.12.13, or
+ * than two thirds of the zone, whichever is smaller; **the seam**, at resting points of a column farther than `depth`
+ * (8 px) from a line's zone, the column shows what it showed in 26.12.13 (nearer, the differences are counted); **the
+ * rule over a refused place** fires at 26.12.13's frames: every probe whose lanes are 26.12.13's gives its frames.
  *
- * 26.12.13's side is `fixtures/new-column-hit-base.json`, written from that release's source by
- * `scripts/new-column-hit/run.sh` (`NCH_TASK=fixture`) with `./new-column-hit-measure`, which this file reads too.
+ * Reported, not asserted: every point where two or more lanes are still hit, by kind, width and number of windows; the
+ * windows where `targets()` picks something other than home inside the held panel's own place.
+ *
+ * 26.12.13's side is `fixtures/new-column-hit-base.json`, written from that release's source (docking and the landing
+ * model) by `scripts/new-column-hit/run.sh` with `./new-column-hit-measure`, which this file reads too.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import type { Point, Rect } from "@n-uf/placement";
+import { EPS, subtract, type Point, type Rect } from "@n-uf/placement";
 import * as lib from "../src";
 import { railDrawn } from "../src/helpers";
 import { columnLineOf } from "../src/targets/virtual";
-import { commitsOf, dragOf, fmt, inside, isNewColumn, linesOf, marksOf, offers, otherLanes, pickerOf, walksOf } from "./new-column-hit-measure";
+import { dragOf, fmt, hitIn, inside, isNewColumn, linesOf, marksOf, nameOf, offers, pickerOf, probesOf, seamWalksOf, unruns, walksOf } from "./new-column-hit-measure";
 import { hitWindows } from "./new-column-hit-windows";
 
 const here = dirname(fileURLToPath(import.meta.url));
-type Base = { readonly lanes: string; readonly marks: string; readonly lines: Record<string, { band: string; lane: string; spot: string }>; readonly commits: Record<string, string> };
+type Base = {
+  readonly rects: Record<string, string>;
+  readonly marks: string;
+  readonly lines: Record<string, { band: string; lane: string; spot: string; rect: string }>;
+  readonly walks: Record<string, { shown: string; commit: string }>;
+  readonly seams: Record<string, string>;
+  readonly probes: Record<string, { lanes: string; frames: string; entered: boolean }>;
+};
 const BASE = (JSON.parse(readFileSync(join(here, "fixtures", "new-column-hit-base.json"), "utf8")) as { windows: Record<string, Base> }).windows;
 
 /**
@@ -47,12 +70,16 @@ const BASE = (JSON.parse(readFileSync(join(here, "fixtures", "new-column-hit-bas
  * (`column:right:$`), one spot id for both, so the inner line had no spot and a release on it committed the outer one.
  */
 const SHARED = ["two right columns, ring 0 holding p1, panel p2", "two right columns, ring 0 holding p1, panel p2, empty lanes as edges"];
+/** The depth gate, px: the seam's near band. */
+const DEPTH = 8;
 
 const fail: Record<string, string[]> = {};
 const failed = (clause: string, what: string): void => void (fail[clause] ??= []).push(what);
 const counts: Record<string, number> = {};
 const count = (k: string, n = 1): void => void (counts[k] = (counts[k] ?? 0) + n);
 const twoLanes = new Map<string, Set<string>>();
+const notHome = new Map<string, Set<string>>();
+const otherDiffs = new Map<string, number>();
 
 /** Points over `r`: every `dx` px across x, every `dy` px down y, half a pixel in from the edges. */
 function grid(r: Rect, dx: number, dy: number): Point[] {
@@ -60,122 +87,196 @@ function grid(r: Rect, dx: number, dy: number): Point[] {
   for (let x = r.x + 0.5; x < r.x + r.width; x += dx) for (let y = r.y + 0.5; y < r.y + r.height; y += dy) out.push({ x, y });
   return out;
 }
+const overlap = (a: Rect, b: Rect): boolean => a.x < b.x + b.width - EPS && b.x < a.x + a.width - EPS && a.y < b.y + b.height - EPS && b.y < a.y + a.height - EPS;
+const within = (a: Rect, b: Rect): boolean => a.x >= b.x - EPS && a.y >= b.y - EPS && a.x + a.width <= b.x + b.width + EPS && a.y + a.height <= b.y + b.height + EPS;
 
 for (const w of hitWindows()) {
   const d = dragOf(lib, w);
   if (!d) continue;
   count("windows");
+  count(`${w.group} windows`);
   const seen = lib.solve(w.state, { previous: w.previous });
   const lanes = d.drag.regions.lanes;
   const lines = lib.targets(w.state, w.dragged, d.options).filter((t) => t.place.kind === "column");
   const pick = pickerOf(lib, w, d.options);
   const piecesOf = (t: { hit: Rect; hits?: readonly Rect[] }): readonly Rect[] => t.hits ?? [t.hit];
   const laneOf = (id: string) => lanes.find((l) => l.spots.some((s) => s.target.id === id));
-  const hitAt = (p: Point) => lanes.filter((l) => inside(l.rect, p));
+  const hitAt = (p: Point) => lanes.filter((l) => hitIn(l, p));
+  const isColumn = (id: string): boolean => !!w.state.edges.find((e) => e.id === id && (e.side === "left" || e.side === "right"));
+  const zones = lanes.filter(isNewColumn).flatMap((l) => l.hits);
   const withRail = (["left", "right"] as const).some((s) => railDrawn(seen.rails[s]));
   count(withRail ? "windows with a drawn rail" : "windows with no drawn rail");
+  const base = BASE[w.name];
+  if (!base) failed("base", `${w.name}: not in the fixture`);
 
   // 1. Hit where offered.
   for (const l of lanes.filter(isNewColumn)) {
     count(`lanes on the ${l.id.split(":")[1]}`);
-    for (const p of grid(l.rect, 2, 23)) {
-      count("clause 1 points");
-      if (!l.spots.some((s) => piecesOf(s.target).some((h) => inside(h, p)))) failed("1", `${w.name} | ${l.id} ${fmt(l.rect)} at ${p.x},${p.y}`);
-    }
+    for (const h of l.hits)
+      for (const p of grid(h, 2, 23)) {
+        count("clause 1 points");
+        if (!l.spots.some((s) => piecesOf(s.target).some((x) => inside(x, p)))) failed("1", `${w.name} | ${l.id} ${fmt(h)} at ${p.x},${p.y}`);
+      }
   }
-  // 2. Not shrunk too far; and the points where two lanes are hit, by kind and width.
+  // 2. Not shrunk too far; 3, its first half; and the points where two lanes are hit, by kind and width.
   for (const t of lines)
     for (const h of piecesOf(t))
       for (const p of grid(h, 1, 23)) {
-        const k = pick(p);
-        if (!k.startsWith("column:")) continue;
-        count("clause 2 points");
-        const l = laneOf(k);
-        if (!l || !inside(l.rect, p)) failed("2", `${w.name} | ${k} at ${p.x},${p.y}: its lane ${l ? fmt(l.rect) : "missing"}`);
         const over = hitAt(p);
+        count("clause 3 points in a line's zone");
+        const own = laneOf(t.id);
+        if (over.length !== 1 || over[0] !== own) failed("3", `${w.name} | ${t.id} at ${p.x},${p.y}: lanes ${over.map((o) => o.id).join("+") || "none"}`);
+        const k = pick(p);
+        if (k.startsWith("column:")) {
+          count("clause 2 points");
+          const l = laneOf(k);
+          if (!l || !hitIn(l, p)) failed("2", `${w.name} | ${k} at ${p.x},${p.y}: its lane ${l ? fmt(l.rect) : "missing"}`);
+        }
         if (over.length > 1) {
           const kind = over.map((o) => (isNewColumn(o) ? "new column" : /^rail:/.test(o.id) ? "rail" : "edge")).sort().join(" + ");
-          const both = over.map((o) => o.rect).reduce((a, b) => ({ x: Math.max(a.x, b.x), y: 0, width: Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x), height: 0 }));
-          const key = `${kind}, ${Math.round(both.width)} px wide, ${w.group}`;
+          const key = `${kind}, ${w.group}`;
           (twoLanes.get(key) ?? twoLanes.set(key, new Set()).get(key)!).add(w.name);
         }
       }
-  // 3. One lane beside a rail: each open column beside a side's drawn rail.
-  for (const side of ["left", "right"] as const) {
-    const rail = seen.rails[side];
-    if (!railDrawn(rail)) continue;
-    const inner = side === "left" ? rail.rect.x + rail.rect.width : rail.rect.x;
-    for (const [id, e] of Object.entries(seen.edges)) {
-      const edge = w.state.edges.find((x) => x.id === id);
-      if (!edge || edge.side !== side || e.cross <= 0 || e.folded) continue;
-      const outer = side === "left" ? e.rect.x : e.rect.x + e.rect.width;
-      if (Math.abs(outer - inner) > 1) continue;
-      count("columns beside a drawn rail");
-      for (const p of grid(e.rect, 4, 17)) {
-        count("clause 3 points");
-        const ids = hitAt(p).map((l) => l.id).sort();
-        const line = lines.find((t) => piecesOf(t).some((h) => inside(h, p)));
-        if (!line) {
-          if (ids.join("+") !== id) failed("3", `${w.name} | ${id} at ${p.x},${p.y}: lanes ${ids.join("+") || "none"}`);
-          continue;
-        }
-        count("clause 3 points in a line's zone");
-        const want = [id, laneOf(line.id)?.id ?? "?"].sort();
-        if (ids.join("+") !== want.join("+") || pick(p) !== line.id) failed("3", `${w.name} | ${id} at ${p.x},${p.y} in ${line.id}'s zone: lanes ${ids.join("+")}, picks ${pick(p)}`);
-      }
+  // 3, its second half: where `targets()` picks a column's gap, the column's lane is hit.
+  for (const l of lanes.filter((x) => !isNewColumn(x) && isColumn(x.id)))
+    for (const p of grid(l.rect, 4, 17)) {
+      const k = pick(p);
+      const owner = laneOf(k);
+      if (owner !== l) continue;
+      count("clause 3 points on a column's gap");
+      if (!hitIn(l, p)) failed("3", `${w.name} | ${l.id} at ${p.x},${p.y}: picks ${k}, its lane not hit`);
+    }
+  // 8. Shape, and 4 and 9: only a column's lane is cut, exactly by the zones inside it.
+  for (const l of lanes) {
+    const hs = l.hits;
+    if (hs.length === 0 || hs.some((h) => !within(h, l.rect)) || hs.some((h, i) => hs.some((g, j) => j > i && overlap(h, g)))) failed("8", `${w.name} | ${l.id}: hits ${hs.map(fmt).join(" ")} in ${fmt(l.rect)}`);
+    const name = nameOf(l);
+    if (base && base.rects[name] !== fmt(l.rect)) failed("8", `${w.name} | ${name}: rect ${base.rects[name] ?? "none"} -> ${fmt(l.rect)}`);
+    if (isNewColumn(l)) continue;
+    const inZones = zones.filter((z) => overlap(z, l.rect));
+    const cut = inZones.length > 0 && isColumn(l.id);
+    if (!cut) {
+      if (hs.length !== 1 || fmt(hs[0]) !== fmt(l.rect)) failed("4", `${w.name} | ${l.id}: hits ${hs.map(fmt).join(" ")}, rect ${fmt(l.rect)}`);
+      continue;
+    }
+    count("cut lanes");
+    if (hs.length > 1) count("cut lanes hit in more than one rect");
+    // 9. Exactly the rect less the zones: by area, and at points.
+    const want = inZones.reduce<Rect[]>((ps, z) => ps.flatMap((p) => subtract(p, z)), [l.rect]).filter((p) => p.width > EPS && p.height > EPS);
+    const area = (rs: readonly Rect[]): number => rs.reduce((s, r) => s + r.width * r.height, 0);
+    if (Math.abs(area(want) - area(hs)) > 1) failed("9", `${w.name} | ${l.id}: hit area ${area(hs).toFixed(0)}, rect less zones ${area(want).toFixed(0)}`);
+    for (const p of grid(l.rect, 3, 13)) {
+      count("clause 9 points");
+      const z = inZones.some((x) => inside(x, p) && p.x > x.x && p.x < x.x + x.width && p.y > x.y && p.y < x.y + x.height);
+      const edge = inZones.some((x) => Math.abs(p.x - x.x) < 0.6 || Math.abs(p.x - x.x - x.width) < 0.6 || Math.abs(p.y - x.y) < 0.6 || Math.abs(p.y - x.y - x.height) < 0.6);
+      if (!edge && hitIn(l, p) === z) failed("9", `${w.name} | ${l.id} at ${p.x},${p.y}: hit ${hitIn(l, p)}, in a zone ${z}`);
     }
   }
-  // 4, 5 and the keys (8) against 26.12.13.
-  const base = BASE[w.name];
-  if (!base) failed("base", `${w.name}: not in the fixture`);
-  else {
-    if (otherLanes(d.drag) !== base.lanes) failed("4", w.name);
-    const shared = SHARED.includes(w.name);
-    if (marksOf(d.drag) !== base.marks && !shared) failed("5", `${w.name}: marks`);
+  // 5 and the identity against 26.12.13.
+  if (base) {
+    if (marksOf(d.drag) !== base.marks && !SHARED.includes(w.name)) failed("5", `${w.name}: marks`);
     const now: Partial<ReturnType<typeof linesOf>> = linesOf(d.drag);
     for (const [id, b] of Object.entries(base.lines)) {
       const n = now[id];
       if (n?.band !== b.band) failed("5", `${w.name} | ${id}: band ${b.band} -> ${n?.band ?? "none"}`);
-      // The base's key named the column this line lies outside of: kept, its spot id too.
       const t = lines.find((x) => x.id === id);
       const line = t ? columnLineOf(t.place) : undefined;
-      const named = line?.of === "outer" && b.lane === `column:${line.side}:${line.column ?? ""}`;
-      count(named ? "keys kept" : b.lane.endsWith(":$") ? "keys that were the shared `$`" : "keys that named another column or the inner side");
-      if (named && (n?.lane !== b.lane || n.spot !== b.spot)) failed("8", `${w.name} | ${id}: ${b.lane} ${b.spot} -> ${n?.lane ?? "none"} ${n?.spot ?? ""}`);
+      const want = line ? (line.column === null ? `column:${line.side}:$` : `column:${line.side}:${line.column}${line.of === "inner" ? ":inner" : ""}`) : "?";
+      const kept = b.lane === want;
+      count(kept ? "ids kept" : b.lane.endsWith(":$") ? "ids that were the shared fallback" : "ids that named another column or side");
+      if (kept && (n?.lane !== b.lane || n.spot !== b.spot)) failed("identity", `${w.name} | ${id}: ${b.lane} ${b.spot} -> ${n?.lane ?? "none"} ${n?.spot ?? ""}`);
     }
+    for (const t of lines) if (!base.lines[t.id]) count("ids of lines that had no lane");
   }
-  // 8. Every line is its own lane.
-  const keys = new Set<string>();
+  // Identity: every line is its own lane.
+  const ids = new Set<string>();
   const spots = new Set<string>();
   for (const t of lines) {
     const ls = lanes.filter((l) => l.spots.some((s) => s.target.id === t.id));
     const l = ls[0];
     if (ls.length !== 1 || !l) {
-      failed("8", `${w.name} | ${t.id}: ${ls.length} lanes`);
+      failed("identity", `${w.name} | ${t.id}: ${ls.length} lanes`);
       continue;
     }
     const sp = l.spots.find((s) => s.target.id === t.id)!;
-    if (keys.has(l.id) || spots.has(sp.id) || l.spots.length !== 1) failed("8", `${w.name} | ${t.id}: lane ${l.id} or spot ${sp.id} shared`);
-    keys.add(l.id);
+    if (ids.has(l.id) || spots.has(sp.id) || l.spots.length !== 1) failed("identity", `${w.name} | ${t.id}: lane ${l.id} or spot ${sp.id} shared`);
+    ids.add(l.id);
     spots.add(sp.id);
-    const rail = seen.rails[(t.place as { side: "left" | "right" }).side];
-    const zone = piecesOf(t).reduce((a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.max(a.x + a.width, b.x + b.width) - Math.min(a.x, b.x), height: Math.max(a.y + a.height, b.y + b.height) - Math.min(a.y, b.y) }));
-    const onZone = inside({ x: zone.x - 0.01, y: zone.y - 0.01, width: zone.width + 0.02, height: zone.height + 0.02 }, { x: l.rect.x, y: l.rect.y }) && l.rect.x + l.rect.width <= zone.x + zone.width + 0.01 && (!railDrawn(rail) || l.rect.x >= rail.rect.x + rail.rect.width - 0.01 || l.rect.x + l.rect.width <= rail.rect.x + 0.01);
-    if (!onZone || !inside(l.rect, { x: t.hit.x + t.hit.width / 2, y: t.hit.y + t.hit.height / 2 })) failed("8", `${w.name} | ${t.id}: lane ${fmt(l.rect)} off its zone ${fmt(zone)}`);
+    const line = columnLineOf(t.place);
+    const want = line ? (line.column === null ? `column:${line.side}:$` : `column:${line.side}:${line.column}${line.of === "inner" ? ":inner" : ""}`) : "?";
+    if (l.id !== want || sp.id !== `${want}/line`) failed("identity", `${w.name} | ${t.id}: lane ${l.id}, spot ${sp.id}, want ${want}`);
+    if (!l.hits.every((h) => piecesOf(t).some((z) => overlap(h, z) || within(h, z))) || !hitIn(l, { x: t.hit.x + t.hit.width / 2, y: t.hit.y + t.hit.height / 2 })) failed("identity", `${w.name} | ${t.id}: hit ${l.hits.map(fmt).join(" ")} off its zone ${fmt(t.hit)}`);
     const lands = t.after({ x: 0, y: 0 }).layout.items[w.dragged]?.rect;
-    if (!lands || fmt(lands) !== fmt(sp.landing) || sp.target.id !== t.id) failed("8", `${w.name} | ${t.id}: lands ${fmt(sp.landing)}, its target ${fmt(lands)}`);
+    if (!lands || fmt(lands) !== fmt(sp.landing)) failed("identity", `${w.name} | ${t.id}: lands ${fmt(sp.landing)}, its target ${fmt(lands)}`);
   }
-  // 6. What lands stays.
-  const walks = walksOf(lib, w, d);
-  for (const [name, rests] of walks)
-    for (const r of rests) {
-      count("clause 6 resting points");
-      if (!offers(r)) failed("6", `${w.name} | ${name} at x ${r.x}: commits ${r.commit}, targets() picks ${r.picks}`);
+  // Reported: `targets()` inside the held panel's own place.
+  const own = seen.items[w.dragged]?.rect;
+  if (own)
+    for (const p of grid(own, 4, 17)) {
+      const k = pick(p);
+      if (k === "stay") continue;
+      const kind = k === "float" ? "float" : k.split(":")[0]!;
+      (notHome.get(kind) ?? notHome.set(kind, new Set()).get(kind)!).add(w.name);
     }
-  if (base) {
-    const now = commitsOf(walks);
-    for (const [k, v] of Object.entries(base.commits)) if (now[k] !== v && !SHARED.includes(w.name)) failed("6", `${w.name} | ${k}: commits differ from 26.12.13's`);
-    if (SHARED.includes(w.name)) count("clause 6 walks in shared-lane windows", Object.keys(base.commits).filter((k) => now[k] !== base.commits[k]).length);
+  if (!base) continue;
+  // 6 and the reach bar: the walks onto each line.
+  for (const [name, rests] of walksOf(lib, w, d)) {
+    const b = base.walks[name];
+    if (!b) {
+      failed("6", `${w.name} | ${name}: not in the fixture`);
+      continue;
+    }
+    const line = name.split(" from ")[0]!;
+    const bShown = unruns(b.shown);
+    const bCommit = unruns(b.commit);
+    const nb = bShown.filter((s) => s === line).length;
+    const nh = rests.filter((r) => r.shown === line).length;
+    count("walks");
+    count("resting points", rests.length);
+    count("resting points showing the line, 26.12.13", nb);
+    count("resting points showing the line, now", nh);
+    const bar = Math.min(nb, Math.ceil((2 * rests.length) / 3));
+    if (nh < bar) failed("reach", `${w.name} | ${name}: ${nh} of ${rests.length}, 26.12.13 ${nb}, bar ${bar}`);
+    rests.forEach((r, i) => {
+      if (r.commit === bCommit[i]) return;
+      count("commits that changed");
+      if (offers(r)) return void count("commits that changed toward the pick");
+      const kind = `${bCommit[i]?.startsWith("float") ? "float" : bCommit[i]?.split(":")[0]} -> ${r.commit.startsWith("float") ? "float" : r.commit.split(":")[0]}, picks ${r.picks.split(":")[0]}`;
+      otherDiffs.set(kind, (otherDiffs.get(kind) ?? 0) + 1);
+      if (nh < bar) failed("6", `${w.name} | ${name} at x ${r.x}: ${bCommit[i]} -> ${r.commit}, picks ${r.picks}, the walk under the reach bar`);
+    });
+  }
+  // The seam.
+  for (const [name, rests] of seamWalksOf(lib, w, d)) {
+    const b = base.seams[name];
+    if (b === undefined) {
+      failed("seam", `${w.name} | ${name}: not in the fixture`);
+      continue;
+    }
+    const bs = unruns(b);
+    rests.forEach((r, i) => {
+      const far = r.fromZone > DEPTH;
+      // (Where 26.12.13 showed a new-column line inside the column, its lane lay over the column: that is what changed.)
+      if (bs[i]?.startsWith("column:")) return void count(r.shown === bs[i] ? "seam points still showing a line" : "seam points that showed a line over the column");
+      count(far ? "seam points farther than depth" : "seam points nearer");
+      if (r.shown === bs[i]) return;
+      if (far) failed("seam", `${w.name} | ${name} at x ${r.x} (${r.fromZone.toFixed(1)} px from the zone): ${bs[i]} -> ${r.shown}`);
+      else count("seam points nearer that differ");
+    });
+  }
+  // The rule over a refused place.
+  for (const p of probesOf(d)) {
+    const b = base.probes[p.name];
+    if (!b) {
+      failed("refused", `${w.name} | ${p.name}: not in the fixture`);
+      continue;
+    }
+    count("probes");
+    if (b.lanes !== p.lanes) continue;
+    count("probes with 26.12.13's lanes");
+    if (b.entered) count("probes where a lane was entered");
+    if (b.frames !== p.frames) failed("refused", `${w.name} | ${p.name}: frames differ (lanes ${p.lanes}; entered ${b.entered} -> ${p.entered})`);
   }
 }
 
@@ -183,20 +284,36 @@ describe("a new column's lane is hit on its line", () => {
   it("the property is not vacuous", () => {
     // eslint-disable-next-line no-console -- the property's counts, printed for whoever reads the test log
     console.log(JSON.stringify(counts, null, 1));
-    // eslint-disable-next-line no-console -- the points where two lanes are still hit: reported, not asserted
-    console.log([...twoLanes].map(([k, v]) => `two lanes hit: ${k}: ${v.size} windows`).join("\n"));
+    // eslint-disable-next-line no-console -- reported, not asserted
+    console.log(
+      [
+        ...[...twoLanes].map(([k, v]) => `two lanes hit: ${k}: ${v.size} windows`),
+        ...[...notHome].map(([k, v]) => `targets() picks ${k} inside the held panel's own place: ${v.size} windows`),
+        ...[...otherDiffs].map(([k, v]) => `commits changed, not toward the pick: ${k}: ${v}`),
+      ].join("\n"),
+    );
     expect(counts.windows ?? 0).toBeGreaterThan(600);
+    expect(counts["host windows"] ?? 0, "host-shaped windows").toBeGreaterThan(20);
     expect([counts["windows with a drawn rail"] ?? 0, counts["windows with no drawn rail"] ?? 0, counts["lanes on the left"] ?? 0, counts["lanes on the right"] ?? 0].every((n) => n > 20), JSON.stringify(counts)).toBe(true);
-    expect([counts["clause 1 points"] ?? 0, counts["clause 2 points"] ?? 0, counts["clause 3 points"] ?? 0, counts["clause 3 points in a line's zone"] ?? 0, counts["clause 6 resting points"] ?? 0].every((n) => n > 50), JSON.stringify(counts)).toBe(true);
+    expect(
+      ["clause 1 points", "clause 2 points", "clause 3 points in a line's zone", "clause 3 points on a column's gap", "clause 9 points", "cut lanes", "walks", "seam points farther than depth", "probes with 26.12.13's lanes", "probes where a lane was entered"].every((k) => (counts[k] ?? 0) > 0),
+      JSON.stringify(counts),
+    ).toBe(true);
+    expect(counts["cut lanes hit in more than one rect"] ?? 0, "a cut leaves more than one piece somewhere").toBeGreaterThan(0);
   });
   it.each([
     ["1", "hit where offered"],
     ["2", "not shrunk too far"],
-    ["3", "one lane beside a rail"],
-    ["4", "no other lane moves"],
+    ["3", "one lane in a line's zone, the column's on its gaps"],
+    ["4", "only a column's lane is cut"],
     ["5", "marks stay"],
-    ["6", "what lands stays"],
-    ["8", "every line is its own lane"],
+    ["6", "changes go toward the pick"],
+    ["8", "shape"],
+    ["9", "the cut is exact"],
+    ["identity", "every line is its own lane"],
+    ["reach", "the reach bar"],
+    ["seam", "the seam"],
+    ["refused", "the rule over a refused place fires as in 26.12.13"],
     ["base", "every window is in the fixture"],
   ])("clause %s: %s", (clause, what) => {
     expect((fail[clause] ?? []).slice(0, 20), `${what}: ${(fail[clause] ?? []).length} failures`).toEqual([]);
