@@ -536,9 +536,9 @@ start the spot asks for, not for what the solver then makes of an edge with no r
 
 Spot ids are keyed by the lane, zone and neighboring items: `<lane>/<zone>/<before>|<after>`, an empty edge's
 `<lane>/<zone>`, `@<n>` for a pitched spot (pitches from its neighbor), a virtual lane's `<lane>/line` or `<lane>/end`.
-A new column's lane id is `column:<side>:<column>` for the line outside that column and `column:<side>:<column>:inner`
-for the line inside it; its spot id is the lane id and `/line`. (A side where no column is seen has one line,
-`column:<side>:$`.) Each is one line `targets()` offers, keyed by that line, not its ring. Ids survive the window resizing;
+A new column's lane id is `column:<side>:<column>` for the line outside that column, `column:<side>:<column>:inner`
+for the line inside it, and `column:<side>:$` for a side's one line with no column seen beside it; its spot id is the
+lane id and `/line`. Each is one line `targets()` offers, keyed by that line, not its ring. Ids survive the window resizing;
 an item opening or moving beside a spot can change it (61–82% kept in the sweeps), so a landing model maps a lost id to
 its lane's nearest spot. The spots come from the same generation and filter as `targets()`, so a spot's landing is
 exactly what its drop commits. `lanes()` is remembered per state and options (`previous` by identity): the first call
