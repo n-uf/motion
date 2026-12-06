@@ -127,7 +127,7 @@ describe("the cap", () => {
     expect(lines({ ...s, sideColumns: 3 }, "c", "left").length, "a side below its cap offers lines").toBeGreaterThan(0);
   });
 
-  it("a column the lift empties does not count: a panel alone in its column moves past its neighbour on a full side", () => {
+  it("a column the lift empties does not count: a panel alone in its column moves past its neighbor on a full side", () => {
     const s = capWindow(1440, { sideColumns: 2 });
     expect(lines(s, "a", "left").length, "the dragged item's own column does not count").toBeGreaterThan(0);
     // Its line inside the inner column, taken: a and b swap rings.
