@@ -505,6 +505,13 @@ export function createLandingModel(options: LandingOptions): LandingModel {
     return kept && depthIn(deepest, p, stage) <= depthIn(kept, p, stage) + margins.spot ? kept.id : deepest.id;
   };
   let previous: LandingRegion = laneId ? "lane" : "open";
+  /**
+   * What the pointer was on the way in is refused: set by a frame outside every lane that is refused, held while the
+   * pointer stays inside lanes it hasn't entered, and ended by a lane entered or held, open space, or nowhere. Refusal
+   * holds no lane shut: while it is set and the pointer is inside exactly one lane, holding none, the first slow step
+   * that ends there enters that lane.
+   */
+  let wayInRefused = false;
   let frame: LandingFrame = { region: previous, lane: laneId, spot: spotId, held: null, landing: null, room: !!spotId, guides: [], shift: false };
   /** The spot the last frame lands on, as its lane lists it, or null. */
   let landedOn: LandingSpot | null = null;
@@ -722,6 +729,8 @@ export function createLandingModel(options: LandingOptions): LandingModel {
 
     let region: LandingRegion;
     let pending: string | null = null;
+    /** The region is what it was on the way in (inside a lane not entered, over neither a refused place nor open space). */
+    let carried = false;
     if (!inside(regions.stage, p)) {
       // Outside the stage: nowhere, and the lane is let go.
       region = "nowhere";
@@ -831,6 +840,10 @@ export function createLandingModel(options: LandingOptions): LandingModel {
             if ((gate(l) || overRefused(l)) && (!entered || deep > depthIn(entered, p, regions.stage))) entered = l;
           }
         // Inside a lane not entered yet: no refused place to say so of, whatever lies under it.
+        // Refusal holds no lane shut, just off a refused place too: while what the pointer was on the way in is refused
+        // and it is inside exactly one lane, that lane is entered on the first slow step that ends in it (the step that
+        // brought it in counts; never the lift, a fast step, or a flung hand not yet settled, as over a refused place).
+        if (!entered && wayInRefused && lanesHere.length === 1 && Number.isFinite(step) && step <= gates.stepSpeed && settled) entered = lanesHere[0]!;
         if (!entered && lanesHere.length > 0) pending = pendingIn(lanesHere, p, regions.stage);
         if (entered) {
           laneId = entered.id;
@@ -840,12 +853,17 @@ export function createLandingModel(options: LandingOptions): LandingModel {
         } else if (regions.refused.some((r) => inside(r, p))) region = "refused";
         else if (inside(regions.content, p) && !regions.blocked.some((b) => strictlyIn(b, p))) region = "open";
         // Inside a lane not yet entered: what it was (on the way in, the document's float).
-        else if (regions.lanes.some((l) => strictlyIn(l.rect, p))) region = previous === "lane" ? "open" : previous;
-        else region = "refused";
+        else if (regions.lanes.some((l) => strictlyIn(l.rect, p))) {
+          region = previous === "lane" ? "open" : previous;
+          carried = true;
+        } else region = "refused";
       }
     }
     // (A zone frame inside a real lane leaves `previous` as it was: the zone's lane-less verdict is not carried past it.)
-    previous = floatZone && base.lanes.some((l) => strictlyIn(l.rect, p)) ? previous : region;
+    const zoneInLane = floatZone && base.lanes.some((l) => strictlyIn(l.rect, p));
+    previous = zoneInLane ? previous : region;
+    // What it was on the way in, refused: held through lanes not entered, ended by a lane entered or held.
+    if (!zoneInLane) wayInRefused = laneId ? false : carried ? wayInRefused : region === "refused";
     lastPending = pending;
     const shown: LandingRegion = shift && (region === "lane" || region === "open") ? "open" : region;
     const lane0 = laneIn(base, laneId);
