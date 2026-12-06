@@ -82,7 +82,7 @@ const MUTANTS = [
     n: 10,
     what: "The gate counts hand-folded columns: a column folded whole by hand holds the last tier back",
     patches: [[columns, FIRST, "  const firstOpen = (auto: ReadonlySet<Col>): boolean => [...foldOrder, ...cols.filter((c) => c.hand)].some((c) => !c.last && !auto.has(c));"]],
-    by: [T, /hand-folded columns hold the declared one/, /folded whole by hand holds no tier open/],
+    by: [T, /hand-folded/, /folded whole by hand holds no tier open/],
   },
 ];
 
