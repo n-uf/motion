@@ -332,7 +332,7 @@ for (const w of hitWindows()) {
         if (Math.abs(p.x - s.x) > 0.01 || Math.abs(p.y - s.y) > 0.01) return false;
         seamMet.add(s.i);
         const column = lanes.find((l) => l.id === s.column);
-        const twoBefore = base ? Object.values(base.rects).filter((r) => inside(parseRect(r), p)).length >= 2 : false;
+        const twoBefore = Object.values(base.rects).filter((r) => inside(parseRect(r), p)).length >= 2;
         const ok = !!column && inside(column.rect, p) && zones.some((z) => gap(z, p) <= DEPTH) && twoBefore && f.region === "open" && f.pending === s.column;
         if (!ok) failed("seam", `${w.name} | listed seam point ${s.x.toFixed(1)},${s.y.toFixed(1)} fails its check (region ${f.region}, pending ${f.pending ?? "-"}, two lanes before ${twoBefore})`);
         return ok;

@@ -3,8 +3,9 @@
   "workspaces": {
     ".": { "entry": ["scripts/*.mjs", "record/*.ts"], "ignoreDependencies": ["dependency-cruiser", "jscpd"] },
     "packages/motion": {
-      "entry": ["index.ts", "browser.ts", "src/*/index.ts", "test/**/*.ts", "bench/**/*.{ts,mjs}", "scripts/*.mjs", "record/*.ts"],
-      "ignoreDependencies": ["@preact/signals-core"]
+      "entry": ["index.ts", "browser.ts", "src/*/index.ts", "test/**/*.ts", "bench/**/*.{ts,mjs}", "scripts/**/*.mjs", "record/*.ts"],
+      "ignoreDependencies": ["@preact/signals-core"],
+      "ignoreUnresolved": ["../../.base-motion/packages/motion/src/drag/index.ts"]
     },
     "packages/placement": { "entry": ["index.ts", "src/*/index.ts", "test/**/*.ts", "scripts/*.mjs", "record/*.ts"] },
     "packages/docking": {

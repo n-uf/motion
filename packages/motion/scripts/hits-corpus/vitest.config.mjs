@@ -4,7 +4,7 @@
  * area cut into four rects at its middle, across and along). The model is made with its lanes rewritten as they come
  * in (at creation and at `setGeometry`); nothing on disk changes. The normal test run never reads this config.
  */
-import { defineConfig, mergeConfig } from "vitest/config";
+import { mergeConfig } from "vitest/config";
 import base from "../../vitest.config";
 
 const mode = process.env.HITS;
