@@ -342,7 +342,8 @@ there lands in it, so no `column:<side>:$` lane or target is offered for the sam
 A column the lift empties does not count unless it is declared, so on a full side a panel alone in its column can still
 move to the other side of its neighbor. A place that makes a column (a new-column line, or a rail stop that makes one)
 is offered on a side exactly when the side would hold fewer columns than its cap with the dragged item dropped on
-another side. The line at a lone panel's own ring is its home, not a new column, and is shown as home. On a full side
+another side. The line at a lone panel's own ring is its home, not a new column, and is shown as home; next to an
+empty declared column it may be offered as a line, which draws the panel where it is. On a full side
 an item goes into one of its columns by its gaps, or nowhere on that side. A rail stop
 (`rail:<side>:<ring>`) makes a new column, folded by hand, so a full side offers one only where it puts the item into a
 column that exists (under `foldedColumnDrop: "end"`, the end of the last folded column) or where the item is folded into
