@@ -35,7 +35,7 @@ import {
   type DockEdge,
   type DockState,
 } from "../src";
-import { closeRings } from "../src/changes";
+import { closeRings, sideRings } from "../src/changes";
 import { capPanel, capWindow, col } from "./side-column-cap-window";
 
 const SIDES = ["left", "right"] as const;
@@ -139,16 +139,23 @@ describe("the cap", () => {
         const refused = refusals(s, id, { previous: solve(s) });
         const rest = liftItem(s, id);
         for (const side of SIDES) {
-          // The item alone in its column on this side: a line there may put it back where it is (its own column's ring,
-          // folded or open as before), and a line that is home's is home's tile, not a line. The spot cases below cover
-          // that side (a lone panel on a full side gets lines).
-          const own = s.edges.find((e) => e.items.includes(id));
-          if (own?.side === side && own.items.length === 1) continue;
           // A line on the side, as a new-column target or as home's.
           const line =
             offered.some((t) => parseTargetId(t.id)?.kind === "column" && (t.place.kind === "column" ? t.place.side === side : t.id.startsWith(`column:${side}:`))) ||
             refused.some((r) => r.edge === virtualEdgeId("column", side));
-          expect(line, `${name}: ${id} to the ${side}: a line is offered exactly when the side is below its cap`).toBe(held(rest, side) < cap);
+          const below = held(rest, side) < cap;
+          // The one place a line is offered and not seen as one: the item alone in its column, the line at its own
+          // column's ring is the same move as home, so it is folded into home's tile (src/targets.ts, `sameAsHome`).
+          // There the test asserts that move is home's: the new column at that ring draws the item where it is.
+          const own = s.edges.find((e) => e.items.includes(id));
+          if (below && !line && own?.side === side && own.items.length === 1) {
+            const ring = sideRings(s.edges, side).get(own.id)!;
+            const now = solve(s).items[id]!;
+            const there = solve(moveTo(s, id, { kind: "column", side, ring })).items[id]!;
+            expect([there.rect, there.rail], `${name}: ${id} to the ${side}: the line at its own ring is home's tile`).toEqual([now.rect, now.rail]);
+            continue;
+          }
+          expect(line, `${name}: ${id} to the ${side}: a line is offered exactly when the side is below its cap`).toBe(below);
         }
       }
     }
