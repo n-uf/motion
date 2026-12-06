@@ -16,7 +16,7 @@ const T = "test/refused-entry.test.ts";
 const landing = "../motion/src/drag/landing.ts";
 
 const BRANCH = "        if (!entered && wayInRefused && lanesHere.length === 1 && Number.isFinite(step) && step <= gates.stepSpeed && settled) entered = lanesHere[0]!;";
-const HELD = "    if (!zoneInLane) wayInRefused = laneId ? false : carried ? wayInRefused : region === \"refused\";";
+const HELD = "    if (!zoneInLane) wayInRefused = laneId || region === \"open\" ? false : inLanes ? wayInRefused : region === \"refused\";";
 
 const MUTANTS = [
   {
