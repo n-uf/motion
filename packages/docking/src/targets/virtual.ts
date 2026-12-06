@@ -51,6 +51,23 @@ export function collapsesAt(c: Ctx, result: DropResult, side: "left" | "right"):
 }
 
 /**
+ * Which new-column line a place is (internal): the stage side, the seen column the line lies beside and which side of
+ * it (`outer`, toward the window's edge; `inner`, toward the content), or none (`column: null`), the one line of a side
+ * with no seen column. Every line names itself as `columnLines` makes it; nothing is matched or counted apart.
+ */
+export interface ColumnLine {
+  readonly side: "left" | "right";
+  readonly column: string | null;
+  readonly of: "outer" | "inner" | null;
+}
+
+/** Each new-column place `columnLines` made, with its line. Keyed by the place object itself, which its target carries. */
+const LINES = new WeakMap<object, ColumnLine>();
+
+/** The line a new column's place lies on, as `columnLines` made it; undefined for a place it did not make. */
+export const columnLineOf = (place: object): ColumnLine | undefined => LINES.get(place);
+
+/**
  * The side's column lines as an edge (virtual, along x): a slot on each line for a new column there, tiled as every
  * edge is (its kind's `reach` each way at most), down the columns' stretch. The lines lie where the user sees the
  * columns; each counts its ring with the item lifted.
@@ -74,13 +91,16 @@ export function columnLines(c: Ctx, side: "left" | "right", railLands: boolean):
   const rings = ringsOf(c, side);
   // Each line with the place a new column there would take in `solve`'s laying order: just before the column it lies
   // outside of (which it would push), just after the innermost (or every edge of the side, with no column).
-  const lines: { x: number; ring: number; at: number }[] = [];
+  // Each line names itself (`ColumnLine`): the seen column it lies beside and which side of it, or none.
+  const lines: { x: number; ring: number; at: number; line: ColumnLine }[] = [];
   const outerX = (r: Rect): number => (side === "left" ? r.x : r.x + r.width);
   const innerX = (r: Rect): number => (side === "left" ? r.x + r.width : r.x);
   const atOf = (e: DockEdge): number => c.lay.get(e.id)?.at ?? 0;
-  cols.forEach((x) => lines.push({ x: outerX(x.r), ring: rings.before(x.edge), at: atOf(x.edge) - 0.5 }));
-  if (cols.length > 0) lines.push({ x: innerX(cols[cols.length - 1]!.r), ring: rings.after(cols[cols.length - 1]!.edge), at: atOf(cols[cols.length - 1]!.edge) + 0.5 });
-  else lines.push({ x: side === "left" ? now.content.x : now.content.x + now.content.width, ring: rings.count, at: Math.max(-1, ...state.edges.filter((e) => e.side === side).map(atOf)) + 0.5 });
+  cols.forEach((x) => lines.push({ x: outerX(x.r), ring: rings.before(x.edge), at: atOf(x.edge) - 0.5, line: { side, column: x.edge.id, of: "outer" } }));
+  if (cols.length > 0) {
+    const last = cols[cols.length - 1]!.edge;
+    lines.push({ x: innerX(cols[cols.length - 1]!.r), ring: rings.after(last), at: atOf(last) + 0.5, line: { side, column: last.id, of: "inner" } });
+  } else lines.push({ x: side === "left" ? now.content.x : now.content.x + now.content.width, ring: rings.count, at: Math.max(-1, ...state.edges.filter((e) => e.side === side).map(atOf)) + 0.5, line: { side, column: null, of: null } });
   // A new column lands where it shows open.
   const lands = (r: DropResult): boolean => {
     const me = r.layout.items[dragged]!;
@@ -120,6 +140,8 @@ export function columnLines(c: Ctx, side: "left" | "right", railLands: boolean):
   // be laid), its slot's tile reaching `reach` each way past it as overreach.
   return lines.map((l, i) => {
     const p = placeOf(l, i);
+    const at = { kind: "column" as const, side, ring: l.ring };
+    LINES.set(at, l.line);
     return {
       id: virtualEdgeId("column", side),
       edge: null,
@@ -127,7 +149,7 @@ export function columnLines(c: Ctx, side: "left" | "right", railLands: boolean):
       lay: { phase: EDGE_KINDS.columnLine.phase, side, at: l.at },
       vertical: false,
       zones: [{ zone: "start" as const, a: Math.max(p.zone[0], stage.x), b: Math.min(p.zone[1], stage.x + stage.width) }],
-      slots: [slotAt(c, "start", p.line, targetId({ kind: "column", side, ring: l.ring }), { kind: "column", side, ring: l.ring }, lands)],
+      slots: [slotAt(c, "start", p.line, targetId(at), at, lands)],
       refuse: () => (tooThick ? ("too-thick" as const) : ("no-room" as const)),
       own: null,
       holds: false,
