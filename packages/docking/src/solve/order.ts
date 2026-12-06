@@ -15,9 +15,10 @@ export const isSide = (e: DockEdge): boolean => e.side === "left" || e.side === 
  * Whether a column holds an item `test` picks, as column give-way reads it: one of the items it shows (`ids`, a closed
  * item left out) does. The one reading of "a column holds …" that column give-way has: its order reads a kept item by
  * it, its tiers a panel the host declared last (`DockState.givesWayLast`). So a column holding one picked item and one
- * other holds a picked item.
+ * other holds a picked item. `test` gets each item with its key in `state.items`, the id a declaration names.
  */
-export const holds = (state: DockState, ids: readonly string[], test: (item: DockItem) => boolean): boolean => ids.some((id) => test(state.items[id]!));
+export const holds = (state: DockState, ids: readonly string[], test: (item: DockItem, id: string) => boolean): boolean =>
+  ids.some((id) => test(state.items[id]!, id));
 
 /** What give-way weighs an edge by: whether an item of it is kept, its newest use, its ring. */
 export interface GiveWayRank {

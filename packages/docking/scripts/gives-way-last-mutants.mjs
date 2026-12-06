@@ -16,7 +16,7 @@ const T = "test/gives-way-last.test.ts";
 const columns = "src/solve/columns.ts";
 const store = "src/store.ts";
 
-const LAST = "      last: holds(state, visible, (item) => declared.has(item.id)),";
+const LAST = "      last: holds(state, visible, (_, id) => declared.has(id)),";
 const GATE = "      if (tierOpen && c.last) continue;";
 const TIER = "    const tierOpen = firstOpen(auto);";
 const STAYS = "      const stays = was.some((c) => c.last) && firstOpen(new Set(was)) ? was.filter((c) => !c.last) : was;";
@@ -62,7 +62,7 @@ const MUTANTS = [
   {
     n: 7,
     what: "kept leaks into the tier: a kept, undeclared column is treated as declared",
-    patches: [[columns, LAST, "      last: holds(state, visible, (item) => declared.has(item.id) || item.kept === true),"]],
+    patches: [[columns, LAST, "      last: holds(state, visible, (item, id) => declared.has(id) || item.kept === true),"]],
     by: [T, /kept leaks into the tier/],
   },
   {
