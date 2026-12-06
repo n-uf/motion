@@ -72,7 +72,8 @@ describe("the cap", () => {
   // exports, gives a state where each side holds at most its cap, folded columns and declared empty ones counted. A
   // place that makes a column (a new-column line, or a rail stop that makes one) is offered on a side exactly when the
   // side would hold fewer columns than its cap with the dragged item dropped on another side. The line at a lone
-  // panel's own ring is its home, not a new column, and is shown as home. With no cap declared, the targets are those
+  // panel's own ring is its home, not a new column, and is shown as home; next to an empty declared column it may be
+  // offered as a line, which draws the panel where it is. With no cap declared, the targets are those
   // of 26.12.11."
   it("every target a drag offers, once taken, keeps each side within its cap", () => {
     for (const { name, s, cap } of capStates()) {
