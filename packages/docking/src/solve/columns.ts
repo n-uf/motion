@@ -93,9 +93,9 @@ export function giveWay(d: Draft, cols: readonly Col[], area: Rect, gutter: numb
   // allowance, which `columnRoom` and `content-narrow` leave out.
   const chrome = floor === undefined ? 0 : cols.filter((c) => isChrome(state, c) && c.width > 0).reduce((s, c) => s + c.width + (c.edge.outsideInset === true ? 0 : gutter), 0);
   if (floor !== undefined) d.chromeAllowance = Math.min(chrome, cmin! - floor);
-  // The columns that can give way (an anchor, a side toolbar bar, any static edge without `giveWay`, a column folded
-  // whole by hand and an empty one can't), the first tier before the last, each in give-way order. Both sides are one
-  // tier.
+  // The columns that can give way (an anchor, a side toolbar bar or compact rail, a static edge without `giveWay`, a
+  // column folded whole by hand and a column that shows no item can't), the first tier before the last, each in
+  // give-way order. Both sides are one tier.
   const foldOrder = cols
     .filter((c) => c.dyn && !c.hand && c.width > 0)
     .sort((a, b) => Number(a.last) - Number(b.last) || giveWayOrder(a, b) || (a.side === b.side ? 0 : a.side === "left" ? -1 : 1));
