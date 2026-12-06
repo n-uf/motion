@@ -87,7 +87,7 @@ function namingHost(prefix: string, ids: Readonly<Record<string, string>>): { ho
   const host: CaseHost = {
     pick: inner.pick,
     load(state, settings) {
-      for (const id of [...Object.keys(state.items), ...state.edges.map((e) => e.id), ...state.edges.flatMap((e) => e.items), ...state.floats.map((f) => f.id), ...Object.values(state.items).map((i) => i.id)]) own(id, "load");
+      for (const id of [...Object.keys(state.items), ...state.edges.map((e) => e.id), ...state.edges.flatMap((e) => e.items), ...state.floats.map((f) => f.id), ...Object.values(state.items).map((i) => i.id), ...(state.givesWayLast ?? [])]) own(id, "load");
       inner.load(mapState(state, r.from), settings);
     },
     perform(g) {
@@ -166,6 +166,27 @@ describe("running the rows on a host with its own ids", () => {
       n++;
     }
     expect(n).toBe(CASES.length);
+  });
+
+  it("a declared row keeps its declaration under the host's ids, and fails on a host that drops it", () => {
+    const declared = CASES.filter((c) => c.state.givesWayLast !== undefined);
+    expect(declared.map((c) => c.id).sort()).toEqual(
+      ["a-pair-declared-907", "a-pair-declared-908", "a-three-declared-907", "a-three-declared-908", "b-pair-declared-839", "b-pair-declared-840", "b-three-declared-839", "b-three-declared-840"].map((x) => `window-${x}`),
+    );
+    for (const row of declared) {
+      // The host is handed its own id for the declared panel, and the row passes there.
+      expect(mapState(row.state, idRenames(map).to).givesWayLast, row.id).toEqual(["h:findings"]);
+      const named = namingHost("h:", map);
+      expect(runCase(row, { ...named.host, ids: map }).ok, `${row.id} under the host's ids`).toBe(true);
+      expect(named.seen, row.id).toEqual([]);
+    }
+    // A host that loses the declaration: the one-pixel-narrower rows fail (the left column stays open there).
+    const failed = declared.filter((row) => {
+      const inner = createReferenceHost();
+      const dropping: CaseHost = { ...inner, load: (s, settings) => inner.load({ ...s, givesWayLast: undefined }, settings) };
+      return !runCase(row, dropping).ok;
+    });
+    expect(failed.map((c) => c.id).sort()).toEqual(["window-a-pair-declared-907", "window-a-three-declared-907", "window-b-pair-declared-839", "window-b-three-declared-839"]);
   });
 
   it("without the map the same host fails the rows: the ids are the point", () => {
