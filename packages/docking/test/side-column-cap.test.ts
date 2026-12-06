@@ -16,6 +16,14 @@ import {
   mergeSideColumns,
   moveTo,
   openItem,
+  orientFloat,
+  raiseFloat,
+  resetBetween,
+  resetLengths,
+  resizeBetween,
+  resizeEdge,
+  resizeFloat,
+  setRailMode,
   setSide,
   sideColumnCap,
   solve,
@@ -89,8 +97,14 @@ describe("the cap", () => {
         // Dock from a start with every panel in a column of its own on the left: three columns there.
         const start: DockState = { ...s, edges: [col("left-0", "left", 0, ["a"]), col("left-1", "left", 1, ["b"]), col("left-2", "left", 2, ["c"]), col("left-3", "left", 3, ["d"])] };
         outs.push([`dockHome ${id}`, dockHome(s, id, start)]);
+        const floating = floatAt(s, id);
+        outs.push([`raiseFloat ${id}`, raiseFloat(floating, id)], [`orientFloat ${id}`, orientFloat(floating, id, "row")]);
+        outs.push([`resizeFloat ${id}`, resizeFloat(floating, id, { x: 400, y: 200, width: 320, height: 420 })]);
+        for (const other of ids) outs.push([`resizeBetween ${id} ${other}`, resizeBetween(s, id, other, 40)], [`resetBetween ${id} ${other}`, resetBetween(s, id, other)]);
       }
       for (const e of s.edges) for (const side of SIDES) outs.push([`setSide ${e.id} ${side}`, setSide(s, e.id, side)]);
+      for (const e of s.edges) outs.push([`resizeEdge ${e.id}`, resizeEdge(s, e.id, 420)], [`resetLengths ${e.id}`, resetLengths(s, e.id)]);
+      for (const side of SIDES) outs.push([`setRailMode ${side} icons`, setRailMode(s, side, "icons")], [`setRailMode ${side} titles`, setRailMode(s, side, "titles")]);
       outs.push(["mergeSideColumns", mergeSideColumns(s)]);
       for (const [what, out] of outs) expect(within(out, cap), `${name}: ${what}: a change keeps each side within its cap`).toBe(true);
     }
