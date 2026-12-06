@@ -141,7 +141,7 @@ export interface LandingSpot {
 export interface LandingLane {
   readonly id: string;
   readonly rect: Rect;
-  /** Where the lane is hit: rects inside `rect` that do not overlap. Absent: its `rect`. */
+  /** Where the lane is hit: rects inside `rect` that do not overlap. Absent or empty: its `rect`. */
   readonly hits?: readonly Rect[];
   readonly axis: "x" | "y";
   readonly spots: readonly LandingSpot[];
@@ -409,8 +409,8 @@ const strictlyIn = (r: Rect, p: Point): boolean => p.x >= r.x && p.x <= r.x + r.
 
 // A lane is hit in its `hits` (else its `rect`): every measure of the pointer below reads the hit area. `rect` is where
 // the lane is drawn; it answers one question of layout: whether a refused place lies within the lane.
-/** A lane's hit rects. */
-const hitsOf = (lane: LandingLane): readonly Rect[] => lane.hits ?? [lane.rect];
+/** A lane's hit rects: its `hits`, or its `rect` when it gives none. */
+const hitsOf = (lane: LandingLane): readonly Rect[] => (lane.hits && lane.hits.length > 0 ? lane.hits : [lane.rect]);
 /** `p` is inside the lane: inside one of its hit rects. */
 const inLane = (lane: LandingLane, p: Point): boolean => hitsOf(lane).some((r) => strictlyIn(r, p));
 /** `p` is within `grow` of the lane's hit area. */
