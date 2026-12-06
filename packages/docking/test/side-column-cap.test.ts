@@ -109,6 +109,10 @@ describe("the cap", () => {
     expect(solve(s).items.a!.rail, "the outer column is folded").toBe("left");
     expect(solve(s).items.b!.rail, "the inner column is folded").toBe("left");
     expect(lines(s, "c", "left"), "folded columns count: a full side offers no line").toEqual([]);
+    // Both left columns folded by hand at 1440.
+    const hand = foldItem(foldItem(capWindow(1440, { sideColumns: 2 }), "a", true), "b", true);
+    expect(lines(hand, "c", "left"), "folded columns count: a full side offers no line").toEqual([]);
+    expect(railStops(hand, "c", "left"), "folded columns count: a full side offers no rail stop").toEqual([]);
   });
 
   it("a declared column edge counts, empty or not", () => {
@@ -221,13 +225,18 @@ function many(sideColumns?: number): DockState {
   const base = capWindow(1600);
   return {
     ...base,
-    items: Object.fromEntries(ids.map((id, i) => [id, { ...capPanel(id, i + 1), ...(id === "b1" ? { kept: true } : {}) }])),
+    items: {
+      ...Object.fromEntries(ids.map((id, i) => [id, { ...capPanel(id, i + 1), ...(id === "b1" ? { kept: true } : {}) }])),
+      marks: { id: "marks", kind: "marks", used: 0, fixed: true, forms: { column: [] } },
+    },
     edges: [
       { id: "left-bar", side: "left", ring: 0, accepts: ["tool"], items: [], cross: { min: 30, max: 30, rail: 30 }, compact: true },
       col("left-2", "left", 3, ["c1", "c2"]),
       col("left-0", "left", 1, ["a1", "a2"]),
       col("left-3", "left", 4, ["d1"]),
       col("left-1", "left", 2, ["b1"]),
+      // An anchor inside the columns: it takes nothing, so it is no column, and its ring closes up behind the merge.
+      { id: "left-anchor", side: "left", ring: 5, accepts: [], items: ["marks"], cross: { min: 40, max: 40, rail: 40 } },
       col("right-0", "right", 0, ["e1"]),
       { ...col("right-1", "right", 1, ["f1", "f2"]), size: 420 },
       col("right-2", "right", 2, ["g1"]),
@@ -253,6 +262,7 @@ describe("the merge", () => {
       ["left-bar", 0, []],
       ["left-0", 1, ["a1", "a2"]],
       ["left-1", 2, ["b1", "c1", "c2", "d1"]],
+      ["left-anchor", 3, ["marks"]],
     ]);
     expect(sideOf(m, "right"), "the right side merged too").toEqual([
       ["right-0", 0, ["e1"]],
