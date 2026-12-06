@@ -12,3 +12,4 @@
   entered on the line.
 - **Added: `DockLane.hits`.** Where a lane is hit, as one or more rects inside its `rect`, which stays where the lane is
   drawn. For most lanes `hits` is `[rect]`. A host that hit-tests lanes itself should read `hits`.
+- **Changed: `nearGuideIssues` measures a Near guide's reach to where the lane is hit (its `hits`).**
