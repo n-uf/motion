@@ -507,12 +507,23 @@ export interface DockState {
    */
   readonly foldedColumnDrop?: "end";
   /**
-   * `"one"`: a side has at most one column (`isSideColumn`). A drag offers a new-column line only on a side with no
-   * column holding an item once the item is lifted; where the side has one, an item goes into it (by its gaps) or
-   * nowhere on that side. A stored layout with two columns on a side is merged by `mergeSideColumns`, which a host calls
-   * as it reads one. Absent: as before. A declaration, like `foldedColumnDrop`: never stored.
+   * The cap: the most columns (`isSideColumn`) a side may hold, as `sideColumnCap` reads it (every reader goes through
+   * it). A side never gains a column past its cap. The count is the columns the side would hold if the dragged item were
+   * dropped on another side: a folded column counts, a declared column edge counts, empty or not, and a column the lift
+   * empties does not, unless it is declared. A drag offers a new-column line on a side exactly when that count is below
+   * the cap; on a full side an item goes into one of its columns (by its gaps) or nowhere on that side, and a rail stop
+   * there is offered only where it puts the item into a column that exists. No change function makes a column past the
+   * cap from a state within it. The layout draws what the state holds: lowering the cap merges nothing, and a host that
+   * lowers it calls `mergeSideColumns`, as it does when it reads a stored layout. A host declares no more column edges on
+   * a side than its cap.
+   *
+   * Absent or `Infinity`: no cap, as before. A whole number of 1 or more: itself. Any other number: rounded down, never
+   * below 1 (a cap computed from a width: 0 reads as 1, 2.5 as 2). Not a number: 1. Nothing throws.
+   *
+   * `"one"`: 1. **Deprecated:** declare `1`; `"one"` is removed in the first breaking release after hosts declare a
+   * number. A declaration, like `foldedColumnDrop`: never stored.
    */
-  readonly sideColumns?: "one";
+  readonly sideColumns?: number | "one";
   /**
    * `"nearest"`: a bar's zones (start, center, end) meet halfway between the landing rects either side of each boundary,
    * so the pointer picks the zone whose landing is nearest it. Absent: at thirds of the bar's length (each boundary moved
