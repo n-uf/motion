@@ -1,0 +1,114 @@
+/**
+ * The rule "A new column's lane is hit on its line" (src/lanes.ts: `newColumnHit`, `lessZones`, `columnLaneId`; and
+ * `@n-uf/motion`'s landing model reading a lane's `hits`, src/drag/landing.ts) and its property, with its red controls:
+ * each mutant breaks one part of the rule, and a named assertion has to fail on it: of test/new-column-hit.test.ts, of
+ * test/lanes.test.ts ("away and back is home"), or of motion's test/landing-lane-hits.test.ts. Run with the repository's
+ * mutant runner (scripts/mutants.mjs):
+ *
+ *   node scripts/new-column-hit-mutants.mjs                    every mutant (in the package's folder)
+ *   node scripts/new-column-hit-mutants.mjs 3 6                these
+ *   node scripts/new-column-hit-mutants.mjs --only "<what>"    the one with this exact name
+ *   node scripts/new-column-hit-mutants.mjs control            none: the tests as they are, all green
+ */
+import { startVitest } from "vitest/node";
+import { runMutants } from "../../../scripts/mutants.mjs";
+
+const T = "test/new-column-hit.test.ts";
+const lanes = "src/lanes.ts";
+const MOTION = "packages/motion";
+const M = "test/landing-lane-hits.test.ts";
+const landing = "src/drag/landing.ts";
+
+const HITS = "  const laneHits = newColumnHit(list, seen) ?? [drawnLaneRect];";
+const KIND = '  if (place?.kind !== "column") return undefined;';
+const RAIL = "  const rail = seen.rails[place.side];";
+const PIECES = "  return pieces.length === 0 ? [list.map((r) => r.hit).reduce(hull)] : pieces;";
+const NO_RAIL = "  const pieces = (railDrawn(rail) ? hits.flatMap((h) => subtract(h, rail.rect)) : hits).filter((p) => p.width > EPS && p.height > EPS);";
+const SETTLE = "settle(l, seen, state, dragged, built, options.emptyLanes, laneRectOver(byLane.get(l.id)!, seen, marking).rect)";
+const ZONES = '  const zones = settled.filter((l) => byLane.get(l.id)?.[0]?.target.place.kind === "column").flatMap((l) => l.hits);';
+const CUT_ONLY = "  const laneList = settled.map((l) => (halves.has(l.id) ? lessZones(l, zones) : l));";
+const CUT = "ps.flatMap((p) => subtract(p, z))";
+const KEPT = "  return pieces.length === 0 ? lane : { ...lane, hits: pieces };";
+const KEY_LINE = "  if (!line) return id;";
+const KEY = '  return line.column === null ? `column:${line.side}:$` : `column:${line.side}:${line.column}${line.of === "inner" ? ":inner" : ""}`;';
+const HITS_OF = "const hitsOf = (lane: LandingLane): readonly Rect[] => lane.hits ?? [lane.rect];";
+const NEAR = "const nearHits = (lane: LandingLane, p: Point, grow: number): boolean => hitsOf(lane).some((r) => inside(r, p, grow));";
+const DEPTH = "  if (!inLane(lane, p)) return 0;\n  const [lo, hi] = stretchAt(lane, p);";
+const SEAM = "    if (a > hi + 1e-6) {";
+const WITHIN =
+  "      const within = (b: Rect, l: LandingLane): boolean => b.x >= l.rect.x - 1 && b.y >= l.rect.y - 1 && b.x + b.width <= l.rect.x + l.rect.width + 1 && b.y + b.height <= l.rect.y + l.rect.height + 1;";
+const withinOf = (r) => `      const within = (b: Rect, l: LandingLane): boolean => { const h = ${r}; return b.x >= h.x - 1 && b.y >= h.y - 1 && b.x + b.width <= h.x + h.width + 1 && b.y + b.height <= h.y + h.height + 1; };`;
+
+const MUTANTS = [
+  { n: 1, what: "The band back in the hit rect: a new column's lane is hit where its box lands", patches: [[lanes, HITS, "  const laneHits = [drawnLaneRect];"]], by: [T, /^hit where offered: /, /clause 1:/] },
+  {
+    n: 2,
+    what: "Option B: only beside a drawn rail is a new column's lane hit on its line",
+    patches: [[lanes, KIND, '  if (place?.kind !== "column" || !railDrawn(seen.rails[place.side])) return undefined;']],
+    by: [T, /^hit where offered: /, /clause 1:/],
+  },
+  { n: 3, what: "The marks clipped too: a lane's marks lie in its hits", patches: [[lanes, SETTLE, "settle(l, seen, state, dragged, built, options.emptyLanes, l.hits[0]!)"]], by: [T, /^marks stay: /, /clause 5:/] },
+  {
+    n: 4,
+    what: "A side with a drawn rail skipped: there the band is hit",
+    patches: [[lanes, KIND, '  if (place?.kind !== "column" || railDrawn(seen.rails[place.side])) return undefined;']],
+    by: [T, /^hit where offered: /, /clause 1:/],
+  },
+  {
+    n: 5,
+    what: "Shrunk inside the zone: a pick of the line with no lane",
+    patches: [[lanes, PIECES, "  return pieces.length === 0 ? [list.map((r) => r.hit).reduce(hull)] : pieces.map((p) => ({ ...p, x: p.x + 3, width: Math.max(0, p.width - 6) }));"]],
+    by: [T, /^not shrunk too far: /, /clause 2:/],
+  },
+  {
+    n: 6,
+    what: "Hits over the drop's layout, not the layout as seen",
+    patches: [[lanes, RAIL, "  const rail = list[0]!.layout.rails[place.side];"]],
+    by: [T, /^hit where offered: /, /clause 1:/],
+  },
+  { n: 7, what: "The rail left in the hit rect", patches: [[lanes, NO_RAIL, "  const pieces = hits.filter((p) => p.width > EPS && p.height > EPS);"]], by: [T, /^hit where offered: /, /clause 1:/] },
+  {
+    n: 8,
+    what: "The rule on a lane with an edge drawn as seen: it is hit only on its targets",
+    patches: [[lanes, HITS, "  const laneHits = newColumnHit(list, seen) ?? (first.edge ? [list.map((r) => r.hit).reduce(hull)] : [drawnLaneRect]);"]],
+    by: [T, /^only a column's lane is cut: /, /clause 4:/],
+  },
+  { n: 9, what: "Keyed by the counted ring", patches: [[lanes, KEY_LINE, "  return id;"]], by: [T, /^every line is its own lane: /, /clause identity:/] },
+  { n: 10, what: "Keyed by the column alone, without its side", patches: [[lanes, KEY, "  return line.column === null ? `column:${line.side}:$` : `column:${line.side}:${line.column}`;"]], by: [T, /^every line is its own lane: /, /clause identity:/] },
+  { n: 11, what: "One shared fallback key for a line with no column beside it", patches: [[lanes, KEY, '  return line.column === null ? "column:$" : `column:${line.side}:${line.column}${line.of === "inner" ? ":inner" : ""}`;']], by: [T, /^every line is its own lane: /, /clause identity:/] },
+  { n: 12, what: "The column's lane left over the line's zone", patches: [[lanes, CUT_ONLY, "  const laneList = settled;"]], by: [T, /^one lane in a line's zone, the column's on its gaps: /, /clause 3:/] },
+  {
+    n: 13,
+    what: "The column cut by a place targets() does not offer as the line: where its box lands",
+    patches: [[lanes, ZONES, '  const zones = settled.filter((l) => byLane.get(l.id)?.[0]?.target.place.kind === "column").map((l) => l.rect);']],
+    by: [T, /^the cut is exact: /, /clause 9:/],
+  },
+  { n: 14, what: "The whole strip cut where the zone is shorter than the column", patches: [[lanes, CUT, "ps.flatMap((p) => subtract(p, { ...z, y: lane.rect.y, height: lane.rect.height }))"]], by: [T, /^the cut is exact: /, /clause 9:/] },
+  { n: 15, what: "Another kind of lane cut by a line's zone", patches: [[lanes, CUT_ONLY, "  const laneList = settled.map((l) => lessZones(l, zones));"]], by: [T, /^only a column's lane is cut: /, /clause 4:/] },
+  {
+    n: 16,
+    what: "Only the largest piece of a cut lane kept",
+    patches: [[lanes, KEPT, "  return pieces.length === 0 ? lane : { ...lane, hits: [pieces.reduce((m, p) => (m.width * m.height >= p.width * p.height ? m : p))] };"]],
+    by: [T, /^the cut is exact: /, /clause 9:/],
+  },
+  { n: 17, what: "The outline hit-tested: inside the cut is inside the lane", packagePath: MOTION, patches: [[landing, HITS_OF, "const hitsOf = (lane: LandingLane): readonly Rect[] => [lane.rect];"]], by: [M, /^hits: inside/, /inside the cut/] },
+  {
+    n: 18,
+    what: "Depth to the outline: a still step beside the cut-out enters at once",
+    packagePath: MOTION,
+    patches: [[landing, DEPTH, "  if (!inLane(lane, p)) return 0;\n  const [lo, hi] = lane.axis === \"x\" ? [lane.rect.y, lane.rect.y + lane.rect.height] : [lane.rect.x, lane.rect.x + lane.rect.width];"]],
+    by: [M, /^hits: depth/, /beside the cut/],
+  },
+  { n: 19, what: "Held within exit of the outline", packagePath: MOTION, patches: [[landing, NEAR, "const nearHits = (lane: LandingLane, p: Point, grow: number): boolean => inside(lane.rect, p, grow);"]], by: [M, /^hits: hold/, /lets go past exit/] },
+  { n: 20, what: "The seam between a lane's own hit rects read as a side", packagePath: MOTION, patches: [[landing, SEAM, "    if (a >= -Infinity) {"]], by: [M, /^hits: seam/, /no side/] },
+  { n: 21, what: "Within the lane read as the hit rect the pointer is in", packagePath: MOTION, patches: [[landing, WITHIN, withinOf("hitAt(l, p)")]], by: [M, /^hits: within/, /lies within the lane/] },
+  {
+    n: 22,
+    what: "Within the lane read as the outline of its hits",
+    packagePath: MOTION,
+    patches: [[landing, WITHIN, withinOf("(() => { const rs = hitsOf(l); const x = Math.min(...rs.map((r) => r.x)); const y = Math.min(...rs.map((r) => r.y)); return { x, y, width: Math.max(...rs.map((r) => r.x + r.width)) - x, height: Math.max(...rs.map((r) => r.y + r.height)) - y }; })()")]],
+    by: [M, /^hits: within/, /lies within the lane/],
+  },
+];
+
+await runMutants({ startVitest, packagePath: "packages/docking", mutants: MUTANTS, property: T });
