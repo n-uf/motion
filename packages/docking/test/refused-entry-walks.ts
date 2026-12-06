@@ -20,8 +20,8 @@
  * - `out-back-out`: slow to 5.5 px inside the column, slow back to the rail's middle, slow out to 30 px, and rest;
  * - `from-inside`: fast to 30 px inside the column, a rest (the still gate enters it), slow back to the rail's middle, and rest;
  * - `fly`: every step fast, down the rail and through to 30 px inside the column, no rest;
- * - `hide`: slow down the rail, the view moves (`hide()`), and the next sample lies 3.5 px inside the column: its step is
- *   unknown, a lift's.
+ * - `hide`: slow down the rail, the view moves (`hide()`), and the next sample lies 3.5 px inside the column (its step is
+ *   unknown, a lift's), then two slow 1 px steps on: the gates started again, so nothing was refused on the way in.
  */
 import type { LandingFrame, LandingModel, LandingOptions } from "@n-uf/motion/drag";
 import type { Point, Rect } from "@n-uf/placement";
@@ -134,6 +134,8 @@ export function samplesOf(scene: HostScene, kind: WalkKind, height: Height, step
   if (kind === "hide") {
     out.push({ hide: true });
     out.push({ t: (t += GAP[step].slow), p: { x: into(3.5), y } });
+    // Two slow steps on: the gates started again with the view, so nothing was refused on the way in.
+    for (const k of [1, 2]) out.push({ t: (t += GAP[step].slow), p: { x: into(3.5 + k), y } });
     return out;
   }
   if (!fly) rest(120);
@@ -185,7 +187,6 @@ export function play(create: CreateModel, scene: HostScene, kind: WalkKind, heig
       release: () => (r && !(r.kind === "spot" && r.home) ? scene.drag.after(r) : null),
       releaseKind: r ? (r.kind === "spot" ? `${r.lane}/${r.spot}` : "float") : "-",
     });
-    afterHide = false;
   }
   return { scene, name: `${scene.name} | ${kind} | ${height} | ${step} px`, kind, frames };
 }
