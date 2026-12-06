@@ -9,7 +9,7 @@
     "packages/placement": { "entry": ["index.ts", "src/*/index.ts", "test/**/*.ts", "scripts/*.mjs", "record/*.ts"] },
     "packages/docking": {
       "entry": ["test/**/*.ts", "scripts/**/*.mjs", "record/*.ts"],
-      "ignoreUnresolved": ["../../.base-src/index.ts"]
+      "ignoreUnresolved": ["../../.base-src/index.ts", "../../.base-motion/packages/motion/src/drag/index.ts"]
     },
     "apps/lab": { "entry": ["src/shell/shell.ts"], "project": ["src/**/*.ts"] },
     "apps/web": { "entry": ["src/pages/**/*.{astro,ts}", "src/islands/*.ts", "scripts/*.mjs"], "ignoreBinaries": ["vite"] }
