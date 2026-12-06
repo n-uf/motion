@@ -533,7 +533,9 @@ start the spot asks for, not for what the solver then makes of an edge with no r
 
 Spot ids are keyed by the lane, zone and neighboring items: `<lane>/<zone>/<before>|<after>`, an empty edge's
 `<lane>/<zone>`, `@<n>` for a pitched spot (pitches from its neighbor), a virtual lane's `<lane>/line` or `<lane>/end`.
-A new column's lane is `column:<side>:<the column it lies outside, or $>`, not its ring. Ids survive the window resizing;
+A new column's lane is one line `targets()` offers, keyed by that line, not its ring: `column:<side>:<the column it lies
+outside>`, `column:<side>:<the innermost column>:inner` for the line inside the innermost column, or `column:<side>:$`
+for a side's one line where no column is seen. Ids survive the window resizing;
 an item opening or moving beside a spot can change it (61–82% kept in the sweeps), so a landing model maps a lost id to
 its lane's nearest spot. The spots come from the same generation and filter as `targets()`, so a spot's landing is
 exactly what its drop commits. `lanes()` is remembered per state and options (`previous` by identity): the first call
@@ -611,8 +613,8 @@ lies (the hull of its rail segments): the lane's `rect`, its spots' `along` stre
 its spots are the column's gaps, as `targets()` offers them. The rest of the rail (other columns' tiles, and past the
 last tile) is the rail's, home for the tile, as it is in `targets()`. The lanes and `targets()` decide the same at every
 point of a rail, with no exceptions: a drawn rail owns its whole rect, less the held tile's own run (what its stops tile and what they leave), so a
-new-column line's zone starts where the rail ends, and a new column's lane gives way to the rail as seen (its hit rect
-stops at the rail's inner side, though its box lands where a lifted tile's rail was). With a tile of the rail held, the
+new-column line's zone starts where the rail ends, and a new column's lane is hit only where `targets()` offers its line
+(its hit rect is its line's zone, less the rail as seen; its marks are drawn where its box lands). With a tile of the rail held, the
 new-column lines about its folded column are the same move as home, their pieces home's (the strip beside the rail), and
 the lanes block that strip as well: a pointer there stays, it floats nowhere.
 
