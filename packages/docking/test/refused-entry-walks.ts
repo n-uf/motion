@@ -153,7 +153,7 @@ export interface Played {
   readonly scene: HostScene;
   readonly name: string;
   readonly kind: WalkKind;
-  /** Each frame with its point, the lanes the pointer is strictly inside, and whether its step was slow (as the gates read it). */
+  /** Each frame with its point, the lanes the pointer is strictly inside (in their hit area), and whether its step was slow (as the gates read it). */
   readonly frames: readonly { readonly f: LandingFrame; readonly p: Point; readonly lanes: readonly string[]; readonly slow: boolean; readonly afterHide: boolean; readonly release: () => DockAfter | null; readonly releaseKind: string }[];
 }
 
@@ -181,7 +181,7 @@ export function play(create: CreateModel, scene: HostScene, kind: WalkKind, heig
     frames.push({
       f,
       p: s.p,
-      lanes: scene.options.regions.lanes.filter((l) => strictlyIn(l.rect, s.p)).map((l) => l.id),
+      lanes: scene.options.regions.lanes.filter((l) => (l.hits ?? [l.rect]).some((r) => strictlyIn(r, s.p))).map((l) => l.id),
       slow,
       afterHide,
       release: () => (r && !(r.kind === "spot" && r.home) ? scene.drag.after(r) : null),

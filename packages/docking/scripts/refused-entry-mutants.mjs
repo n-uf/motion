@@ -34,8 +34,10 @@ const MUTANTS = [
   {
     n: 3,
     what: "Two lanes: it fires where two or more lanes lie under the pointer",
-    patches: [[landing, BRANCH, BRANCH.replace("lanesHere.length === 1", "lanesHere.length >= 1")]],
-    by: [T, /refused place, two lanes/],
+    // Killed over motion's corner host, where two lanes truly overlap (this package's hosts have none).
+    packagePath: "packages/motion",
+    patches: [["src/drag/landing.ts", BRANCH, BRANCH.replace("lanesHere.length === 1", "lanesHere.length >= 1")]],
+    by: ["test/refused-corner.test.ts", /^refused place, two lanes/, /refused place, two lanes/],
   },
   {
     n: 4,

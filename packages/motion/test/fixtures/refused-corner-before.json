@@ -1,0 +1,146 @@
+{
+ "corner | slow | 10 px | 1 px": {
+  "twoLane": "37eb30716ccb36d3",
+  "twoLaneCount": 76
+ },
+ "corner | slow | 10 px | 3 px": {
+  "twoLane": "324e8c970883bfd4",
+  "twoLaneCount": 36
+ },
+ "corner | slow | 10 px | 7 px": {
+  "twoLane": "5ab9b1fc947d42d5",
+  "twoLaneCount": 24
+ },
+ "corner | slow | 20 px | 1 px": {
+  "twoLane": "e94b7d866792e4aa",
+  "twoLaneCount": 76
+ },
+ "corner | slow | 20 px | 3 px": {
+  "twoLane": "dee55863efb8a594",
+  "twoLaneCount": 36
+ },
+ "corner | slow | 20 px | 7 px": {
+  "twoLane": "f22b87ab91cc1c2d",
+  "twoLaneCount": 24
+ },
+ "corner | slow | 30 px | 1 px": {
+  "twoLane": "835c4455bb11303d",
+  "twoLaneCount": 76
+ },
+ "corner | slow | 30 px | 3 px": {
+  "twoLane": "cf146476f0e32e3a",
+  "twoLaneCount": 36
+ },
+ "corner | slow | 30 px | 7 px": {
+  "twoLane": "f67d70894ab56de5",
+  "twoLaneCount": 24
+ },
+ "corner | fast-then-slow | 10 px | 1 px": {
+  "twoLane": "f14619d6344624dc",
+  "twoLaneCount": 76
+ },
+ "corner | fast-then-slow | 10 px | 3 px": {
+  "twoLane": "925ce26407556a12",
+  "twoLaneCount": 35
+ },
+ "corner | fast-then-slow | 10 px | 7 px": {
+  "twoLane": "f07c5debea9542e7",
+  "twoLaneCount": 24
+ },
+ "corner | fast-then-slow | 20 px | 1 px": {
+  "twoLane": "7a97f257150627aa",
+  "twoLaneCount": 76
+ },
+ "corner | fast-then-slow | 20 px | 3 px": {
+  "twoLane": "976836d895d9104c",
+  "twoLaneCount": 35
+ },
+ "corner | fast-then-slow | 20 px | 7 px": {
+  "twoLane": "f16583e610f1a9fe",
+  "twoLaneCount": 24
+ },
+ "corner | fast-then-slow | 30 px | 1 px": {
+  "twoLane": "130c6a8121a4a42b",
+  "twoLaneCount": 76
+ },
+ "corner | fast-then-slow | 30 px | 3 px": {
+  "twoLane": "efa25b4926f8ee2c",
+  "twoLaneCount": 35
+ },
+ "corner | fast-then-slow | 30 px | 7 px": {
+  "twoLane": "00ea32288b480de0",
+  "twoLaneCount": 24
+ },
+ "corner | out-back-out | 10 px | 1 px": {
+  "twoLane": "7cb4b4fd4970e3d0",
+  "twoLaneCount": 87
+ },
+ "corner | out-back-out | 10 px | 3 px": {
+  "twoLane": "ca0b1fb7f9824243",
+  "twoLaneCount": 39
+ },
+ "corner | out-back-out | 10 px | 7 px": {
+  "twoLane": "64f213f333f05072",
+  "twoLaneCount": 25
+ },
+ "corner | out-back-out | 20 px | 1 px": {
+  "twoLane": "ae46c66dfe2abc6a",
+  "twoLaneCount": 87
+ },
+ "corner | out-back-out | 20 px | 3 px": {
+  "twoLane": "5c26d49870fdbd39",
+  "twoLaneCount": 39
+ },
+ "corner | out-back-out | 20 px | 7 px": {
+  "twoLane": "46335c4461709f23",
+  "twoLaneCount": 25
+ },
+ "corner | out-back-out | 30 px | 1 px": {
+  "twoLane": "10a91e81e999058f",
+  "twoLaneCount": 87
+ },
+ "corner | out-back-out | 30 px | 3 px": {
+  "twoLane": "e99922e9adb94dd3",
+  "twoLaneCount": 39
+ },
+ "corner | out-back-out | 30 px | 7 px": {
+  "twoLane": "29beb0e08239fa3c",
+  "twoLaneCount": 25
+ },
+ "corner | fly | 10 px | 1 px": {
+  "twoLane": "fea2878ff262e5e0",
+  "twoLaneCount": 76
+ },
+ "corner | fly | 10 px | 3 px": {
+  "twoLane": "8d5e73e31f4b08f3",
+  "twoLaneCount": 36
+ },
+ "corner | fly | 10 px | 7 px": {
+  "twoLane": "e938827b39e79732",
+  "twoLaneCount": 24
+ },
+ "corner | fly | 20 px | 1 px": {
+  "twoLane": "ea56c6778c3cf88d",
+  "twoLaneCount": 76
+ },
+ "corner | fly | 20 px | 3 px": {
+  "twoLane": "eb804ead3051f82f",
+  "twoLaneCount": 36
+ },
+ "corner | fly | 20 px | 7 px": {
+  "twoLane": "31f25e42ddd6a9b9",
+  "twoLaneCount": 24
+ },
+ "corner | fly | 30 px | 1 px": {
+  "twoLane": "ba426d4e411bc06a",
+  "twoLaneCount": 76
+ },
+ "corner | fly | 30 px | 3 px": {
+  "twoLane": "5ef4c3f016429211",
+  "twoLaneCount": 36
+ },
+ "corner | fly | 30 px | 7 px": {
+  "twoLane": "1980ef673091f0fc",
+  "twoLaneCount": 24
+ }
+}
