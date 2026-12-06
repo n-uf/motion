@@ -35,9 +35,13 @@
  * side. Every other id changes, counted by kind: named another column or side, was the shared fallback, had no lane.
  *
  * And the bars: **reach**, per walk onto a line, the line's landing shows at no fewer resting points than 26.12.13, or
- * than two thirds of the zone, whichever is smaller; **the seam**, at resting points of a column farther than `depth`
- * (8 px) from a line's zone, the column shows what it showed in 26.12.13 (nearer, the differences are counted); **the
- * rule over a refused place** fires at 26.12.13's frames: every probe whose lanes are 26.12.13's gives its frames.
+ * than two thirds of the zone, whichever is smaller; **the seam**: a point of a column within `depth` of a new-column
+ * line's zone may differ from 26.12.13: where 26.12.13 took the line's lane through the overlap, the frame is now the
+ * column's own, open and pending on the column until its gate. Every such point is listed with its window
+ * (`SEAM_POINTS`), and each listed point is checked: it lies in the column, within `depth` of a line's zone, and
+ * 26.12.13 had two lanes under it. Farther than `depth`, no point differs (a walk that passed a listed point carries
+ * its difference on, and is counted); **the rule over a refused place**: over a refused place, every frame takes what
+ * it took in 26.12.13, except the listed seam points.
  *
  * Reported, not asserted: every point where two or more lanes are still hit, by kind, width and number of windows; the
  * windows where `targets()` picks something other than home inside the held panel's own place.
@@ -49,6 +53,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { createLandingModel, type LandingFrame } from "@n-uf/motion/drag";
 import { EPS, subtract, type Point, type Rect } from "@n-uf/placement";
 import * as lib from "../src";
 import { railDrawn } from "../src/helpers";
@@ -72,6 +77,48 @@ const BASE = (JSON.parse(readFileSync(join(here, "fixtures", "new-column-hit-bas
  * (`column:right:$`), one spot id for both, so the inner line had no spot and a release on it committed the outer one.
  */
 const SHARED = ["two right columns, ring 0 holding p1, panel p2", "two right columns, ring 0 holding p1, panel p2, empty lanes as edges"];
+/**
+ * The seam points: where a walk's frame differs from 26.12.13 at a point of a column within `depth` of a new-column
+ * line's zone (the clause "the seam"), by window, column and pointer. A walk that passes one (to 0.01 px) carries its
+ * difference on to its later frames.
+ */
+const SEAM_POINTS: readonly { readonly window: string; readonly column: string; readonly x: number; readonly y: number }[] = [
+  { window: "two right columns, ring 2 holding p1, panel p1", column: "col-right", x: 804.2627737226277, y: 74.92700729927007 },
+  { window: "two right columns, ring 2 holding p1, panel p1", column: "col-right", x: 803.1284916201117, y: 71.65921787709497 },
+  { window: "two right columns, ring 2 holding p1, panel p1, empty lanes as edges", column: "col-right", x: 804.2627737226277, y: 74.92700729927007 },
+  { window: "two right columns, ring 2 holding p1, panel p1, empty lanes as edges", column: "col-right", x: 803.1284916201117, y: 71.65921787709497 },
+];
+const seamMet = new Set<number>();
+/** A landing model maker that logs every frame of each model it makes (one log per model, in order). */
+function recorder(): { logs: { p: Point; f: LandingFrame }[][]; create: typeof createLandingModel } {
+  const logs: { p: Point; f: LandingFrame }[][] = [];
+  const create: typeof createLandingModel = (o) => {
+    const m = createLandingModel(o);
+    const log: { p: Point; f: LandingFrame }[] = [];
+    logs.push(log);
+    return {
+      ...m,
+      update: (p: Point, time: number) => {
+        const f = m.update(p, time);
+        log.push({ p: { ...p }, f });
+        return f;
+      },
+    };
+  };
+  return { logs, create };
+}
+const outlineOf = (rs: readonly Rect[]): Rect => {
+  const x = Math.min(...rs.map((r) => r.x));
+  const y = Math.min(...rs.map((r) => r.y));
+  return { x, y, width: Math.max(...rs.map((r) => r.x + r.width)) - x, height: Math.max(...rs.map((r) => r.y + r.height)) - y };
+};
+const parseRect = (s: string): Rect => {
+  const [xy, wh] = s.split(" ");
+  const [x, y] = xy!.split(",").map(Number);
+  const [width, height] = wh!.split("x").map(Number);
+  return { x: x!, y: y!, width: width!, height: height! };
+};
+const gap = (r: Rect, p: Point): number => Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.width), Math.max(r.y - p.y, 0, p.y - r.y - r.height));
 /** The depth gate, px: the seam's near band. */
 const DEPTH = 8;
 
@@ -268,36 +315,71 @@ for (const w of hitWindows()) {
       if (nh < bar) failed("6", `${w.name} | ${name} at x ${r.x}: ${bCommit[i]} -> ${r.commit}, picks ${r.picks}, the walk under the reach bar`);
     });
   }
+  // The seam points of this window, each checked: in the column, within `depth` of a line's zone, two lanes under it in
+  // 26.12.13; its frame now the column's own, open and pending on the column. A walk carries a difference on only past
+  // a listed point that passes.
+  const listed = SEAM_POINTS.map((s, i) => ({ ...s, i })).filter((s) => s.window === w.name);
+  const passes = (log: readonly { p: Point; f: LandingFrame }[]): boolean =>
+    log.some(({ p, f }) =>
+      listed.some((s) => {
+        if (Math.abs(p.x - s.x) > 0.01 || Math.abs(p.y - s.y) > 0.01) return false;
+        seamMet.add(s.i);
+        const column = lanes.find((l) => l.id === s.column);
+        const twoBefore = base ? Object.values(base.rects).filter((r) => inside(parseRect(r), p)).length >= 2 : false;
+        const ok = !!column && inside(column.rect, p) && zones.some((z) => gap(z, p) <= DEPTH) && twoBefore && f.region === "open" && f.pending === s.column;
+        if (!ok) failed("seam", `${w.name} | listed seam point ${s.x.toFixed(1)},${s.y.toFixed(1)} fails its check (region ${f.region}, pending ${f.pending ?? "-"}, two lanes before ${twoBefore})`);
+        return ok;
+      }),
+    );
   // The seam.
-  for (const [name, rests] of seamWalksOf(lib, w, d)) {
+  const seamRec = recorder();
+  for (const [name, rests] of seamWalksOf(lib, w, d, seamRec.create)) {
+    const log = seamRec.logs.shift() ?? [];
     const b = base.seams[name];
     if (b === undefined) {
       failed("seam", `${w.name} | ${name}: not in the fixture`);
       continue;
     }
     const bs = unruns(b);
+    const carried = passes(log);
     rests.forEach((r, i) => {
       const far = r.fromZone > DEPTH;
       // (Where 26.12.13 showed a new-column line inside the column, its lane lay over the column: that is what changed.)
       if (bs[i]?.startsWith("column:")) return void count(r.shown === bs[i] ? "seam points still showing a line" : "seam points that showed a line over the column");
       count(far ? "seam points farther than depth" : "seam points nearer");
       if (r.shown === bs[i]) return;
-      if (far) failed("seam", `${w.name} | ${name} at x ${r.x} (${r.fromZone.toFixed(1)} px from the zone): ${bs[i]} -> ${r.shown}`);
+      if (carried) count("seam points that differ past a listed seam point");
+      else if (far) failed("seam", `${w.name} | ${name} at x ${r.x} (${r.fromZone.toFixed(1)} px from the zone): ${bs[i]} -> ${r.shown}`);
       else count("seam points nearer that differ");
     });
   }
-  // The rule over a refused place.
-  for (const p of probesOf(d)) {
+  // The rule over a refused place: every frame as in 26.12.13, but past a listed seam point.
+  const probeRec = recorder();
+  const { blocked, refused } = d.drag.regions;
+  for (const p of probesOf(d, probeRec.create)) {
+    const log = probeRec.logs.shift() ?? [];
+    // Frames over a refused place, in exactly one lane, that the rule leaves because the place lies within the outline
+    // of the lane's hits; and of those, any that names a pending lane while a release lands nowhere.
+    for (const { p: at, f } of log) {
+      const under = lanes.filter((l) => hitIn(l, at));
+      const over = [...blocked, ...refused].filter((r) => inside(r, at));
+      if (under.length !== 1 || over.length === 0 || f.lane === under[0]!.id) continue;
+      const o = outlineOf(under[0]!.hits);
+      if (!over.every((r) => within(r, { x: o.x - 1, y: o.y - 1, width: o.width + 2, height: o.height + 2 }))) continue;
+      count("refused frames in one lane left by within");
+      if (f.pending && !f.landing) count("refused frames in one lane left by within, pending with no landing");
+    }
     const b = base.probes[p.name];
     if (!b) {
       failed("refused", `${w.name} | ${p.name}: not in the fixture`);
       continue;
     }
     count("probes");
-    if (b.lanes !== p.lanes) continue;
-    count("probes with 26.12.13's lanes");
+    if (b.lanes === p.lanes) count("probes with 26.12.13's lanes");
     if (b.entered) count("probes where a lane was entered");
-    if (b.frames !== p.frames) failed("refused", `${w.name} | ${p.name}: frames differ (lanes ${p.lanes}; entered ${b.entered} -> ${p.entered})`);
+    if (b.frames === p.frames) continue;
+    if (passes(log)) count("probes that differ past a listed seam point");
+    else failed("refused", `${w.name} | ${p.name}: frames differ (lanes ${b.lanes} -> ${p.lanes}; entered ${b.entered} -> ${p.entered})`);
   }
 }
 
@@ -322,6 +404,7 @@ describe("a new column's lane is hit on its line", () => {
     ).toBe(true);
     expect(counts["cut lanes hit in more than one rect"] ?? 0, "a cut leaves more than one piece somewhere").toBeGreaterThan(0);
     expect(counts["clause 3 points of a line's zone outside its lane's rect"] ?? 0, "zone pieces outside the lane's rect").toBeGreaterThan(0);
+    expect([...seamMet].sort(), "every listed seam point is met").toEqual(SEAM_POINTS.map((_, i) => i));
     // Clause 8 matches by line in each SHARED window: the lane two lines shared, and the line that had none.
     expect([counts["clause 8 rects of lines that shared a lane, its rect their outline"], counts["clause 8 rects of lines that had no lane"]], "clause 8's SHARED windows").toEqual([SHARED.length, SHARED.length]);
   });
@@ -337,7 +420,7 @@ describe("a new column's lane is hit on its line", () => {
     ["identity", "every line is its own lane"],
     ["reach", "the reach bar"],
     ["seam", "the seam"],
-    ["refused", "the rule over a refused place fires as in 26.12.13"],
+    ["refused", "over a refused place, every frame takes what it took in 26.12.13, except the listed seam points"],
     ["base", "every window is in the fixture"],
   ])("clause %s: %s", (clause, what) => {
     expect((fail[clause] ?? []).slice(0, 20), `${what}: ${(fail[clause] ?? []).length} failures`).toEqual([]);
