@@ -32,22 +32,20 @@ export function sweepWindows(): SweepWindow[] {
  * Give-way tiers under a drag: the two-left-column host scenes (values A / B, `./gives-way-last-scenes`) with Findings
  * declared last (`givesWayLast`) among two undeclared panels, at widths where give-way acts (the first tier shrunk,
  * folding, folded), each panel lifted: Findings out of its own column and into the others, Pages and Annotations
- * beside it, each with its own layout as `previous`.
- *
- * Known, not here: with the layout from before the declaration as `previous` (B at 900, Pages a rail tile), "one
- * answer over a rail" finds the lanes and `targets()` apart at the rail's corner with the open column beside it, the
- * disagreement 26.12.12 shows with no declaration (B at 800 to 860, and the narrow declared-rail window at 700 and 740).
+ * beside it, each with its own layout as `previous`; then the same, just declared: the layout from before the
+ * declaration as `previous`. Its known disagreement over a rail is pending by name in `./one-layout-sweep.test.ts`.
  */
 function declaredWindows(): SweepWindow[] {
   const out: SweepWindow[] = [];
-  for (const scene of SCENES)
-    for (const width of [1100, 1000, 900, 800]) {
-      const state = sceneAt(scene, width, { declare: ["findings"] });
-      for (const p of PANELS) {
-        const options = { endReach: 24, emptyLanes: "real" } as const;
-        out.push({ name: `gives way last: ${scene} at ${width}, Findings declared, ${p}`, state, dragged: p, options, previous: solve(state) });
+  const options = { endReach: 24, emptyLanes: "real" } as const;
+  for (const just of [false, true])
+    for (const scene of SCENES)
+      for (const width of [1100, 1000, 900, 800]) {
+        const state = sceneAt(scene, width, { declare: ["findings"] });
+        const previous = solve(just ? sceneAt(scene, width) : state);
+        for (const p of PANELS)
+          out.push({ name: `gives way last: ${scene} at ${width}, Findings ${just ? "just " : ""}declared, ${p}`, state, dragged: p, options, previous });
       }
-    }
   return out;
 }
 
