@@ -101,4 +101,19 @@ describe("a lane is hit in its hits", () => {
     const f = restAt(regions(SEAM), [{ x: 253, y: 400 }]);
     expect(f.lane, "hits: seam").toBe("column");
   });
+
+  it("a lane that gives no hit rects is hit in its rect", () => {
+    // `hits: []` reads as absent: the lane is hit in its `rect`, so a pointer 15 px in from the drawn side is in the lane
+    // (where the notch's cut would leave it in none), as it would be with no `hits` at all.
+    const stops: Point[] = [
+      { x: 300, y: 400 },
+      { x: 115, y: 400 },
+    ];
+    const empty = regions([]);
+    const { hits: _hits, ...plain } = empty.lanes[0]!;
+    const none = restAt(empty, stops);
+    const absent = restAt({ ...empty, lanes: [plain] }, stops);
+    expect(none.lane, "hits: empty").toBe("column");
+    expect([none.lane, none.spot], "hits: empty = absent").toEqual([absent.lane, absent.spot]);
+  });
 });
