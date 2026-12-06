@@ -27,13 +27,13 @@ const MUTANTS = [
     n: 1,
     what: "Declaration ignored: a declared column shrinks and folds with the rest (26.12.12)",
     patches: [[columns, LAST, "      last: false,"]],
-    by: [T, /declared give last/, /clause 1 and clause 2 hold/],
+    by: [T, /declared give last, clause 1/, /clause 1 holds/],
   },
   {
     n: 2,
     what: "Fresh only: the tier holds on a fresh solve, not under previous",
     patches: [[columns, TIER, "    const tierOpen = previous === undefined && firstOpen(auto);"]],
-    by: [T, /declared give last/, /clause 1 and clause 2 hold/],
+    by: [T, /declared give last, clause 1/, /clause 1 holds/],
   },
   {
     n: 3,
@@ -57,7 +57,7 @@ const MUTANTS = [
     n: 6,
     what: "Never shrinks: a declared column goes to the rail from full width",
     patches: [[columns, GATE, "      if (c.last) continue;"]],
-    by: [T, /clause 2/, /clause 1 and clause 2 hold/],
+    by: [T, /declared give last, clause 2/, /clause 2 holds/],
   },
   {
     n: 7,
