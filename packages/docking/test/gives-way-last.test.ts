@@ -257,6 +257,8 @@ describe("The declared give last: the pinned points", () => {
     const off = solve(sceneAt("A", 900), { previous: prev! });
     expect(cell(widthsOf(off)), "declaration removed").toBe("rail/220/242");
     expect(drawnKey(off), "declaration removed").toBe(drawnKey(solve(sceneAt("A", 900))));
+    // Weighed once: solved again from that result, nothing moves.
+    expect(drawnKey(solve(sceneAt("A", 900), { previous: off })), "declaration removed, solved again").toBe(drawnKey(off));
   });
 
   it("`kept` stays inside a tier: with Findings declared and Annotations kept, Pages folds first and Findings gives nothing until both have", () => {
