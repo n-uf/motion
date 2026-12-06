@@ -31,6 +31,7 @@ import type { DockState, DockLayout, DockItemLayout, Zone } from "./model";
 import { solve } from "./solve";
 import { parseTargetId, targetsAndRefusals, withGrab } from "./targets";
 import { landedLayout } from "./targets/edges";
+import { columnLineOf } from "./targets/virtual";
 import { liftIn } from "./targets/filter";
 import type { DropResult, DockRefusal, DockDrop, DockDropOptions } from "./targets/model";
 
@@ -138,7 +139,11 @@ export interface DockMark {
 }
 
 export interface DockLane {
-  /** The edge's id, or a virtual lane's: `column:<side>:<the column it lies outside, or $>`, `rail:<side>`. */
+  /**
+   * The edge's id, or a virtual lane's: a new column's line, `column:<side>:<the column it lies outside>`, or
+   * `column:<side>:<the innermost column>:inner` for the line inside it, or `column:<side>:$` on a side with no column
+   * seen; `rail:<side>`.
+   */
   readonly id: string;
   readonly rect: Rect;
   /** The axis its spots run along. */
@@ -440,8 +445,6 @@ function build(state: DockState, dragged: string, options: DockLaneOptions): Bas
     const e = state.edges.find((x) => x.id === id);
     return e && axisOf(e.side) === "column" ? "y" : "x";
   };
-  // A virtual lane is keyed by the column it lies outside (or `$`, the side's inner end), not by its ring.
-  const columnKey = (side: string, ring: number): string => state.edges.find((e) => e.side === side && e.column === true && e.ring === ring)?.id ?? "$";
   // Every place the item lands: the targets and the places no tile reaches (`stops`), which the cuts below may leave
   // no stretch either, as one rule (`aimCut`), but which still lie in the lane and draw their marks.
   for (const t of [...ts, ...places]) {
@@ -461,7 +464,7 @@ function build(state: DockState, dragged: string, options: DockLaneOptions): Bas
       const layout = t.after(ORIGIN).layout;
       const landing = layout.items[dragged]?.rect;
       if (!landing) continue;
-      const lane = p.kind === "column" ? `column:${p.side}:${columnKey(p.side, p.ring)}` : `rail:${p.side}`;
+      const lane = p.kind === "column" ? columnLaneId(p, t.id) : `rail:${p.side}`;
       // A rail drop strip's lane is the strip at the window's side (`railStripWidth`), even where a column lies there:
       // never its hit band or its landing (the column drawn as a rail), so a plain drop in that column goes by halves.
       const strip = p.kind === "rail" && t.strip ? t.strip : undefined;
@@ -551,6 +554,19 @@ function build(state: DockState, dragged: string, options: DockLaneOptions): Bas
       refusals: rs,
     },
   };
+}
+
+/**
+ * A new column's lane: one per line `targets()` offers, keyed by the line its target names (`columnLineOf`), never by a
+ * ring counted apart: `column:<side>:<column>` for the line on a seen column's outer side (toward the window's edge),
+ * `column:<side>:<column>:inner` for the line on the innermost column's inner side, `column:<side>:$` for a side's one
+ * line where it has no seen column. No key is shared: every line has its own. (A column place `columnLines` didn't make
+ * would be keyed by its own target's id, `id`, its own too; none reaches here.)
+ */
+function columnLaneId(place: object, id: string): string {
+  const line = columnLineOf(place);
+  if (!line) return id;
+  return line.column === null ? `column:${line.side}:$` : `column:${line.side}:${line.column}${line.of === "inner" ? ":inner" : ""}`;
 }
 
 /**
