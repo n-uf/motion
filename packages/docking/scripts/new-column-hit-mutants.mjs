@@ -37,6 +37,9 @@ const DEPTH = "  if (!inLane(lane, p)) return 0;\n  const [lo, hi] = stretchAt(l
 const SEAM = "    if (a > hi + 1e-6) {";
 const WITHIN =
   "      const within = (b: Rect, l: LandingLane): boolean => b.x >= l.rect.x - 1 && b.y >= l.rect.y - 1 && b.x + b.width <= l.rect.x + l.rect.width + 1 && b.y + b.height <= l.rect.y + l.rect.height + 1;";
+const GATE =
+  "      const gate = (l: LandingLane): boolean =>\n        (pathIn.get(l.id) ?? 0) >= gates.path || (depthIn(l, p, regions.stage) >= intoLane(l, p, gates.depth, laneShare) && step <= gates.stillSpeed && settled);";
+const RECT_WITHIN = "b.x >= l.rect.x - 1 && b.y >= l.rect.y - 1 && b.x + b.width <= l.rect.x + l.rect.width + 1 && b.y + b.height <= l.rect.y + l.rect.height + 1";
 const withinOf = (r) => `      const within = (b: Rect, l: LandingLane): boolean => { const h = ${r}; return b.x >= h.x - 1 && b.y >= h.y - 1 && b.x + b.width <= h.x + h.width + 1 && b.y + b.height <= h.y + h.height + 1; };`;
 
 const MUTANTS = [
@@ -114,6 +117,14 @@ const MUTANTS = [
     what: "The pieces not clipped to the rect the lane is drawn in",
     patches: [[lanes, "  const hits = list.flatMap((r) => r.target.hits ?? [r.hit]).map((h) => meet(h, drawn));", "  const hits = list.flatMap((r) => r.target.hits ?? [r.hit]);"]],
     by: [T, /^shape: /, /clause 8:/],
+  },
+  {
+    n: 24,
+    what: "The gate kept shut over a lane's own items: a slow rest there strands",
+    // (A path out of the package: the landing model the docking property loads.)
+    patches: [[`../motion/${landing}`, GATE, GATE.replace("        (pathIn", `        ![...regions.blocked, ...regions.refused].some((b) => strictlyIn(b, p) && ${RECT_WITHIN}) && ((pathIn`).replace("&& settled);", "&& settled));")]],
+    by: [T, /^over a refused place, /, /clause refused:/],
+    bail: 0,
   },
 ];
 
