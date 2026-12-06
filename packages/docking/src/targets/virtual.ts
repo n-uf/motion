@@ -4,7 +4,7 @@
  */
 import { EPS, clamp, rect, type Rect } from "@n-uf/placement";
 import { sideRings } from "../changes";
-import { formsOf, isHandFolded, isSideColumn, railDrawn, zoneOf } from "../helpers";
+import { columnRoom, formsOf, isHandFolded, railDrawn, zoneOf } from "../helpers";
 import type { DockEdge } from "../model";
 import { railColumnSpec, slotAt, thickerThan } from "./edges";
 import { targetId, virtualEdgeId } from "./ids";
@@ -57,10 +57,11 @@ export function collapsesAt(c: Ctx, result: DropResult, side: "left" | "right"):
  */
 export function columnLines(c: Ctx, side: "left" | "right", railLands: boolean): EdgeSpec[] {
   const { state, now, dragged } = c;
-  // `sideColumns: "one"`: a side that keeps a column with the item lifted offers no new one. A declared column edge (not a
-  // dynamic one, which an empty column loses) is the side's column whether it holds items or not: empty, or emptied by the
-  // lift, it keeps its box and a drop there lands in it, so its place is that column's, not a new column's on the same line.
-  if (state.sideColumns === "one" && c.rest.edges.some((e) => e.side === side && isSideColumn(c.rest, e) && (e.items.length > 0 || e.column !== true))) return [];
+  // The cap (`DockState.sideColumns`): a side that would hold its cap of columns with the item dropped on another side
+  // (`rest`, the item lifted) offers no new one. A folded column counts; a declared column edge (not a dynamic one, which
+  // an empty column loses) counts whether it holds items or not: empty, or emptied by the lift, it keeps its box and a
+  // drop there lands in it, so its place is that column's, not a new column's on the same line.
+  if (!columnRoom(c.rest, side)) return [];
   const cols = state.edges
     .filter((e) => e.side === side && e.column === true)
     .map((edge) => ({ edge, l: now.edges[edge.id] }))
@@ -264,6 +265,10 @@ export function railStops(c: Ctx, side: "left" | "right"): EdgeSpec | null {
   // Its line: the » entry's start where the rail has one, else the rail's end.
   const end = arriving && shown ? railEnd(c, side, railColumns(c, side), rail.menu ? rail.menu.rect.y : at.y + at.height) : null;
   if (arriving && (shown ? !end : !isHandFolded(state, dragged))) return null;
+  // The cap: a stop makes a new column (folded by hand), so a full side offers one only where it puts the item into a
+  // column that exists (the end of the last folded column, above), or where every stop is home (the item folded here
+  // already). It never makes a column there.
+  if (!end && !ownRail && !columnRoom(c.rest, side)) return null;
   // No form of the item fits across the rail (its `width`): a refusal on a stop is for thickness, as on a real edge.
   const width = state.rails?.[side]?.width;
   const tooThick = width !== undefined && thickerThan(formsOf(state.items[dragged]!, "column"), width);
