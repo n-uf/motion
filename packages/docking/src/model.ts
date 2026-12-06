@@ -59,7 +59,8 @@ export interface DockItem {
   readonly forms: { readonly column?: readonly StackForm[]; readonly row?: readonly StackForm[] };
   /** How recently it was used: the smaller, the longer ago, the sooner it gives way. */
   readonly used: number;
-  /** Kept: gives way after every item that isn't. */
+  /** Kept: in each step of give-way it goes after every item that isn't: it shrinks after them and folds after
+   *  them. It still shrinks before any column folds. */
   readonly kept?: boolean;
   /**
    * Folded by hand when 1 or more (`foldItem` sets it to 1; default unset): it starts at its first folded form (a panel's
@@ -525,6 +526,17 @@ export interface DockState {
    */
   readonly sideColumns?: number | "one";
   /**
+   * The panels that give way last, by id. A column holding one neither shrinks nor folds while a column holding
+   * none can still give way; within each group the give-way order is unchanged. Ids not in the state are ignored.
+   * Absent or empty: as before. A declaration: never stored.
+   *
+   * A column holds a declared panel as it holds a kept item: one of the items it shows is one (a column with a
+   * declared panel and an undeclared one is in the last group). The columns that can't give way (an anchor, a side
+   * toolbar bar, any static edge without `giveWay`, a column folded whole by hand) never hold the last group open.
+   * Both sides are one group. Width only: bars give way by height as before.
+   */
+  readonly givesWayLast?: readonly string[];
+  /**
    * `"nearest"`: a bar's zones (start, center, end) meet halfway between the landing rects either side of each boundary,
    * so the pointer picks the zone whose landing is nearest it. Absent: at thirds of the bar's length (each boundary moved
    * past the cards seen beside it, as now). A declaration, like `foldedColumnDrop`: never stored. It moves each zone's
@@ -535,9 +547,10 @@ export interface DockState {
    */
   readonly barZones?: "nearest";
   /**
-   * The least the content may be. While the content is narrower than `width`, dynamic columns shrink toward their
-   * minimum, then fold whole into their side's rail: unkept before kept, the one whose newest use is oldest first, the
-   * outer first, the left first. Under `height`, a `content-short` note.
+   * The least the content may be. While the content is narrower than `width`, columns give way a tier at a time: first
+   * the columns holding no panel the host declared last (`givesWayLast`), then the ones that do. Within a tier the
+   * columns shrink toward their minimum, then fold whole into their side's rail: unkept before kept, the one whose
+   * newest use is oldest first, the outer first, the left first. Under `height`, a `content-short` note.
    *
    * `chromeWidth` (optional, px, at most `width`): a lower floor for chrome. The side edges that hold toolbars, not
    * panels (compact rails and side toolbar bars, `isSideBar`), may take the content down to it while the columns keep

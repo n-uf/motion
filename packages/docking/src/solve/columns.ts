@@ -1,8 +1,10 @@
 /**
  * Column give-way: while the content is narrower than `contentMin.width` (after the inset and a gutter after each side
- * edge and rail), dynamic columns shrink toward their minimum, then fold whole into their side's rail, unkept before
- * kept, the oldest newest use first, the outer first, the left first. Under `previous`, what gave way stays so while
- * the content still fits, and room coming back unfolds in the reverse of give-way order.
+ * edge and rail), columns give way a tier at a time: first the columns holding no panel the host declared last
+ * (`givesWayLast`), then the ones that do. Within a tier the columns shrink toward their minimum, then fold whole into
+ * their side's rail, unkept before kept, the oldest newest use first, the outer first, the left first. A column of the
+ * last tier gives nothing while a column of the first tier that can give way is still open. Under `previous`, what
+ * gave way stays so while the content still fits, and room coming back unfolds in the reverse of give-way order.
  */
 import { EPS, type Rect } from "@n-uf/placement";
 import { formCrossMin, formMenu, formSetsCross, type StackForm } from "@n-uf/placement/stack";
@@ -11,7 +13,7 @@ import type { DockEdge, DockState, DockNote } from "../model";
 import type { Draft } from "./draft";
 import { solveEdge, type EdgeSolve } from "./edge";
 import type { Frame } from "./insets";
-import { finite, giveWayOrder, px } from "./order";
+import { finite, giveWayOrder, holds, px } from "./order";
 
 /**
  * Chrome: a side toolbar edge that never gives way (`isSideBar`, a compact rail included), not a panel column. The one
@@ -30,6 +32,8 @@ export interface Col {
   readonly dyn: boolean;
   readonly hand: boolean;
   readonly kept: boolean;
+  /** In the last tier: it holds a panel the host declared last (`givesWayLast`), read as `kept` is (`holds`). */
+  readonly last: boolean;
   readonly age: number;
 }
 
@@ -49,6 +53,8 @@ export interface GiveWay {
 /** The side edges solved at the area's height (`tall`: an edge outside the inset runs into it). */
 export function columnsOf(d: Draft, sideEdges: readonly DockEdge[], area: Rect, tall: (edge: DockEdge) => number): Col[] {
   const { state } = d;
+  // The declaration, read leniently: anything but a list of strings declares nothing, an id not in the state nothing.
+  const declared = new Set(Array.isArray(state.givesWayLast) ? state.givesWayLast.filter((id): id is string => typeof id === "string") : []);
   return sideEdges.map((edge) => {
     const side = edge.side as "left" | "right";
     const solved = solveEdge(state, edge, d.owned.get(edge)!, tall(edge), Math.max(0, area.width), d.prevEdge(edge));
@@ -68,7 +74,8 @@ export function columnsOf(d: Draft, sideEdges: readonly DockEdge[], area: Rect, 
       visible,
       dyn,
       hand: dyn && edge.column === true && visible.every((id) => startOf(state.items[id]!, formsOf(state.items[id]!, "column")) > 0),
-      kept: visible.some((id) => state.items[id]!.kept === true),
+      kept: holds(state, visible, (item) => item.kept === true),
+      last: holds(state, visible, (item) => declared.has(item.id)),
       age: Math.max(-Infinity, ...visible.map((id) => finite(state.items[id]!.used, 0))),
     };
   });
@@ -86,9 +93,14 @@ export function giveWay(d: Draft, cols: readonly Col[], area: Rect, gutter: numb
   // allowance, which `columnRoom` and `content-narrow` leave out.
   const chrome = floor === undefined ? 0 : cols.filter((c) => isChrome(state, c) && c.width > 0).reduce((s, c) => s + c.width + (c.edge.outsideInset === true ? 0 : gutter), 0);
   if (floor !== undefined) d.chromeAllowance = Math.min(chrome, cmin! - floor);
+  // The columns that can give way (an anchor, a side toolbar bar, any static edge without `giveWay`, a column folded
+  // whole by hand and an empty one can't), the first tier before the last, each in give-way order. Both sides are one
+  // tier.
   const foldOrder = cols
     .filter((c) => c.dyn && !c.hand && c.width > 0)
-    .sort((a, b) => giveWayOrder(a, b) || (a.side === b.side ? 0 : a.side === "left" ? -1 : 1));
+    .sort((a, b) => Number(a.last) - Number(b.last) || giveWayOrder(a, b) || (a.side === b.side ? 0 : a.side === "left" ? -1 : 1));
+  /** Whether a column of the first tier is open in `auto`: then the last tier gives nothing. */
+  const firstOpen = (auto: ReadonlySet<Col>): boolean => foldOrder.some((c) => !c.last && !auto.has(c));
   // Under `previous`, the columns that were shrunk shrink first, in the order they did, so ages alone move nothing.
   const shrunkBefore = (previous?.notes ?? []).flatMap((n) => (n.code === "column-shrunk" ? [n.edge] : []));
   const rankOf = (c: Col): number => (shrunkBefore.includes(c.edge.id) ? shrunkBefore.indexOf(c.edge.id) : Infinity);
@@ -107,8 +119,11 @@ export function giveWay(d: Draft, cols: readonly Col[], area: Rect, gutter: numb
     for (const s of railSides) used += railW(s) + gutter;
     // With a chrome floor, the toolbar edges may take the content down to it; the columns alone still leave `cmin`.
     let excess = cmin === undefined ? -Infinity : floor === undefined ? used + cmin - area.width : Math.max(used - chrome + cmin, used + floor) - area.width;
+    // The last tier shrinks only once the first has folded.
+    const tierOpen = firstOpen(auto);
     for (const c of shrinkOrder) {
       if (excess <= EPS) break;
+      if (tierOpen && c.last) continue;
       const w = widths.get(c);
       if (w === undefined) continue;
       const take = Math.min(excess, w - c.min);
@@ -139,7 +154,11 @@ export function giveWay(d: Draft, cols: readonly Col[], area: Rect, gutter: numb
       const anew = (c: Col): boolean =>
         fresh.has(c.edge.id) || c.visible.some((id) => fresh.has(id)) || (c.visible.some((id) => opened.has(id)) && c.visible.some((id) => !opened.has(id)));
       const was = previous.notes.flatMap((n) => ((n.code === "column-folded" || n.code === "kept-folded") && byId.has(n.edge) && !anew(byId.get(n.edge)!) ? [byId.get(n.edge)!] : []));
-      auto = new Set(was);
+      // Tiers over `previous`: a column of the last tier stays folded only while every column of the first is folded
+      // too (a panel declared since may have left one folded beside an open column), and the last tier's folds are
+      // the newest, so room coming back reaches them first.
+      const stays = was.some((c) => c.last) && firstOpen(new Set(was)) ? was.filter((c) => !c.last) : was;
+      auto = new Set([...stays.filter((c) => !c.last), ...stays.filter((c) => c.last)]);
       if (evaluate(auto).excess <= EPS) unfold();
     }
     // A need for more folds the next in give-way order.
