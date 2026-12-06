@@ -641,8 +641,8 @@ first column. A column folds:
   newest use is oldest first, the outer first, the left first (`column-shrunk`, `column-folded`, `kept-folded`). A
   column holds a declared panel as it holds a kept item: one of the items it shows is one, so a column with a declared
   panel and an undeclared one is in the last tier. Both sides are one tier. The columns that never give way hold no
-  tier open: an anchor, a side toolbar bar or compact rail, any static edge without `giveWay`, and a column folded
-  whole by hand. With no declaration, or every open column declared, give-way is as it was. Under `previous`, what
+  tier open: an anchor, a side toolbar bar or compact rail, a static edge without `giveWay`, a column folded whole by
+  hand, and a column that shows no item. With no declaration, or every open column declared, give-way is as it was. Under `previous`, what
   gave way stays so while the content still fits, room that comes back unfolds in the reverse order, and ages alone
   change nothing; `previous` never keeps a declared column narrow or folded while a column of the first tier is open,
   so the first solve after a panel is declared may fold another column at once. Still too narrow: `content-narrow`; under `contentMin.height` (overlay bars counted): `content-short`.

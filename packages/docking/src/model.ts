@@ -532,7 +532,8 @@ export interface DockState {
    *
    * A column holds a declared panel as it holds a kept item: one of the items it shows is one (a column with a
    * declared panel and an undeclared one is in the last group). The columns that can't give way (an anchor, a side
-   * toolbar bar, any static edge without `giveWay`, a column folded whole by hand) never hold the last group open.
+   * toolbar bar or compact rail, a static edge without `giveWay`, a column folded whole by hand, and a column that
+   * shows no item) never hold the last group open.
    * Both sides are one group. Width only: bars give way by height as before.
    */
   readonly givesWayLast?: readonly string[];
