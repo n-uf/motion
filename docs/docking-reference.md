@@ -388,7 +388,10 @@ spots.
 **Lanes for a landing model.** `lanes(state, id, options)` gives what a landing model (`@n-uf/motion/drag`) reads for a
 drag of `id`:
 - `lanes`: every edge that takes it (and the virtual ones: a new column's line, a declared rail), each with its rect, its
-  axis and its spots in order. A drawn edge's lane rect is the edge; an empty one's is the band its drop would draw.
+  hits, its axis and its spots in order. `rect` is where the lane is drawn: its marks lie inside it. `hits` is where the
+  lane is hit, over the layout as seen: one or more rects inside `rect` that do not overlap; their order means nothing.
+  For most lanes `hits` is `[rect]`. A new column's lane is hit only on its line, and a column's lane is not hit inside
+  a new-column line's zone. A drawn edge's lane rect is the edge; an empty one's is the band its drop would draw.
   At a corner an empty edge's lane gives way to a drawn edge across it that takes the held item (has a lane for it):
   its rect is clipped along its axis to stop at that edge's side (an empty top bar beside a drawn side rail starts at
   the rail's inner side). Only a drawn edge standing across the band's middle line cuts. A drawn edge that refuses the
@@ -533,9 +536,9 @@ start the spot asks for, not for what the solver then makes of an edge with no r
 
 Spot ids are keyed by the lane, zone and neighboring items: `<lane>/<zone>/<before>|<after>`, an empty edge's
 `<lane>/<zone>`, `@<n>` for a pitched spot (pitches from its neighbor), a virtual lane's `<lane>/line` or `<lane>/end`.
-A new column's lane is one line `targets()` offers, keyed by that line, not its ring: `column:<side>:<the column it lies
-outside>`, `column:<side>:<the innermost column>:inner` for the line inside the innermost column, or `column:<side>:$`
-for a side's one line where no column is seen. Ids survive the window resizing;
+A new column's lane id is `column:<side>:<column>` for the line outside that column and `column:<side>:<column>:inner`
+for the line inside it; its spot id is the lane id and `/line`. (A side where no column is seen has one line,
+`column:<side>:$`.) Each is one line `targets()` offers, keyed by that line, not its ring. Ids survive the window resizing;
 an item opening or moving beside a spot can change it (61–82% kept in the sweeps), so a landing model maps a lost id to
 its lane's nearest spot. The spots come from the same generation and filter as `targets()`, so a spot's landing is
 exactly what its drop commits. `lanes()` is remembered per state and options (`previous` by identity): the first call
