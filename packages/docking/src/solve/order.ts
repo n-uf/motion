@@ -3,13 +3,21 @@
  * ranks the space each edge owns by the same order (`layKeys`, `pushes`).
  */
 import { zoneOf } from "../helpers";
-import type { DockEdge, DockState, Zone } from "../model";
+import type { DockEdge, DockItem, DockState, Zone } from "../model";
 
 export const finite = (x: number | undefined, fallback: number): number => (typeof x === "number" && Number.isFinite(x) ? x : fallback);
 export const px = (x: number | undefined): number => Math.max(0, finite(x, 0));
 
 /** A left or right edge. */
 export const isSide = (e: DockEdge): boolean => e.side === "left" || e.side === "right";
+
+/**
+ * Whether a column holds an item `test` picks, as column give-way reads it: one of the items it shows (`ids`, a closed
+ * item left out) does. The one reading of "a column holds …" that column give-way has: its order reads a kept item by
+ * it, its tiers a panel the host declared last (`DockState.givesWayLast`). So a column holding one picked item and one
+ * other holds a picked item.
+ */
+export const holds = (state: DockState, ids: readonly string[], test: (item: DockItem) => boolean): boolean => ids.some((id) => test(state.items[id]!));
 
 /** What give-way weighs an edge by: whether an item of it is kept, its newest use, its ring. */
 export interface GiveWayRank {
