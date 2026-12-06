@@ -39,11 +39,13 @@
  * line's zone may differ from 26.12.13: where 26.12.13 took the line's lane through the overlap, the frame is now the
  * column's own, open and pending on the column until its gate. Every such point is listed with its window
  * (`SEAM_POINTS`), and each listed point is checked: it lies in the column, within `depth` of a line's zone, and
- * 26.12.13 had two lanes under it. Farther than `depth`, no point differs (a walk that passed a listed point carries
- * its difference on, and is counted); **the rule over a refused place**: over a refused place, wherever the lanes under
- * the pointer are the ones 26.12.13 had there, the frame takes what it took in 26.12.13. Where the lanes changed (two
- * before, one now), the frame is counted by kind: what was entered before and what is entered now. None of them names a
- * pending lane while a release there lands nowhere after a slow step.
+ * 26.12.13 had two lanes under it. No walk first differs at a point farther than `depth` from a line's zone. After a
+ * listed, checked point, the same walk's later frames may differ; they are listed with it, and what a release commits
+ * there stays under clause 6. **The rule over a refused place**: over a refused place, wherever the lanes under the
+ * pointer are the ones 26.12.13 had there, the frame takes what it took in 26.12.13. Where the lanes changed (two
+ * before, one now), the frame is counted by kind: what was entered before and what is entered now. On the last frame of
+ * a slow rest, none of them names a pending lane while a release there lands nowhere. The frames before the gate opens
+ * are counted: those in probes whose lanes changed, and those equal to 26.12.13's.
  *
  * Reported, not asserted: every point where two or more lanes are still hit, by kind, width and number of windows; the
  * windows where `targets()` picks something other than home inside the held panel's own place.
@@ -129,6 +131,8 @@ const count = (k: string, n = 1): void => void (counts[k] = (counts[k] ?? 0) + n
 const twoLanes = new Map<string, Set<string>>();
 const notHome = new Map<string, Set<string>>();
 const otherDiffs = new Map<string, number>();
+const carriedOn: string[] = [];
+const reachBars: number[] = [];
 
 /** Points over `r`: every `dx` px across x, every `dy` px down y, half a pixel in from the edges. */
 function grid(r: Rect, dx: number, dy: number): Point[] {
@@ -305,6 +309,9 @@ for (const w of hitWindows()) {
     count("resting points showing the line, 26.12.13", nb);
     count("resting points showing the line, now", nh);
     const bar = Math.min(nb, Math.ceil((2 * rests.length) / 3));
+    reachBars.push(nh - bar);
+    count(bar < nb ? "reach: walks whose bar is two thirds of the zone" : "reach: walks whose bar is 26.12.13's count");
+    if (nh === bar) count("reach: walks at the bar");
     if (nh < bar) failed("reach", `${w.name} | ${name}: ${nh} of ${rests.length}, 26.12.13 ${nb}, bar ${bar}`);
     rests.forEach((r, i) => {
       if (r.commit === bCommit[i]) return;
@@ -317,10 +324,10 @@ for (const w of hitWindows()) {
   }
   // The seam points of this window, each checked: in the column, within `depth` of a line's zone, two lanes under it in
   // 26.12.13; its frame now the column's own, open and pending on the column. A walk carries a difference on only past
-  // a listed point that passes.
+  // a listed point that passes: the index of its frame there (-1: none).
   const listed = SEAM_POINTS.map((s, i) => ({ ...s, i })).filter((s) => s.window === w.name);
-  const passes = (log: readonly { p: Point; f: LandingFrame }[]): boolean =>
-    log.some(({ p, f }) =>
+  const passes = (log: readonly { p: Point; f: LandingFrame }[]): number =>
+    log.findIndex(({ p, f }) =>
       listed.some((s) => {
         if (Math.abs(p.x - s.x) > 0.01 || Math.abs(p.y - s.y) > 0.01) return false;
         seamMet.add(s.i);
@@ -341,15 +348,24 @@ for (const w of hitWindows()) {
       continue;
     }
     const bs = unruns(b);
-    const carried = passes(log);
+    const from = passes(log);
     rests.forEach((r, i) => {
       const far = r.fromZone > DEPTH;
       // (Where 26.12.13 showed a new-column line inside the column, its lane lay over the column: that is what changed.)
       if (bs[i]?.startsWith("column:")) return void count(r.shown === bs[i] ? "seam points still showing a line" : "seam points that showed a line over the column");
       count(far ? "seam points farther than depth" : "seam points nearer");
       if (r.shown === bs[i]) return;
-      if (carried) count("seam points that differ past a listed seam point");
-      else if (far) {
+      // The rest's last frame in the walk: after the listed point, the difference is carried on.
+      let at = -1;
+      log.forEach((e, k) => void (Math.abs(e.p.x - r.x) < 1e-6 ? (at = k) : 0));
+      if (from >= 0 && at > from) {
+        const p = log[from]!.p;
+        carriedOn.push(`${w.name} | ${name}: after ${p.x.toFixed(1)},${p.y.toFixed(1)}, at x ${r.x}: ${bs[i]} -> ${r.shown}, commits ${r.commit}, picks ${r.picks}`);
+        count("seam points that differ past a listed seam point");
+        // What a release commits there stays under clause 6.
+        const kind = `after a seam point -> ${r.commit.startsWith("float") ? "float" : r.commit.split(":")[0]}, picks ${r.picks.split(":")[0]}`;
+        if (!offers(r)) otherDiffs.set(kind, (otherDiffs.get(kind) ?? 0) + 1);
+      } else if (far) {
         // The seam clause's check, given with the failure: in the column, the nearest line's zone, the lanes under it in
         // 26.12.13.
         const at = log.find((e) => Math.abs(e.p.x - r.x) < 1e-6)?.p;
@@ -398,7 +414,7 @@ for (const w of hitWindows()) {
     }
     count("probes with 26.12.13's lanes");
     if (b.frames === p.frames) continue;
-    if (passes(log)) count("probes that differ past a listed seam point");
+    if (passes(log) >= 0) count("probes that differ past a listed seam point");
     else failed("refused", `${w.name} | ${p.name}: frames differ (lanes ${p.lanes}; entered ${b.entered} -> ${p.entered})`);
   }
 }
@@ -413,6 +429,8 @@ describe("a new column's lane is hit on its line", () => {
         ...[...twoLanes].map(([k, v]) => `two lanes hit: ${k}: ${v.size} windows`),
         ...[...notHome].map(([k, v]) => `targets() picks ${k} inside the held panel's own place: ${v.size} windows`),
         ...[...otherDiffs].map(([k, v]) => `commits changed, not toward the pick: ${k}: ${v}`),
+        `reach: resting points showing the line above the bar, least ${Math.min(...reachBars)}, median ${[...reachBars].sort((a, b) => a - b)[reachBars.length >> 1]}`,
+        ...carriedOn.map((s) => `seam, carried on: ${s}`),
       ].join("\n"),
     );
     expect(counts.windows ?? 0).toBeGreaterThan(600);
