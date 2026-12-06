@@ -101,19 +101,31 @@ export function prune(state: DockState): DockState {
 }
 
 /**
- * Each side's columns (`isSideColumn`) merged into one, for `DockState.sideColumns: "one"`: the outermost column (by ring)
- * keeps its id and takes every other column's items after its own, in ring order; the others are deleted and the side's
- * rings closed up. A side with one column or none is unchanged; the same state comes back when nothing merges. A host
- * calls it as it reads a stored layout, so what it stores is what it shows and what a drag reads.
+ * Each side's columns (`isSideColumn`) past `max` merged into its `max`-th column (by ring), for the cap
+ * (`DockState.sideColumns`): the `max − 1` outermost stay as they are; the `max`-th keeps its id and its options (its
+ * `size` among them) and takes the inner columns' items after its own, by ring, each column's order kept; the others are
+ * deleted and the side's rings closed up. It goes by position only, never by use, so it gives the same result each time.
+ * Items move whole: no item's `used` or `kept` changes. A side with `max` columns or fewer is unchanged; the same state
+ * comes back when nothing merges.
+ *
+ * `max` is read as the cap is (`sideColumnCap`); left out, it is the cap the state declares, or 1 with none declared.
+ * With `max` 1 it merges each side into its outermost column. A host calls it as it reads a stored layout, so what it
+ * stores is what it shows and what a drag reads, and again when it lowers the cap: lowering it merges nothing by itself.
+ *
+ * The merged column is drawn as any column is: at its `size` where the user set one, else as wide as its widest open
+ * item asks (its stack's width), so with no `size` it can draw wider than it did before the merge.
  */
-export function mergeSideColumns(state: DockState): DockState {
+export function mergeSideColumns(state: DockState, max?: number): DockState {
+  const declared = sideColumnCap(state);
+  const cap = max === undefined ? (declared === Infinity ? 1 : declared) : capOf(max);
   let edges = [...state.edges];
   const sides = new Set<string>();
   for (const side of ["left", "right"] as const) {
     const cols = edges.filter((e) => e.side === side && isSideColumn(state, e)).sort((a, b) => a.ring - b.ring);
-    if (cols.length < 2) continue;
-    const [keep, ...rest] = cols;
-    const merged: DockEdge = { ...keep!, items: [...keep!.items, ...rest.flatMap((e) => e.items)] };
+    if (cols.length <= cap) continue;
+    const keep = cols[cap - 1]!;
+    const rest = cols.slice(cap);
+    const merged: DockEdge = { ...keep, items: [...keep.items, ...rest.flatMap((e) => e.items)] };
     edges = edges.filter((e) => !rest.includes(e)).map((e) => (e === keep ? merged : e));
     sides.add(side);
   }
@@ -218,6 +230,8 @@ function columnFloor(edges: readonly DockEdge[], side: string): number {
  * the side's dynamic columns (a bar or an anchor at the window edge stays there).
  */
 function insertColumn(state0: DockState, id: string, side: "left" | "right", ring: number, others: readonly DockEdge[]): DockState | null {
+  // The cap (`DockState.sideColumns`): a side that holds its cap of columns with the item lifted gains none.
+  if (!columnRoom(state0, side)) return null;
   const state: DockState = { ...state0, edges: closeRings(state0.edges, new Set([side])) };
   const kind = state.items[id]!.kind;
   const mine = state.edges.filter((e) => e.side === side);
@@ -230,8 +244,6 @@ function insertColumn(state0: DockState, id: string, side: "left" | "right", rin
   if (!zoneTakes(col, "start", kind)) return null;
   // The item keeps its own zone (`align`): it lies in it where the new column takes it there, else in the first zone
   // that does (`zoneIn`), as in any edge.
-  // The cap (`DockState.sideColumns`): a side that holds its cap of columns with the item lifted gains none.
-  if (!columnRoom(state0, side)) return null;
   const shifted = state.edges.map((e) => (e.side === side && e.ring >= r ? { ...e, ring: e.ring + 1 } : e));
   return { ...state, edges: closeRings([...shifted, col], new Set([side])) };
 }
