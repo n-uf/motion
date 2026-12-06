@@ -19,7 +19,8 @@ const store = "src/store.ts";
 const LAST = "      last: holds(state, visible, (_, id) => declared.has(id)),";
 const GATE = "      if (tierOpen && c.last) continue;";
 const TIER = "    const tierOpen = firstOpen(auto);";
-const STAYS = "      const stays = was.some((c) => c.last) && firstOpen(new Set(was)) ? was.filter((c) => !c.last) : was;";
+const FIRST = "  const firstOpen = (auto: ReadonlySet<Col>): boolean => foldOrder.some((c) => !c.last && !auto.has(c));";
+const STAYS ="      const stays = was.some((c) => c.last) && firstOpen(new Set(was)) ? was.filter((c) => !c.last) : was;";
 const STORED = "  return {\n    v: 1,\n    edges: state.edges.map(";
 
 const MUTANTS = [
@@ -70,6 +71,18 @@ const MUTANTS = [
     what: "Stored: storeDockState writes the declaration",
     patches: [[store, STORED, "  return {\n    v: 1,\n    ...(state.givesWayLast ? { givesWayLast: state.givesWayLast } : {}),\n    edges: state.edges.map("]],
     by: [T, /stored/],
+  },
+  {
+    n: 9,
+    what: "holds reads closed items: a column whose declared panel is closed is in the last tier",
+    patches: [[columns, LAST, "      last: holds(state, d.owned.get(edge)!, (_, id) => declared.has(id)),"]],
+    by: [T, /: closed/, /closed declared panel/],
+  },
+  {
+    n: 10,
+    what: "The gate counts hand-folded columns: a column folded whole by hand holds the last tier back",
+    patches: [[columns, FIRST, "  const firstOpen = (auto: ReadonlySet<Col>): boolean => [...foldOrder, ...cols.filter((c) => c.hand)].some((c) => !c.last && !auto.has(c));"]],
+    by: [T, /hand-folded columns hold the declared one/, /folded whole by hand holds no tier open/],
   },
 ];
 
