@@ -16,7 +16,7 @@
  *    before; so are the frames after the view moved (the first one's step unknown, a lift's; the gates start again,
  *    so the two slow steps after it are as before too).
  * 5. **Nothing else moves.** With an open gutter (the float lands there, so nothing is refused on the way in) every walk
- *    gives the frames before.
+ *    gives the frames before, and so does every walk from inside the column toward the rail.
  * And every frame with two or more lanes under the pointer is the one before.
  *
  * Known: the mirrored hosts (rail on the right, flush and with a blocked gutter) keep their stranded strip. There a second lane (the new-column
@@ -88,7 +88,10 @@ describe("a refused place never strands a slow pointer", () => {
   it("refused place, clause 2: from the first slow step off the refused place inside exactly one lane, that lane lands", () => {
     const bad: string[] = [];
     for (const w of walks) {
-      if (w.scene.host === "open-gutter" || !["slow", "fast-then-slow", "out-back-out"].includes(w.kind) || KNOWN.includes(w.name)) continue;
+      if (w.scene.host === "open-gutter" || !["slow", "fast-then-slow", "out-back-out"].includes(w.kind)) continue;
+      // A known walk is checked too, but need not enter: its open column lies under two lanes, so the pointer is never
+      // inside exactly one there and the clause has no frame to start from (any one-lane frame it has is held to it).
+      const known = KNOWN.includes(w.name);
       // What it was on the way in is refused: set off every lane over a refused place, ended by a lane held or open space.
       let wayInRefused = false;
       let lane: string | null = null;
@@ -109,7 +112,7 @@ describe("a refused place never strands a slow pointer", () => {
       });
       n.clause2 += checked;
       if (checked > 0) n.clause2Walks++;
-      else bad.push(`${w.name}: no frame entered the lane`);
+      else if (!known) bad.push(`${w.name}: no frame entered the lane`);
     }
     expect(bad.slice(0, 8), "refused place, clause 2").toEqual([]);
   });
@@ -141,10 +144,11 @@ describe("a refused place never strands a slow pointer", () => {
     expect(bad, "refused place, clause 4").toEqual([]);
   });
 
-  it("refused place, clause 5: with an open gutter every walk is as before", () => {
+  it("refused place, clause 5: with an open gutter every walk is as before, and so is every walk from inside the column", () => {
     const bad: string[] = [];
     for (const w of walks) {
-      if (w.scene.host !== "open-gutter") continue;
+      // From inside the column (entered by the still gate, then slow back to the rail) no lane is entered by the rule.
+      if (w.scene.host !== "open-gutter" && w.kind !== "from-inside") continue;
       n.clause5 += w.frames.length;
       if (digest(compared(w).all) !== before[w.name]!.all) bad.push(`${w.name}: frames differ`);
     }
