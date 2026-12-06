@@ -14,7 +14,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { markUsed, readDockState, solve, storeDockState, type DockLayout, type DockState } from "../src";
-import { HOST_WIDTHS, PANELS, SCENES, USES, atWidth, cell, clause1, clause2, drawnKey, roomy, sceneAt, widthsOf, type Scene } from "./gives-way-last-scenes";
+import { HOST_WIDTHS, PANELS, SCENES, USES, atWidth, cell, clause1, clause2, drawnKey, foldedBy, roomy, sceneAt, widthsOf, type Scene } from "./gives-way-last-scenes";
 import { sweepWindows } from "./one-layout-windows";
 
 const TOP = 1440;
@@ -261,6 +261,67 @@ describe("The declared give last: the pinned points", () => {
         prev = l;
       }
       expect(order, scene).toEqual(["pages", "annotations", "findings"]);
+    }
+  });
+
+  it("a closed declared panel holds nothing: its column, open with an undeclared panel, is in the first tier", () => {
+    // Findings (closed, declared) and Annotations share the right column; Pages pressed, so the right column is the older.
+    for (const scene of SCENES) {
+      const base = sceneAt(scene, 1000, { uses: ["pages"] });
+      const s: DockState = {
+        ...base,
+        edges: base.edges.filter((e) => e.id !== "left-1").map((e) => (e.id === "right-0" ? { ...e, items: ["findings", "annotations"] } : e)),
+        items: { ...base.items, findings: { ...base.items.findings!, closed: true } },
+      };
+      for (const w of [1100, 1000, 900, 800]) expect(drawnKey(solve(atWidth({ ...s, givesWayLast: ["findings"] }, w))), `${scene} ${w}: closed`).toBe(drawnKey(solve(atWidth(s, w))));
+      // Not vacuous: declaring the open one changes the layout there.
+      expect(drawnKey(solve(atWidth({ ...s, givesWayLast: ["annotations"] }, 800))), `${scene} annotations declared`).not.toBe(drawnKey(solve(atWidth(s, 800))));
+    }
+  });
+
+  it("a floated declared panel holds no column", () => {
+    for (const scene of SCENES) {
+      const base = sceneAt(scene, 1000);
+      const s: DockState = { ...base, edges: base.edges.filter((e) => e.id !== "right-0"), floats: [{ id: "findings", rect: { x: 300, y: 80, width: 320, height: 440 } }] };
+      for (const w of [1100, 900, 700]) {
+        const plain = solve(atWidth(s, w));
+        expect(plain.floats, `${scene} ${w} floats`).toEqual(["findings"]);
+        expect(drawnKey(solve(atWidth({ ...s, givesWayLast: ["findings"] }, w))), `${scene} ${w}: floated`).toBe(drawnKey(plain));
+      }
+    }
+  });
+
+  it("a column folded whole by hand holds no tier open: the declared column shrinks once the others have folded", () => {
+    for (const scene of SCENES) {
+      const base = sceneAt(scene, TOP, { declare: ["findings"] });
+      const s: DockState = { ...base, items: { ...base.items, annotations: { ...base.items.annotations!, from: 2 } } };
+      const t = tally();
+      walk(`${scene} beside a hand fold`, s, t);
+      expect(t.failures.slice(0, 4), "hand-folded").toEqual([]);
+      let prev: DockLayout | undefined;
+      let shrunk: string | undefined;
+      for (let w = TOP; w >= BOTTOM && shrunk === undefined; w--) {
+        const l = solve(atWidth(s, w), prev ? { previous: prev } : {});
+        const ws = widthsOf(l);
+        if (ws.findings !== "rail" && ws.findings < 319.5) shrunk = String(ws.pages);
+        prev = l;
+      }
+      expect(shrunk, `${scene}: hand-folded columns hold the declared one`).toBe("rail");
+    }
+  });
+
+  it("a static edge with `giveWay` is in the tiers as a column is", () => {
+    for (const scene of SCENES) {
+      // Annotations on a static edge that gives way, Pages declared.
+      const base = sceneAt(scene, TOP, { declare: ["pages"] });
+      const s: DockState = { ...base, edges: base.edges.map((e) => (e.id === "left-1" ? { ...e, column: undefined, giveWay: true } : e)) };
+      const t = tally();
+      walk(`${scene} static giveWay`, s, t);
+      expect(t.failures.slice(0, 4), "static edge with giveWay").toEqual([]);
+      // Not vacuous: the static edge folds while Pages keeps its width.
+      const l = solve(atWidth(s, 900));
+      expect(foldedBy(l).has("left-1"), `${scene} static edge folded`).toBe(true);
+      expect(Math.round(l.edges["left-0"]!.cross), `${scene} pages`).toBe(Math.round(roomy(s).edges["left-0"]!.cross));
     }
   });
 
