@@ -5,8 +5,9 @@
  * - **notch:** the cut is x 100–130, y 300–500 (a zone shorter than the column): inside the cut the pointer is in no
  *   lane, beside it the depth is measured from the cut, and a held lane lets go past `exit` into it;
  * - **strip:** the cut is x 100–130 the full height, and a panel that takes nothing lies across the whole drawn column
- *   (x 100–400, y 350–450): it reaches past the outline of the lane's hits, so the rule over a refused place takes a
- *   still pointer just beside the cut; over the notch, a panel from x 110 lies within that outline and it does not;
+ *   (x 100–400, y 350–450): the panel lies within the lane (its `rect`), so a still pointer just beside the cut is not
+ *   taken by the rule over a refused place; nor over the notch, where a panel from x 110 reaches past the piece the
+ *   pointer is in;
  * - **seam:** no cut, the same area given as two rects meeting at x 250: where they meet there is no side.
  */
 import { describe, expect, it } from "vitest";
@@ -80,16 +81,17 @@ describe("a lane is hit in its hits", () => {
     expect(f.lane, "hits: hold").toBe(null);
   });
 
-  it("a panel across the drawn column reaches past the outline of a full-height cut's hits", () => {
-    // Over the panel, 3 px beside a full-height cut: the outline of the lane's hits starts at the cut, so the panel
-    // reaches past the lane (though it lies in the lane's `rect`) and the still pointer, 3 px deep, is taken.
+  it("a panel across the drawn column lies within the lane", () => {
+    // Over the panel, 3 px beside a full-height cut: the panel lies within the lane's `rect` (though it reaches past the
+    // outline of its hits, which starts at the cut), so nothing reaches past the lane and the still pointer, 3 px deep,
+    // is not taken.
     const f = restAt(regions(STRIP, [PANEL]), [{ x: 133, y: 400 }]);
-    expect(f.lane, "hits: within").toBe("column");
+    expect([f.lane, f.pending], "hits: within").toEqual([null, "column"]);
   });
 
-  it("a panel within the outline of a notch's hits, past the piece the pointer is in, lies within the lane", () => {
-    // The outline of the notched lane's hits is its whole rect; a panel from x 110 lies within it, though it reaches past
-    // the piece the pointer is in (x 130–400): nothing reaches past the lane, and the still pointer is not taken.
+  it("a panel past the piece the pointer is in, within the drawn rect, lies within the lane", () => {
+    // A panel from x 110 over the notched lane lies within its `rect`, though it reaches past the piece the pointer is in
+    // (x 130–400): nothing reaches past the lane, and the still pointer is not taken.
     const f = restAt(regions(NOTCH, [rect(110, 350, 290, 100)]), [{ x: 133, y: 400 }]);
     expect([f.lane, f.pending], "hits: within").toEqual([null, "column"]);
   });
