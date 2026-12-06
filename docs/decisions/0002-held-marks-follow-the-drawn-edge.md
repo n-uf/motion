@@ -2,6 +2,10 @@
 
 *Decision [0003](0003-one-layout-per-state.md) replaced `lanes(…, { spot })`, which the Context below describes as it was: a held frame's marks now come from `dockDrag(...).after(held)`, and this rule holds for them.*
 
+*Amended 2026-12-06: in the Decision, "a virtual lane is unchanged." now reads: a virtual lane's marks are unchanged; its hit rect is the hull of its targets' hits over the layout as seen, less a drawn rail. (A rail's lane, `rail:<side>`, the other virtual lane, keeps its rect.)*
+
+*Amended 2026-12-06: A new column's lane is one line: it takes its key and its drop from the target `targets()` offers for that line (the stage side, the seen column the line lies beside and which side of it), never from a ring counted apart.*
+
 A lane's marks follow its edge as drawn in the layout they are drawn in. Only its hit rect stays as seen.
 
 ## Context
