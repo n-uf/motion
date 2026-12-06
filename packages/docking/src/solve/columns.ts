@@ -75,7 +75,7 @@ export function columnsOf(d: Draft, sideEdges: readonly DockEdge[], area: Rect, 
       dyn,
       hand: dyn && edge.column === true && visible.every((id) => startOf(state.items[id]!, formsOf(state.items[id]!, "column")) > 0),
       kept: holds(state, visible, (item) => item.kept === true),
-      last: holds(state, visible, (item) => declared.has(item.id)),
+      last: holds(state, visible, (_, id) => declared.has(id)),
       age: Math.max(-Infinity, ...visible.map((id) => finite(state.items[id]!.used, 0))),
     };
   });
