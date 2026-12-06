@@ -4,7 +4,7 @@ Every public entry of the three packages, with its exported functions, constants
 return shapes, condensed. It was generated from the code at `5357398e`: the `exports` map of each package's
 `package.json` named the entries, and each entry file's exports were read with the TypeScript compiler. The generator
 is not in this repository; since then the page has been edited by hand, a listing line at a time, where a change added
-to the API (`DockState.sideColumns` as a count, `sideColumnCap` and `mergeSideColumns`'s `max` are the latest), so a listing can lag the code: the entry
+to the API (`DockState.givesWayLast` is the latest, after `DockState.sideColumns` as a count, `sideColumnCap` and `mergeSideColumns`'s `max`), so a listing can lag the code: the entry
 files have the exact types. What each export does, and the rules behind it, are on the design pages
 ([motion.md](./motion.md), [placement.md](./placement.md), [docking.md](./docking.md)) and the reference pages; how
 the packages and their folders fit is [structure.md](./structure.md); the concept across the three is
@@ -1317,6 +1317,7 @@ interface DockState {
   railDrop?: Readonly<Partial<Record<string, RailDropPolicy>>>;
   foldedColumnDrop?: "end";
   sideColumns?: number | "one";
+  givesWayLast?: readonly string[];
   barZones?: "nearest";
   contentMin?: { width: number; height: number; chromeWidth?: number; };
   handFold?: "bar" | "ride";
