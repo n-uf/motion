@@ -70,8 +70,10 @@ function capStates(): { name: string; s: DockState; cap: number }[] {
 describe("the cap", () => {
   // "From a state within the cap, every target a drag offers, once taken, and every change function the library
   // exports, gives a state where each side holds at most its cap, folded columns and declared empty ones counted. A
-  // new-column line is offered on a side exactly when the side would hold fewer columns than its cap with the dragged
-  // item dropped on another side. With no cap declared, the targets are those of 26.12.11."
+  // place that makes a column (a new-column line, or a rail stop that makes one) is offered on a side exactly when the
+  // side would hold fewer columns than its cap with the dragged item dropped on another side. The line at a lone
+  // panel's own ring is its home, not a new column, and is shown as home. With no cap declared, the targets are those
+  // of 26.12.11."
   it("every target a drag offers, once taken, keeps each side within its cap", () => {
     for (const { name, s, cap } of capStates()) {
       expect(within(s, cap), `${name}: the state is within its cap`).toBe(true);
@@ -131,31 +133,35 @@ describe("the cap", () => {
     }
   });
 
-  it("a new-column line is offered on a side exactly when the side, the item lifted, holds fewer columns than its cap", () => {
+  it("a place that makes a column (a line, or a rail stop that makes one) is offered on a side exactly when the side, the item lifted, holds fewer columns than its cap", () => {
     for (const { name, s, cap } of capStates()) {
       for (const id of Object.keys(s.items)) {
         const offered = targets(s, id, { previous: solve(s) });
-        // A line the window has no room for is still offered: as a refusal on the side's line edge.
+        // A place the window has no room for is still offered: as a refusal on the side's line or rail edge.
         const refused = refusals(s, id, { previous: solve(s) });
         const rest = liftItem(s, id);
         for (const side of SIDES) {
-          // A line on the side, as a new-column target or as home's.
+          // A line on the side, as a new-column target or as home's. Every side here declares a rail, so each of its
+          // rail stops (`rail:<side>:<ring>`, not home) makes a column too.
           const line =
             offered.some((t) => parseTargetId(t.id)?.kind === "column" && (t.place.kind === "column" ? t.place.side === side : t.id.startsWith(`column:${side}:`))) ||
             refused.some((r) => r.edge === virtualEdgeId("column", side));
+          const stop = offered.some((t) => t.place.kind === "rail" && t.place.side === side) || refused.some((r) => r.edge === virtualEdgeId("rail", side));
           const below = held(rest, side) < cap;
-          // The one place a line is offered and not seen as one: the item alone in its column, the line at its own
-          // column's ring is the same move as home, so it is folded into home's tile (src/targets.ts, `sameAsHome`).
-          // There the test asserts that move is home's: the new column at that ring draws the item where it is.
+          if (!below) expect(stop, `${name}: ${id} to the ${side}: a full side offers no rail stop that makes a column`).toBe(false);
+          // The line at a lone panel's own ring is its home, not a new column, and is shown as home (folded into home's
+          // tile, src/targets.ts `sameAsHome`): that move draws the item where it is. (Beside an empty declared column
+          // edge it is still offered as a line: the new column goes inside that static edge, a different state that
+          // draws the same; a case for the target rule's home test, not for the cap.)
           const own = s.edges.find((e) => e.items.includes(id));
-          if (below && !line && own?.side === side && own.items.length === 1) {
+          if (own?.side === side && own.items.length === 1) {
             const ring = sideRings(s.edges, side).get(own.id)!;
             const now = solve(s).items[id]!;
             const there = solve(moveTo(s, id, { kind: "column", side, ring })).items[id]!;
             expect([there.rect, there.rail], `${name}: ${id} to the ${side}: the line at its own ring is home's tile`).toEqual([now.rect, now.rail]);
-            continue;
           }
-          expect(line, `${name}: ${id} to the ${side}: a line is offered exactly when the side is below its cap`).toBe(below);
+          // No side-drag is left out: where the own-ring line is home's, a rail stop or another line is the place.
+          expect(line || stop, `${name}: ${id} to the ${side}: a place that makes a column is offered exactly when the side is below its cap`).toBe(below);
         }
       }
     }
