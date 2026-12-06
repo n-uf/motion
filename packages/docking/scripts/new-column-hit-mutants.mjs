@@ -109,6 +109,12 @@ const MUTANTS = [
     patches: [[landing, WITHIN, withinOf("(() => { const rs = hitsOf(l); const x = Math.min(...rs.map((r) => r.x)); const y = Math.min(...rs.map((r) => r.y)); return { x, y, width: Math.max(...rs.map((r) => r.x + r.width)) - x, height: Math.max(...rs.map((r) => r.y + r.height)) - y }; })()")]],
     by: [M, /^hits: within/, /lies within the lane/],
   },
+  {
+    n: 23,
+    what: "The pieces not clipped to the rect the lane is drawn in",
+    patches: [[lanes, "  const hits = list.flatMap((r) => r.target.hits ?? [r.hit]).map((h) => meet(h, drawn));", "  const hits = list.flatMap((r) => r.target.hits ?? [r.hit]);"]],
+    by: [T, /^shape: /, /clause 8:/],
+  },
 ];
 
 await runMutants({ startVitest, packagePath: "packages/docking", mutants: MUTANTS, property: T });
