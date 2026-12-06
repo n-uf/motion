@@ -647,8 +647,9 @@ first column. A column folds:
   order, and ages alone change nothing; `previous` never keeps a declared column narrow or folded while a column of
   the first tier is open, so the first solve after a panel is declared may fold another column at once. Removing a
   declaration holds nothing either: a column folded so the declared one kept its width comes back at once wherever it
-  fits with the open columns shrunk toward their minimums, and stays folded where it doesn't. Still too narrow:
-  `content-narrow`; under `contentMin.height` (overlay bars counted): `content-short`.
+  fits with the open columns shrunk toward their minimums, and stays folded where it doesn't. A change of declaration
+  is weighed as a change: `previous` keeps give-way history, never a declaration. Still too narrow: `content-narrow`;
+  under `contentMin.height` (overlay bars counted): `content-short`.
   With `contentMin.chromeWidth`, a lower floor for chrome, the content gives way first: compact rails and side toolbar
   bars may take it down to that floor while the columns keep their width and move aside, and only below it does a
   column shrink, then fold. A compact rail or a side toolbar bar is chrome only where its side has a column template or
