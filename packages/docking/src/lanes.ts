@@ -518,7 +518,8 @@ function build(state: DockState, dragged: string, options: DockLaneOptions): Bas
   const built = [...byLane].map(([id, list]) => laneFrom(id, list, seen, seen, dragged, rs, halves.has(id), held, marking)).filter((l): l is DockLane => !!l);
   // Each lane's marks as seen: the window as seen is one layout (`marksIn`'s rule over it), the held item drawn nowhere.
   // `dockDrag`'s rest reads these.
-  const laneList = newColumnsGiveWay(built.map((l) => settle(l, seen, state, dragged, built, options.emptyLanes)), (l) => l.id, state).map((l) => clearOfRail(l, seen, byLane.get(l.id)));
+  // Marks lie in the lane's rect as drawn (a new column's band, not its hit rect: `newColumnHit`).
+  const laneList = newColumnsGiveWay(built.map((l) => settle(l, seen, state, dragged, built, options.emptyLanes, laneRectOver(byLane.get(l.id)!, seen, marking).rect)), (l) => l.id, state);
   const onLanes = new Set(laneList.map((l) => l.id));
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- guard for a rail entry left undefined in a layout built by JavaScript callers
   const rails = Object.values(seen.rails).flatMap((r) => (r && r.rect.width > EPS && r.rect.height > EPS ? [r.rect] : []));
@@ -573,18 +574,17 @@ function columnLaneId(place: object, id: string): string {
  * A new column's lane is hit only where `targets()` offers its line: its hit rect is the hull of its targets' hits over
  * the layout as seen, less the side's drawn rail (the largest piece, as a target's `hit` is). The rail owns its rect (a
  * column line's zone starts where the rail ends, and the rest of the rail is the rail's, home for a tile of it). The
- * place its box lands on is where its marks are drawn (`marksIn`, from the band), never where it is hit. Only the hit
- * rect (what a pointer is in) is set here. A new column's lane is one whose spots' drops are a `column` place (`raws`:
- * the lane's raw spots).
+ * place its box lands on is where its marks are drawn (`laneRectOver`, from the band), never where it is hit: only the
+ * hit rect (what a pointer is in) and the stretches along it follow this. A new column's lane is one whose spots' drops
+ * are a `column` place (`list`: the lane's raw spots); undefined for any other lane.
  */
-function clearOfRail(lane: DockLane, seen: DockLayout, raws: readonly Raw[] | undefined): DockLane {
-  const place = raws?.[0]?.target.place;
-  if (place?.kind !== "column") return lane;
-  const hits = raws!.map((r) => r.hit).reduce(hull);
+function newColumnHit(list: readonly Raw[], seen: DockLayout): Rect | undefined {
+  const place = list[0]?.target.place;
+  if (place?.kind !== "column") return undefined;
+  const hits = list.map((r) => r.hit).reduce(hull);
   const rail = seen.rails[place.side];
   const pieces = railDrawn(rail) ? subtract(hits, rail.rect) : [hits];
-  const largest = pieces.length === 0 ? hits : pieces.reduce((m, p) => (area(p) > area(m) ? p : m));
-  return { ...lane, rect: largest };
+  return pieces.length === 0 ? hits : pieces.reduce((m, p) => (area(p) > area(m) ? p : m));
 }
 
 /**
@@ -637,8 +637,10 @@ function laneFrom(id: string, list: readonly Raw[], drawn: DockLayout, seen: Doc
   if (list.length === 0) return null;
   const first = list[0]!;
   const axis = first.axis;
-  // The lane's rect as seen, and the band an empty edge's marks are laid over (`settle` cuts them at the drawn edges).
-  const { rect: laneRect, band: markBand } = laneRectOver(list, seen, marking);
+  // The lane's rect as seen, and the band an empty edge's marks are laid over (`settle` cuts them at the drawn edges). A
+  // new column's lane is hit on its line only (`newColumnHit`); its marks keep the rect as drawn (`drawnLaneRect`).
+  const { rect: drawnLaneRect, band: markBand } = laneRectOver(list, seen, marking);
+  const laneRect = newColumnHit(list, seen) ?? drawnLaneRect;
   // In order; one landing is one spot (the item's own place where it is one of them); one id is one spot.
   // A sliding spot lies in order by its first landing (at its stretch's start), and cuts by its landing at either end.
   const firstOf = (r: Raw): Rect => r.slide?.first ?? r.landing;
@@ -729,7 +731,7 @@ function laneFrom(id: string, list: readonly Raw[], drawn: DockLayout, seen: Doc
   // rect's only. A column `drawn` folds into its side's rail (zero wide, its items the rail's segments) lays them along
   // that rail: the band it is drawn in there, not the open column's.
   const drawnEdge = first.edge ? drawn.edges[first.edge] : undefined;
-  const markRect = (first.edge ? drawnRect(drawn, first.edge) : undefined) ?? laneRectOver(list, drawn, marking).band ?? markBand ?? laneRect;
+  const markRect = (first.edge ? drawnRect(drawn, first.edge) : undefined) ?? laneRectOver(list, drawn, marking).band ?? markBand ?? drawnLaneRect;
   // The items as drawn, a growing one (a title filling the bar) at its natural length: what it draws past that is free
   // stretch, as pitched spots take it (the head of a title bar).
   // (Bars and toolbar rails only: a panel filling its column is drawn there.) Off the held lane the lifted item is
