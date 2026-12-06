@@ -248,6 +248,17 @@ describe("The declared give last: the pinned points", () => {
     expect(cell(widthsOf(solve(sceneAt("B", 700, { uses: ["annotations"], declare: ["findings"] }), { previous: prev! }))), "held by previous").toBe("rail/rail/320");
   });
 
+  it("removing a declaration under `previous` holds nothing: a column folded for it comes back where it fits", () => {
+    // A at 900, Pages oldest, Findings declared: rail/rail/320. Without the declaration, from that layout, Annotations
+    // comes back beside the narrowed Findings, as a fresh solve lays it out.
+    let prev: DockLayout | undefined;
+    for (let w = TOP; w >= 900; w--) prev = solve(sceneAt("A", w, { declare: ["findings"] }), prev ? { previous: prev } : {});
+    expect(cell(widthsOf(prev!))).toBe("rail/rail/320");
+    const off = solve(sceneAt("A", 900), { previous: prev! });
+    expect(cell(widthsOf(off)), "declaration removed").toBe("rail/220/242");
+    expect(drawnKey(off), "declaration removed").toBe(drawnKey(solve(sceneAt("A", 900))));
+  });
+
   it("`kept` stays inside a tier: with Findings declared and Annotations kept, Pages folds first and Findings gives nothing until both have", () => {
     for (const scene of SCENES) {
       const s = sceneAt(scene, TOP, { declare: ["findings"], kept: ["annotations"], uses: ["pages"] });
