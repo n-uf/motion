@@ -6,6 +6,10 @@
 
 *Amended 2026-12-06: A new column's lane is one line: it takes its key and its drop from the target `targets()` offers for that line (the stage side, the seen column the line lies beside and which side of it), never from a ring counted apart.*
 
+*Amended 2026-12-06: A column's lane gives up the zones of the new-column lines `targets()` offers inside it: one lane is hit there, the line's.*
+
+*Amended 2026-12-06: A lane's hit area is its `hits`: its rect over the layout as seen, less the zones of the new-column lines inside it. `rect` is where the lane is drawn; its `hits` lie inside it.*
+
 A lane's marks follow its edge as drawn in the layout they are drawn in. Only its hit rect stays as seen.
 
 ## Context
