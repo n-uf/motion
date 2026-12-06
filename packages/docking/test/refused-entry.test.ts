@@ -17,12 +17,13 @@
  *    so the two slow steps after it are as before too).
  * 5. **Nothing else moves.** With an open gutter (the float lands there, so nothing is refused on the way in) every walk
  *    gives the frames before, and so does every walk from inside the column toward the rail.
- * And every frame with two or more lanes under the pointer is the one before.
+ * And every frame with two or more lanes under the pointer is the one before: that clause runs over a corner host where
+ * two lanes truly overlap (`@n-uf/motion`'s `test/refused-corner.test.ts`), as these hosts have none since a new
+ * column's lane is hit on its line only.
  *
- * Known: the mirrored hosts (rail on the right, flush and with a blocked gutter) keep their stranded strip. There a second lane (the new-column
- * lane) lies over the whole open column, so the pointer is never inside exactly one lane and the rule picks none; it
- * waits on that lane's hit rect becoming its line. Those walks are listed by name (`KNOWN`): the test fails on a walk
- * that strands and isn't listed, and on a listed one that no longer strands (take it off the list).
+ * Known: none. A walk that strands is listed by name (`KNOWN`): the test fails on a walk that strands and isn't listed,
+ * and on a listed one that no longer strands (take it off the list). The mirrored hosts' walks were listed while a new
+ * column's lane lay over the whole open column; they no longer strand.
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -46,14 +47,12 @@ const within = (b: Rect, l: Rect): boolean => b.x >= l.x - 1 && b.y >= l.y - 1 &
  */
 const overRefused = (w: Played, p: Point): boolean => {
   const { blocked, refused, lanes } = w.scene.options.regions;
-  const here = lanes.filter((l) => strictlyIn(l.rect, p));
+  const here = lanes.filter((l) => (l.hits ?? [l.rect]).some((r) => strictlyIn(r, p)));
   return [...blocked, ...refused].some((b) => strictlyIn(b, p) && !here.some((l) => within(b, l.rect)));
 };
 
-/** Known stranded walks: the mirrored hosts' (flush and blocked gutter), which wait on the new-column lane's hit rect (see above). */
-const KNOWN: readonly string[] = (["flush right", "blocked-gutter right"] as const).flatMap((host) =>
-  (["slow", "fast-then-slow", "out-back-out"] as const).flatMap((k) => (["top", "mid", "bottom"] as const).flatMap((h) => [1, 3, 7].map((s) => `${host} | ${k} | ${h} | ${s} px`))),
-);
+/** Known stranded walks: none (see above). */
+const KNOWN: readonly string[] = [];
 
 describe("a refused place never strands a slow pointer", () => {
   const walks = sweep(createLandingModel);
@@ -155,22 +154,14 @@ describe("a refused place never strands a slow pointer", () => {
     expect(bad, "refused place, clause 5").toEqual([]);
   });
 
-  it("refused place, two lanes: every frame with two or more lanes under the pointer is as before", () => {
-    const bad: string[] = [];
-    for (const w of walks) {
-      const c = compared(w);
-      n.twoLane += c.twoLaneCount;
-      if (c.twoLaneCount !== before[w.name]!.twoLaneCount || digest(c.twoLane) !== before[w.name]!.twoLane) bad.push(`${w.name}: two-lane frames differ`);
-    }
-    expect(bad, "refused place, two lanes").toEqual([]);
-  });
-
   it("is not vacuous", () => {
+    // (The frames with two or more lanes under the pointer are counted for the log only: their clause runs over motion's
+    // corner host, see above.)
+    for (const w of walks) n.twoLane += compared(w).twoLaneCount;
     // eslint-disable-next-line no-console -- the sweep's counts, printed for whoever reads the test log
     console.log(`refused entry: ${JSON.stringify(n)}`);
     expect(n.clause1).toBeGreaterThan(0);
     expect(n.clause2Walks).toBeGreaterThan(0);
     expect(n.clause3).toBeGreaterThan(0);
-    expect(n.twoLane).toBeGreaterThan(0);
   });
 });

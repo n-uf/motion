@@ -14,8 +14,9 @@
  * From any folder: vitest runs with the package's folder as its root, so it loads the package's own config.
  *
  * A mutant: `{ n, what, patches: [[file, from, to], …], by: [testFile, /what its failure says/, /its test/?], equivalent?,
- * bail? }`. Files are relative to the package's folder, and may name another package's module the tests load
- * (`../../packages/<pkg>/src/…`). `by` names the test file that has to fail, what the failure's
+ * bail?, packagePath? }`. Files are relative to the package's folder, and may name another package's module the tests load
+ * (`../../packages/<pkg>/src/…`); a mutant whose test lives in another package names it (`packagePath`), and its files
+ * are then relative to that package's folder. `by` names the test file that has to fail, what the failure's
  * message says (an assertion's label: `expect(x, "label")`), and, when given, the test's name; a failure kills only when
  * both match, so a mutant that fails the named test for another reason isn't killed. An `equivalent` mutant (no test can
  * tell it apart, with the reason beside it) runs only when asked by number. Exits 1 when one survives, isn't applied, or
@@ -116,10 +117,21 @@ async function run(startVitest, packagePath, files, patches, bail, projects) {
  */
 export async function runMutants({ startVitest, packagePath, mutants, property, argv = process.argv.slice(2) }) {
   let bad = 0;
-  const projects = await projectsOf(startVitest, packagePath);
+  // A mutant whose test lives in another package names that package (`packagePath` on the mutant, from the repository's
+  // root); its `by` file and its patches are then relative to that package's folder, and its test runs under that
+  // package's own config.
+  const pathOf = (m) => m.packagePath ?? packagePath;
+  const projectsBy = new Map();
+  const projectsFor = async (path) => {
+    if (!projectsBy.has(path)) projectsBy.set(path, await projectsOf(startVitest, path));
+    return projectsBy.get(path);
+  };
   if (argv[0] === "control") {
-    const files = [...new Set(mutants.map((m) => m.by[0]))];
-    const { failed } = await run(startVitest, packagePath, files, [], 0, projects);
+    const failed = [];
+    for (const path of new Set(mutants.map(pathOf))) {
+      const files = [...new Set(mutants.filter((m) => pathOf(m) === path).map((m) => m.by[0]))];
+      failed.push(...(await run(startVitest, path, files, [], 0, await projectsFor(path))).failed);
+    }
     bad = failed.length;
     console.log(bad ? `control: ${bad} failed\n${failed.map((f) => `${f.where}: ${f.message}`.slice(0, 200)).join("\n")}` : "control: all green");
   } else {
@@ -139,7 +151,7 @@ export async function runMutants({ startVitest, packagePath, mutants, property, 
     const picked = (x) => (argv.length === 0 && !x.equivalent) || numbers.includes(String(x.n)) || only.includes(x.what);
     for (const m of mutants.filter(picked)) {
       const [file, says, test] = m.by;
-      const { failed, missing } = await run(startVitest, packagePath, [file], m.patches, m.bail ?? (file === property ? 1 : 0), projects);
+      const { failed, missing } = await run(startVitest, pathOf(m), [file], m.patches, m.bail ?? (file === property ? 1 : 0), await projectsFor(pathOf(m)));
       const hit = failed.find((f) => says.test(f.message) && (!test || test.test(f.where)));
       const verdict = missing.length ? `NOT APPLIED (${missing.join(", ")})` : hit ? "killed" : failed.length ? "FELL TO SOMETHING ELSE" : "SURVIVED";
       if (verdict !== "killed") bad++;
