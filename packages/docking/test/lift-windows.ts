@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Point } from "@n-uf/placement";
 import { dockDrag, lanes, solve, type DockDrag, type DockLaneOptions, type DockRegions, type DockState } from "../src";
+import { PANELS, SCENES, sceneAt } from "./gives-way-last-scenes";
 import { heldLanes } from "./held-lanes";
 import { libraryState, realState } from "./rail-entry-windows";
 
@@ -54,6 +55,21 @@ export function windows(): Window[] {
     const held = Object.keys(s.items).filter((k) => s.items[k]!.kind === "group" && !s.items[k]!.fixed);
     for (const g of held.slice(-2)) out.push({ name: `${f}, ${g}`, state: s, dragged: g, options: { endReach: 24, emptyLanes: "real" } });
   }
+  out.push(...declaredWindows());
+  return out;
+}
+
+/**
+ * Give-way tiers under a drag: the two-left-column host scenes (values A / B, `./gives-way-last-scenes`) with Findings
+ * declared last (`givesWayLast`) among two undeclared panels, at widths where give-way acts (the first tier shrunk,
+ * folding, folded), each panel lifted: Findings out of its own column and into the others, Pages and Annotations
+ * beside it.
+ */
+function declaredWindows(): Window[] {
+  const out: Window[] = [];
+  for (const scene of SCENES)
+    for (const width of [1100, 1000, 900, 800])
+      for (const p of PANELS) out.push({ name: `gives way last: ${scene} at ${width}, Findings declared, ${p}`, state: sceneAt(scene, width, { declare: ["findings"] }), dragged: p, options: { endReach: 24, emptyLanes: "real" } });
   return out;
 }
 
