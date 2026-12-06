@@ -138,6 +138,8 @@ export interface LandingSpot {
 export interface LandingLane {
   readonly id: string;
   readonly rect: Rect;
+  /** Where the lane is hit: rects inside `rect` that do not overlap. Absent: its `rect`. */
+  readonly hits?: readonly Rect[];
   readonly axis: "x" | "y";
   readonly spots: readonly LandingSpot[];
   readonly refused: readonly { readonly along: readonly [number, number] }[];
@@ -246,15 +248,10 @@ export const LANDING_MARGINS: LandingMargins = { exit: 12, spot: 6, edge: 48, li
 export const LANDING_TOUCH_MARGINS: LandingMargins = { exit: 16, spot: 8, edge: 48, lift: 16, laneShare: LANE_SHARE };
 
 /**
- * `px`, as a distance reaching into `rect` across `axis` (the long axis of the lane it is measured for): at most `share`
- * of its thickness, its extent across that axis. The one place the lane-share rule lives. A rect of no thickness (zero,
- * negative, not a number) caps nothing. The cap is the thickness divided by the share's reciprocal, so the default third
- * is exact (a 24 px lane gives 8, not a hair under it).
+ * `px`, as a distance reaching into something `t` thick: at most `share` of `t`. The one place the lane-share rule lives.
+ * A thickness that isn't positive (zero, negative, not a number) caps nothing. The cap is the thickness divided by the
+ * share's reciprocal, so the default third is exact (a 24 px lane gives 8, not a hair under it).
  */
-function intoRect(rect: Rect, axis: LandingLane["axis"], px: number, share: number): number {
-  return capBy(axis === "x" ? rect.height : rect.width, px, share);
-}
-/** `px`, at most `share` of a thickness `t`; a thickness that isn't positive caps nothing. */
 function capBy(t: number, px: number, share: number): number {
   if (!(t > 0) || share === Infinity) return px;
   return Math.min(px, t / (1 / share));
@@ -270,8 +267,14 @@ function reachInto(rect: Rect, from: Rect, p: Point, px: number, share: number):
   if (p.y < from.y || p.y > from.y + from.height) m = capBy(rect.height, m, share);
   return m;
 }
-/** `px`, as a distance reaching into `lane`: at most `share` of its thickness (its rect's extent across its axis). */
-const intoLane = (lane: LandingLane, px: number, share: number): number => intoRect(lane.rect, lane.axis, px, share);
+/**
+ * `px`, as a distance reaching into `lane` at `p`: at most `share` of its thickness there, the stretch of its hit area
+ * across its axis through `p` (`stretchAt`).
+ */
+const intoLane = (lane: LandingLane, p: Point, px: number, share: number): number => {
+  const [lo, hi] = stretchAt(lane, p);
+  return capBy(hi - lo, px, share);
+};
 /**
  * The gates: 40 px of path, 8 px deep, a still step at most 0.1875 px/ms, a reflowing one at most 0.375 px/ms, a slide
  * into a touching lane at most 2 px/ms.
@@ -400,20 +403,71 @@ export interface LandingModel {
 
 const inside = (r: Rect, p: Point, grow = 0): boolean => p.x >= r.x - grow && p.x <= r.x + r.width + grow && p.y >= r.y - grow && p.y <= r.y + r.height + grow;
 const strictlyIn = (r: Rect, p: Point): boolean => p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
+
+// A lane is hit in its `hits` (else its `rect`): every measure below reads the hit area, never the outline; `rect` is
+// read only to draw.
+/** A lane's hit rects. */
+const hitsOf = (lane: LandingLane): readonly Rect[] => lane.hits ?? [lane.rect];
+/** `p` is inside the lane: inside one of its hit rects. */
+const inLane = (lane: LandingLane, p: Point): boolean => hitsOf(lane).some((r) => strictlyIn(r, p));
+/** `p` is within `grow` of the lane's hit area. */
+const nearHits = (lane: LandingLane, p: Point, grow: number): boolean => hitsOf(lane).some((r) => inside(r, p, grow));
+/** How far `p` lies from the lane's hit area (0 inside it). */
+const distanceToLane = (lane: LandingLane, p: Point): number => Math.min(...hitsOf(lane).map((r) => distanceTo(r, p)));
+/** The hit rect `p` is in, else the one nearest it. */
+const hitAt = (lane: LandingLane, p: Point): Rect => hitsOf(lane).reduce((m, r) => (distanceTo(r, p) < distanceTo(m, p) ? r : m));
+/** Two lanes touch where their hit areas touch. */
+const lanesTouch = (a: LandingLane, b: LandingLane): boolean => hitsOf(a).some((r) => hitsOf(b).some((s) => touches(r, s)));
+/** A rect touches the lane's hit area. */
+const touchesLane = (r: Rect, lane: LandingLane): boolean => hitsOf(lane).some((s) => touches(r, s));
+/** The smallest rect that holds the lane's hit area. */
+const hullOf = (lane: LandingLane): Rect => {
+  const rs = hitsOf(lane);
+  const x0 = Math.min(...rs.map((r) => r.x));
+  const y0 = Math.min(...rs.map((r) => r.y));
+  return { x: x0, y: y0, width: Math.max(...rs.map((r) => r.x + r.width)) - x0, height: Math.max(...rs.map((r) => r.y + r.height)) - y0 };
+};
 /**
- * How deep `p` lies inside `lane` (0 on its edge or outside): measured across the lane, from its two sides parallel to
- * its axis (a rail's long sides, a bar's), and only from those that face into `stage`: a side on the stage's edge is
+ * The stretch of the lane's hit area across its axis, along the line through `p`: the hit rects that line crosses, joined
+ * where they meet (where two of a lane's own hit rects meet there is no side), the piece `p` lies in. Outside the hit
+ * area, the nearest hit rect's extent across. For a lane hit in one rect, that rect's extent across its axis.
+ */
+function stretchAt(lane: LandingLane, p: Point): readonly [number, number] {
+  const ax = lane.axis === "x";
+  const at = ax ? p.x : p.y;
+  const across = ax ? p.y : p.x;
+  const span = (r: Rect): [number, number] => (ax ? [r.y, r.y + r.height] : [r.x, r.x + r.width]);
+  if (!inLane(lane, p)) return span(hitAt(lane, p));
+  const spans = hitsOf(lane)
+    .filter((r) => (ax ? r.x <= at && at <= r.x + r.width : r.y <= at && at <= r.y + r.height))
+    .map(span)
+    .sort((a, b) => a[0] - b[0]);
+  let lo = -Infinity;
+  let hi = -Infinity;
+  for (const [a, b] of spans) {
+    if (a > hi + 1e-6) {
+      if (lo <= across && across <= hi) break;
+      lo = a;
+    }
+    hi = Math.max(hi, b);
+  }
+  return [lo, hi];
+}
+/**
+ * How deep `p` lies inside `lane` (0 on its edge or outside): measured across the lane along the line through `p`, from
+ * the two ends of the stretch of hit area `p` is in (`stretchAt`: for a lane hit in one rect, its two sides parallel to
+ * its axis, a rail's long sides, a bar's), and only from those that face into `stage`: an end on the stage's edge is
  * open, as deep as the pointer can go. The lane's ends along its own axis never count, wherever they lie (a rail's end
- * that meets a bar is no wall), so the depth is the same all along the lane.
+ * that meets a bar is no wall), so for a lane hit in one rect the depth is the same all along the lane.
  */
 function depthIn(lane: LandingLane, p: Point, stage: Rect): number {
-  const r = lane.rect;
-  if (!strictlyIn(r, p)) return 0;
+  if (!inLane(lane, p)) return 0;
+  const [lo, hi] = stretchAt(lane, p);
   const on = (a: number, b: number): boolean => Math.abs(a - b) < 1;
   const sides =
     lane.axis === "x"
-      ? [on(r.y, stage.y) ? Infinity : p.y - r.y, on(r.y + r.height, stage.y + stage.height) ? Infinity : r.y + r.height - p.y]
-      : [on(r.x, stage.x) ? Infinity : p.x - r.x, on(r.x + r.width, stage.x + stage.width) ? Infinity : r.x + r.width - p.x];
+      ? [on(lo, stage.y) ? Infinity : p.y - lo, on(hi, stage.y + stage.height) ? Infinity : hi - p.y]
+      : [on(lo, stage.x) ? Infinity : p.x - lo, on(hi, stage.x + stage.width) ? Infinity : hi - p.x];
   return Math.max(0, Math.min(...sides));
 }
 const lerp = (a: Point, b: Point, u: number): Point => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u });
@@ -581,12 +635,12 @@ export function createLandingModel(options: LandingOptions): LandingModel {
     if (guidesLevel === "near") return near ? [{ lane: near.id, held: wouldLand(near) }] : [];
     // "all": with no Near lane, the lane nearest the pointer within `reach` stands for its would-land held place too, for the
     // corner only (it isn't made Near, pending or enterable): its guide is what entry draws, and it owns the corners it
-    // meets. The switch lies exactly at `reach` of its rect.
+    // meets. The switch lies exactly at `reach` of its hit area.
     let owner = near;
     if (!owner) {
       let d = approach.reach;
       for (const l of base.lanes) {
-        const dl = distanceTo(l.rect, p);
+        const dl = distanceToLane(l, p);
         if (dl <= d) {
           owner = l;
           d = dl;
@@ -619,7 +673,7 @@ export function createLandingModel(options: LandingOptions): LandingModel {
     let best: LandingLane | null = null;
     let bestD = Infinity;
     for (const l of regions.lanes) {
-      const d = distanceTo(l.rect, p);
+      const d = distanceToLane(l, p);
       if (d < bestD) {
         best = l;
         bestD = d;
@@ -632,7 +686,7 @@ export function createLandingModel(options: LandingOptions): LandingModel {
     const acquire = Math.max(0, approach.reach - margins.spot, approach.reach / 2);
     const kept = laneIn(regions, approached);
     if (kept) {
-      const d = distanceTo(kept.rect, p);
+      const d = distanceToLane(kept, p);
       if (d > Math.max(approach.keep, approach.reach)) approached = null;
       else if (best && best.id !== kept.id && bestD + approach.nearer < d) approached = bestD <= acquire ? best.id : null;
     } else approached = best && bestD <= acquire ? best.id : null;
@@ -709,10 +763,10 @@ export function createLandingModel(options: LandingOptions): LandingModel {
     // nor a step across a gap, which may end a rest, though the hand's speed reads across frames the host lost.)
     const slow = Number.isFinite(step) && (Number.isFinite(hand.speed) ? hand.speed <= gates.stepSpeed : step <= gates.stepSpeed);
     for (const l of regions.lanes) {
-      const was = from && strictlyIn(l.rect, from);
+      const was = from && inLane(l, from);
       const go = was ? Math.abs(alongOf(l, p) - alongOf(l, from)) : 0;
       const over = was && fromRaw ? Math.abs(acrossOf(l, raw) - acrossOf(l, fromRaw)) : 0;
-      const inL = strictlyIn(l.rect, p);
+      const inL = inLane(l, p);
       pathIn.set(l.id, inL ? (pathIn.get(l.id) ?? 0) + (slow ? go : 0) : 0);
       const s = slide.get(l.id);
       // Only a steady hand no faster than `slideSpeed` adds to the count: a fling (or a hand gathering speed out of a rest
@@ -722,7 +776,7 @@ export function createLandingModel(options: LandingOptions): LandingModel {
       // of across the lane's edge counts what those frames would have.
       // (Nor does the release's own sample after a time no frame drew: a crawl over it may read as frames the host lost.)
       const counts = !unseen && hand.steady && hand.speed <= gates.slideSpeed;
-      const u = !was && inL && from && fromRaw ? entryOf(l.rect, from, p) : 0;
+      const u = !was && inL && from && fromRaw ? entryOf(hitAt(l, p), from, p) : 0;
       const by =
         was ? { along: go, across: over }
         : u > 0 && from && fromRaw ? { along: Math.abs(alongOf(l, p) - alongOf(l, lerp(from, p, u))), across: Math.abs(acrossOf(l, raw) - acrossOf(l, lerp(fromRaw, raw, u))) }
@@ -742,16 +796,16 @@ export function createLandingModel(options: LandingOptions): LandingModel {
       // (The still gate, like the over-refused rule, waits for a flung hand to settle.)
       // The still gate's depth is at most `laneShare` of the lane's thickness, so a thin lane's middle third takes a rest.
       const gate = (l: LandingLane): boolean =>
-        (pathIn.get(l.id) ?? 0) >= gates.path || (depthIn(l, p, regions.stage) >= intoLane(l, gates.depth, laneShare) && step <= gates.stillSpeed && settled);
+        (pathIn.get(l.id) ?? 0) >= gates.path || (depthIn(l, p, regions.stage) >= intoLane(l, p, gates.depth, laneShare) && step <= gates.stillSpeed && settled);
       // Lane to lane: inside the lanes touching the held one, past the held lane's exit margin into them (inside it the
       // held lane holds, P1), the held lane still holds until one of those lanes' own gate passes, then that lane takes it
       // (the first such, in the regions' order). Never the float between them, never a fly-through's room. The margin
       // reaches at most `laneShare` into each of them: where the pointer is inside several (a corner), the thinnest one's
       // sets it, so the middle third of every lane is free of the held lane's hold. A lane that doesn't touch the held one
       // gets no cap: nothing would hold the pointer past it, and lane to lane never passes through the float.
-      const touchingAll = held ? regions.lanes.filter((l) => l.id !== held.id && strictlyIn(l.rect, p) && touches(l.rect, held.rect)) : [];
-      const exitInto = touchingAll.reduce((m, l) => intoLane(l, m, laneShare), margins.exit);
-      const touchingHere = held && !inside(held.rect, p, exitInto) ? touchingAll : [];
+      const touchingAll = held ? regions.lanes.filter((l) => l.id !== held.id && inLane(l, p) && lanesTouch(l, held)) : [];
+      const exitInto = touchingAll.reduce((m, l) => intoLane(l, p, m, laneShare), margins.exit);
+      const touchingHere = held && !nearHits(held, p, exitInto) ? touchingAll : [];
       const touching = touchingHere[0];
       // The same cap over a place that takes nothing beside the held lane: where no touching lane lies under the pointer,
       // the hold reaches at most `laneShare` into a blocked or refused rect that touches the held lane (its thickness the
@@ -761,7 +815,7 @@ export function createLandingModel(options: LandingOptions): LandingModel {
       // the float.
       const holdExit =
         held && touchingAll.length === 0
-          ? [...regions.blocked, ...regions.refused].filter((b) => strictlyIn(b, p) && touches(b, held.rect)).reduce((m, b) => reachInto(b, held.rect, p, m, laneShare), margins.exit)
+          ? [...regions.blocked, ...regions.refused].filter((b) => strictlyIn(b, p) && touchesLane(b, held)).reduce((m, b) => reachInto(b, hitAt(held, p), p, m, laneShare), margins.exit)
           : margins.exit;
       // A fling (the hand's speed above `slideSpeed`) is no entry, along the lane as well as across it.
       const slid = (l: LandingLane): boolean => {
@@ -781,24 +835,29 @@ export function createLandingModel(options: LandingOptions): LandingModel {
         inLiftZone = far <= (inLiftZone ? liftR : Math.max(0, liftR - margins.spot));
       }
       const nearLift = !!liftAt && inLiftZone;
-      const owner = nearLift ? undefined : regions.lanes.find((l) => l.owns && l.id !== held?.id && cameIn.has(l.id) && strictlyIn(l.rect, p) && gate(l));
+      const owner = nearLift ? undefined : regions.lanes.find((l) => l.owns && l.id !== held?.id && cameIn.has(l.id) && inLane(l, p) && gate(l));
       // The lift zone is the item's own lane's: within `lift` of where it was lifted, in whatever lane the pointer came
       // through, the lane choice is the home lane (when the pointer lies in it, as the lift point did), and its spot the
       // item's own. So away and back to the lift point is home on every layout, a plain lane's band lying over the home
       // lane's corner included.
       const ownLane = nearLift && options.home ? laneIn(regions, options.home.lane) : undefined;
-      const homeHere = ownLane && strictlyIn(ownLane.rect, p) ? ownLane : undefined;
+      const homeHere = ownLane && inLane(ownLane, p) ? ownLane : undefined;
       // The lanes the pointer is inside (within the lift zone an owning lane is no lane at all), and the over-refused
       // rule: over a place that takes nothing reaching past the lane (a column's panel under an empty rail's band), in no
       // other lane, a lane is entered on a slow step only (a fly-through opens no room). Entering reads it, and so does a
       // touching lane's takeover: a held lane never pre-empts it.
-      const lanesHere = regions.lanes.filter((l) => strictlyIn(l.rect, p) && !(l.owns && nearLift));
-      const within = (b: Rect, l: LandingLane): boolean => b.x >= l.rect.x - 1 && b.y >= l.rect.y - 1 && b.x + b.width <= l.rect.x + l.rect.width + 1 && b.y + b.height <= l.rect.y + l.rect.height + 1;
+      const lanesHere = regions.lanes.filter((l) => inLane(l, p) && !(l.owns && nearLift));
+      // (Within a lane: within the smallest rect that holds its hit area, so a column's panel that reaches into a
+      // new-column line's zone cut out of it is still the column's own.)
+      const within = (b: Rect, l: LandingLane): boolean => {
+        const h = hullOf(l);
+        return b.x >= h.x - 1 && b.y >= h.y - 1 && b.x + b.width <= h.x + h.width + 1 && b.y + b.height <= h.y + h.height + 1;
+      };
       const overRefused = (l: LandingLane): boolean =>
         Number.isFinite(step) && step <= gates.stepSpeed && settled && lanesHere.length === 1 && [...regions.blocked, ...regions.refused].some((b) => strictlyIn(b, p) && !within(b, l));
       const next = homeHere ? undefined : (owner ?? touchingHere.find((l) => gate(l) || slid(l) || overRefused(l)));
       // (The far refusal belongs to the held lane's hold: any other branch lets it go.)
-      if (!(held && !homeHere && !next && (touching || inside(held.rect, p, holdExit)))) farHeld = false;
+      if (!(held && !homeHere && !next && (touching || nearHits(held, p, holdExit)))) farHeld = false;
       if (homeHere) {
         // Its spot is the item's own (a hand within the lift zone is at home: the home spot owns it, so a pointer coming
         // in a few px short of the lift point, or held at its edge by a grab at the item's far end, is not on a
@@ -807,12 +866,12 @@ export function createLandingModel(options: LandingOptions): LandingModel {
         laneId = homeHere.id;
         spotId = s?.id ?? null;
         region = s ? "lane" : "refused";
-      } else if (held && !next && (touching || inside(held.rect, p, holdExit))) {
-        // The hold through a touching lane is for crossing a corner: more than `exit + path` from the held lane's rect
+      } else if (held && !next && (touching || nearHits(held, p, holdExit))) {
+        // The hold through a touching lane is for crossing a corner: more than `exit + path` from the held lane's hit area
         // (a fling up a rail that didn't enter it), the frame is held but refused: the lane kept (its guides stay), no
         // spot, no landing, nothing pending, so the host shows its tag and a release goes home. Sticky, like the lift
         // zone: set past `exit + path`, cleared only within `exit + path - spot`, so a wobble at its edge never flips it.
-        const d = distanceTo(held.rect, p);
+        const d = distanceToLane(held, p);
         farHeld = farHeld ? d > margins.exit + gates.path - margins.spot : d > margins.exit + gates.path;
         const far = farHeld;
         const s = far ? null : along(held, p, step);
@@ -822,8 +881,8 @@ export function createLandingModel(options: LandingOptions): LandingModel {
         // Past its own rect, a held lane that refuses still holds (lane to lane never passes through the float), but
         // the pointer is in another lane it hasn't entered yet: that lane is pending, so a host shows no "Can't go here"
         // in a lane's first pixels when the pointer comes in over a refused stretch next to it.
-        if (!s && !far && !strictlyIn(held.rect, p)) {
-          const others = regions.lanes.filter((l) => l.id !== held.id && strictlyIn(l.rect, p));
+        if (!s && !far && !inLane(held, p)) {
+          const others = regions.lanes.filter((l) => l.id !== held.id && inLane(l, p));
           if (others.length > 0) pending = pendingIn(others, p, regions.stage);
         }
       } else {
@@ -855,16 +914,16 @@ export function createLandingModel(options: LandingOptions): LandingModel {
         } else if (regions.refused.some((r) => inside(r, p))) region = "refused";
         else if (inside(regions.content, p) && !regions.blocked.some((b) => strictlyIn(b, p))) region = "open";
         // Inside a lane not yet entered: what it was (on the way in, the document's float).
-        else if (regions.lanes.some((l) => strictlyIn(l.rect, p))) region = previous === "lane" ? "open" : previous;
+        else if (regions.lanes.some((l) => inLane(l, p))) region = previous === "lane" ? "open" : previous;
         else region = "refused";
       }
     }
     // (A zone frame inside a real lane leaves `previous` as it was: the zone's lane-less verdict is not carried past it.)
-    const zoneInLane = floatZone && base.lanes.some((l) => strictlyIn(l.rect, p));
+    const zoneInLane = floatZone && base.lanes.some((l) => inLane(l, p));
     previous = zoneInLane ? previous : region;
     // What it was on the way in, refused: set only by a refused frame outside every lane (a refused rect within a lane's
     // band is the lane's), held through lanes not entered, ended by a lane entered or held, open space, or nowhere.
-    const inLanes = regions.lanes.some((l) => strictlyIn(l.rect, p));
+    const inLanes = regions.lanes.some((l) => inLane(l, p));
     if (!zoneInLane) wayInRefused = laneId || region === "open" ? false : inLanes ? wayInRefused : region === "refused";
     lastPending = pending;
     const shown: LandingRegion = shift && (region === "lane" || region === "open") ? "open" : region;
