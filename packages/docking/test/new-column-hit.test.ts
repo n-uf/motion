@@ -7,9 +7,11 @@
  * `./new-column-hit-windows`), every side, with and without a drawn rail:
  *
  * 1. **Hit where offered:** at every point of a new-column lane's `hits`, `targets()` offers one of that lane's targets.
- * 2. **Not shrunk too far:** at every point where `targets()` picks a new-column line, that line's lane is hit.
- * 3. At every point of a new-column line's zone that `targets()` offers, exactly one lane is hit, the line's. At every
- *    point of a column where `targets()` picks one of the column's gaps, the column's lane is hit.
+ * 2. **Not shrunk too far:** wherever `targets()` picks a new-column line inside that line's lane's `rect`, the line's
+ *    lane is hit.
+ * 3. At every point of a new-column line's zone that lies inside that line's lane's `rect`, exactly one lane is hit, the
+ *    line's. At every point of a column where `targets()` picks one of the column's gaps, the column's lane is hit. The
+ *    pieces of a line's zone outside its lane's `rect` are counted, and the lanes hit there are 26.12.13's: none.
  * 4. Besides new-column lanes, only a column's lane changes, and only by losing the zones of the new-column lines
  *    `targets()` offers inside it. Every other lane keeps its 26.12.13 hit rect.
  * 5. **Marks stay:** every lane's marks (at rest and with each spot held) and every line's band are 26.12.13's, but in
@@ -123,13 +125,19 @@ for (const w of hitWindows()) {
     for (const h of piecesOf(t))
       for (const p of grid(h, 1, 23)) {
         const over = hitAt(p);
-        count("clause 3 points in a line's zone");
         const own = laneOf(t.id);
+        if (own && !inside(own.rect, p)) {
+          // Outside the line's lane's rect: 26.12.13 hit no lane there.
+          count("clause 3 points of a line's zone outside its lane's rect");
+          if (over.length !== 0) failed("3", `${w.name} | ${t.id} at ${p.x},${p.y}, outside its lane's rect: lanes ${over.map((o) => o.id).join("+")}`);
+          continue;
+        }
+        count("clause 3 points in a line's zone");
         if (over.length !== 1 || over[0] !== own) failed("3", `${w.name} | ${t.id} at ${p.x},${p.y}: lanes ${over.map((o) => o.id).join("+") || "none"}`);
         const k = pick(p);
-        if (k.startsWith("column:")) {
+        const l = k.startsWith("column:") ? laneOf(k) : undefined;
+        if (k.startsWith("column:") && (!l || inside(l.rect, p))) {
           count("clause 2 points");
-          const l = laneOf(k);
           if (!l || !hitIn(l, p)) failed("2", `${w.name} | ${k} at ${p.x},${p.y}: its lane ${l ? fmt(l.rect) : "missing"}`);
         }
         if (over.length > 1) {
@@ -152,7 +160,20 @@ for (const w of hitWindows()) {
     const hs = l.hits;
     if (hs.length === 0 || hs.some((h) => !within(h, l.rect)) || hs.some((h, i) => hs.some((g, j) => j > i && overlap(h, g)))) failed("8", `${w.name} | ${l.id}: hits ${hs.map(fmt).join(" ")} in ${fmt(l.rect)}`);
     const name = nameOf(l);
-    if (base && base.rects[name] !== fmt(l.rect)) failed("8", `${w.name} | ${name}: rect ${base.rects[name] ?? "none"} -> ${fmt(l.rect)}`);
+    if (base && base.rects[name] !== fmt(l.rect)) {
+      // Where two lines shared a lane (SHARED), that lane's rect is the outline of its lines' rects now, and the line that
+      // had no lane of its own had no rect.
+      const was = l.spots.map((s) => base.lines[s.target.id]);
+      const outline = (b: { rect: string; lane: string }): string => {
+        const rs = lanes.filter((x) => isNewColumn(x) && x.spots.some((s) => base.lines[s.target.id]?.lane === b.lane || !base.lines[s.target.id])).map((x) => x.rect);
+        const x0 = Math.min(...rs.map((r) => r.x));
+        const y0 = Math.min(...rs.map((r) => r.y));
+        return fmt({ x: x0, y: y0, width: Math.max(...rs.map((r) => r.x + r.width)) - x0, height: Math.max(...rs.map((r) => r.y + r.height)) - y0 });
+      };
+      if (SHARED.includes(w.name) && isNewColumn(l) && was.every((b) => !b)) count("clause 8 rects of lines that had no lane");
+      else if (SHARED.includes(w.name) && isNewColumn(l) && was.every((b) => b && b.rect === outline(b))) count("clause 8 rects of lines that shared a lane, its rect their outline");
+      else failed("8", `${w.name} | ${name}: rect ${base.rects[name] ?? "none"} -> ${fmt(l.rect)}`);
+    }
     if (isNewColumn(l)) continue;
     const inZones = zones.filter((z) => overlap(z, l.rect));
     const cut = inZones.length > 0 && isColumn(l.id);
@@ -300,6 +321,9 @@ describe("a new column's lane is hit on its line", () => {
       JSON.stringify(counts),
     ).toBe(true);
     expect(counts["cut lanes hit in more than one rect"] ?? 0, "a cut leaves more than one piece somewhere").toBeGreaterThan(0);
+    expect(counts["clause 3 points of a line's zone outside its lane's rect"] ?? 0, "zone pieces outside the lane's rect").toBeGreaterThan(0);
+    // Clause 8 matches by line in each SHARED window: the lane two lines shared, and the line that had none.
+    expect([counts["clause 8 rects of lines that shared a lane, its rect their outline"], counts["clause 8 rects of lines that had no lane"]], "clause 8's SHARED windows").toEqual([SHARED.length, SHARED.length]);
   });
   it.each([
     ["1", "hit where offered"],
