@@ -9,7 +9,7 @@
  * renamed (and nothing else: a layout's `notes` list, a kind or a zone is never an id, whatever it is called). An id
  * the map doesn't name passes through. The map must be one to one: two row ids on one host id are an error.
  *
- * What it covers: the DockState (item and edge ids, each edge's `items`, the floats), a gesture (`item`, `edge`, and the
+ * What it covers: the DockState (item and edge ids, each edge's `items`, the floats, `givesWayLast`), a gesture (`item`, `edge`, and the
  * edge of a `gap` or `side` place), the layout (item and edge keys, an item's `edge` and `rides`, an edge's menu, tabs
  * and `rides`, the rail segments, the floats, a note's `id` and `edge`, and the ids inside an edge's `stack` and `free`
  * fits) and the stored form.
@@ -50,6 +50,9 @@ export function mapState(s: DockState, f: Rename): DockState {
     edges: s.edges.map((e) => ({ ...e, id: f(e.id), items: e.items.map(f) })),
     items: rekey(s.items, f, (it) => ({ ...it, id: f(it.id) })),
     floats: s.floats.map((x) => ({ ...x, id: f(x.id) })),
+    // The declaration names items too; a value that isn't a list passes as it is (the solver reads it leniently), and an
+    // entry the map doesn't name passes through.
+    ...(Array.isArray(s.givesWayLast) ? { givesWayLast: s.givesWayLast.map(f) } : {}),
   };
 }
 

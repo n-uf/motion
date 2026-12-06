@@ -5,5 +5,8 @@
 - **Added (conformance):** the rows `window-a-three-declared-908`, `window-a-pair-declared-908`,
   `window-b-three-declared-840` and `window-b-pair-declared-840`: the widest window rows with every card at a natural
   width above its minimum and Findings declared last. Findings keeps its width while a first-tier column is open, so
-  all open fit from 908 in window A (808 without the declaration) and from 840 in window B (720). A host that declares
-  a panel last plays these; the rows without the declaration, whose cards stand at their minimums, are unchanged.
+  all open fit from 908 in window A (808 without the declaration) and from 840 in window B (720). With them, one pixel
+  narrower (`…-declared-907`, `…-declared-839`): the left column folds. A host that declares a panel last plays these;
+  the rows without the declaration, whose cards stand at their minimums, are unchanged.
+- **Fixed (conformance):** a host's id map (`CaseHost.ids`) renames the entries of `givesWayLast` too, so a declared
+  row keeps its declaration under the host's ids.
