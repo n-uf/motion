@@ -145,7 +145,13 @@ export interface DockLane {
    * seen; `rail:<side>`.
    */
   readonly id: string;
+  /** The outline: the smallest rect that holds `hits`. */
   readonly rect: Rect;
+  /**
+   * Where the lane is hit, over the layout as seen: one or more rects that do not overlap, in no order. `[rect]` unless a
+   * new-column line's zone was cut out of a column's lane.
+   */
+  readonly hits: readonly Rect[];
   /** The axis its spots run along. */
   readonly axis: Axis;
   readonly spots: readonly DockSpot[];
@@ -397,7 +403,7 @@ export function marksIn(base: Base, state: DockState, dragged: string, layout: D
     const again = raws ? laneFrom(l.id, raws, layout, base.seen, dragged, base.refusals, base.halves.has(l.id), base.held, base.marking, l.id === on, l.id === on && held === "slide" ? MIN_BOX : undefined) : null;
     return again ? [{ lane: again, over: laneRectOver(raws!, layout, base.marking).rect }] : [];
   });
-  const over = built.map(({ lane, over: r }) => ({ ...lane, rect: r }));
+  const over = built.map(({ lane, over: r }) => ({ ...lane, rect: r, hits: [r] }));
   const settled = built.map(({ lane, over: r }) => {
     const s = settle(lane, layout, state, dragged, over, emptyLanes, r);
     return { lane: s.id, axis: s.axis, marks: s.marks };
@@ -562,15 +568,15 @@ function build(state: DockState, dragged: string, options: DockLaneOptions): Bas
 
 /**
  * A column's lane less the zones of the new-column lines `targets()` offers inside it (`zones`: their lanes' hit rects):
- * one lane is hit there, the line's. A zone runs down the column's whole stretch, so what is left is one rect, the
- * column's side away from the line; where a cut would leave more than one piece, the largest. Only the hit rect: the
- * marks and the stretches along the column stay as drawn.
+ * one lane is hit there, the line's. What is left is the lane's `hits`, every piece of it (a zone shorter than the column
+ * leaves the column hit above and below it as well as beside it), and its `rect` their outline. Only where it is hit:
+ * the marks and the stretches along the column stay as drawn.
  */
 function lessZones(lane: DockLane, zones: readonly Rect[]): DockLane {
   const over = zones.filter((z) => z.x < lane.rect.x + lane.rect.width - EPS && lane.rect.x < z.x + z.width - EPS && z.y < lane.rect.y + lane.rect.height - EPS && lane.rect.y < z.y + z.height - EPS);
   if (over.length === 0) return lane;
   const pieces = over.reduce<Rect[]>((ps, z) => ps.flatMap((p) => subtract(p, z)), [lane.rect]).filter((p) => p.width > EPS && p.height > EPS);
-  return pieces.length === 0 ? lane : { ...lane, rect: pieces.reduce((m, p) => (area(p) > area(m) ? p : m)) };
+  return pieces.length === 0 ? lane : { ...lane, rect: pieces.reduce(hull), hits: pieces };
 }
 
 /**
@@ -778,7 +784,7 @@ function laneFrom(id: string, list: readonly Raw[], drawn: DockLayout, seen: Doc
         givesWay: (iid, side, after) => givesWay(drawn.items[iid], after.items[iid], id, side, (r) => extent(iid, r)),
       })
     : virtualMarks(id, unique, drawn.items[dragged]);
-  return { id, rect: laneRect, axis, spots, refused, marks, ...(list.every((r) => r.strip) ? { owns: true as const } : {}) };
+  return { id, rect: laneRect, hits: [laneRect], axis, spots, refused, marks, ...(list.every((r) => r.strip) ? { owns: true as const } : {}) };
 }
 
 /** A rect spanning `[a, b]` along `axis` and `r` across it. */
