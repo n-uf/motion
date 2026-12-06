@@ -8,9 +8,10 @@
  * - **all:** every panel declared, every kept variant: the head must equal the base without a declaration;
  * - **mixed:** one or two panels declared: the head against the base without a declaration (the change itself).
  * Each host scene is walked 1440 → 400 → 1440 px, 1 px a step, with `previous`, in four use orders, plus a fresh solve
- * at each width; targets every 20 px. Prints the counts and the first differences, and fails when none or all differ.
+ * at each width; targets every 20 px. Prints the counts and the first differences (and writes them to `SWEEP_OUT`
+ * when set), and fails when none or all differ.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
@@ -94,8 +95,12 @@ for (const w of sweepWindows()) {
   }
 }
 
-for (const [g, c] of Object.entries(counts)) console.log(`${g}: layouts ${c.layouts}, differ ${c.layoutsDiffer}; targets ${c.targets}, differ ${c.targetsDiffer}`);
-for (const [g, f] of Object.entries(firsts)) console.log(`${g}, first differences:\n  ${f.join("\n  ")}`);
+const report = [
+  ...Object.entries(counts).map(([g, c]) => `${g}: layouts ${c.layouts}, differ ${c.layoutsDiffer}; targets ${c.targets}, differ ${c.targetsDiffer}`),
+  ...Object.entries(firsts).map(([g, f]) => `${g}, first differences:\n  ${f.join("\n  ")}`),
+].join("\n");
+console.log(report);
+if (process.env.SWEEP_OUT) writeFileSync(process.env.SWEEP_OUT, report + "\n");
 for (const g of ["none", "all"]) expect(counts[g].layoutsDiffer + counts[g].targetsDiffer, `${g}: differences from the base`).toBe(0);
 expect(counts.mixed.layoutsDiffer, "mixed: the change shows").toBeGreaterThan(0);
 });
