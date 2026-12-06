@@ -1,0 +1,598 @@
+{
+ "a": {
+  "stage": {
+   "x": 0,
+   "y": 0,
+   "width": 1000,
+   "height": 800
+  },
+  "edges": [
+   {
+    "id": "left-0",
+    "side": "left",
+    "ring": 0,
+    "column": true,
+    "items": [
+     "pages"
+    ],
+    "accepts": [
+     "panel"
+    ],
+    "cross": {
+     "min": 110,
+     "max": 640,
+     "rail": 32
+    },
+    "gap": 12,
+    "hitBand": "middle"
+   },
+   {
+    "id": "left-1",
+    "side": "left",
+    "ring": 1,
+    "column": true,
+    "items": [
+     "annotations"
+    ],
+    "accepts": [
+     "panel"
+    ],
+    "cross": {
+     "min": 110,
+     "max": 640,
+     "rail": 32
+    },
+    "gap": 12,
+    "hitBand": "middle"
+   },
+   {
+    "id": "right-0",
+    "side": "right",
+    "ring": 0,
+    "column": true,
+    "items": [
+     "findings"
+    ],
+    "accepts": [
+     "panel"
+    ],
+    "cross": {
+     "min": 110,
+     "max": 640,
+     "rail": 32
+    },
+    "gap": 12,
+    "hitBand": "middle"
+   }
+  ],
+  "items": {
+   "pages": {
+    "id": "pages",
+    "kind": "panel",
+    "used": 1,
+    "forms": {
+     "column": [
+      {
+       "kind": "open",
+       "main": {
+        "min": 160,
+        "natural": 440,
+        "grows": true
+       },
+       "cross": {
+        "natural": 300,
+        "min": 110
+       }
+      },
+      {
+       "kind": "header",
+       "main": {
+        "min": 30,
+        "natural": 30
+       },
+       "cross": {
+        "natural": 300,
+        "min": 32
+       }
+      },
+      {
+       "kind": "rail",
+       "main": {
+        "min": 36,
+        "natural": 36
+       },
+       "cross": {
+        "natural": 32
+       }
+      }
+     ]
+    },
+    "floatSizes": {
+     "column": {
+      "width": 300,
+      "height": 440
+     }
+    },
+    "floatMin": {
+     "width": 220,
+     "height": 160
+    },
+    "floatMax": {
+     "width": 640,
+     "height": 1400
+    }
+   },
+   "annotations": {
+    "id": "annotations",
+    "kind": "panel",
+    "used": 2,
+    "forms": {
+     "column": [
+      {
+       "kind": "open",
+       "main": {
+        "min": 160,
+        "natural": 440,
+        "grows": true
+       },
+       "cross": {
+        "natural": 320,
+        "min": 220
+       }
+      },
+      {
+       "kind": "header",
+       "setsCross": true,
+       "main": {
+        "min": 30,
+        "natural": 30
+       },
+       "cross": {
+        "natural": 320,
+        "min": 220
+       }
+      },
+      {
+       "kind": "rail",
+       "main": {
+        "min": 36,
+        "natural": 36
+       },
+       "cross": {
+        "natural": 32
+       }
+      }
+     ]
+    },
+    "floatSizes": {
+     "column": {
+      "width": 320,
+      "height": 440
+     }
+    },
+    "floatMin": {
+     "width": 220,
+     "height": 160
+    },
+    "floatMax": {
+     "width": 640,
+     "height": 1400
+    }
+   },
+   "findings": {
+    "id": "findings",
+    "kind": "panel",
+    "used": 3,
+    "forms": {
+     "column": [
+      {
+       "kind": "open",
+       "main": {
+        "min": 160,
+        "natural": 440,
+        "grows": true
+       },
+       "cross": {
+        "natural": 320,
+        "min": 220
+       }
+      },
+      {
+       "kind": "header",
+       "setsCross": true,
+       "main": {
+        "min": 30,
+        "natural": 30
+       },
+       "cross": {
+        "natural": 320,
+        "min": 220
+       }
+      },
+      {
+       "kind": "rail",
+       "main": {
+        "min": 36,
+        "natural": 36
+       },
+       "cross": {
+        "natural": 32
+       }
+      }
+     ]
+    },
+    "floatSizes": {
+     "column": {
+      "width": 320,
+      "height": 440
+     }
+    },
+    "floatMin": {
+     "width": 220,
+     "height": 160
+    },
+    "floatMax": {
+     "width": 640,
+     "height": 1400
+    }
+   }
+  },
+  "floats": [],
+  "floatKinds": [
+   "panel"
+  ],
+  "columns": {
+   "left": {
+    "accepts": [
+     "panel"
+    ],
+    "cross": {
+     "min": 110,
+     "max": 640,
+     "rail": 32
+    },
+    "gap": 12,
+    "hitBand": "middle"
+   },
+   "right": {
+    "accepts": [
+     "panel"
+    ],
+    "cross": {
+     "min": 110,
+     "max": 640,
+     "rail": 32
+    },
+    "gap": 12,
+    "hitBand": "middle"
+   }
+  },
+  "rails": {
+   "left": {
+    "width": 32,
+    "accepts": [
+     "panel"
+    ]
+   },
+   "right": {
+    "width": 32,
+    "accepts": [
+     "panel"
+    ]
+   }
+  },
+  "contentMin": {
+   "width": 320,
+   "height": 240,
+   "chromeWidth": 260
+  },
+  "sideColumns": 2,
+  "foldedColumnDrop": "end",
+  "inset": {
+   "top": 12,
+   "right": 12,
+   "bottom": 12,
+   "left": 12
+  },
+  "insetWhen": "docked",
+  "gutter": 12
+ },
+ "b": {
+  "stage": {
+   "x": 0,
+   "y": 0,
+   "width": 1000,
+   "height": 800
+  },
+  "edges": [
+   {
+    "id": "left-0",
+    "side": "left",
+    "ring": 0,
+    "column": true,
+    "items": [
+     "pages"
+    ],
+    "accepts": [
+     "panel"
+    ],
+    "cross": {
+     "min": 118,
+     "max": 560,
+     "rail": 32
+    },
+    "gap": 0,
+    "hitBand": "middle"
+   },
+   {
+    "id": "left-1",
+    "side": "left",
+    "ring": 1,
+    "column": true,
+    "items": [
+     "annotations"
+    ],
+    "accepts": [
+     "panel"
+    ],
+    "cross": {
+     "min": 118,
+     "max": 560,
+     "rail": 32
+    },
+    "gap": 0,
+    "hitBand": "middle"
+   },
+   {
+    "id": "right-0",
+    "side": "right",
+    "ring": 0,
+    "column": true,
+    "items": [
+     "findings"
+    ],
+    "accepts": [
+     "panel"
+    ],
+    "cross": {
+     "min": 118,
+     "max": 560,
+     "rail": 32
+    },
+    "gap": 0,
+    "hitBand": "middle"
+   }
+  ],
+  "items": {
+   "pages": {
+    "id": "pages",
+    "kind": "panel",
+    "used": 1,
+    "forms": {
+     "column": [
+      {
+       "kind": "open",
+       "main": {
+        "min": 160,
+        "natural": 420,
+        "grows": true
+       },
+       "cross": {
+        "natural": 280,
+        "min": 118
+       }
+      },
+      {
+       "kind": "header",
+       "main": {
+        "min": 38,
+        "natural": 38
+       },
+       "cross": {
+        "natural": 280,
+        "min": 32
+       }
+      },
+      {
+       "kind": "rail",
+       "main": {
+        "min": 36,
+        "natural": 36
+       },
+       "cross": {
+        "natural": 32
+       }
+      }
+     ]
+    },
+    "floatSizes": {
+     "column": {
+      "width": 280,
+      "height": 420
+     }
+    },
+    "floatMin": {
+     "width": 200,
+     "height": 160
+    },
+    "floatMax": {
+     "width": 560,
+     "height": 1400
+    }
+   },
+   "annotations": {
+    "id": "annotations",
+    "kind": "panel",
+    "used": 2,
+    "forms": {
+     "column": [
+      {
+       "kind": "open",
+       "main": {
+        "min": 160,
+        "natural": 420,
+        "grows": true
+       },
+       "cross": {
+        "natural": 320,
+        "min": 200
+       }
+      },
+      {
+       "kind": "header",
+       "setsCross": true,
+       "main": {
+        "min": 38,
+        "natural": 38
+       },
+       "cross": {
+        "natural": 320,
+        "min": 200
+       }
+      },
+      {
+       "kind": "rail",
+       "main": {
+        "min": 36,
+        "natural": 36
+       },
+       "cross": {
+        "natural": 32
+       }
+      }
+     ]
+    },
+    "floatSizes": {
+     "column": {
+      "width": 320,
+      "height": 420
+     }
+    },
+    "floatMin": {
+     "width": 200,
+     "height": 160
+    },
+    "floatMax": {
+     "width": 560,
+     "height": 1400
+    }
+   },
+   "findings": {
+    "id": "findings",
+    "kind": "panel",
+    "used": 3,
+    "forms": {
+     "column": [
+      {
+       "kind": "open",
+       "main": {
+        "min": 160,
+        "natural": 420,
+        "grows": true
+       },
+       "cross": {
+        "natural": 320,
+        "min": 200
+       }
+      },
+      {
+       "kind": "header",
+       "setsCross": true,
+       "main": {
+        "min": 38,
+        "natural": 38
+       },
+       "cross": {
+        "natural": 320,
+        "min": 200
+       }
+      },
+      {
+       "kind": "rail",
+       "main": {
+        "min": 36,
+        "natural": 36
+       },
+       "cross": {
+        "natural": 32
+       }
+      }
+     ]
+    },
+    "floatSizes": {
+     "column": {
+      "width": 320,
+      "height": 420
+     }
+    },
+    "floatMin": {
+     "width": 200,
+     "height": 160
+    },
+    "floatMax": {
+     "width": 560,
+     "height": 1400
+    }
+   }
+  },
+  "floats": [],
+  "floatKinds": [
+   "panel"
+  ],
+  "columns": {
+   "left": {
+    "accepts": [
+     "panel"
+    ],
+    "cross": {
+     "min": 118,
+     "max": 560,
+     "rail": 32
+    },
+    "gap": 0,
+    "hitBand": "middle"
+   },
+   "right": {
+    "accepts": [
+     "panel"
+    ],
+    "cross": {
+     "min": 118,
+     "max": 560,
+     "rail": 32
+    },
+    "gap": 0,
+    "hitBand": "middle"
+   }
+  },
+  "rails": {
+   "left": {
+    "width": 32,
+    "accepts": [
+     "panel"
+    ]
+   },
+   "right": {
+    "width": 32,
+    "accepts": [
+     "panel"
+    ]
+   }
+  },
+  "contentMin": {
+   "width": 320,
+   "height": 240,
+   "chromeWidth": 260
+  },
+  "sideColumns": 2,
+  "foldedColumnDrop": "end",
+  "inset": {
+   "top": 0,
+   "right": 0,
+   "bottom": 0,
+   "left": 0
+  },
+  "insetWhen": "docked",
+  "gutter": 0
+ }
+}
