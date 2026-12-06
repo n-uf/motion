@@ -1,0 +1,2270 @@
+{
+ "flush left | slow | top | 1 px": {
+  "frames": 165,
+  "all": "0fca237f22794379",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | slow | top | 3 px": {
+  "frames": 65,
+  "all": "6eb0465cac8b1b0d",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | slow | top | 7 px": {
+  "frames": 38,
+  "all": "e91427be9ca223ba",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | slow | mid | 1 px": {
+  "frames": 445,
+  "all": "c271bd2a248fb28f",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | slow | mid | 3 px": {
+  "frames": 159,
+  "all": "8ba0a97bd64fbb9c",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | slow | mid | 7 px": {
+  "frames": 78,
+  "all": "772f33917f68e05e",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | slow | bottom | 1 px": {
+  "frames": 725,
+  "all": "bffd3a7e43db61aa",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | slow | bottom | 3 px": {
+  "frames": 252,
+  "all": "595ee4d44daa4545",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | slow | bottom | 7 px": {
+  "frames": 118,
+  "all": "1d8cf8f7aa13df98",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | fast-then-slow | top | 1 px": {
+  "frames": 165,
+  "all": "0fca237f22794379",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | fast-then-slow | top | 3 px": {
+  "frames": 65,
+  "all": "6eb0465cac8b1b0d",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | fast-then-slow | top | 7 px": {
+  "frames": 38,
+  "all": "e91427be9ca223ba",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | fast-then-slow | mid | 1 px": {
+  "frames": 445,
+  "all": "c271bd2a248fb28f",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | fast-then-slow | mid | 3 px": {
+  "frames": 159,
+  "all": "8ba0a97bd64fbb9c",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | fast-then-slow | mid | 7 px": {
+  "frames": 78,
+  "all": "772f33917f68e05e",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | fast-then-slow | bottom | 1 px": {
+  "frames": 725,
+  "all": "bffd3a7e43db61aa",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | fast-then-slow | bottom | 3 px": {
+  "frames": 252,
+  "all": "595ee4d44daa4545",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | fast-then-slow | bottom | 7 px": {
+  "frames": 118,
+  "all": "1d8cf8f7aa13df98",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | out-back-out | top | 1 px": {
+  "frames": 207,
+  "all": "3fd6024adcd09fa9",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | out-back-out | top | 3 px": {
+  "frames": 79,
+  "all": "d4ff6d0b32b1d571",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | out-back-out | top | 7 px": {
+  "frames": 44,
+  "all": "d85303b4cb87ddd5",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | out-back-out | mid | 1 px": {
+  "frames": 487,
+  "all": "fe86fd280eb2d98b",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | out-back-out | mid | 3 px": {
+  "frames": 173,
+  "all": "ff55f2c5da93217c",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | out-back-out | mid | 7 px": {
+  "frames": 84,
+  "all": "e89afc20ce123d33",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | out-back-out | bottom | 1 px": {
+  "frames": 767,
+  "all": "c609982a7cf5bda2",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | out-back-out | bottom | 3 px": {
+  "frames": 266,
+  "all": "368ccaa889947588",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | out-back-out | bottom | 7 px": {
+  "frames": 124,
+  "all": "ca390ca90a5b3654",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | from-inside | top | 1 px": {
+  "frames": 226,
+  "all": "4a98927c2a3807f7",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | from-inside | top | 3 px": {
+  "frames": 95,
+  "all": "a18ddd9a44bebcd0",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | from-inside | top | 7 px": {
+  "frames": 60,
+  "all": "54867fdaab7e6e85",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | from-inside | mid | 1 px": {
+  "frames": 506,
+  "all": "89db7e2da7ce46e1",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | from-inside | mid | 3 px": {
+  "frames": 189,
+  "all": "ceac51c8ad45abcf",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | from-inside | mid | 7 px": {
+  "frames": 100,
+  "all": "63ecb75585d18e2e",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | from-inside | bottom | 1 px": {
+  "frames": 786,
+  "all": "9301bee03dea7ffb",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | from-inside | bottom | 3 px": {
+  "frames": 282,
+  "all": "f3ada8605a052a2c",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | from-inside | bottom | 7 px": {
+  "frames": 140,
+  "all": "a5c2c447f4c80fc0",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | fly | top | 1 px": {
+  "frames": 150,
+  "all": "204ae66a630272b4",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | fly | top | 3 px": {
+  "frames": 50,
+  "all": "e7d15644e48b074f",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | fly | top | 7 px": {
+  "frames": 23,
+  "all": "27a36efa79b25c98",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | fly | mid | 1 px": {
+  "frames": 430,
+  "all": "168918857140073d",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | fly | mid | 3 px": {
+  "frames": 144,
+  "all": "0f65caca0aaf815c",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | fly | mid | 7 px": {
+  "frames": 63,
+  "all": "3da4948563a93cff",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | fly | bottom | 1 px": {
+  "frames": 710,
+  "all": "df225f1e62e6aaf9",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | fly | bottom | 3 px": {
+  "frames": 237,
+  "all": "f969a3f83c8b65be",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | fly | bottom | 7 px": {
+  "frames": 103,
+  "all": "1a0621946d5e55d3",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush left | hide | top | 1 px": {
+  "frames": 105,
+  "all": "7080b7aa8b0f93de",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "4ca69b97076c1550"
+ },
+ "flush left | hide | top | 3 px": {
+  "frames": 36,
+  "all": "aa6240b9a7f5fe15",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "4ca69b97076c1550"
+ },
+ "flush left | hide | top | 7 px": {
+  "frames": 17,
+  "all": "159092057579f76c",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "4ca69b97076c1550"
+ },
+ "flush left | hide | mid | 1 px": {
+  "frames": 385,
+  "all": "861a8361b58ef873",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "flush left | hide | mid | 3 px": {
+  "frames": 130,
+  "all": "20695c904e705424",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "flush left | hide | mid | 7 px": {
+  "frames": 57,
+  "all": "35d5146c018a8aa6",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "flush left | hide | bottom | 1 px": {
+  "frames": 665,
+  "all": "8ef2b84cf74a965a",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "flush left | hide | bottom | 3 px": {
+  "frames": 223,
+  "all": "c90ae66c651264df",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "flush left | hide | bottom | 7 px": {
+  "frames": 97,
+  "all": "1655c7c84af6496d",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "flush right | slow | top | 1 px": {
+  "frames": 166,
+  "all": "6bda8bdd2641f0de",
+  "twoLane": "f13cd7c47e03c66e",
+  "twoLaneCount": 46,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | slow | top | 3 px": {
+  "frames": 66,
+  "all": "2d24a06ebf6e979c",
+  "twoLane": "57c6a759b81ac149",
+  "twoLaneCount": 26,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | slow | top | 7 px": {
+  "frames": 38,
+  "all": "ff56182f723bc4fb",
+  "twoLane": "95331fbe34c98146",
+  "twoLaneCount": 20,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | slow | mid | 1 px": {
+  "frames": 446,
+  "all": "04399dde3b5948d3",
+  "twoLane": "60e19f946cf418ef",
+  "twoLaneCount": 46,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | slow | mid | 3 px": {
+  "frames": 160,
+  "all": "eba5e50ada9dd669",
+  "twoLane": "a1230e93e0670c85",
+  "twoLaneCount": 26,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | slow | mid | 7 px": {
+  "frames": 78,
+  "all": "1ae05231957ed197",
+  "twoLane": "9b964fccb6657377",
+  "twoLaneCount": 20,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | slow | bottom | 1 px": {
+  "frames": 726,
+  "all": "260a6c3c3b660dbd",
+  "twoLane": "4064c69f6a715196",
+  "twoLaneCount": 46,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | slow | bottom | 3 px": {
+  "frames": 253,
+  "all": "0a1f30570392edb0",
+  "twoLane": "056eaefc407b9145",
+  "twoLaneCount": 26,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | slow | bottom | 7 px": {
+  "frames": 118,
+  "all": "3208df7b9c5b274b",
+  "twoLane": "62050cab1669a485",
+  "twoLaneCount": 20,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | fast-then-slow | top | 1 px": {
+  "frames": 166,
+  "all": "6bda8bdd2641f0de",
+  "twoLane": "f13cd7c47e03c66e",
+  "twoLaneCount": 46,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | fast-then-slow | top | 3 px": {
+  "frames": 65,
+  "all": "92d50182d2a90e45",
+  "twoLane": "15a893f276b7717a",
+  "twoLaneCount": 25,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | fast-then-slow | top | 7 px": {
+  "frames": 38,
+  "all": "ff56182f723bc4fb",
+  "twoLane": "95331fbe34c98146",
+  "twoLaneCount": 20,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | fast-then-slow | mid | 1 px": {
+  "frames": 446,
+  "all": "04399dde3b5948d3",
+  "twoLane": "60e19f946cf418ef",
+  "twoLaneCount": 46,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | fast-then-slow | mid | 3 px": {
+  "frames": 159,
+  "all": "3dbf76cfa3bcd8eb",
+  "twoLane": "ba299f313058f8d3",
+  "twoLaneCount": 25,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | fast-then-slow | mid | 7 px": {
+  "frames": 78,
+  "all": "1ae05231957ed197",
+  "twoLane": "9b964fccb6657377",
+  "twoLaneCount": 20,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | fast-then-slow | bottom | 1 px": {
+  "frames": 726,
+  "all": "260a6c3c3b660dbd",
+  "twoLane": "4064c69f6a715196",
+  "twoLaneCount": 46,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | fast-then-slow | bottom | 3 px": {
+  "frames": 252,
+  "all": "ee04a23220d799fc",
+  "twoLane": "ac1df1adde4e6cbc",
+  "twoLaneCount": 25,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | fast-then-slow | bottom | 7 px": {
+  "frames": 118,
+  "all": "3208df7b9c5b274b",
+  "twoLane": "62050cab1669a485",
+  "twoLaneCount": 20,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | out-back-out | top | 1 px": {
+  "frames": 210,
+  "all": "d33bae13fc3f37ab",
+  "twoLane": "9ce80f70cb6e0179",
+  "twoLaneCount": 57,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | out-back-out | top | 3 px": {
+  "frames": 80,
+  "all": "8658e043290a9ceb",
+  "twoLane": "4943e08182bef614",
+  "twoLaneCount": 29,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | out-back-out | top | 7 px": {
+  "frames": 44,
+  "all": "a13ec97648000a64",
+  "twoLane": "7eec55a370335f57",
+  "twoLaneCount": 21,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | out-back-out | mid | 1 px": {
+  "frames": 490,
+  "all": "750e0e262a1dfaba",
+  "twoLane": "848e38d15cdd47aa",
+  "twoLaneCount": 57,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | out-back-out | mid | 3 px": {
+  "frames": 174,
+  "all": "bc409f35a53d9edb",
+  "twoLane": "1684295e9789536f",
+  "twoLaneCount": 29,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | out-back-out | mid | 7 px": {
+  "frames": 84,
+  "all": "c2aba616c26df0ce",
+  "twoLane": "ce0b83627e3f0ed4",
+  "twoLaneCount": 21,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | out-back-out | bottom | 1 px": {
+  "frames": 770,
+  "all": "fdd941f8745e5639",
+  "twoLane": "aa0fc223ee51e981",
+  "twoLaneCount": 57,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | out-back-out | bottom | 3 px": {
+  "frames": 267,
+  "all": "da6ef0431b526419",
+  "twoLane": "41e33a9ff7a4c972",
+  "twoLaneCount": 29,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | out-back-out | bottom | 7 px": {
+  "frames": 124,
+  "all": "970bf8ec1b032f1e",
+  "twoLane": "3f7dcebeb6e0b012",
+  "twoLaneCount": 21,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | from-inside | top | 1 px": {
+  "frames": 228,
+  "all": "1586efc1d2d43df8",
+  "twoLane": "7f43c2f02c69aefd",
+  "twoLaneCount": 76,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | from-inside | top | 3 px": {
+  "frames": 97,
+  "all": "41b8e2b98baf3b5d",
+  "twoLane": "c78d87e9abd4eb39",
+  "twoLaneCount": 36,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | from-inside | top | 7 px": {
+  "frames": 60,
+  "all": "93bd52612b3a16f0",
+  "twoLane": "26e625013479ab74",
+  "twoLaneCount": 24,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | from-inside | mid | 1 px": {
+  "frames": 508,
+  "all": "3fcbb1ff6395caca",
+  "twoLane": "db5d584a7f2aa098",
+  "twoLaneCount": 76,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | from-inside | mid | 3 px": {
+  "frames": 191,
+  "all": "4bb83aa39e5057d1",
+  "twoLane": "c950a9696ef4a2a2",
+  "twoLaneCount": 36,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | from-inside | mid | 7 px": {
+  "frames": 100,
+  "all": "05f06422803f4c3f",
+  "twoLane": "96101d919bd6cbef",
+  "twoLaneCount": 24,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | from-inside | bottom | 1 px": {
+  "frames": 788,
+  "all": "345e2d19dce3ecdb",
+  "twoLane": "af6603f3d8bba7a7",
+  "twoLaneCount": 76,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | from-inside | bottom | 3 px": {
+  "frames": 284,
+  "all": "72c5a7786b06e023",
+  "twoLane": "02a09d46f6287dd7",
+  "twoLaneCount": 36,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | from-inside | bottom | 7 px": {
+  "frames": 140,
+  "all": "08ae6207f7c389a1",
+  "twoLane": "1fc389500e099258",
+  "twoLaneCount": 24,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | fly | top | 1 px": {
+  "frames": 151,
+  "all": "274bfbe8de95ce9d",
+  "twoLane": "9bfee21843344c34",
+  "twoLaneCount": 31,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | fly | top | 3 px": {
+  "frames": 51,
+  "all": "7dba6b3b45470c90",
+  "twoLane": "38394d0d00fd26f0",
+  "twoLaneCount": 11,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | fly | top | 7 px": {
+  "frames": 23,
+  "all": "d15be2e83fc6ce49",
+  "twoLane": "48138b60d8b322e6",
+  "twoLaneCount": 5,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | fly | mid | 1 px": {
+  "frames": 431,
+  "all": "5ebcc3a9d9b996f5",
+  "twoLane": "c6f0eb8096d20108",
+  "twoLaneCount": 31,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | fly | mid | 3 px": {
+  "frames": 145,
+  "all": "ce7ca15947dbe95f",
+  "twoLane": "7be51e8d8041cc7a",
+  "twoLaneCount": 11,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | fly | mid | 7 px": {
+  "frames": 63,
+  "all": "60576ca22d954647",
+  "twoLane": "87e800da8192f960",
+  "twoLaneCount": 5,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | fly | bottom | 1 px": {
+  "frames": 711,
+  "all": "2dbe863f25230389",
+  "twoLane": "0a26d3bdc57f86bf",
+  "twoLaneCount": 31,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | fly | bottom | 3 px": {
+  "frames": 238,
+  "all": "b64421e051b1c4ae",
+  "twoLane": "72ac27051ee148f1",
+  "twoLaneCount": 11,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | fly | bottom | 7 px": {
+  "frames": 103,
+  "all": "589d6124f950e0fe",
+  "twoLane": "a1fd77f4f71c6f7c",
+  "twoLaneCount": 5,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "flush right | hide | top | 1 px": {
+  "frames": 105,
+  "all": "32cb67370dd096e8",
+  "twoLane": "3c0cb815e402589b",
+  "twoLaneCount": 1,
+  "afterHide": "4ca69b97076c1550"
+ },
+ "flush right | hide | top | 3 px": {
+  "frames": 36,
+  "all": "619559cf0dc23c91",
+  "twoLane": "f0fe03294e6175bc",
+  "twoLaneCount": 1,
+  "afterHide": "4ca69b97076c1550"
+ },
+ "flush right | hide | top | 7 px": {
+  "frames": 17,
+  "all": "c8f8b435d592a230",
+  "twoLane": "e53513eae2ee45c1",
+  "twoLaneCount": 1,
+  "afterHide": "4ca69b97076c1550"
+ },
+ "flush right | hide | mid | 1 px": {
+  "frames": 385,
+  "all": "f064caa227bdc8d7",
+  "twoLane": "76470babc1a84b52",
+  "twoLaneCount": 1,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "flush right | hide | mid | 3 px": {
+  "frames": 130,
+  "all": "0b56ccbdaa996eee",
+  "twoLane": "787298833842f707",
+  "twoLaneCount": 1,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "flush right | hide | mid | 7 px": {
+  "frames": 57,
+  "all": "7e4ab517f6c5efba",
+  "twoLane": "e45e9fff4b710c06",
+  "twoLaneCount": 1,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "flush right | hide | bottom | 1 px": {
+  "frames": 665,
+  "all": "a87a0d21500cfa8f",
+  "twoLane": "30b4309bf2cccadf",
+  "twoLaneCount": 1,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "flush right | hide | bottom | 3 px": {
+  "frames": 223,
+  "all": "5f5e9e7f190db358",
+  "twoLane": "f60c9c838b404e03",
+  "twoLaneCount": 1,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "flush right | hide | bottom | 7 px": {
+  "frames": 97,
+  "all": "ba8894a6b1671434",
+  "twoLane": "45a0445eb3e5d439",
+  "twoLaneCount": 1,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "blocked-gutter left | slow | top | 1 px": {
+  "frames": 173,
+  "all": "ec5bc5430bd57929",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | slow | top | 3 px": {
+  "frames": 68,
+  "all": "d66595415a386fb2",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | slow | top | 7 px": {
+  "frames": 38,
+  "all": "5df653600985d40b",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | slow | mid | 1 px": {
+  "frames": 445,
+  "all": "318211712e37fef1",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | slow | mid | 3 px": {
+  "frames": 159,
+  "all": "820a41d10b333f5c",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | slow | mid | 7 px": {
+  "frames": 77,
+  "all": "22895060bcdface1",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | slow | bottom | 1 px": {
+  "frames": 716,
+  "all": "e01662a50aff23bd",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | slow | bottom | 3 px": {
+  "frames": 249,
+  "all": "7f0b7098f3c22b71",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | slow | bottom | 7 px": {
+  "frames": 116,
+  "all": "fa08ca17dd2e2e70",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | fast-then-slow | top | 1 px": {
+  "frames": 173,
+  "all": "ec5bc5430bd57929",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | fast-then-slow | top | 3 px": {
+  "frames": 68,
+  "all": "d66595415a386fb2",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | fast-then-slow | top | 7 px": {
+  "frames": 38,
+  "all": "5df653600985d40b",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | fast-then-slow | mid | 1 px": {
+  "frames": 445,
+  "all": "318211712e37fef1",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | fast-then-slow | mid | 3 px": {
+  "frames": 159,
+  "all": "820a41d10b333f5c",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | fast-then-slow | mid | 7 px": {
+  "frames": 77,
+  "all": "22895060bcdface1",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | fast-then-slow | bottom | 1 px": {
+  "frames": 716,
+  "all": "e01662a50aff23bd",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | fast-then-slow | bottom | 3 px": {
+  "frames": 249,
+  "all": "7f0b7098f3c22b71",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | fast-then-slow | bottom | 7 px": {
+  "frames": 116,
+  "all": "fa08ca17dd2e2e70",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | out-back-out | top | 1 px": {
+  "frames": 239,
+  "all": "5179e62f99824c82",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | out-back-out | top | 3 px": {
+  "frames": 90,
+  "all": "07be02ef4aa316db",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | out-back-out | top | 7 px": {
+  "frames": 48,
+  "all": "ac3d4f607a406cac",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | out-back-out | mid | 1 px": {
+  "frames": 511,
+  "all": "f7dcfdfdb2fedce7",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | out-back-out | mid | 3 px": {
+  "frames": 181,
+  "all": "632605be270243b6",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | out-back-out | mid | 7 px": {
+  "frames": 87,
+  "all": "f8a8ca6279b8b483",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | out-back-out | bottom | 1 px": {
+  "frames": 782,
+  "all": "362abf0c2c72b96a",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | out-back-out | bottom | 3 px": {
+  "frames": 271,
+  "all": "7de7f2f0589f870c",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | out-back-out | bottom | 7 px": {
+  "frames": 126,
+  "all": "4da6c7da02497187",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | from-inside | top | 1 px": {
+  "frames": 246,
+  "all": "b6341ea9af7bcb95",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | from-inside | top | 3 px": {
+  "frames": 102,
+  "all": "e3d4d19d1b72e7bf",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | from-inside | top | 7 px": {
+  "frames": 61,
+  "all": "9d4bebff39d00239",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | from-inside | mid | 1 px": {
+  "frames": 518,
+  "all": "7069480c5493b282",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | from-inside | mid | 3 px": {
+  "frames": 193,
+  "all": "a184506850c20a9a",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | from-inside | mid | 7 px": {
+  "frames": 100,
+  "all": "966ad0bad241d5f1",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | from-inside | bottom | 1 px": {
+  "frames": 789,
+  "all": "5b68df7dfae89baa",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | from-inside | bottom | 3 px": {
+  "frames": 283,
+  "all": "491f031268274031",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | from-inside | bottom | 7 px": {
+  "frames": 139,
+  "all": "be6e9e23b0f683c0",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | fly | top | 1 px": {
+  "frames": 158,
+  "all": "534670a3397fbe5f",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | fly | top | 3 px": {
+  "frames": 53,
+  "all": "eda99dcb9dbf3aed",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | fly | top | 7 px": {
+  "frames": 23,
+  "all": "92e9bd400bfcb48e",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | fly | mid | 1 px": {
+  "frames": 430,
+  "all": "1c64e1fe0d14a42f",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | fly | mid | 3 px": {
+  "frames": 144,
+  "all": "9454bb86609b3660",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | fly | mid | 7 px": {
+  "frames": 62,
+  "all": "8935f3b71f091af3",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | fly | bottom | 1 px": {
+  "frames": 701,
+  "all": "d7d329deb5970060",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | fly | bottom | 3 px": {
+  "frames": 234,
+  "all": "4a860cc87d372832",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | fly | bottom | 7 px": {
+  "frames": 101,
+  "all": "4ae1449457f7c4c1",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter left | hide | top | 1 px": {
+  "frames": 101,
+  "all": "2fa18ea3cbbddca1",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "4ca69b97076c1550"
+ },
+ "blocked-gutter left | hide | top | 3 px": {
+  "frames": 35,
+  "all": "a7ca66e393effa6d",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "4ca69b97076c1550"
+ },
+ "blocked-gutter left | hide | top | 7 px": {
+  "frames": 16,
+  "all": "4189b54a20de52fc",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "4ca69b97076c1550"
+ },
+ "blocked-gutter left | hide | mid | 1 px": {
+  "frames": 373,
+  "all": "d4b27140d460a257",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "blocked-gutter left | hide | mid | 3 px": {
+  "frames": 126,
+  "all": "26e3b34a87dbd976",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "blocked-gutter left | hide | mid | 7 px": {
+  "frames": 55,
+  "all": "390111c1153bc5b7",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "blocked-gutter left | hide | bottom | 1 px": {
+  "frames": 644,
+  "all": "97d4b5acd61d339e",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "blocked-gutter left | hide | bottom | 3 px": {
+  "frames": 216,
+  "all": "634cf31bf9e14dfb",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "blocked-gutter left | hide | bottom | 7 px": {
+  "frames": 94,
+  "all": "a8b1d82332e870f5",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "blocked-gutter right | slow | top | 1 px": {
+  "frames": 174,
+  "all": "ddd864d6afef7bb8",
+  "twoLane": "c6f7bcdec0d5c127",
+  "twoLaneCount": 46,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | slow | top | 3 px": {
+  "frames": 69,
+  "all": "8ada455b229a7532",
+  "twoLane": "5083cb77803fc3ee",
+  "twoLaneCount": 26,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | slow | top | 7 px": {
+  "frames": 38,
+  "all": "4f299c4af574a04b",
+  "twoLane": "7fe0b5ee9c908f40",
+  "twoLaneCount": 20,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | slow | mid | 1 px": {
+  "frames": 446,
+  "all": "a1306080f733405a",
+  "twoLane": "27c2b32a8a27ea94",
+  "twoLaneCount": 46,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | slow | mid | 3 px": {
+  "frames": 160,
+  "all": "a478a76940d19499",
+  "twoLane": "d98d7e930f303e01",
+  "twoLaneCount": 26,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | slow | mid | 7 px": {
+  "frames": 77,
+  "all": "241afaa877b3068d",
+  "twoLane": "5f7740d3bd6d5e26",
+  "twoLaneCount": 20,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | slow | bottom | 1 px": {
+  "frames": 717,
+  "all": "3648396de3293b5b",
+  "twoLane": "471454665f8d827e",
+  "twoLaneCount": 46,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | slow | bottom | 3 px": {
+  "frames": 250,
+  "all": "c3fa6afa1ef8faf9",
+  "twoLane": "0a388e570e785568",
+  "twoLaneCount": 26,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | slow | bottom | 7 px": {
+  "frames": 116,
+  "all": "ccb39b5bbadaa6e1",
+  "twoLane": "0880c4a4a3019acd",
+  "twoLaneCount": 20,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | fast-then-slow | top | 1 px": {
+  "frames": 174,
+  "all": "ddd864d6afef7bb8",
+  "twoLane": "c6f7bcdec0d5c127",
+  "twoLaneCount": 46,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | fast-then-slow | top | 3 px": {
+  "frames": 68,
+  "all": "37daef702c881c59",
+  "twoLane": "93526886127d8e99",
+  "twoLaneCount": 25,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | fast-then-slow | top | 7 px": {
+  "frames": 38,
+  "all": "4f299c4af574a04b",
+  "twoLane": "7fe0b5ee9c908f40",
+  "twoLaneCount": 20,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | fast-then-slow | mid | 1 px": {
+  "frames": 446,
+  "all": "a1306080f733405a",
+  "twoLane": "27c2b32a8a27ea94",
+  "twoLaneCount": 46,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | fast-then-slow | mid | 3 px": {
+  "frames": 159,
+  "all": "7fbd0a0f2828b66c",
+  "twoLane": "5ed92fe79882bacd",
+  "twoLaneCount": 25,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | fast-then-slow | mid | 7 px": {
+  "frames": 77,
+  "all": "241afaa877b3068d",
+  "twoLane": "5f7740d3bd6d5e26",
+  "twoLaneCount": 20,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | fast-then-slow | bottom | 1 px": {
+  "frames": 717,
+  "all": "3648396de3293b5b",
+  "twoLane": "471454665f8d827e",
+  "twoLaneCount": 46,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | fast-then-slow | bottom | 3 px": {
+  "frames": 249,
+  "all": "5b6dcd52971231ff",
+  "twoLane": "b74c4b6e6a0d7fe3",
+  "twoLaneCount": 25,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | fast-then-slow | bottom | 7 px": {
+  "frames": 116,
+  "all": "ccb39b5bbadaa6e1",
+  "twoLane": "0880c4a4a3019acd",
+  "twoLaneCount": 20,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | out-back-out | top | 1 px": {
+  "frames": 242,
+  "all": "736a95fedde0bf73",
+  "twoLane": "1f557252b60cdf71",
+  "twoLaneCount": 57,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | out-back-out | top | 3 px": {
+  "frames": 91,
+  "all": "0ad7072b9a70c131",
+  "twoLane": "a34f20d082fabbee",
+  "twoLaneCount": 29,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | out-back-out | top | 7 px": {
+  "frames": 48,
+  "all": "b55d8ff84f5dbb4a",
+  "twoLane": "b1f363d4f8b42cc2",
+  "twoLaneCount": 21,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | out-back-out | mid | 1 px": {
+  "frames": 514,
+  "all": "ca03dd4ab2daa854",
+  "twoLane": "44370cf8f1ef85f0",
+  "twoLaneCount": 57,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | out-back-out | mid | 3 px": {
+  "frames": 182,
+  "all": "fc489e108a1c2797",
+  "twoLane": "560f3d97e6379637",
+  "twoLaneCount": 29,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | out-back-out | mid | 7 px": {
+  "frames": 87,
+  "all": "9cd0f44cc38a3db9",
+  "twoLane": "7e6b2e56253c4d3c",
+  "twoLaneCount": 21,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | out-back-out | bottom | 1 px": {
+  "frames": 785,
+  "all": "4c70e34b3301e349",
+  "twoLane": "b50d0a70b9f17fff",
+  "twoLaneCount": 57,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | out-back-out | bottom | 3 px": {
+  "frames": 272,
+  "all": "8ecc741ae79bec98",
+  "twoLane": "c2579b4e44cf1aa2",
+  "twoLaneCount": 29,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | out-back-out | bottom | 7 px": {
+  "frames": 126,
+  "all": "604840219313220f",
+  "twoLane": "9748c4f82dccb2cc",
+  "twoLaneCount": 21,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | from-inside | top | 1 px": {
+  "frames": 248,
+  "all": "79a10eb4105bc448",
+  "twoLane": "6579661ea294a0aa",
+  "twoLaneCount": 76,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | from-inside | top | 3 px": {
+  "frames": 104,
+  "all": "84f982431b6c8eb1",
+  "twoLane": "3210a6479552d17d",
+  "twoLaneCount": 36,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | from-inside | top | 7 px": {
+  "frames": 61,
+  "all": "a639aa99e726dc23",
+  "twoLane": "0de6f125d270cf49",
+  "twoLaneCount": 24,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | from-inside | mid | 1 px": {
+  "frames": 520,
+  "all": "e6bec8d1a6684171",
+  "twoLane": "563455013f363d26",
+  "twoLaneCount": 76,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | from-inside | mid | 3 px": {
+  "frames": 195,
+  "all": "6942f18c1a7d5586",
+  "twoLane": "d8fed40cf1ebcad8",
+  "twoLaneCount": 36,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | from-inside | mid | 7 px": {
+  "frames": 100,
+  "all": "cefd49d3bb6ee5c8",
+  "twoLane": "294a65b6560b7e43",
+  "twoLaneCount": 24,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | from-inside | bottom | 1 px": {
+  "frames": 791,
+  "all": "8613e44ab7434bea",
+  "twoLane": "724f0a0e7b913ff0",
+  "twoLaneCount": 76,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | from-inside | bottom | 3 px": {
+  "frames": 285,
+  "all": "5ebfbc6b1f82ddb2",
+  "twoLane": "5173ca95f9106ecc",
+  "twoLaneCount": 36,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | from-inside | bottom | 7 px": {
+  "frames": 139,
+  "all": "875c91612d42c24f",
+  "twoLane": "2023406904f230af",
+  "twoLaneCount": 24,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | fly | top | 1 px": {
+  "frames": 159,
+  "all": "8c5c932c18609861",
+  "twoLane": "387f7fd0f5f7fc2c",
+  "twoLaneCount": 31,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | fly | top | 3 px": {
+  "frames": 54,
+  "all": "711dfd095900b6d6",
+  "twoLane": "8706dcd477ed7670",
+  "twoLaneCount": 11,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | fly | top | 7 px": {
+  "frames": 23,
+  "all": "9b080f50e9f7ae55",
+  "twoLane": "48138b60d8b322e6",
+  "twoLaneCount": 5,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | fly | mid | 1 px": {
+  "frames": 431,
+  "all": "5b6fa0093adb0078",
+  "twoLane": "c6f0eb8096d20108",
+  "twoLaneCount": 31,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | fly | mid | 3 px": {
+  "frames": 145,
+  "all": "ef02cda1937327e4",
+  "twoLane": "7be51e8d8041cc7a",
+  "twoLaneCount": 11,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | fly | mid | 7 px": {
+  "frames": 62,
+  "all": "1f02e55d8079fe37",
+  "twoLane": "2f14e483375a48ca",
+  "twoLaneCount": 5,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | fly | bottom | 1 px": {
+  "frames": 702,
+  "all": "19f08a381eea8e4d",
+  "twoLane": "662fdbc9a5a2fb7b",
+  "twoLaneCount": 31,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | fly | bottom | 3 px": {
+  "frames": 235,
+  "all": "9ae09c5a2866bcf6",
+  "twoLane": "4b18912b0657c541",
+  "twoLaneCount": 11,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | fly | bottom | 7 px": {
+  "frames": 101,
+  "all": "c191f65d41c38075",
+  "twoLane": "3cfd483dcdb4651f",
+  "twoLaneCount": 5,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "blocked-gutter right | hide | top | 1 px": {
+  "frames": 101,
+  "all": "bd82508e556fd27c",
+  "twoLane": "798194a05ab00fbc",
+  "twoLaneCount": 1,
+  "afterHide": "4ca69b97076c1550"
+ },
+ "blocked-gutter right | hide | top | 3 px": {
+  "frames": 35,
+  "all": "a9760a5f6f346e96",
+  "twoLane": "67de6a93f8a74efe",
+  "twoLaneCount": 1,
+  "afterHide": "4ca69b97076c1550"
+ },
+ "blocked-gutter right | hide | top | 7 px": {
+  "frames": 16,
+  "all": "6a1413d65407394a",
+  "twoLane": "35efd8b7cfcb3c18",
+  "twoLaneCount": 1,
+  "afterHide": "4ca69b97076c1550"
+ },
+ "blocked-gutter right | hide | mid | 1 px": {
+  "frames": 373,
+  "all": "3ea0842687174570",
+  "twoLane": "d8b98ffa6c79457c",
+  "twoLaneCount": 1,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "blocked-gutter right | hide | mid | 3 px": {
+  "frames": 126,
+  "all": "2745f3400f91a254",
+  "twoLane": "3c5a13d681b1a247",
+  "twoLaneCount": 1,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "blocked-gutter right | hide | mid | 7 px": {
+  "frames": 55,
+  "all": "7dafedb031536ba8",
+  "twoLane": "8c9c68a8900ce4d2",
+  "twoLaneCount": 1,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "blocked-gutter right | hide | bottom | 1 px": {
+  "frames": 644,
+  "all": "81b8d430849f1720",
+  "twoLane": "d86126fd53b31860",
+  "twoLaneCount": 1,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "blocked-gutter right | hide | bottom | 3 px": {
+  "frames": 216,
+  "all": "17a3312b78e2f5f7",
+  "twoLane": "c990d2044503d5f4",
+  "twoLaneCount": 1,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "blocked-gutter right | hide | bottom | 7 px": {
+  "frames": 94,
+  "all": "de6d0dbc77232f96",
+  "twoLane": "219f5e63ec7b8228",
+  "twoLaneCount": 1,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "open-gutter left | slow | top | 1 px": {
+  "frames": 173,
+  "all": "29bb0605e9d89ba2",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | slow | top | 3 px": {
+  "frames": 68,
+  "all": "d3a3f9083083e154",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | slow | top | 7 px": {
+  "frames": 38,
+  "all": "584dbb5e4fcb3c9b",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | slow | mid | 1 px": {
+  "frames": 445,
+  "all": "cfaabc94ce4a990c",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | slow | mid | 3 px": {
+  "frames": 159,
+  "all": "ae1369bc67351915",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | slow | mid | 7 px": {
+  "frames": 77,
+  "all": "7a76f666ded2f14b",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | slow | bottom | 1 px": {
+  "frames": 716,
+  "all": "1635a738139f795a",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | slow | bottom | 3 px": {
+  "frames": 249,
+  "all": "4b2ba6fc865acfa3",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | slow | bottom | 7 px": {
+  "frames": 116,
+  "all": "e498a01b7923312e",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | fast-then-slow | top | 1 px": {
+  "frames": 173,
+  "all": "29bb0605e9d89ba2",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | fast-then-slow | top | 3 px": {
+  "frames": 68,
+  "all": "7e0d5c0767e4dc87",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | fast-then-slow | top | 7 px": {
+  "frames": 38,
+  "all": "49dd4c340ad6841c",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | fast-then-slow | mid | 1 px": {
+  "frames": 445,
+  "all": "cfaabc94ce4a990c",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | fast-then-slow | mid | 3 px": {
+  "frames": 159,
+  "all": "56e38c8755036982",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | fast-then-slow | mid | 7 px": {
+  "frames": 77,
+  "all": "6a0a4681cc6f96d2",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | fast-then-slow | bottom | 1 px": {
+  "frames": 716,
+  "all": "1635a738139f795a",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | fast-then-slow | bottom | 3 px": {
+  "frames": 249,
+  "all": "bbd153af8be3b929",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | fast-then-slow | bottom | 7 px": {
+  "frames": 116,
+  "all": "62b3c160a5e8a81a",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | out-back-out | top | 1 px": {
+  "frames": 239,
+  "all": "02c6e827211ef345",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | out-back-out | top | 3 px": {
+  "frames": 90,
+  "all": "07ae6910775d10a5",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | out-back-out | top | 7 px": {
+  "frames": 48,
+  "all": "5c16033e13715ac1",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | out-back-out | mid | 1 px": {
+  "frames": 511,
+  "all": "42f0aa11376b4881",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | out-back-out | mid | 3 px": {
+  "frames": 181,
+  "all": "27ffb9b9fd1895f1",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | out-back-out | mid | 7 px": {
+  "frames": 87,
+  "all": "868c7f4001dfc186",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | out-back-out | bottom | 1 px": {
+  "frames": 782,
+  "all": "9b45bbb81fa5e575",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | out-back-out | bottom | 3 px": {
+  "frames": 271,
+  "all": "4ae84d9d5091d0ea",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | out-back-out | bottom | 7 px": {
+  "frames": 126,
+  "all": "bc0c75822424c5eb",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | from-inside | top | 1 px": {
+  "frames": 246,
+  "all": "e73baa9922b92d53",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | from-inside | top | 3 px": {
+  "frames": 102,
+  "all": "e99c2c1be105830f",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | from-inside | top | 7 px": {
+  "frames": 61,
+  "all": "de076f5bdb17023a",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | from-inside | mid | 1 px": {
+  "frames": 518,
+  "all": "4b16e8add7efd525",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | from-inside | mid | 3 px": {
+  "frames": 193,
+  "all": "5fce92826f9fa2e9",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | from-inside | mid | 7 px": {
+  "frames": 100,
+  "all": "34c0c3dd71418589",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | from-inside | bottom | 1 px": {
+  "frames": 789,
+  "all": "de4da222400d6951",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | from-inside | bottom | 3 px": {
+  "frames": 283,
+  "all": "5a04a819196d52e9",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | from-inside | bottom | 7 px": {
+  "frames": 139,
+  "all": "6f86689a6c87a1ea",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | fly | top | 1 px": {
+  "frames": 158,
+  "all": "ba7b809a6b074fe2",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | fly | top | 3 px": {
+  "frames": 53,
+  "all": "5d1baac503294867",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | fly | top | 7 px": {
+  "frames": 23,
+  "all": "80d7516e3c8e4a41",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | fly | mid | 1 px": {
+  "frames": 430,
+  "all": "16108a4439eb2ff9",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | fly | mid | 3 px": {
+  "frames": 144,
+  "all": "abfed2b1d07c5048",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | fly | mid | 7 px": {
+  "frames": 62,
+  "all": "2cc04a0ccbacf5fb",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | fly | bottom | 1 px": {
+  "frames": 701,
+  "all": "efcc01694920456d",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | fly | bottom | 3 px": {
+  "frames": 234,
+  "all": "8f32138f46dfcaca",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | fly | bottom | 7 px": {
+  "frames": 101,
+  "all": "add7f045333a152d",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter left | hide | top | 1 px": {
+  "frames": 101,
+  "all": "2fa18ea3cbbddca1",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "4ca69b97076c1550"
+ },
+ "open-gutter left | hide | top | 3 px": {
+  "frames": 35,
+  "all": "a7ca66e393effa6d",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "4ca69b97076c1550"
+ },
+ "open-gutter left | hide | top | 7 px": {
+  "frames": 16,
+  "all": "4189b54a20de52fc",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "4ca69b97076c1550"
+ },
+ "open-gutter left | hide | mid | 1 px": {
+  "frames": 373,
+  "all": "d4b27140d460a257",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "open-gutter left | hide | mid | 3 px": {
+  "frames": 126,
+  "all": "26e3b34a87dbd976",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "open-gutter left | hide | mid | 7 px": {
+  "frames": 55,
+  "all": "390111c1153bc5b7",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "open-gutter left | hide | bottom | 1 px": {
+  "frames": 644,
+  "all": "97d4b5acd61d339e",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "open-gutter left | hide | bottom | 3 px": {
+  "frames": 216,
+  "all": "634cf31bf9e14dfb",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "open-gutter left | hide | bottom | 7 px": {
+  "frames": 94,
+  "all": "a8b1d82332e870f5",
+  "twoLane": "da39a3ee5e6b4b0d",
+  "twoLaneCount": 0,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "open-gutter right | slow | top | 1 px": {
+  "frames": 174,
+  "all": "9c8444728b834d2c",
+  "twoLane": "8c64d037117173fe",
+  "twoLaneCount": 46,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | slow | top | 3 px": {
+  "frames": 69,
+  "all": "bf888d48831e898d",
+  "twoLane": "24e9a6c13d58dc34",
+  "twoLaneCount": 26,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | slow | top | 7 px": {
+  "frames": 38,
+  "all": "9208cc054b553b8c",
+  "twoLane": "989d39a974ca4578",
+  "twoLaneCount": 20,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | slow | mid | 1 px": {
+  "frames": 446,
+  "all": "5f790a0f1b0e332a",
+  "twoLane": "91efb95a80e97129",
+  "twoLaneCount": 46,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | slow | mid | 3 px": {
+  "frames": 160,
+  "all": "6e7117642cf8745c",
+  "twoLane": "984670ea667a9a71",
+  "twoLaneCount": 26,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | slow | mid | 7 px": {
+  "frames": 77,
+  "all": "a502bc32da0ffbdf",
+  "twoLane": "a564aae8d9eda19e",
+  "twoLaneCount": 20,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | slow | bottom | 1 px": {
+  "frames": 717,
+  "all": "ba4622a538cc0db6",
+  "twoLane": "3da8e6cbdb0fb2d3",
+  "twoLaneCount": 46,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | slow | bottom | 3 px": {
+  "frames": 250,
+  "all": "fbb72e3e83f9a730",
+  "twoLane": "a5b599a178acc148",
+  "twoLaneCount": 26,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | slow | bottom | 7 px": {
+  "frames": 116,
+  "all": "1eae045002eebebe",
+  "twoLane": "8d4c5b1040aeabc1",
+  "twoLaneCount": 20,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | fast-then-slow | top | 1 px": {
+  "frames": 174,
+  "all": "9c8444728b834d2c",
+  "twoLane": "8c64d037117173fe",
+  "twoLaneCount": 46,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | fast-then-slow | top | 3 px": {
+  "frames": 68,
+  "all": "5f93444dfbca96e4",
+  "twoLane": "170822d618e16400",
+  "twoLaneCount": 25,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | fast-then-slow | top | 7 px": {
+  "frames": 38,
+  "all": "c7fdb856cc2cf887",
+  "twoLane": "989d39a974ca4578",
+  "twoLaneCount": 20,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | fast-then-slow | mid | 1 px": {
+  "frames": 446,
+  "all": "5f790a0f1b0e332a",
+  "twoLane": "91efb95a80e97129",
+  "twoLaneCount": 46,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | fast-then-slow | mid | 3 px": {
+  "frames": 159,
+  "all": "37e9a5aae0aa3e52",
+  "twoLane": "cef3ef8a23cf9202",
+  "twoLaneCount": 25,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | fast-then-slow | mid | 7 px": {
+  "frames": 77,
+  "all": "9883932af78ec13e",
+  "twoLane": "a564aae8d9eda19e",
+  "twoLaneCount": 20,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | fast-then-slow | bottom | 1 px": {
+  "frames": 717,
+  "all": "ba4622a538cc0db6",
+  "twoLane": "3da8e6cbdb0fb2d3",
+  "twoLaneCount": 46,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | fast-then-slow | bottom | 3 px": {
+  "frames": 249,
+  "all": "752088209edfd362",
+  "twoLane": "2ed6530bdac3a3f1",
+  "twoLaneCount": 25,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | fast-then-slow | bottom | 7 px": {
+  "frames": 116,
+  "all": "1f9a5eeefc51001a",
+  "twoLane": "8d4c5b1040aeabc1",
+  "twoLaneCount": 20,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | out-back-out | top | 1 px": {
+  "frames": 242,
+  "all": "d187a0a0683cf74d",
+  "twoLane": "8e39ac7e9ef2b2be",
+  "twoLaneCount": 57,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | out-back-out | top | 3 px": {
+  "frames": 91,
+  "all": "dab3b83c0f36cbe8",
+  "twoLane": "89ceaac4d6f4c6a0",
+  "twoLaneCount": 29,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | out-back-out | top | 7 px": {
+  "frames": 48,
+  "all": "169b39f4cb8752d7",
+  "twoLane": "162bd01804039b56",
+  "twoLaneCount": 21,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | out-back-out | mid | 1 px": {
+  "frames": 514,
+  "all": "e2ffddb33ab4fa9b",
+  "twoLane": "acd1fe9473ab2944",
+  "twoLaneCount": 57,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | out-back-out | mid | 3 px": {
+  "frames": 182,
+  "all": "e5f464f9d081ef6a",
+  "twoLane": "a6680b6907627079",
+  "twoLaneCount": 29,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | out-back-out | mid | 7 px": {
+  "frames": 87,
+  "all": "5995eaa9d18de55d",
+  "twoLane": "59b93b17b99cea45",
+  "twoLaneCount": 21,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | out-back-out | bottom | 1 px": {
+  "frames": 785,
+  "all": "86cedb77b3a0e7fb",
+  "twoLane": "5681a2ebb75af9c7",
+  "twoLaneCount": 57,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | out-back-out | bottom | 3 px": {
+  "frames": 272,
+  "all": "627c9fdf72296eb2",
+  "twoLane": "89699d3503916aef",
+  "twoLaneCount": 29,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | out-back-out | bottom | 7 px": {
+  "frames": 126,
+  "all": "70c2d170b79ebabf",
+  "twoLane": "ca5066a6d9c10c34",
+  "twoLaneCount": 21,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | from-inside | top | 1 px": {
+  "frames": 248,
+  "all": "165466db1310c68b",
+  "twoLane": "501c06040a917cbc",
+  "twoLaneCount": 76,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | from-inside | top | 3 px": {
+  "frames": 104,
+  "all": "7c685c26cbe23728",
+  "twoLane": "33e06c17a03c3560",
+  "twoLaneCount": 36,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | from-inside | top | 7 px": {
+  "frames": 61,
+  "all": "c57f8bac392fdde1",
+  "twoLane": "e8802b9ef3e548c0",
+  "twoLaneCount": 24,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | from-inside | mid | 1 px": {
+  "frames": 520,
+  "all": "1fe632eee2c46cba",
+  "twoLane": "f9d05fa9ea9c7725",
+  "twoLaneCount": 76,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | from-inside | mid | 3 px": {
+  "frames": 195,
+  "all": "626d964a627aade8",
+  "twoLane": "7d25e11fcd964e95",
+  "twoLaneCount": 36,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | from-inside | mid | 7 px": {
+  "frames": 100,
+  "all": "264119d516233fab",
+  "twoLane": "d3682934cd2d596e",
+  "twoLaneCount": 24,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | from-inside | bottom | 1 px": {
+  "frames": 791,
+  "all": "ce0c463cf3834f06",
+  "twoLane": "67b4b8ba080848d2",
+  "twoLaneCount": 76,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | from-inside | bottom | 3 px": {
+  "frames": 285,
+  "all": "24d66c2babeaaab7",
+  "twoLane": "4fcad26a7f660ed5",
+  "twoLaneCount": 36,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | from-inside | bottom | 7 px": {
+  "frames": 139,
+  "all": "9c3cac86c962f4c8",
+  "twoLane": "99ebb644d3eb945e",
+  "twoLaneCount": 24,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | fly | top | 1 px": {
+  "frames": 159,
+  "all": "f16c7a692a6665de",
+  "twoLane": "cc2122e8788fe8b6",
+  "twoLaneCount": 31,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | fly | top | 3 px": {
+  "frames": 54,
+  "all": "ef061f81613fbfa3",
+  "twoLane": "784b43e8d179dec7",
+  "twoLaneCount": 11,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | fly | top | 7 px": {
+  "frames": 23,
+  "all": "78416154fcae07d5",
+  "twoLane": "cccc9389c9784112",
+  "twoLaneCount": 5,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | fly | mid | 1 px": {
+  "frames": 431,
+  "all": "a20887ad3db6b2c4",
+  "twoLane": "1c81990e220546ed",
+  "twoLaneCount": 31,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | fly | mid | 3 px": {
+  "frames": 145,
+  "all": "8f0f1a8e73e083ea",
+  "twoLane": "31d0111c083c4e2f",
+  "twoLaneCount": 11,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | fly | mid | 7 px": {
+  "frames": 62,
+  "all": "6ffdc13f617700db",
+  "twoLane": "ebd5e9171921479d",
+  "twoLaneCount": 5,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | fly | bottom | 1 px": {
+  "frames": 702,
+  "all": "b429583b20f99522",
+  "twoLane": "993c064232c24c45",
+  "twoLaneCount": 31,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | fly | bottom | 3 px": {
+  "frames": 235,
+  "all": "68ccfe94134afc95",
+  "twoLane": "2433ce42353a87df",
+  "twoLaneCount": 11,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | fly | bottom | 7 px": {
+  "frames": 101,
+  "all": "2bfb12f458b1b895",
+  "twoLane": "a83350691d57d27e",
+  "twoLaneCount": 5,
+  "afterHide": "da39a3ee5e6b4b0d"
+ },
+ "open-gutter right | hide | top | 1 px": {
+  "frames": 101,
+  "all": "bd82508e556fd27c",
+  "twoLane": "798194a05ab00fbc",
+  "twoLaneCount": 1,
+  "afterHide": "4ca69b97076c1550"
+ },
+ "open-gutter right | hide | top | 3 px": {
+  "frames": 35,
+  "all": "a9760a5f6f346e96",
+  "twoLane": "67de6a93f8a74efe",
+  "twoLaneCount": 1,
+  "afterHide": "4ca69b97076c1550"
+ },
+ "open-gutter right | hide | top | 7 px": {
+  "frames": 16,
+  "all": "6a1413d65407394a",
+  "twoLane": "35efd8b7cfcb3c18",
+  "twoLaneCount": 1,
+  "afterHide": "4ca69b97076c1550"
+ },
+ "open-gutter right | hide | mid | 1 px": {
+  "frames": 373,
+  "all": "3ea0842687174570",
+  "twoLane": "d8b98ffa6c79457c",
+  "twoLaneCount": 1,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "open-gutter right | hide | mid | 3 px": {
+  "frames": 126,
+  "all": "2745f3400f91a254",
+  "twoLane": "3c5a13d681b1a247",
+  "twoLaneCount": 1,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "open-gutter right | hide | mid | 7 px": {
+  "frames": 55,
+  "all": "7dafedb031536ba8",
+  "twoLane": "8c9c68a8900ce4d2",
+  "twoLaneCount": 1,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "open-gutter right | hide | bottom | 1 px": {
+  "frames": 644,
+  "all": "81b8d430849f1720",
+  "twoLane": "d86126fd53b31860",
+  "twoLaneCount": 1,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "open-gutter right | hide | bottom | 3 px": {
+  "frames": 216,
+  "all": "17a3312b78e2f5f7",
+  "twoLane": "c990d2044503d5f4",
+  "twoLaneCount": 1,
+  "afterHide": "f3c30c0c55a0ba50"
+ },
+ "open-gutter right | hide | bottom | 7 px": {
+  "frames": 94,
+  "all": "de6d0dbc77232f96",
+  "twoLane": "219f5e63ec7b8228",
+  "twoLaneCount": 1,
+  "afterHide": "f3c30c0c55a0ba50"
+ }
+}
