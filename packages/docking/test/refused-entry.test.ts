@@ -13,7 +13,8 @@
  *    frame shows that lane's landing, and a release commits what the frame shows.
  * 3. **Over the refused place, off every band:** refused, no pending lane, no guides.
  * 4. **A fly-through opens no room.** On a walk whose every step is faster than `stepSpeed` the frames are the ones
- *    before; so is the frame after the view moved (its step unknown, a lift's).
+ *    before; so are the frames after the view moved (the first one's step unknown, a lift's; the gates start again,
+ *    so the two slow steps after it are as before too).
  * 5. **Nothing else moves.** With an open gutter (the float lands there, so nothing is refused on the way in) every walk
  *    gives the frames before.
  * And every frame with two or more lanes under the pointer is the one before.
@@ -68,6 +69,8 @@ describe("a refused place never strands a slow pointer", () => {
     const bad: string[] = [];
     for (const w of walks)
       w.frames.forEach((x, i) => {
+        // (After the view moved the gates start again: nothing was refused on the way in, and those frames are clause 4's.)
+        if (x.afterHide) return;
         const strands = x.slow && !!x.f.pending && !x.f.landing;
         if (strands) stranded.set(w.name, `frame ${i} at ${x.p.x.toFixed(1)},${x.p.y.toFixed(1)}, ${x.lanes.length} lanes, pending ${x.f.pending}`);
         if (!x.slow || x.lanes.length !== 1) return;
@@ -122,7 +125,7 @@ describe("a refused place never strands a slow pointer", () => {
     expect(bad.slice(0, 8), "refused place, clause 3").toEqual([]);
   });
 
-  it("refused place, clause 4: a fly-through, and the frame after the view moved, are as before", () => {
+  it("refused place, clause 4: a fly-through, and the frames after the view moved, are as before", () => {
     const bad: string[] = [];
     for (const w of walks) {
       const c = compared(w);
@@ -131,8 +134,8 @@ describe("a refused place never strands a slow pointer", () => {
         if (digest(c.all) !== before[w.name]!.all) bad.push(`${w.name}: frames differ`);
       }
       if (w.kind === "hide") {
-        n.clause4++;
-        if (digest(c.afterHide) !== before[w.name]!.afterHide) bad.push(`${w.name}: the frame after the view moved differs`);
+        n.clause4 += w.frames.filter((x) => x.afterHide).length;
+        if (digest(c.afterHide) !== before[w.name]!.afterHide) bad.push(`${w.name}: the frames after the view moved differ`);
       }
     }
     expect(bad, "refused place, clause 4").toEqual([]);

@@ -928,6 +928,7 @@ export function createLandingModel(options: LandingOptions): LandingModel {
       laneId = spotId = null;
       approached = null;
       lastPending = null;
+      wayInRefused = false;
       farHeld = false;
       flung = false;
       slowFrom = null;
