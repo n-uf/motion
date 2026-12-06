@@ -499,17 +499,8 @@ const RAIL = "one answer over a rail";
  * failure goes here by name until it is fixed. A case of "one answer over a rail" is named
  * `<clause> | <window> | <held> at x <x>, y <first> to <last> (<points>) | targets <its answer>, lanes <theirs>`: each
  * run of sampled points down one line that disagree the same way, so a run that grows or shrinks is a new name.
- *
- * Beside the rail, 2 and 6 px into the open column next to it, down the column's whole height: the lanes there are
- * those of a new-column gap and of the column, `targets()` the gap's alone. A drag-model disagreement (lanes against
- * `targets()`), which 26.12.12 shows with no declaration too, so it is pending, not a failure of the tiers.
  */
-const PENDING: readonly string[] = [
-  `${RAIL} | gives way last: B at 900, Findings just declared, pages | pages at x 34, y 1.4 to 397.4 (133) | targets gap:left-1:start:0, lanes gap:left-1:start:0+column:left:1`,
-  `${RAIL} | gives way last: B at 900, Findings just declared, pages | pages at x 34, y 400.4 to 799.4 (134) | targets gap:left-1:start:1, lanes gap:left-1:start:1+column:left:1`,
-  `${RAIL} | gives way last: B at 900, Findings just declared, pages | pages at x 38, y 1.4 to 397.4 (133) | targets gap:left-1:start:0, lanes gap:left-1:start:0+column:left:1`,
-  `${RAIL} | gives way last: B at 900, Findings just declared, pages | pages at x 38, y 400.4 to 799.4 (134) | targets gap:left-1:start:1, lanes gap:left-1:start:1+column:left:1`,
-];
+const PENDING: readonly string[] = [];
 const pendingIn = (clause: string): string[] => PENDING.filter((k) => k.startsWith(`${clause} | `));
 const pendingHeld = PENDING.filter((k) => !k.startsWith(`${RAIL} | `));
 
@@ -570,7 +561,8 @@ function decisions(s: DockState, held: string, previous: DockLayout | undefined,
   const t = !pick || pick.refuse || pick.place?.kind === "home" || pick.place?.kind === "none" ? "stay" : pick.place?.kind === "float" ? "float" : pick.id;
   const own = solve(s, previous ? { previous } : {}).items[held]!;
   const regions = dockDrag(s, held, { ...opts, grab: { x: own.rect.width / 2, y: own.rect.height / 2 } }).regions;
-  const over = regions.lanes.filter((l) => inside(l.rect, p));
+  // (The lanes the pointer is in: inside one of their `hits`; a lane's `rect` is where it is drawn.)
+  const over = regions.lanes.filter((l) => l.hits.some((r) => inside(r, p)));
   const lane = (l: Lane): string => {
     const a = l.axis === "x" ? p.x : p.y;
     if (l.refused.some((r) => a >= r.along[0] && a <= r.along[1])) return "stay";
