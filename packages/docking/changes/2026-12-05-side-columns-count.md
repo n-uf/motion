@@ -9,7 +9,7 @@
   nothing, and `setSide` moves no column onto it. A state that declares nothing gets the targets it had.
 - **`"one"` is deprecated:** it reads as 1. Declare `1`; `"one"` is removed in the first breaking release after hosts
   declare a number. Under `"one"`, a rail stop on a side that keeps a column no longer makes a second, folded column
-  there; every other target is as before.
+  there; from a state within the cap, every other target is as before.
 - **`mergeSideColumns(state, max?)`** (additive): each side's columns past `max` merge into its `max`-th column (by
   ring), which keeps its id and options and takes the inner columns' items after its own, by ring; the `max − 1`
   outermost stay as they are. `max` is read as the cap is; left out, it is the declared cap, or 1 with none, so a host
