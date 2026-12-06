@@ -645,7 +645,8 @@ first column. A column folds:
   hand, and a column that shows no item. With no declaration, or every open column declared, give-way is as it was. Under `previous`, what
   gave way stays so while the content still fits, room that comes back unfolds in the reverse order, and ages alone
   change nothing; `previous` never keeps a declared column narrow or folded while a column of the first tier is open,
-  so the first solve after a panel is declared may fold another column at once. Still too narrow: `content-narrow`; under `contentMin.height` (overlay bars counted): `content-short`.
+  so the first solve after a panel is declared may fold another column at once. Still too narrow: `content-narrow`;
+  under `contentMin.height` (overlay bars counted): `content-short`.
   With `contentMin.chromeWidth`, a lower floor for chrome, the content gives way first: compact rails and side toolbar
   bars may take it down to that floor while the columns keep their width and move aside, and only below it does a
   column shrink, then fold. A compact rail or a side toolbar bar is chrome only where its side has a column template or
