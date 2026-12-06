@@ -121,8 +121,11 @@ describe("The declared give last: the two host scenes", () => {
   it("checked layouts of every kind (not vacuous)", () => {
     for (const k of ["fresh", "down", "up", "press", "declared"] as const) expect(t[k], k).toBeGreaterThan(1000);
   });
-  it("clause 1 and clause 2 hold on every layout", () => {
-    expect(t.failures.slice(0, 8), "declared give last").toEqual([]);
+  it("clause 1 holds on every layout", () => {
+    expect(t.failures.filter((f) => f.includes("clause 1")).slice(0, 8), "declared give last, clause 1").toEqual([]);
+  });
+  it("clause 2 holds on every walk down", () => {
+    expect(t.failures.filter((f) => f.includes("clause 2")).slice(0, 8), "declared give last, clause 2").toEqual([]);
   });
   it("at each fold width, one step up and one step down give the walk's two layouts", () => {
     expect(edges.folds).toBeGreaterThan(50);
