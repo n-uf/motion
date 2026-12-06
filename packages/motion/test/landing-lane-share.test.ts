@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Point, Rect } from "../src/shapes";
-import { createLandingModel, LANDING_MARGINS, LANDING_TOUCH_MARGINS, type LandingFrame, type LandingLane, type LandingMargins, type LandingRegions } from "../src/drag";
+import { createLandingModel, LANDING_GATES, LANDING_MARGINS, LANDING_TOUCH_MARGINS, type LandingFrame, type LandingLane, type LandingMargins, type LandingRegions } from "../src/drag";
 import { listed, NEAR } from "./listed-geometry";
 
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
@@ -91,6 +91,29 @@ function seeded(seed: number): () => number {
   };
 }
 const SPEEDS = [0.08, 0.15, 0.3, 0.8, 1.5, 3];
+/**
+ * The first sample from `from` on that lies strictly inside `r` and ends a slow, settled step, as the gates read one: its
+ * step from the last sample that moved is at most `stepSpeed` (across a gap of 40 ms or more, a crawl of at most 3 px),
+ * and no step of known speed in the `pause` ms before it was faster than `slideSpeed`. Infinity when none.
+ */
+function firstSlowSettledIn(s: readonly Sample[], from: number, r: Rect): number {
+  const steps: { t: number; v: number }[] = [];
+  let moved = 0;
+  for (let i = 1; i < s.length; i++) {
+    const [t, x, y] = s[i]!;
+    const [t0, x0, y0] = s[moved]!;
+    if (x === x0 && y === y0) continue;
+    const d = Math.hypot(x - x0, y - y0);
+    const v = t - t0 >= 40 && d > 3 ? Infinity : d / (t - t0);
+    steps.push({ t, v });
+    moved = i;
+    const inside = x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height;
+    // (A step of unknown speed, across a gap, is no fling.)
+    const settled = steps.every((st) => st.t < t - LANDING_GATES.pause || !Number.isFinite(st.v) || st.v <= LANDING_GATES.slideSpeed);
+    if (i >= from && inside && v <= LANDING_GATES.stepSpeed && settled) return i;
+  }
+  return Infinity;
+}
 /**
  * A seeded drive inside the two lanes: lifted at the held lane's middle, then 3 to 6 legs to points in either lane (most
  * of them in the other lane's first `exit + 4` px), each at a speed from a still creep to a fling, some with a rest.
@@ -616,8 +639,13 @@ describe("landing: the hold reaches at most a third into a place that takes noth
       const plain = playIn(regions, s, uncapped(set.margins));
       // The entry: where it was when the full hold stopped short of the second column (a gutter at least `exit` wide);
       // with a narrower gutter the full hold reached into the second column, and the cap can only let it in sooner.
-      if (g >= set.margins.exit) expect(entry, `${say}: the entry frame`).toBe(entryOf(plain));
-      else expect(entry, `${say}: the entry frame`).toBeLessThanOrEqual(entryOf(plain));
+      // A gutter at least `exit` wide is a refused place the pointer leaves the first column into: refusal holds no lane
+      // shut, so the entry is that frame, or earlier on the first slow, settled step inside the second column, never
+      // on another frame.
+      if (g >= set.margins.exit) {
+        const firstSlow = firstSlowSettledIn(s, left, regions.lanes[1]!.rect);
+        expect([entryOf(plain), ...(firstSlow < entryOf(plain) ? [firstSlow] : [])], `${say}: the entry frame`).toContain(entry);
+      } else expect(entry, `${say}: the entry frame`).toBeLessThanOrEqual(entryOf(plain));
       if (plain.slice(firstLetGo(plain), entryOf(plain)).some((f) => f.region === "open")) floatedBefore++;
     }
     // (The property bites: without the cap some of these crossings carried the float.)
