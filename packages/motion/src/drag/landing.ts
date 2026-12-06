@@ -17,8 +17,8 @@ import type { LandingRegion } from "./region";
  * - **The stage's edge** is the easiest place to dock: a pointer past the stage by up to `edge` px counts as on its
  *   edge, so it lies deep inside a lane drawn against that edge; beyond, it is nowhere.
  * - **A lane is hit in its `hits`** (else its `rect`): every measure of the pointer below reads the hit area, so "its
- *   rect" there is its hit area; where two of its own hit rects meet there is no side. `rect` is where the lane is drawn,
- *   read only for whether a refused place lies within the lane.
+ *   rect" there is its hit area; where two of its own hit rects meet there is no side. `rect` is read only to draw;
+ *   whether a refused place lies within the lane is read on the outline of its `hits`.
  * - **A lane holds** while the pointer is inside its rect grown by `exit`, whatever lies under it. Inside, over a spot's
  *   stretch it is at that spot; over a refused stretch of the lane, refused ("Can't go here"). (Docking's `lanes()`
  *   joins a refused stretch shorter than the item to its spots.)
@@ -407,8 +407,8 @@ export interface LandingModel {
 const inside = (r: Rect, p: Point, grow = 0): boolean => p.x >= r.x - grow && p.x <= r.x + r.width + grow && p.y >= r.y - grow && p.y <= r.y + r.height + grow;
 const strictlyIn = (r: Rect, p: Point): boolean => p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
 
-// A lane is hit in its `hits` (else its `rect`): every measure of the pointer below reads the hit area. `rect` is where
-// the lane is drawn; it answers one question of layout: whether a refused place lies within the lane.
+// A lane is hit in its `hits` (else its `rect`): every measure below reads the hit area, never the outline; `rect` is
+// read only to draw.
 /** A lane's hit rects. */
 const hitsOf = (lane: LandingLane): readonly Rect[] => lane.hits ?? [lane.rect];
 /** `p` is inside the lane: inside one of its hit rects. */
@@ -423,6 +423,13 @@ const hitAt = (lane: LandingLane, p: Point): Rect => hitsOf(lane).reduce((m, r) 
 const lanesTouch = (a: LandingLane, b: LandingLane): boolean => hitsOf(a).some((r) => hitsOf(b).some((s) => touches(r, s)));
 /** A rect touches the lane's hit area. */
 const touchesLane = (r: Rect, lane: LandingLane): boolean => hitsOf(lane).some((s) => touches(r, s));
+/** The smallest rect that holds the lane's hit area. */
+const hullOf = (lane: LandingLane): Rect => {
+  const rs = hitsOf(lane);
+  const x0 = Math.min(...rs.map((r) => r.x));
+  const y0 = Math.min(...rs.map((r) => r.y));
+  return { x: x0, y: y0, width: Math.max(...rs.map((r) => r.x + r.width)) - x0, height: Math.max(...rs.map((r) => r.y + r.height)) - y0 };
+};
 /**
  * The stretch of the lane's hit area across its axis, along the line through `p`: the hit rects that line crosses, joined
  * where they meet (where two of a lane's own hit rects meet there is no side), the piece `p` lies in. Outside the hit
@@ -869,9 +876,12 @@ export function createLandingModel(options: LandingOptions): LandingModel {
       // other lane, a lane is entered on a slow step only (a fly-through opens no room). Entering reads it, and so does a
       // touching lane's takeover: a held lane never pre-empts it.
       const lanesHere = regions.lanes.filter((l) => inLane(l, p) && !(l.owns && nearLift));
-      // (Within a lane: within its `rect`, where it is drawn, the one question of layout `rect` answers: a column's panel
-      // that reaches into a new-column line's zone cut out of its hit area is still the column's own.)
-      const within = (b: Rect, l: LandingLane): boolean => b.x >= l.rect.x - 1 && b.y >= l.rect.y - 1 && b.x + b.width <= l.rect.x + l.rect.width + 1 && b.y + b.height <= l.rect.y + l.rect.height + 1;
+      // (Within a lane: within the smallest rect that holds its hit area, so a column's panel that reaches into a
+      // new-column line's zone cut out of it is still the column's own.)
+      const within = (b: Rect, l: LandingLane): boolean => {
+        const h = hullOf(l);
+        return b.x >= h.x - 1 && b.y >= h.y - 1 && b.x + b.width <= h.x + h.width + 1 && b.y + b.height <= h.y + h.height + 1;
+      };
       const overRefused = (l: LandingLane): boolean =>
         Number.isFinite(step) && step <= gates.stepSpeed && settled && lanesHere.length === 1 && [...regions.blocked, ...regions.refused].some((b) => strictlyIn(b, p) && !within(b, l));
       const next = homeHere ? undefined : (owner ?? touchingHere.find((l) => gate(l) || slid(l) || overRefused(l)));
