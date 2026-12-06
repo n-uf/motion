@@ -340,7 +340,7 @@ closed items counts (`openItem` puts them back in it); a declared column edge (n
 empty side loses) counts, empty or not: empty already, or emptied by the lift of a lone panel, it keeps its box and a drop
 there lands in it, so no `column:<side>:$` lane or target is offered for the same place, and no two lanes draw one rect.
 A column the lift empties does not count unless it is declared, so on a full side a panel alone in its column can still
-move to the other side of its neighbour. A drag offers a new-column line on a side exactly when the count is below the
+move to the other side of its neighbor. A drag offers a new-column line on a side exactly when the count is below the
 cap; on a full side an item goes into one of its columns by its gaps, or nowhere on that side. A rail stop
 (`rail:<side>:<ring>`) makes a new column, folded by hand, so a full side offers one only where it puts the item into a
 column that exists (under `foldedColumnDrop: "end"`, the end of the last folded column) or where the item is folded into
