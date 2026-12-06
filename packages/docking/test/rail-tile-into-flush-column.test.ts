@@ -59,12 +59,12 @@ function broken(f: LandingFrame): string | null {
 }
 
 /**
- * Pending: the column's first px, entered from the rail. The lane is pending (the still gate wants `depth`, 8 px, from
- * the column's side that faces the rail) and the frame keeps the rail's "refused" (inside a lane not yet entered, the
- * region is what it was on the way in), so it draws the lane's Near guides and lands nowhere. A host in a real browser
- * sees the same band, dx 0 to 7.
+ * Pending: none. The column's first px, entered from the rail, were pending (the still gate wants `depth`, 8 px, from
+ * the column's side that faces the rail, and the frame kept the rail's "refused"), dx 0 to 7, until refusal held no lane
+ * shut: while what the pointer was on the way in is refused and it is inside exactly one lane, the first slow step that
+ * ends in it enters that lane.
  */
-const PENDING: readonly string[] = [0, 1, 2, 3, 4, 5, 6, 7].map((dx) => `from the rail | dx ${dx}`);
+const PENDING: readonly string[] = [];
 
 describe("a folded rail tile walked into a column flush with its rail", () => {
   const failures = new Map<string, string>();
