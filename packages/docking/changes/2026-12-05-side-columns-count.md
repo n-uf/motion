@@ -9,7 +9,7 @@
   nothing, and `setSide` moves no column onto it. A state that declares nothing gets the targets it had.
 - **`"one"` is deprecated:** it reads as 1. Declare `1`; `"one"` is removed in the first breaking release after hosts
   declare a number.
-- **Changed (behaviour) under `"one"`:** a side that keeps a column now takes no second one from anything. A rail
+- **Changed (behavior) under `"one"`:** a side that keeps a column now takes no second one from anything. A rail
   stop that would make a second, folded column there is no longer offered (26.12.11 offered it: the one way a side
   under `"one"` ended with two columns). And `moveTo` with a column or rail place, `dockHome` (whose home may be a
   column that is gone) and `setSide` (moving a column there) now change nothing on such a side, where 26.12.11 did
