@@ -326,15 +326,43 @@ tile. A tile dragged within its own rail still moves among that rail's places, s
 offered, whatever `railDrop` says, and on a declared rail no stop folds an open panel; with no rail showing, an open
 panel has no stop there. It is a declaration too, never stored.
 
-**One column per side.** With `DockState.sideColumns: "one"`, a side has at most one column (`isSideColumn`: a left or right
-edge that takes something and is neither a compact rail nor a toolbar bar). A drag offers a new-column line only on a side
-with no column holding an item once the dragged item is lifted; where the side has a column, an item goes into it by its
-gaps. A side with a declared column edge (not a dynamic `column: true` one, which an empty side loses), empty or not,
-has that column as its column: empty already, or emptied by the lift of a lone panel, it keeps its box and a drop there
-lands in it, so no `column:<side>:$` lane or target is offered for the same place, and no two lanes draw one rect.
-`mergeSideColumns(state)` merges a side's columns into the outermost, its items first and the others' after in
-ring order, keeping the outermost's id and size; a host calls it as it reads a stored layout, so what it stores next is
-what it shows and what a drag reads. A declaration, never stored.
+**A cap on a side's columns.** `DockState.sideColumns` is the most columns a side may hold (`isSideColumn`: a left or
+right edge that takes something and is neither a compact rail nor a toolbar bar). A side never gains a column past its
+cap. One function reads it, `sideColumnCap(state)`, for the target rule, the merge's default and a host alike: absent or
+`Infinity`, no cap (as before); a whole number of 1 or more, itself; any other number rounded down, never below 1 (a cap
+computed from a width reads 0 as 1 and 2.5 as 2); not a number, 1. Nothing throws, since a declaration is rebuilt on
+every render. `"one"` reads as 1 and is deprecated: declare `1`; `"one"` goes in the first breaking release after hosts
+declare a number.
+
+The count is the columns the side would hold if the dragged item were dropped on another side. A folded column counts
+(folded by hand or by give-way: it is still a column, and opens again when the window widens); a column holding only
+closed items counts (`openItem` puts them back in it); a declared column edge (not a dynamic `column: true` one, which an
+empty side loses) counts, empty or not: empty already, or emptied by the lift of a lone panel, it keeps its box and a drop
+there lands in it, so no `column:<side>:$` lane or target is offered for the same place, and no two lanes draw one rect.
+A column the lift empties does not count unless it is declared, so on a full side a panel alone in its column can still
+move to the other side of its neighbour. A drag offers a new-column line on a side exactly when the count is below the
+cap; on a full side an item goes into one of its columns by its gaps, or nowhere on that side. A rail stop
+(`rail:<side>:<ring>`) makes a new column, folded by hand, so a full side offers one only where it puts the item into a
+column that exists (under `foldedColumnDrop: "end"`, the end of the last folded column) or where the item is folded into
+that rail already (every stop is home then); it never makes a column there. With both columns of a full side folded, a
+drag to that side finds its rail's tiles but no line and no open column.
+
+No change function makes a column past the cap from a state within it: `moveTo` with a column or rail place on a full
+side returns the state it was given, so `dockHome` (whose home may be a column that is gone) leaves the item where it is;
+`setSide` moves no column onto a full side. Nothing else makes a column: "Move to ›" and the arrow keys offer `stops`,
+the drag's own places under the same rule, and `openItem` puts a closed item back in the column that kept it.
+
+The layout draws what the state holds; it never enforces the cap. Lowering the cap merges nothing: a host that lowers it
+calls the merge. `mergeSideColumns(state, max?)` keeps a side's `max − 1` outermost columns as they are; the `max`-th
+(by ring) keeps its id and its options, its `size` among them, and takes the inner columns' items after its own, by ring,
+each column's order kept; the others are deleted and the side's rings closed up. It goes by position only, never by
+use, so a repair gives the same result each time. It moves items whole: no item's `used` or `kept` changes. `max` is read
+as the cap is; left out, it is the cap the state declares, or 1 with none, so a host that declares 2 can call
+`mergeSideColumns(state)` on every read and a stored two-column layout stays as it is. With `max` 1 it is the 26.12.11
+function. A host calls it as it reads a stored layout, so what it stores next is what it shows and what a drag reads.
+The merged column is drawn as any column is: at its `size` where the user set one, else as wide as its widest open item
+asks, so with no `size` it can draw wider than before the merge (300 px before, 350 after, where the panel taken in asks
+350). A host declares no more column edges on a side than its cap. A declaration, never stored.
 
 **Nearest bar zones.** With `DockState.barZones: "nearest"`, a bar's start, center and end zones meet halfway between the
 landing rects either side of each boundary, not at thirds, so the pointer picks the zone whose landing is nearest it. A
