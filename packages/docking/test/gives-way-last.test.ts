@@ -204,7 +204,7 @@ describe("The declared give last: the pinned points", () => {
       const base = sceneAt(scene, 820, { declare: ["findings"] });
       const s: DockState = {
         ...base,
-        edges: [{ id: "anchor:thumbs", side: "left", ring: 0, accepts: [], items: ["thumbs"], cross: { min: 80, max: 400, rail: 30 } }, ...base.edges.map((e) => (e.side === "left" ? { ...e, ring: (e.ring ?? 0) + 1 } : e))],
+        edges: [{ id: "anchor:thumbs", side: "left", ring: 0, accepts: [], items: ["thumbs"], cross: { min: 80, max: 400, rail: 30 } }, ...base.edges.map((e) => (e.side === "left" ? { ...e, ring: e.ring + 1 } : e))],
         items: { ...base.items, thumbs: { id: "thumbs", kind: "thumbs", used: 0, fixed: true, forms: { column: [{ kind: "open", main: { min: 120, natural: 240, grows: true }, cross: { natural: 120, min: 80 } }] } } },
       };
       const l = solve(s);

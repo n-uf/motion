@@ -74,12 +74,12 @@ const isLR = (e: DockEdge): boolean => e.side === "left" || e.side === "right";
 export function givers(state: DockState): DockEdge[] {
   return state.edges.filter((e) => {
     if (!isLR(e) || !(e.column === true || e.giveWay === true) || state.rails?.[e.side as "left" | "right"] === undefined) return false;
-    const shown = e.items.filter((id) => state.items[id] && !state.items[id]!.closed);
+    const shown = e.items.filter((id) => state.items[id] && !state.items[id].closed);
     return shown.length > 0 && !shown.every((id) => (state.items[id]!.from ?? 0) > 0);
   });
 }
 /** Whether `e` holds a declared panel: one it shows is declared. */
-export const declaredIn = (state: DockState, e: DockEdge): boolean => e.items.some((id) => state.items[id] && !state.items[id]!.closed && (state.givesWayLast ?? []).includes(id));
+export const declaredIn = (state: DockState, e: DockEdge): boolean => e.items.some((id) => state.items[id] && !state.items[id].closed && (state.givesWayLast ?? []).includes(id));
 /** The edges `l` folded by give-way. */
 export const foldedBy = (l: DockLayout): Set<string> => new Set(l.notes.flatMap((n) => (n.code === "column-folded" || n.code === "kept-folded" ? [n.edge] : [])));
 /** What `state` draws with room to spare: solved fresh in a stage wide enough that nothing gives way. */
@@ -101,9 +101,9 @@ export function clause1(state: DockState, l: DockLayout, spare: DockLayout = roo
 
 /** A column's minimum as give-way reads it: its edge's `cross.min` and the widest open setter's. */
 export function minOf(state: DockState, e: DockEdge): number {
-  const shown = e.items.filter((id) => state.items[id] && !state.items[id]!.closed);
+  const shown = e.items.filter((id) => state.items[id] && !state.items[id].closed);
   const set = shown.map((id) => state.items[id]!.forms.column?.[0]?.cross.min ?? 0);
-  return Math.max(e.cross.min ?? 0, ...set);
+  return Math.max(e.cross.min, ...set);
 }
 
 /**
