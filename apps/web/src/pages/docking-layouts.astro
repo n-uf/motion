@@ -67,7 +67,7 @@ const plain = (html: string) => html.replace(/<[^>]+>/g, "");
     <div class="section-head">
       <span class="eyebrow">In plain JavaScript</span>
       <h2 class="section-title">How do I make dockable panels in JavaScript?</h2>
-      <p>Describe the window as a <code>DockState</code> from <code>@n-uf/docking</code>: edges along its sides, the panels as items, and any floats. <code>solve(state)</code> returns every rect, and your code draws a panel in each. For a drag, <code>targets(state, id)</code> lists where the panel can go, and each target carries the layout a release there makes, so the preview is the result.</p>
+      <p>Describe the window as a <code>DockState</code> from <code>@n-uf/docking</code>: edges along its sides, the panels as items, and any floats. <code>solve(state)</code> returns every rect, and your code draws a panel in each. Changes such as <code>moveTo(state, id, place)</code> return a new state, so the app keeps one value and redraws from <code>solve</code>.</p>
     </div>
   </section>
 
@@ -77,8 +77,8 @@ const plain = (html: string) => html.replace(/<[^>]+>/g, "");
       <h2 class="section-title">Dock, float or fold</h2>
     </div>
     <div class="rules two">
-      <div class="rule"><h3>Dock</h3><p>The panel sits in a column or a bar along the window's edge, next to your documents. Docked panels share the edge and never overlap.</p></div>
-      <div class="rule"><h3>Float</h3><p>Tear a panel off and it hovers above the documents, placed clear of the docked panels and the window's own controls. Drop it on a column or a rail and it docks again. The app chooses which panels may float.</p></div>
+      <div class="rule"><h3>Dock</h3><p>The panel sits in a column or a bar along the window's edge, next to your documents. Docked panels share the edge without overlapping.</p></div>
+      <div class="rule"><h3>Float</h3><p>Tear a panel off and it hovers above the documents, fitted clear of the docked panels and the window's own controls where there is room. Drop it on a column or a rail that takes it and it docks again. The app chooses which kinds of panel may float.</p></div>
       <div class="rule"><h3>Fold</h3><p>When room runs out, an open panel folds to its header, then to an icon in the side rail, then into the » menu. When room comes back, it opens again in reverse order. You can also fold one by hand.</p></div>
     </div>
   </section>
