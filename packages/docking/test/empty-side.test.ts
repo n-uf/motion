@@ -9,11 +9,13 @@
  *    a frame, commits what 26.12.13 commits there at that pace. Every difference is counted and listed, and one kind is
  *    allowed, by the docs: on the band of a column there that draws nothing the side's one line is not hit, so where
  *    26.12.13 opened a new column a release now joins that column, or, within 8 px of the band's outer side where that is
- *    not the window's edge, floats. On the rail too (a drawn rail or a rail drop strip keeps its own drop, as in
+ *    not the window's edge, floats; and beyond the band, in the strip between it and the window's edge, the line is the
+ *    only lane hit, so a slow release there opens the new column, as a fast one did in 26.12.13. On the rail too (a drawn rail or a rail drop strip keeps its own drop, as in
  *    26.12.13), a release commits what 26.12.13 commits.
  * 2. **No dead strip at the rail:** a slow rest on the side's rail, and a slow pass across it, land on the side's line;
  *    where the lane of a column that draws nothing lies over the rail too, in that column, as in 26.12.13 (a side's one
- *    line cuts nothing from it, and it wins the tie there, as it did). Where another lane owns the rail (it is drawn, with its tiles, or a rail drop strip lies over it) they land as in
+ *    line cuts nothing from it, and it wins the tie there, as it did; where 26.12.13 had the line there, the column
+ *    now, as the line is not hit over its band). Where another lane owns the rail (it is drawn, with its tiles, or a rail drop strip lies over it) they land as in
  *    26.12.13, and never nowhere.
  *
  * The baseline is 26.12.13's lanes under today's landing model, not the released 26.12.13 whole: it is
@@ -89,6 +91,17 @@ for (const { w, sides } of emptySideWindows()) {
           count(`on a closed column's band, 26.12.13's new column now ${c.startsWith("float") ? "floats (outer 8 px)" : "joins the column"}, at ${pace} px/frame`);
           return;
         }
+        // Beyond the band, in the strip between it and the window's edge, the side's one line is now the only lane hit:
+        // a slow release there opens the new column, as a fast one did in 26.12.13 (the slow hand no longer carries the
+        // column's lane over from the band).
+        const flick = b.commits[120];
+        if (!band && bands.length > 0 && c === s.line && bands.some((l) => was[i]!.startsWith(`gap:${l.id}:`)) && flick !== undefined) {
+          const fast = unruns(flick)[i];
+          if (fast === s.line) {
+            count(`beyond a closed column's band, a slow release now opens the new column as a fast one did, at ${pace} px/frame`);
+            return;
+          }
+        }
         count(s.rail && inside(s.rail, p) ? "differences on the rail" : "differences off the rail");
         failed("1", `${w.name} | ${s.side} at ${p.x.toFixed(1)},${p.y.toFixed(1)} at ${pace} px/frame: ${was[i]} -> ${c}`);
       });
@@ -102,15 +115,17 @@ for (const { w, sides } of emptySideWindows()) {
     if (!owned) {
       count("rails no other lane owns");
       // Where the lane of a column that draws nothing lies over the rail too, a drop there goes into that column, as in
-      // 26.12.13 (it wins the tie over the side's line there, as it did).
+      // 26.12.13 (it wins the tie over the side's line there, as it did), and, where 26.12.13 had the side's line there,
+      // now too: the line is not hit over that column's band.
       const intoEmpty = (c: string, wc: string | undefined): boolean =>
-        c === wc && w.state.edges.some((e) => e.side === s.side && e.column === true && (seen.edges[e.id]?.cross ?? 0) <= 0 && c.startsWith(`gap:${e.id}:`));
+        (c === wc && w.state.edges.some((e) => e.side === s.side && e.column === true && (seen.edges[e.id]?.cross ?? 0) <= 0 && c.startsWith(`gap:${e.id}:`))) ||
+        (wc === s.line && bands.some((l) => c.startsWith(`gap:${l.id}:`) && overlap(l.rect, r)));
       for (const [what, c, wc, shown] of [
         ["rest on", rail.rest, b.rest, rail.rest],
         ["pass across", rail.pass, b.pass, rail.passShown],
       ] as const) {
         if (c === s.line && shown === s.line) count(`slow ${what} the rail lands on the side's line`);
-        else if (intoEmpty(c, wc) && shown === c) count(`slow ${what} the rail lands in the column that draws nothing, as in 26.12.13`);
+        else if (intoEmpty(c, wc) && shown === c) count(`slow ${what} the rail lands in the column that draws nothing${c === wc ? ", as in 26.12.13" : ", over its band (26.12.13: the side's line)"}`);
         else failed("2", `${w.name} | ${s.side}: a slow ${what} the rail shows ${shown} and commits ${c}, not the side's line ${s.line} (26.12.13 ${wc ?? "-"})`);
       }
       continue;

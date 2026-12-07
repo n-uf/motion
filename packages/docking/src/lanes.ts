@@ -603,7 +603,7 @@ function lessClosedBands(lanes: readonly DockLane[], byLane: ReadonlyMap<string,
     if (place?.kind !== "column" || columnLineOf(place)?.column !== null) return l;
     const side = place.side;
     const bands = lanes.filter((c) => state.edges.some((e) => e.id === c.id && e.side === side && e.column === true && (seen.edges[e.id]?.cross ?? 0) <= EPS)).map((c) => c.rect);
-    const pieces = bands.reduce<Rect[]>((ps, b) => ps.flatMap((p) => subtract(p, b)), [...(l.hits ?? [l.rect])]).filter((p) => p.width > EPS && p.height > EPS);
+    const pieces = bands.reduce<Rect[]>((ps, b) => ps.flatMap((p) => subtract(p, b)), [...l.hits]).filter((p) => p.width > EPS && p.height > EPS);
     return bands.length === 0 || pieces.length === 0 ? l : { ...l, hits: pieces };
   });
 }

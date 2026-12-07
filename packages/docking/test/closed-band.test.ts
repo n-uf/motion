@@ -153,7 +153,7 @@ describe("a closed column's band joins it at every pace", () => {
       let covered = false;
       if (s.line) {
         count("sides with the side's one line");
-        const hits = s.line.hits ?? [s.line.rect];
+        const hits = s.line.hits;
         // Where the bands cover the line's whole box, nothing of it is left to hit elsewhere: it is kept, one rect with
         // the band, and the column's lane wins the tie (pinned at three paces by clause 2, its points counted apart).
         covered = s.bands.some((b) => b.x <= s.line!.rect.x + 0.01 && b.y <= s.line!.rect.y + 0.01 && b.x + b.width >= s.line!.rect.x + s.line!.rect.width - 0.01 && b.y + b.height >= s.line!.rect.y + s.line!.rect.height - 0.01);
@@ -162,7 +162,7 @@ describe("a closed column's band joins it at every pace", () => {
       }
       // Another lane over the band (a rail's, a rail drop strip's) keeps its own drop there, as in 26.12.13.
       const others = d.drag.regions.lanes.filter((l) => l !== s.line && !s.edges.includes(l.id));
-      const ownedElsewhere = (p: Point): boolean => others.some((l) => (l.hits ?? [l.rect]).some((h) => p.x >= h.x && p.x <= h.x + h.width && p.y >= h.y && p.y <= h.y + h.height));
+      const ownedElsewhere = (p: Point): boolean => others.some((l) => l.hits.some((h) => p.x >= h.x && p.x <= h.x + h.width && p.y >= h.y && p.y <= h.y + h.height));
       // 2, 3 and the pending clause: every probe point of the band, at every pace.
       const box = s.line?.rect ?? s.bands[0]!;
       for (const band of s.bands) {
