@@ -1054,10 +1054,15 @@ function settle(lane: DockLane, drawn: DockLayout, state: DockState, dragged: st
   return { ...l, marks };
 }
 
-/** `r`'s pieces along `axis` less `cs`: each one that crosses it (overlaps it across `axis`) takes its span along `axis`. */
+/**
+ * `r`'s pieces along `axis` less `cs`: each one that crosses it (overlaps it across `axis`) takes its span along `axis`.
+ * A line that lies along `axis` (zero thick across it: a column's own line beside a box) takes no room from `r`: it is a
+ * place's edge, not room, and its span along `axis` is the whole lane, which would take the whole of `r`.
+ */
 function piecesLess(r: Rect, axis: Axis, cs: readonly Rect[]): [number, number][] {
   const span = (x: Rect): [number, number] => [lo(x, axis), lo(x, axis) + len(x, axis)];
-  const crosses = (c: Rect): boolean => (axis === "x" ? c.y < r.y + r.height - EPS && r.y < c.y + c.height - EPS : c.x < r.x + r.width - EPS && r.x < c.x + c.width - EPS);
+  const crosses = (c: Rect): boolean =>
+    axis === "x" ? c.y < r.y + r.height - EPS && r.y < c.y + c.height - EPS && c.height > EPS : c.x < r.x + r.width - EPS && r.x < c.x + c.width - EPS && c.width > EPS;
   let ps: [number, number][] = [span(r)];
   for (const c of cs) {
     if (!crosses(c)) continue;

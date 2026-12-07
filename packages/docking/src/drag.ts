@@ -250,6 +250,10 @@ export function dockDrag(state: DockState, dragged: string, options: DockLaneOpt
   };
   const shownLayout = (frame: Pick<DockGuideFrame, "held" | "room">): DockLayout => screenOf(frame).layout;
 
+  // The item's own place: the first spot `lanes()` marks home (absent for a float).
+  const home = base.lanes.flatMap((l) => l.spots.filter((s) => s.home).map((s) => ({ lane: l.id, spot: s.id })))[0];
+  const ownPlace = home;
+
   const guides = (frame: DockGuideFrame): DockLaneMark[] => {
     if (frame.guides.length === 0) return [];
     const held = after(frame.held);
@@ -265,7 +269,11 @@ export function dockDrag(state: DockState, dragged: string, options: DockLaneOpt
     const drawnThere = (id: string): boolean => drawnIn(screen.layout, id);
     for (const g of frame.guides) {
       const mine = after(g.held);
-      if (mine === held) {
+      // Home is one place whichever way the pointer moves: a lane named with the held item's own place (home) draws its
+      // guide as the screen has it, the pointer's frame or not. The landing the pointer would take there is the held item's
+      // own slot, which that guide is, so it is never cut by it, and the lane is no Near lane.
+      const isHome = !!ownPlace && g.held?.kind === "spot" && g.held.spot === ownPlace.spot;
+      if (mine === held || isHome) {
         // Rule B: a lane the screen doesn't draw (an empty edge with no band there) is drawn in the layout that creates
         // it, its one spot's; every other lane in the screen's layout. A lane of no edge (a new column beside one) marks its
         // spots' landings, each in its own layout: it too is drawn as the layout that creates it, and gives way like one.
@@ -315,7 +323,5 @@ export function dockDrag(state: DockState, dragged: string, options: DockLaneOpt
     return shown.flatMap((s) => (s === near ? s.marks : marksLess(s.marks, axis(s.lane), cut)));
   };
 
-  // The item's own place: the first spot `lanes()` marks home (absent for a float).
-  const home = base.lanes.flatMap((l) => l.spots.filter((s) => s.home).map((s) => ({ lane: l.id, spot: s.id })))[0];
   return { regions, ...(home ? { home } : {}), after, landingOf, spotsOf, shown: shownLayout, guides };
 }
