@@ -4,6 +4,7 @@ import type { Rect } from "../index";
 import {
   panesOf,
   splitTreeOps,
+  type Split,
   tilingConformance,
   tilingDrag,
   type StackedSplit,
@@ -12,12 +13,12 @@ import {
   type TilingSubject,
   type TilingTree,
 } from "../src/tiling";
-import { randomTree, seeded } from "./tiling-fixture";
+import { randomTree, seeded, uniform } from "./tiling-fixture";
 import { shuffle } from "./stack-fixture";
 
 const ops = splitTreeOps<string>();
 const AREA: Rect = { x: 0, y: 0, width: 800, height: 500 };
-const opts = (more: Partial<TilingDragOptions<StackedSplit<string>, string>> = {}): TilingDragOptions<StackedSplit<string>, string> => ({ ops, area: AREA, min: 40, ...more });
+const opts = (more: Partial<TilingDragOptions<StackedSplit<string>, string>> = {}): TilingDragOptions<StackedSplit<string>, string> => ({ ops, area: AREA, min: uniform(40), ...more });
 
 /** A column of a over b on the left (40 %), c on the right: the sketch's three panes. */
 const three: StackedSplit<string> = { split: { axis: "x", ratio: 0.4, a: { axis: "y", ratio: 0.5, a: { pane: "a" }, b: { pane: "b" } }, b: { pane: "c" } } };
@@ -210,17 +211,29 @@ describe("tilingDrag: refusals", () => {
     expect(d.after({ kind: "join", at: "c" }).refusal).toEqual({ code: "join" });
   });
 
-  it("room along and across the split, from the base rect (canSplitPane), with the numbers", () => {
-    const d = tilingDrag(three, pane("a"), opts({ gap: 8, min: 200 }));
-    // b is 316 wide in the base: a left drop needs 2 * 200 + 8.
-    expect(d.after({ kind: "beside", at: "b", side: "left" }).refusal).toEqual({ code: "room-along", need: 408, have: 316 });
+  it("no room rule on the target's rect: the neighbours give way two dividers off, and the moved ratio is committed", () => {
+    const d = tilingDrag(three, pane("a"), opts({ gap: 8, min: uniform(200) }));
+    // b is 316 wide in the base, short of 2 * 200 + 8: c gives way at the root.
+    const a = d.after({ kind: "beside", at: "b", side: "left" });
+    expect(a.refusal).toBeNull();
+    for (const p of ["a", "b", "c"]) expect(a.layout.get(p)!.width, p).toBeGreaterThanOrEqual(200 - 1e-6);
+    const root = a.tree.split as Extract<Split<string>, { a: unknown }>;
+    expect(root.ratio, "the root's ratio, written").not.toBe(0.4);
+    // A window lower than every pane's least height refuses no drop that leaves no pane lower than it is now.
     const flat: StackedSplit<string> = { split: { axis: "x", a: { pane: "p" }, b: { a: { pane: "q" }, b: { pane: "r" }, axis: "x" } } };
-    const f = tilingDrag(flat, pane("p"), { ops, area: { x: 0, y: 0, width: 800, height: 100 }, min: 120 });
-    expect(f.after({ kind: "beside", at: "q", side: "right" }).refusal).toEqual({ code: "room-across", need: 120, have: 100 });
+    const f = tilingDrag(flat, pane("p"), { ops, area: { x: 0, y: 0, width: 800, height: 100 }, min: uniform(120) });
+    expect(f.after({ kind: "beside", at: "q", side: "right" }).refusal).toBeNull();
   });
 
-  it("fit: in the layout the release makes, a pane below min refuses the place", () => {
-    // An adapter that places the subject in a sliver: the room is there, the fit is not.
+  it("fit: where the room is not there, the refusal names the pane, the dimension and the shortfall", () => {
+    const pq: StackedSplit<string> = { split: { axis: "x", ratio: 0.5, a: { pane: "p" }, b: { pane: "q" } } };
+    const d = tilingDrag(pq, pane("p"), { ops, area: { x: 0, y: 0, width: 300, height: 200 }, min: uniform(140) });
+    // q alone is 200 high: q and p need 140 each under it. The subject is named first.
+    expect(d.after({ kind: "beside", at: "q", side: "bottom" }).refusal).toEqual({ code: "fit", pane: "p", dimension: "height", needs: 140, gets: 100 });
+  });
+
+  it("give-way repairs a change the adapter makes too thin, and writes the ratio it gave way to", () => {
+    // An adapter that places the subject in a sliver: the room is there, so the split gives way.
     const sliver: TilingTree<StackedSplit<string>, string> = {
       ...ops,
       beside: (t, s, at, side, size) => {
@@ -230,26 +243,28 @@ describe("tilingDrag: refusals", () => {
         return { ...placed, split: thin(placed.split) };
       },
     };
-    const d = tilingDrag(three, pane("a"), opts({ ops: sliver, min: 40 }));
-    expect(d.after({ kind: "beside", at: "c", side: "right" }).refusal).toEqual({ code: "fit", pane: "a" });
+    const d = tilingDrag(three, pane("a"), opts({ ops: sliver, min: uniform(40) }));
+    const a = d.after({ kind: "beside", at: "c", side: "right" });
+    expect(a.refusal).toBeNull();
+    expect(a.layout.get("a")!.width).toBeCloseTo(40, 6);
   });
 
   /** p narrow (80 px) on the left, q and r beside it. */
   const narrow: StackedSplit<string> = { split: { axis: "x", ratio: 0.1, a: { pane: "p" }, b: { axis: "x", ratio: 0.5, a: { pane: "q" }, b: { pane: "r" } } } };
-
-  it("fit on a swap: each pane takes the other's rect, and the one that lands below min refuses it", () => {
-    // q lifted onto p: q would take p's 80 px.
-    expect(tilingDrag(narrow, pane("q"), opts({ min: 100 })).after({ kind: "swap", at: "p" }).refusal).toEqual({ code: "fit", pane: "q" });
-    // p lifted onto q: p takes q's room, and q would take p's 80 px.
-    expect(tilingDrag(narrow, pane("p"), opts({ min: 100 })).after({ kind: "swap", at: "q" }).refusal).toEqual({ code: "fit", pane: "q" });
-    // With room on both sides the swap stands.
-    expect(tilingDrag(narrow, pane("q"), opts({ min: 60 })).after({ kind: "swap", at: "p" }).refusal).toBeNull();
+  it("a swap gives way: each pane takes the other's slot, and a slot too narrow for its new pane widens", () => {
+    // q lifted onto p: q takes p's 80 px slot, which widens to q's 100.
+    const a = tilingDrag(narrow, pane("q"), opts({ min: uniform(100) })).after({ kind: "swap", at: "p" });
+    expect(a.refusal).toBeNull();
+    expect(a.layout.get("q")!.width).toBeCloseTo(100, 6);
+    // p lifted onto q: q takes p's 80 px and widens too; p, which was 80 wide, is owed only its 80.
+    expect(tilingDrag(narrow, pane("p"), opts({ min: uniform(100) })).after({ kind: "swap", at: "q" }).refusal).toBeNull();
   });
 
-  it("fit on a join: judged on the stack's rect in the layout the join makes", () => {
-    // r joined to p: the stack, drawn as r, is p's 80 px.
-    expect(tilingDrag(narrow, pane("r"), opts({ min: 100 })).after({ kind: "join", at: "p" }).refusal).toEqual({ code: "fit", pane: "r" });
-    expect(tilingDrag(narrow, pane("r"), opts({ min: 100 })).after({ kind: "join", at: "q" }).refusal).toBeNull();
+  it("a join is judged on the stack's rect, which gives way like a pane", () => {
+    // r joined to p: the stack, drawn as r, takes p's 80 px slot and widens it to r's 100.
+    const a = tilingDrag(narrow, pane("r"), opts({ min: uniform(100) })).after({ kind: "join", at: "p" });
+    expect(a.refusal).toBeNull();
+    expect(a.layout.get("r")!.width).toBeCloseTo(100, 6);
   });
 
   it("a subject not in the tree is an error", () => {
@@ -279,7 +294,7 @@ describe("tilingConformance", () => {
   };
 
   it("the reference adapter holds every property over a sweep of trees, subjects and places", () => {
-    const run = tilingConformance(trees(7, 60), { ops: numOps, area: AREA, min: 30, gap: 6, handle: 2 });
+    const run = tilingConformance(trees(7, 60), { ops: numOps, area: AREA, min: uniform(30), gap: 6, handle: 2 });
     expect(run.failures).toEqual([]);
     expect(run.ok).toBe(true);
     // `folded-refused` checks only under a fold (test/tiling-fold-hit.test.ts runs it).
@@ -291,7 +306,7 @@ describe("tilingConformance", () => {
     const run = tilingConformance(trees(11, 40), {
       ops: numOps,
       area: { x: 0, y: 0, width: 1200, height: 700 },
-      min: 20,
+      min: uniform(20),
       gap: 4,
       floor: (child) => ({ min: "pane" in child && child.pane % 2 === 0 ? 120 : 40 }),
     });
@@ -305,7 +320,7 @@ describe("tilingConformance", () => {
 
   it("catches an adapter that does not release: the subject is then in the tree twice", () => {
     const keeps: TilingTree<StackedSplit<string>, string> = { ...ops, release: (t) => t };
-    const run = tilingConformance([three, stacked], { ops: keeps, area: AREA, min: 10 });
+    const run = tilingConformance([three, stacked], { ops: keeps, area: AREA, min: uniform(10) });
     expect(run.ok).toBe(false);
     expect(run.counts["subject-once"].failed).toBeGreaterThan(0);
   });
@@ -319,7 +334,7 @@ describe("tilingConformance", () => {
         return s.kind === "pane" && ops.stackOf!(t, at) ? { split: swapped.split } : swapped;
       },
     };
-    const run = tilingConformance([stacked], { ops: loses, area: AREA, min: 10 });
+    const run = tilingConformance([stacked], { ops: loses, area: AREA, min: uniform(10) });
     expect(run.ok).toBe(false);
     expect(run.counts["swap-keeps-stack-mates"].failed).toBeGreaterThan(0);
   });
@@ -332,7 +347,7 @@ describe("tilingConformance", () => {
       swap: (t, s, at) => ops.beside(ops.release(t, s), s, at, "left", { kind: "half" }),
       normalize: (t) => ({ ...t, split: t.split && !("pane" in t.split) ? { ...t.split, ratio: 0.5 + (n++ % 2) * 0.1 } : t.split }),
     };
-    const run = tilingConformance([three], { ops: broken, area: AREA, min: 10 });
+    const run = tilingConformance([three], { ops: broken, area: AREA, min: uniform(10) });
     expect(run.ok).toBe(false);
     expect(run.counts["swap-exchanges"].failed).toBeGreaterThan(0);
     expect(run.counts["normalize-idempotent"].failed).toBeGreaterThan(0);

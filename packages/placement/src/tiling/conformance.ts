@@ -27,7 +27,8 @@ export const TILING_PROPERTIES = [
   /**
    * A swap puts the partner in the subject's lift rect and the subject in the partner's, and the others keep theirs.
    * Not checked under per-child layout callbacks (`fixed`, `fixedAcross`, `floor`), which may move the ratios, nor
-   * under a fold (a swap can change which pane comes first, and so which side of a fold shows).
+   * under a fold (a swap can change which pane comes first, and so which side of a fold shows), nor where a pane gave
+   * way (the swap's tree has ratios written).
    */
   "swap-exchanges",
   /** A swap puts the partner in the subject's old slot of the split (as it is drawn there) and the subject in the partner's. Checked under every option, the per-child callbacks included. */
@@ -40,7 +41,10 @@ export const TILING_PROPERTIES = [
    * holds the base's keys and the subject's, and no other. Catches an adapter whose `release` leaves the subject in.
    */
   "subject-once",
-  /** `beside` and `join` commit `normalize(change(release(tree)))`: the subject is released first, then placed. */
+  /**
+   * `beside` and `join` commit `normalize(change(release(tree)))`, its splits' ratios aside (where panes gave way, the
+   * ratios they gave way to are written in): the subject is released first, then placed.
+   */
   "release-first",
   /** A whole stack moves as one: after any change its members are in one stack, in their order. */
   "stack-moves-whole",
@@ -175,6 +179,20 @@ export function tilingConformance<T, K>(trees: Iterable<T>, options: TilingDragO
   const lay = (t: T, order: readonly K[]) => layoutSplitTree(ops.split(t), area, withOrder(options, order));
   const drawnAs = (t: T, k: K): K => ops.stackOf?.(t, k)?.active ?? k;
   const callbacks = !!(options.fixed || options.fixedAcross || options.floor);
+  /**
+   * `t` with the ratios of `like`'s splits written in (`ops.ratios`), node for node where the two splits have the same
+   * shape: the tree a change commits when only its ratios gave way. `t` itself where the shapes differ.
+   */
+  const withRatiosOf = (t: T, like: T): T => {
+    const ratios = new Map<Split<K>, number>();
+    const walk = (x: Split<K> | null, y: Split<K> | null): boolean => {
+      if (!x || !y) return x === y;
+      if ("pane" in x || "pane" in y) return "pane" in x && "pane" in y && Object.is(x.pane, y.pane);
+      if (y.ratio !== undefined && y.ratio !== x.ratio) ratios.set(x, y.ratio);
+      return walk(x.a, y.a) && walk(x.b, y.b);
+    };
+    return walk(ops.split(t), ops.split(like)) && ratios.size > 0 ? ops.ratios(t, ratios) : t;
+  };
   /** Every key of `t`: each drawn pane, a stack counted as its members. */
   const keysOf = (t: T): K[] => panesOf(ops.split(t)).flatMap((p) => ops.stackOf?.(t, p)?.members ?? [p]);
   /** The keys `keys` holds more than once. */
@@ -255,7 +273,9 @@ export function tilingConformance<T, K>(trees: Iterable<T>, options: TilingDragO
         // Per-child layout callbacks (floors, fixed lengths) read which pane is where, so a swap may move the split
         // ratios themselves: the exchange is then what those callbacks make of it, and is not checked. Under a fold a
         // swap can change which pane comes first, and so which side of a fold shows: not checked either.
-        if (h.kind === "swap" && !callbacks && !options.fold) {
+        // A swap where a pane gave way writes ratios: the exchange is then the give-way's, and is not checked.
+        const gaveWay = h.kind === "swap" && !sameData(a.tree, norm(ops.swap(tree, subject, h.at)));
+        if (h.kind === "swap" && !callbacks && !options.fold && !gaveWay) {
           const partner = drawnAs(a.tree, h.at);
           const exchanged = near(a.layout.get(partner), subjectLift) && near(a.layout.get(own), liftOf(h.at));
           const others = [...a.layout].every(([p, r]) => p === own || p === partner || near(r, liftOf(p)));
@@ -287,7 +307,7 @@ export function tilingConformance<T, K>(trees: Iterable<T>, options: TilingDragO
         if (h.kind === "beside" || h.kind === "join") {
           const released = ops.release(tree, subject);
           const changed = h.kind === "beside" ? ops.beside(released, subject, h.at, h.side, { kind: "half" }) : ops.join!(released, subject, h.at, h.index);
-          check("release-first", sameData(a.tree, norm(changed)), () => `${show(h)}: after().tree is not normalize(change(release(tree)))`);
+          check("release-first", sameData(a.tree, withRatiosOf(norm(changed), a.tree)), () => `${show(h)}: after().tree is not normalize(change(release(tree))), its ratios aside`);
         }
         if (subject.kind === "stack" && h.kind !== "home") {
           const ms = subject.stack.members;

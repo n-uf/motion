@@ -26,7 +26,7 @@ import {
   type TilingSubject,
 } from "../src/tiling";
 import { shuffle } from "./stack-fixture";
-import { randomTree, seeded } from "./tiling-fixture";
+import { randomTree, seeded, uniform } from "./tiling-fixture";
 
 type Node = Split<number>;
 type Tree = StackedSplit<number>;
@@ -34,7 +34,7 @@ type Branch = Exclude<Node, { readonly pane: number }>;
 
 const ops = splitTreeOps<number>();
 const SIDES: readonly Side[] = ["top", "right", "bottom", "left"];
-const MIN = 40;
+const MIN = uniform(40);
 
 /** Seeded cases: a tree of 2–8 panes with an axis on every split, a folding host, an area. */
 function* population(seed: number, count: number): Generator<{ tree: Node; options: TilingDragOptions<Tree, number> }> {
@@ -348,14 +348,13 @@ describe("tilingDrag with a fold: properties over seeded trees", () => {
     expect(seen, "named case targets").toBeGreaterThan(10);
   });
 
-  it("partner may fold: no room codes under a fold, and a pane dropped beside or swapped may fold", () => {
+  it("partner may fold: a pane dropped beside or swapped may fold", () => {
     let partnerFolds = 0;
     let fits = 0;
     for (const c of drags(27, 120)) {
       for (const h of heldOf(c.tree, c.subject)) {
         const a = c.drag.after(h);
         const code = a.refusal?.code;
-        expect(code === "room-along" || code === "room-across", "partner may fold: no room codes under a fold").toBe(false);
         if (code === "fit") fits += 1;
         if (a.refusal === null && h.kind !== "home" && foldedOf(a.folds).has(h.at)) partnerFolds += 1;
       }
@@ -431,7 +430,7 @@ describe("tilingDrag with a fold: by example", () => {
   // Three columns of 300 px floors in 700 px: two stay open, the third is a spine on the right.
   const tree: Node = { id: "root", a: { pane: 0 }, b: { id: "pair", a: { pane: 1 }, b: { pane: 2 }, axis: "x" }, axis: "x" };
   const fold: SplitFold<number> = { floor: () => 300, spine: 14, order: [0, 1, 2] };
-  const options: TilingDragOptions<Tree, number> = { ops, area: { x: 0, y: 0, width: 700, height: 400 }, min: 40, gap: 0, fold };
+  const options: TilingDragOptions<Tree, number> = { ops, area: { x: 0, y: 0, width: 700, height: 400 }, min: MIN, gap: 0, fold };
 
   it("a pane carried in, held as a spine: no home, its spine segment the lift rect, opened at a drop", () => {
     const drag = tilingDrag<Tree, number>({ split: tree }, { kind: "pane", pane: 2 }, options);
@@ -456,7 +455,7 @@ describe("tilingDrag with a fold: by example", () => {
   const stackedOptions = (floor: (key: number) => number, order: readonly number[] = [1, 2]): TilingDragOptions<Tree, number> => ({
     ops,
     area: { x: 0, y: 0, width: 500, height: 400 },
-    min: 40,
+    min: MIN,
     fold: { floor: (node) => ("pane" in node ? floor(node.pane) : 300), spine: 14, order },
   });
 

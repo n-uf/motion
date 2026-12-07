@@ -16,11 +16,11 @@ import {
   type TilingHitTarget,
   type TilingSubject,
 } from "../src/tiling";
-import { hitStartCheck, randomTree, seeded } from "./tiling-fixture";
+import { hitStartCheck, randomTree, seeded, uniform } from "./tiling-fixture";
 
 const ops = splitTreeOps<string>({ bar: 26 });
 const AREA: Rect = { x: 0, y: 0, width: 800, height: 500 };
-const opts = (more: Partial<TilingDragOptions<StackedSplit<string>, string>> = {}): TilingDragOptions<StackedSplit<string>, string> => ({ ops, area: AREA, gap: 8, min: 40, ...more });
+const opts = (more: Partial<TilingDragOptions<StackedSplit<string>, string>> = {}): TilingDragOptions<StackedSplit<string>, string> => ({ ops, area: AREA, gap: 8, min: uniform(40), ...more });
 const pane = (p: string): TilingSubject<string> => ({ kind: "pane", pane: p });
 
 /** a over b on the left (40 %), c on the right. */
@@ -370,7 +370,7 @@ describe("tilingHitConformance: every property", () => {
 
   it("hold with floors and a minimum: inserts that move other panes are counted", () => {
     const floor = () => ({ min: 120 });
-    const r = tilingHitConformance([three, stacked, ...trees(5, 8, false)], opts({ floor, min: 60 }));
+    const r = tilingHitConformance([three, stacked, ...trees(5, 8, false)], opts({ floor, min: uniform(60) }));
     expect(r.failures).toEqual([]);
     expect(r.ok).toBe(true);
   });
