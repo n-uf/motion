@@ -119,4 +119,22 @@ export const FAQS: Record<string, QA[]> = {
       a: "Use <code>stops(state, id)</code> from <code>@n-uf/docking</code>. It returns the group's targets in reading order, the left side, the top bars, the bottom bars, the right side and floating last, for the arrow keys and a \"Move to\" menu. Each stop is a target, so its <code>after</code> is the move. Your app handles the keys and draws the focus.",
     },
   ],
+  "/docking-layout-libraries/": [
+    {
+      q: "Which dockview package should I install for plain JavaScript?",
+      a: "Install dockview. The dockview-core README calls dockview-core an internal package, not a supported install target, and says dockview re-exports it in full. Our lab measured dockview-core's UMD build, not the dockview package, so the dockview size on this page is the core's, and we never built the dockview package.",
+    },
+    {
+      q: "Can I swap Golden Layout for @n-uf/docking without a rewrite?",
+      a: "No. Golden Layout ships tabs, splitters and drop indicators, while @n-uf/docking draws nothing, so you write the panels, the tab strip and the drag yourself. Its released docs describe no popout windows, and its README says it is young and not stable. In our lab it took 89 setup lines, against 17 to 31 for the others.",
+    },
+    {
+      q: "Is dockview free to use?",
+      a: "dockview's packages are MIT licensed, apart from dockview-enterprise, a separate commercial edition with a 30-day trial. Its licensing page lists smart guides, layout undo and redo, multi-row and pinned tabs, and auto-hide edge groups among the Enterprise features. Check that page before you depend on a feature you saw in a demo.",
+    },
+    {
+      q: "How big is each docking library in a bundle?",
+      a: "Golden Layout was the smallest in our lab, at 32,885 bytes of gzipped JavaScript and CSS as built. @n-uf/docking came to 47,914 (with our own drawing code included), dockview-core to 114,644, and the three React libraries to 118,953 to 148,578, or 49,878 to 79,503 once a React hello is subtracted.",
+    },
+  ],
 };
