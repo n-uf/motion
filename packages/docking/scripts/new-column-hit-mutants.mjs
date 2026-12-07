@@ -31,7 +31,7 @@ const CUT = "ps.flatMap((p) => subtract(p, z))";
 const KEPT = "  return pieces.length === 0 ? lane : { ...lane, hits: pieces };";
 const KEY_LINE = "  if (!line) return id;";
 const KEY = '  return line.column === null ? `column:${line.side}:$` : `column:${line.side}:${line.column}${line.of === "inner" ? ":inner" : ""}`;';
-const HITS_OF = "const hitsOf = (lane: LandingLane): readonly Rect[] => lane.hits ?? [lane.rect];";
+const HITS_OF = "const hitsOf = (lane: LandingLane): readonly Rect[] => (lane.hits && lane.hits.length > 0 ? lane.hits : [lane.rect]);";
 const NEAR = "const nearHits = (lane: LandingLane, p: Point, grow: number): boolean => hitsOf(lane).some((r) => inside(r, p, grow));";
 const DEPTH = "  if (!inLane(lane, p)) return 0;\n  const [lo, hi] = stretchAt(lane, p);";
 const SEAM = "    if (a > hi + 1e-6) {";
