@@ -37,8 +37,8 @@ export const FAQS: Record<string, QA[]> = {
   ],
   "/window-motion/": [
     {
-      q: "What is a spring in @n-uf/motion?",
-      a: "An animation with no fixed duration. The value moves toward its target, keeps the speed it already had (after a fling, for example) and slows as it arrives. By default it stops exactly on its target, though a fast fling can carry it past and back. The settle curve never passes its target.",
+      q: "What is a critically damped spring?",
+      a: "A spring with just enough damping to reach its target without swinging past it on its own. <code>createSpring</code> in <code>@n-uf/motion</code> is critically damped by default (<code>dampingRatio</code> 1, stiffness 300). It has no fixed duration, keeps the speed it already had and stops exactly on its target, though a fast fling can carry it past and back.",
     },
     {
       q: "Why does the settle never overshoot its target?",
