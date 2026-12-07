@@ -21,7 +21,10 @@ const HOLDS = 'const holds = !isHome && screen !== held && g.held?.kind === "spo
 const OWN = "const own = screen.marks.filter((m) => m.lane === g.lane && notHeld(m));";
 const OWN_TWICE =
   'const own = screen.marks.filter((m) => m.lane === g.lane && notHeld(m)).flatMap((m) => (isHome && m.kind === "box" ? [m, { ...m, kind: "line" as const, id: m.id.replace("/box/", "/line/") }] : [m]));';
-const HATCH = 'return rest.startsWith("hatch/") ? pieces(name.replace(/:(before|after)$/, "")) : name;';
+const places = "src/guide-places.ts";
+const U = "test/guide-places.test.ts";
+const HATCH = 'return rest.startsWith("hatch/") ? withoutPieces(name.replace(/:(before|after)$/, "")) : name;';
+const PIECES = "s.replace(/(?:~[cl]?\\d+|#\\d+)+$/, \"\")";
 const CROSSES =' && c.height > EPS : c.x < r.x + r.width - EPS && r.x < c.x + c.width - EPS && c.width > EPS;';
 
 const MUTANTS = [
@@ -58,8 +61,14 @@ const MUTANTS = [
   {
     n: 6,
     what: "a striped end of the pointer's place left drawn",
-    patches: [[drag, HATCH, "return name;"]],
+    patches: [[places, HATCH, "return name;"]],
     by: [P, /^pointer's place: it has a guide as well as its landing/, /4\. the pointer's place is its landing \(Outline/],
+  },
+  {
+    n: 7,
+    what: "a refused stretch's piece (#1) is part of its place's name",
+    patches: [[places, PIECES, 's.replace(/(?:~[cl]?\\d+)+$/, "")']],
+    by: [U, /^#1: /, /less every piece suffix/],
   },
 ];
 
