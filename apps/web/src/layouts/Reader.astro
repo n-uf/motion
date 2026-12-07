@@ -6,6 +6,7 @@ import Site from "./Site.astro";
 import "../styles/reader.css";
 import ExtLink from "../components/ExtLink.astro";
 import ScheduledBadge from "../components/ScheduledBadge.astro";
+import Sources from "../components/Sources.astro";
 import { sections, pathOf, dateText, pageInfo, kindLabel, isLive, showDrafts, type Entry, type Section } from "../data/content";
 import { orgNode, webPage, article, breadcrumbs, faqPage } from "../data/schema";
 import { npmUrl, repoUrl } from "../data/site";
@@ -68,12 +69,7 @@ const jsonLd = [
       </div>
 
       {d.sources.length > 0 && (
-        <div class="sources">
-          <h2 class="cap">Sources</h2>
-          <ul>
-            {d.sources.map((s) => <li><ExtLink href={s.url}>{s.title}</ExtLink> <span class="chk">checked {dateText(s.checked)}</span></li>)}
-          </ul>
-        </div>
+        <Sources groups={[{ items: d.sources.map((s) => ({ title: s.title, url: s.url, checked: dateText(s.checked) })) }]} />
       )}
 
       <div class="get">

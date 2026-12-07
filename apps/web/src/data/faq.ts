@@ -1,7 +1,8 @@
 // Questions and answers, shown on a page and in its FAQPage structured data (answers word for word as shown).
 // A page that shows questions has its list in FAQS below, keyed by its path. An answer is one paragraph (it may hold
-// <code>), opening with the direct answer, 40 to 60 words (scripts/faq.test.mjs checks the count). Facts come only
-// from the packages' READMEs and docs. Tiling is named only as the shipped entry, `./tiling`, never as a topic of its own.
+// <code>), opening with the direct answer, 40 to 60 words (scripts/faq.test.mjs checks the count). Facts about the
+// n-uf packages come only from their READMEs and docs; facts about other libraries only from the pages the answer or
+// its page cites (the comparison page's Sources, in src/data/docking-compare.ts). Tiling is named only as the shipped entry, `./tiling`, never as a topic of its own.
 import { faqPage } from "./schema";
 
 export interface QA { id?: string; q: string; a: string }
