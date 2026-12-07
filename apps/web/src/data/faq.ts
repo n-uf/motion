@@ -76,7 +76,7 @@ export const FAQS: Record<string, QA[]> = {
     },
     {
       q: "How is drag intent different from Pragmatic drag and drop or dnd kit?",
-      a: "Pragmatic drag and drop's hitbox and dnd kit's collision detection decide which target, or which edge of it, the pointer is over. Drag intent works a step earlier: from the pointer's path it decides whether and when an indicator shows at all, through aiming, a hold band and a switch delay. Independent; not affiliated with either.",
+      a: "Pragmatic drag and drop's hitbox and dnd kit's collision detection decide which target, or which edge of it, the pointer is over. Drag intent makes that pick too, then decides from the pointer's path whether and when an indicator shows: aiming, a hold band, a switch delay. n-uf is not affiliated with <a href=\"https://github.com/atlassian/pragmatic-drag-and-drop\" target=\"_blank\" rel=\"noopener\">Pragmatic drag and drop</a> or <a href=\"https://dndkit.com/concepts/droppable\" target=\"_blank\" rel=\"noopener\">dnd kit</a>.",
     },
   ],
   "/docking-layouts/": [
@@ -126,19 +126,19 @@ export const FAQS: Record<string, QA[]> = {
   "/docking-layout-libraries/": [
     {
       q: "Which dockview package should I install for plain JavaScript?",
-      a: "Install dockview. The dockview-core README calls dockview-core an internal package, not a supported install target, and says dockview re-exports it in full. Our lab measured dockview-core's UMD build, not the dockview package, so the dockview size on this page is the core's, and we never built the dockview package.",
+      a: "Install <code>dockview</code>. The dockview-core README calls dockview-core an internal package, not a supported install target, and says <code>dockview</code> re-exports it in full. The dockview size and setup lines on this page are for dockview-core's UMD build, which is what our lab measured; we did not build the <code>dockview</code> package.",
     },
     {
       q: "Can I swap Golden Layout for @n-uf/docking without a rewrite?",
-      a: "No. Golden Layout ships tabs, splitters and drop indicators, while @n-uf/docking draws nothing, so you write the panels, the tab strip and the drag yourself. Its released docs describe no popout windows, and its README says it is young and not stable. In our lab it took 89 setup lines, against 17 to 31 for the others.",
+      a: "No. Golden Layout ships tabs, splitters and drop indicators, while @n-uf/docking draws nothing, so you write the panels, the tab strip and the drag yourself. Its released docs mention no popout windows, and its README says it is young and not stable. In our lab it took 89 setup lines, against 17 to 31 for the others.",
     },
     {
       q: "Is dockview free to use?",
-      a: "dockview's packages are MIT licensed, apart from dockview-enterprise, a separate commercial edition with a 30-day trial. Its licensing page lists smart guides, layout undo and redo, multi-row and pinned tabs, and auto-hide edge groups among the Enterprise features. Check that page before you depend on a feature you saw in a demo.",
+      a: "Yes for its MIT packages: dockview, dockview-core and the React, Vue and Angular ones. dockview-enterprise is a separate commercial edition with a 30-day trial, and the licensing page lists smart guides, layout undo and redo, multi-row and pinned tabs, and auto-hide edge groups among its features. Check that page before relying on a feature from a demo.",
     },
     {
       q: "How big is each docking library in a bundle?",
-      a: "Golden Layout was the smallest in our lab, at 32,885 bytes of gzipped JavaScript and CSS as built. @n-uf/docking came to 47,914 (with our own drawing code included), dockview-core to 114,644, and the three React libraries to 118,953 to 148,578, or 49,878 to 79,503 once a React hello is subtracted.",
+      a: "Golden Layout was the smallest in our lab, at 32,885 bytes of gzipped JavaScript and CSS as built. @n-uf/docking came to 47,914 (with our own drawing code included), dockview-core's UMD build to 114,644, and the three React libraries to 118,953 to 148,578, or 49,878 to 79,503 once a React hello is subtracted.",
     },
   ],
 };

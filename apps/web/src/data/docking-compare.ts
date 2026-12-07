@@ -30,7 +30,8 @@ export const LAB: LabRow[] = [
   { name: "rc-dock", pkg: "rc-dock", version: "5.0.0", licence: "Apache-2.0", framework: "React", gzip: 148578, noReact: 79503, setup: "20 / 24", drawn: "Nothing" },
   { name: "react-mosaic", pkg: "react-mosaic-component", version: "7.2.1", licence: "Apache-2.0", framework: "React", gzip: 118953, noReact: 49878, setup: "25 / 29",
     drawn: "Nothing (its default toolbar icons are empty boxes without Blueprint's icon CSS)" },
-  { name: "@n-uf/docking", pkg: "@n-uf/docking", version: "26.12.14", licence: "PolyForm Perimeter 1.0.1 (source-available)", framework: "None", gzip: 47914, setup: "89 / 92",
+  { name: "@n-uf/docking", pkg: "@n-uf/docking", version: "26.12.14", licence: "PolyForm Perimeter 1.0.1 (source-available)", framework: "None", gzip: 47914,
+    gzipNote: "includes our own drawing and drag code", setup: "89 / 92",
     drawn: "Everything: panel chrome, the tab strip, the main area, the drop preview and the pointer drag (we did not wire splitters)" },
 ];
 
@@ -40,7 +41,7 @@ export interface DocsRow { name: string; floating: string; popout: string; tabs:
 export const DOCS_AND_DRAG: DocsRow[] = [
   { name: "Golden Layout", floating: "Not mentioned", popout: "Yes, “more limited than in the original v1”", tabs: "Yes: stacks with tabs in a header", touch: "Listed in its features",
     observed: "Docked at the right edge, full height, 637 px wide. A synthetic touch drag gave the same." },
-  { name: "dockview", floating: "Yes", popout: "Yes (it needs an empty same-origin HTML page, /popout.html by default)", tabs: "Yes", touch: "“Touch and mobile” in its README",
+  { name: "dockview", floating: "Yes", popout: "Yes (it needs an empty same-origin HTML page, /popout.html by default)", tabs: "Yes", touch: "“Touch & mobile support” in its README",
     observed: "At x 1270, docked beside the Doc A/B group (640 px wide); at x 1279, a full-height right column (640 px). A synthetic touch drag gave the x 1270 result." },
   { name: "FlexLayout", floating: "Yes (floating panels)", popout: "Yes (new browser windows)", tabs: "Yes", touch: "“Mobile support (iPad, Android)” in its README",
     observed: "At x 1270, docked beside the Doc A/B tabset; at x 1279, at the right edge, full height, 374 px wide. A synthetic touch drag did not dock: Files stayed where it was." },
@@ -49,7 +50,7 @@ export const DOCS_AND_DRAG: DocsRow[] = [
   { name: "react-mosaic", floating: "Not mentioned", popout: "Not mentioned", tabs: "Yes (a tab container is a node type)", touch: "Built in (a touch backend)",
     observed: "Docked at the right edge, full height, 631 px wide. A synthetic touch drag gave the same." },
   { name: "@n-uf/docking", floating: "Yes, inside the window (the host draws them)", popout: "Not mentioned", tabs: "No tab groups for content; “tabs” are rail tabs", touch: "Not in the docking package: the host feeds pointer samples",
-    observed: "Our hand-drawn drop preview showed on the right column; released, Files docked at the right, full height, 254 px wide. A synthetic touch drag gave the same." },
+    observed: "We declared an empty right column up front as the place Files could dock. The drop preview we drew showed there; released, Files docked at the right, full height, 254 px wide. A synthetic touch drag gave the same." },
 ];
 
 /** What went wrong, per library, as the lab saw it. */
@@ -58,7 +59,7 @@ export const SNAGS: { name: string; text: string }[] = [
   { name: "dockview", text: "The ESM entry of dockview-core ships no CSS, so our first build rendered unstyled; the UMD build injects the CSS from the JavaScript, and that is the build we measured." },
   { name: "FlexLayout", text: "None in the library (our first type check failed only because we had not installed @types/react)." },
   { name: "rc-dock", text: "With React 19's types and skipLibCheck off, TypeScript reports an error (TS2694) inside rc-dock's own declaration file, because React.ReactChild no longer exists; our files had none." },
-  { name: "react-mosaic", text: "Its default toolbar buttons rendered as empty boxes until Blueprint's icon CSS is added (Blueprint is optional per its docs)." },
+  { name: "react-mosaic", text: "Its default toolbar buttons rendered as empty boxes, because we did not add Blueprint's icon CSS (Blueprint is optional per its docs)." },
   { name: "@n-uf/docking", text: "None: the type check passed and the first build rendered as intended. Of its 89 setup lines, 23 describe the state and 66 are the drawing and the drag." },
 ];
 
@@ -80,7 +81,7 @@ export const MAINTENANCE: MaintRow[] = [
   { name: "FlexLayout", latest: "0.11.2, 2026-11-16", in2026: "17", issues: "5", prs: "4", push: "2026-11-18", stars: "1,392", weekly: "183,519" },
   { name: "rc-dock", latest: "5.0.0, 2026-12-03", in2026: "9 (5 pre-release tags)", issues: "28", prs: "2", push: "2026-12-03", stars: "816", weekly: "32,764" },
   { name: "react-mosaic", latest: "7.2.1, 2026-09-28", in2026: "6 (1 beta tag)", issues: "0", prs: "1", push: "2026-09-28", stars: "4,804", weekly: "153,567" },
-  { name: "@n-uf/docking", latest: "26.12.14, 2026-12-07 01:24 UTC", in2026: "27 (1 stage tag; the first is 2026-11-21)", issues: "not read", prs: "not read", push: "2026-12-07 05:38 UTC (the n-uf/motion repository, which holds three packages)", stars: "1", weekly: "2,553" },
+  { name: "@n-uf/docking", latest: "26.12.14, 2026-12-07 (01:24 UTC)", in2026: "27 (1 stage tag; the first is 2026-11-21)", issues: "not read", prs: "not read", push: "2026-12-07 (05:38 UTC; the n-uf/motion repository, which also holds @n-uf/motion and @n-uf/placement)", stars: "1", weekly: "2,553" },
 ];
 
 /** A discussion thread about the project's status, by number. Described in neutral terms; its title is not quoted. */
@@ -89,9 +90,9 @@ export interface Thread { repo: string; n: number; url: string; facts: string; t
 const GL = "https://github.com/golden-layout/golden-layout/issues";
 export const THREADS: Thread[] = [
   { repo: "Golden Layout", n: 422, url: `${GL}/422`, facts: "opened 2018-04-11, closed 2021-06-30, 86 comments",
-    text: "In April 2018 the original author wrote that he had little time for the project and welcomed anyone who would maintain it. In January 2021 a member wrote that a new contributor had stepped up and that the code was moving to TypeScript." },
+    text: "In April 2018 the original author wrote that he had little time for the project and welcomed anyone who would maintain it. In January 2021 a member wrote that another developer, pbklink, had stepped up and that the code was moving to TypeScript; that port shipped as version 2." },
   { repo: "Golden Layout", n: 832, url: `${GL}/832`, facts: "opened 2023-02-04, open, 11 comments",
-    text: "Per Bothner described his fork. On 2023-02-13 a member offered to transfer the repository and the npm package to him if the other committer agreed. On 2023-02-26 he wrote that he was now an owner and proposed a branch for his changes." },
+    text: "Per Bothner described his fork. On 2023-02-13 a member wrote that neither he nor pbklink had time, and offered to transfer the repository and the npm package to him if pbklink agreed. On 2023-02-26 he wrote that he was now an owner and proposed a branch for his changes." },
   { repo: "Golden Layout", n: 834, url: `${GL}/834`, facts: "opened 2023-02-20, open, 16 comments",
     text: "A proposal to merge Golden Layout with or into other docking projects (the opening post names phosphorjs, FlexLayout and dockview). Per Bothner replied that Golden Layout will not depend on React and that a React wrapper written by someone else was welcome; his last reply is dated 2023-03-21." },
   { repo: "Golden Layout", n: 888, url: `${GL}/888`, facts: "opened 2024-11-13, open, 10 comments",
@@ -136,6 +137,8 @@ export const SOURCES: SourceGroup[] = [
     { title: "dockview site", url: "https://dockview.dev" },
     { title: "dockview: introduction", url: "https://dockview.dev/docs/overview/introduction" },
     { title: "dockview: licensing", url: "https://dockview.dev/docs/overview/licence" },
+    { title: "dockview: floating groups", url: "https://dockview.dev/docs/core/groups/floatingGroups" },
+    { title: "dockview: popout groups (the /popout.html page)", url: "https://dockview.dev/docs/core/groups/popoutGroups" },
     { title: "dockview: llms.txt", url: "https://dockview.dev/llms.txt" },
     { title: "dockview/dockview on GitHub (README, licence file, API)", url: "https://github.com/dockview/dockview" },
     { title: "dockview on npm", url: "https://www.npmjs.com/package/dockview" },
