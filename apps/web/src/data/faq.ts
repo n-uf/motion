@@ -92,6 +92,10 @@ export const FAQS: Record<string, QA[]> = {
       q: "Can I use these docking layouts in React?",
       a: "Yes, with your own rendering. <code>@n-uf/docking</code> has no React components and draws nothing: you keep a <code>DockState</code> in your state, draw the rects <code>solve</code> returns, and feed pointer samples to a drag. For a ready-made React component with tabs and splits but no floating windows, n-uf has a separate library, linked in the note under the demo.",
     },
+    {
+      q: "Can I use these docking layouts in Vue, Svelte or Angular?",
+      a: "Yes, the same way as in React. <code>@n-uf/docking</code> is pure functions over plain data, with no DOM and no framework, so any framework can call it: keep the <code>DockState</code> in your component's state, draw the rects <code>solve</code> returns in any framework, and pass a dragged panel's <code>targets</code> to your drag code.",
+    },
   ],
   "/toolbar-groups/": [
     {
