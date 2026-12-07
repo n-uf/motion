@@ -23,6 +23,7 @@ const painted = "src/tiling/painted.ts";
 const plan = "src/tiling/fold-plan.ts";
 const drag = "src/tiling/drag.ts";
 const drop = "src/tiling/drop.ts";
+const change = "src/tiling/change.ts";
 const hit = "src/tiling/hit.ts";
 
 const MUTANTS = [
@@ -389,19 +390,9 @@ const MUTANTS = [
     by: [DRAG, /every pane the base folds is refused folded/],
   },
   {
-    n: 60,
-    what: "room codes under a fold",
-    // The room rule itself refuses a fold, so the mutant hands it the options without one.
-    patches: [
-      [drag, '?? (held.kind === "beside" && !options.fold ? roomFor(held.at, held.side) : null)', '?? (held.kind === "beside" ? roomFor(held.at, held.side) : null)'],
-      [drag, "if (canSplitPane(r, side, options).ok) return null;", "if (canSplitPane(r, side, { min: options.min, gap: options.gap, handle: options.handle }).ok) return null;"],
-    ],
-    by: [DRAG, /partner may fold: no room codes under a fold/],
-  },
-  {
     n: 61,
     what: "a folded partner refuses fit",
-    patches: [[drop, "(fits(projected.get(at)) || folded?.has(at) === true)", "fits(projected.get(at))"]],
+    patches: [[change, "if (!open.has(pane)) continue;", "if (!open.has(pane) && pane !== first[1]) continue;"]],
     by: [DRAG, /partner may fold: accepted with the partner folded/],
   },
   {

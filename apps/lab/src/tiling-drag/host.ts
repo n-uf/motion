@@ -35,7 +35,11 @@ const BAR = 26;
 const TAB = 92;
 const ops = splitTreeOps<string>({ bar: BAR, tab: () => TAB });
 const AREA: Rect = { x: 0, y: 0, width: 720, height: 440 };
-const OPTIONS = { ops, area: AREA, gap: 8, min: 80 } as const;
+/** Every pane's least size: 80 px each way, but in the narrow tree 02 is a wide pane, its box 560 px wide. */
+const leastOf =
+  (which: TreeId) =>
+  (pane: string): { width: number; height: number } => ({ width: which === "narrow" && pane === "b" ? 560 : 80, height: 80 });
+const optionsFor = (which: TreeId) => ({ ops, area: AREA, gap: 8, min: leastOf(which) });
 
 const NAMES: Readonly<Record<string, string>> = { a: "01 Overview", b: "02 Notes", c: "03 Features", d: "04 Install", e: "05 Examples" };
 export const nameOf = (k: string): string => NAMES[k] ?? k;
@@ -43,7 +47,7 @@ export const nameOf = (k: string): string => NAMES[k] ?? k;
 export type TreeId = "three" | "stacked" | "narrow";
 export type Preview = "snap" | "indicator";
 const TREES: Readonly<Record<TreeId, Tree>> = {
-  /** a narrow on the left, b over c on the right: a side of a has no room for two panes. */
+  /** a narrow on the left, b over c on the right, b a wide pane: a side of a has no room for two panes, as b gives way only to its box. */
   narrow: { split: { axis: "x", ratio: 0.2, a: { pane: "a" }, b: { axis: "y", ratio: 0.5, a: { pane: "b" }, b: { pane: "c" } } } },
   /** The sketch's three panes: a over b on the left, c on the right. */
   three: { split: { axis: "x", ratio: 0.42, a: { axis: "y", ratio: 0.5, a: { pane: "a" }, b: { pane: "b" } }, b: { pane: "c" } } },
@@ -117,7 +121,7 @@ export class Host {
 
   /** The committed tree laid out (no drag). */
   layout(): ReadonlyMap<string, Rect> {
-    return layoutSplitTree(this.tree.split, AREA, OPTIONS).panes;
+    return layoutSplitTree(this.tree.split, AREA, optionsFor(this.start)).panes;
   }
 
   setTree(which: TreeId): void {
@@ -135,7 +139,7 @@ export class Host {
 
   /** Lift `subject` with the pointer at `pointer` (default: its title bar's middle): the hit is built now, on the preview's basis. */
   lift(subject: TilingSubject<string>, pointer?: Point): Held {
-    const drag = tilingDrag(this.tree, subject, OPTIONS);
+    const drag = tilingDrag(this.tree, subject, optionsFor(this.start));
     const at = drag.lift.layout.get(drawnAs(this.tree, keyOf(subject)))!;
     const p = pointer ?? { x: at.x + at.width / 2, y: at.y + BAR / 2 };
     const hit = drag.hit(this.preview === "snap" ? "base" : "lift");

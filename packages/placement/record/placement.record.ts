@@ -247,7 +247,9 @@ describe("record placement", () => {
       if (tree === null || "pane" in tree) continue;
       out.attempt("tiling-hit", id, () => {
         const ops = tile("splitTreeOps")({ bar: 24 });
-        const drag = tile("tilingDrag")({ split: tree }, { kind: "pane", pane: tile("panesOf")(tree)[0] }, { ops, area, gap: 6, min: 60 });
+        // `min` is each pane's least size since `layOutChange`; one number before it.
+        const min = typeof tiling?.layOutChange === "function" ? () => ({ width: 60, height: 60 }) : 60;
+        const drag = tile("tilingDrag")({ split: tree }, { kind: "pane", pane: tile("panesOf")(tree)[0] }, { ops, area, gap: 6, min });
         const grid: Record<string, string> = {};
         for (const basis of ["lift", "base"]) {
           const hit = drag.hit(basis);
