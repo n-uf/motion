@@ -525,14 +525,19 @@ function build(state: DockState, dragged: string, options: DockLaneOptions): Bas
   const settled = newColumnsGiveWay(built.map((l) => settle(l, seen, state, dragged, built, options.emptyLanes, laneRectOver(byLane.get(l.id)!, seen, marking).rect)), (l) => l.id, state);
   // A new-column line beside a seen column owns its zone, as a drawn rail owns its rect: a column's lane is not hit
   // inside it. A side's one line cuts nothing: it is hit over its box (`newColumnHit`), and the lane of a column there
-  // that draws nothing keeps its rect whole, so the two lie over that band as in 26.12.13 and a release there commits
-  // what it committed then.
+  // that draws nothing keeps its rect whole; the line is not hit over that column's band (`lessClosedBands`), so a drop
+  // there goes into that column at every pace.
   const zones = settled.flatMap((l) => {
     const list = byLane.get(l.id);
     const place = list?.[0]?.target.place;
     return place?.kind === "column" && columnLineOf(place)?.column !== null ? lineZone(list!, seen, l.rect) : [];
   });
-  const laneList = settled.map((l) => (halves.has(l.id) ? lessZones(l, zones) : l));
+  const laneList = lessClosedBands(
+    settled.map((l) => (halves.has(l.id) ? lessZones(l, zones) : l)),
+    byLane,
+    state,
+    seen,
+  );
   const onLanes = new Set(laneList.map((l) => l.id));
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- guard for a rail entry left undefined in a layout built by JavaScript callers
   const rails = Object.values(seen.rails).flatMap((r) => (r && r.rect.width > EPS && r.rect.height > EPS ? [r.rect] : []));
@@ -581,6 +586,26 @@ function lessZones(lane: DockLane, zones: readonly Rect[]): DockLane {
   if (over.length === 0) return lane;
   const pieces = over.reduce<Rect[]>((ps, z) => ps.flatMap((p) => subtract(p, z)), [lane.rect]).filter((p) => p.width > EPS && p.height > EPS);
   return pieces.length === 0 ? lane : { ...lane, hits: pieces };
+}
+
+/**
+ * A side's one line (`column:<side>:$`, no column seen beside it) less the bands of the side's columns that draw nothing
+ * (their lanes' rects): where a side shows no column but holds one that draws nothing, a drop on its band goes into that
+ * column, at every pace. Laid over the band as well, the line would take a rest there wherever it is the deeper lane (it
+ * reaches the window's edge where an inset band stops short of it), so a fast approach, which earns no path into either
+ * lane, would open a new column where a slow one joins. The column's lane keeps its rect whole; only where the line is
+ * hit changes, never where it is drawn or its marks. Where nothing of the line is left (the band covers its whole box),
+ * it is kept as it is: the two lanes are one rect there, and the column's lane, the first, takes the tie.
+ */
+function lessClosedBands(lanes: readonly DockLane[], byLane: ReadonlyMap<string, readonly Raw[]>, state: DockState, seen: DockLayout): DockLane[] {
+  return lanes.map((l) => {
+    const place = byLane.get(l.id)?.[0]?.target.place;
+    if (place?.kind !== "column" || columnLineOf(place)?.column !== null) return l;
+    const side = place.side;
+    const bands = lanes.filter((c) => state.edges.some((e) => e.id === c.id && e.side === side && e.column === true && (seen.edges[e.id]?.cross ?? 0) <= EPS)).map((c) => c.rect);
+    const pieces = bands.reduce<Rect[]>((ps, b) => ps.flatMap((p) => subtract(p, b)), [...(l.hits ?? [l.rect])]).filter((p) => p.width > EPS && p.height > EPS);
+    return bands.length === 0 || pieces.length === 0 ? l : { ...l, hits: pieces };
+  });
 }
 
 /**

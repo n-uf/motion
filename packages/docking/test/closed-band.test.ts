@@ -162,18 +162,29 @@ describe("a closed column's band joins it at every pace", () => {
       if (s.line) {
         count("sides with the side's one line");
         const hits = s.line.hits ?? [s.line.rect];
-        if (hits.some((h) => s.bands.some((b) => overlaps(h, b)))) failed("3", `${w.name} | ${s.side}: the side's one line is hit over a closed column's band`);
+        // Where the bands cover the line's whole box, nothing of it is left to hit elsewhere: it is kept, one rect with the band.
+        const covered = s.bands.some((b) => b.x <= s.line!.rect.x + 0.01 && b.y <= s.line!.rect.y + 0.01 && b.x + b.width >= s.line!.rect.x + s.line!.rect.width - 0.01 && b.y + b.height >= s.line!.rect.y + s.line!.rect.height - 0.01);
+        if (covered) count("sides whose band covers the line's box");
+        else if (hits.some((h) => s.bands.some((b) => overlaps(h, b)))) failed("3", `${w.name} | ${s.side}: the side's one line is hit over a closed column's band`);
       }
+      // Another lane over the band (a rail's, a rail drop strip's) keeps its own drop there, as in 26.12.13.
+      const others = d.drag.regions.lanes.filter((l) => l !== s.line && !s.edges.includes(l.id));
+      const ownedElsewhere = (p: Point): boolean => others.some((l) => (l.hits ?? [l.rect]).some((h) => p.x >= h.x && p.x <= h.x + h.width && p.y >= h.y && p.y <= h.y + h.height));
       // 2. Every probe point of the band, at every pace.
       const box = s.line?.rect ?? s.bands[0]!;
       const from = { x: s.side === "right" ? box.x - 40 : box.x + box.width + 40, y: 0 };
       for (const band of s.bands)
         for (const p of bandPoints(band, s.side, s.rail)) {
+          if (ownedElsewhere(p)) {
+            count("band points another lane owns (skipped)");
+            continue;
+          }
           count("band points");
           const got = PACES.map((pace) => releaseAt(d, { ...from, y: p.y }, p, pace));
           got.forEach((c, i) => {
             count("releases");
-            if (!into(c, s.edges)) failed("2", `${w.name} | ${s.side} at ${p.x.toFixed(1)},${p.y.toFixed(1)} at ${PACES[i]} px/frame: ${c}`);
+            if (!into(c, s.edges)) count(`clause 2 misses at ${PACES[i]} px/frame: ${c.replace(/:[^:]*$/, "")}`);
+            if (!into(c, s.edges)) failed("2",`${w.name} | ${s.side} at ${p.x.toFixed(1)},${p.y.toFixed(1)} at ${PACES[i]} px/frame: ${c}`);
           });
         }
     }
