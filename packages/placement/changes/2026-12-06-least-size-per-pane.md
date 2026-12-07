@@ -9,6 +9,7 @@
   the release commits. Where the ordinary layout already gives every pane its due, nothing is written and nothing
   moves. The refusal is `fit` with `{ pane, dimension, needs, gets }` (`TilingFit`), naming the dragged pane first,
   then the target, then the tree's order.
+- Under `resizeFloor: "body"`, in a window too small for its panes' boxes, some swaps and joins that were accepted are now refused, naming the pane that would be squeezed.
 - **Removed (breaking): the `room-along` and `room-across` refusals.** A drag no longer judges the room on the target's
   rect before the change: a drop onto a small pane is accepted where the panes around can give it room, and refused
   `fit` where they cannot.
