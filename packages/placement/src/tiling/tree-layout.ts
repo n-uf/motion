@@ -38,12 +38,19 @@ export function layoutSplitTree<K>(tree: Split<K> | null, area: Rect, options: F
 
 /**
  * `layoutSplitTree`, and each split's ratio in effect into `ratios`, by node: every split the layout decides without a
- * fold; under a fold, every kept split as drawn (a folded split, and the splits under a master split, have none).
+ * fold; under a fold, every kept split as drawn (a folded split, and the splits under a master split, have none). With
+ * `short`, each of those splits decided in a short room.
  * @internal
  */
-export function layoutSplitTreeRatios<K>(tree: Split<K> | null, area: Rect, options: FoldingSplitOptions<K>, ratios: Map<Split<K>, number>): SplitLayout<K> {
-  if (options.fold) return foldLayout(tree, area, options, options.fold, ratios);
-  return { ...laySplitTree(tree, area, options, ratios), spines: new Map(), folds: [] };
+export function layoutSplitTreeRatios<K>(
+  tree: Split<K> | null,
+  area: Rect,
+  options: FoldingSplitOptions<K>,
+  ratios: Map<Split<K>, number>,
+  short: Set<Split<K>> | null = null,
+): SplitLayout<K> {
+  if (options.fold) return foldLayout(tree, area, options, options.fold, ratios, short);
+  return { ...laySplitTree(tree, area, options, ratios, short), spines: new Map(), folds: [] };
 }
 
 /** The options with the fold's order set to `order`; the same options without a fold. @internal */

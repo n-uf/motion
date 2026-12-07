@@ -16,7 +16,7 @@
 import { EPS, type Rect } from "../geometry";
 import type { Side } from "../side";
 import { layOutChange } from "./change";
-import type { DropOptions } from "./drop";
+import type { DropOptions, LeastSize } from "./drop";
 import type { SplitFoldGeometry } from "./fold";
 import { createTilingHit, type TilingBasis, type TilingHit, type TilingHitOptions } from "./hit";
 import type { RailOffset } from "./painted";
@@ -32,6 +32,7 @@ export type { TilingAfter, TilingFit, TilingHeld, TilingLaidOut, TilingMove, Til
  * base's and each change's from it. The options object is never changed: a change's owed floors are its own.
  */
 export interface TilingDragOptions<T, K> extends DropOptions<K>, FoldingSplitOptions<K> {
+  readonly min: LeastSize<K>;
   readonly ops: TilingTree<T, K>;
   /** The stage the tree is laid out in, px. */
   readonly area: Rect;

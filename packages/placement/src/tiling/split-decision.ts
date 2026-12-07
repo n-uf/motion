@@ -48,6 +48,13 @@ export interface SplitSide {
   readonly net?: boolean;
   /** The side's fixed length along the split. */
   readonly fixed?: FixedLength;
+  /**
+   * The side's least size along the split (`SplitOptions.min`; a nested side's is its panes' along it and the gutters,
+   * the largest of theirs across it), read only where a fixed length that is not kept decides the split: there the
+   * length is honoured only after its sibling has its least size. Under the side's need it counts as the need; left
+   * out, it is the need.
+   */
+  readonly least?: number;
 }
 
 /** What one split does: each side's length along it, the ratio in effect, the step that decided, whether it has a divider. */
@@ -90,17 +97,22 @@ export function ratioFitExtent(needA: number, needB: number, gutter: number, net
  *    `min(length, room)`, whatever its sibling needs; the other side takes the rest. Two kept lengths take
  *    `min(first, room)` and `min(second, room − first)`, and what is left stays empty.
  * 3. **Fixed**: else the first side with a usable fixed length (above 0, finite; an unusable first lets the second
- *    decide) takes its length held between the two needs, `min(max(length, own need), room − need of its sibling)`;
- *    the sibling takes the rest. Where the two needs don't fit the room, both are squeezed in proportion to them
- *    (step 5), whatever the length. The stored ratio is never read.
+ *    decide) claims the room after the needs and the least sizes: each side's need, then each side's least size
+ *    (`least`, the fixed side's capped at its length), then the length; the sibling takes the rest. So the fixed side
+ *    takes `min(max(length, own need), room − least of its sibling)`, and where the two least sizes don't fit, the room
+ *    above the needs is shared in proportion to each side's least less its need. Where the two needs don't fit the
+ *    room, it is a short room (step 5), whatever the length: the length claims nothing there. Outside a short room the
+ *    stored ratio is never read.
  * 4. **Ratio**: else the ratio is clamped so each side lands at its need: within
  *    `[(needA + g/2) / E, 1 − (needB + g/2) / E]`. Where the net is on (neither side's `net` is false), each need is
  *    first raised to `0.05 × E − g/2`, which is the 0.05..0.95 bound while the needs fit.
- * 5. **Squeezed**: where the needs (raised by the net, in step 4 only) and the gutter don't fit the extent, both sides
- *    share the room in proportion to their needs.
+ * 5. **Squeezed**, a short room: where the needs (raised by the net, in step 4 only) and the gutter don't fit the
+ *    extent, the ratio still decides between them. The first side takes `clamp(E × ratio − g/2, room − needB, needA)`:
+ *    no side gets more than its need, or less than its sibling's need leaves. The ratio in effect is the one drawn, so
+ *    a host that stores it after a divider drag stores what it draws.
  *
  * Every step is continuous in the extent: changing it by d changes no side by more than d. At `E = g` both sides are
- * 0; the step is the ratio, or the squeeze where a side needs more than 0.
+ * 0; the step is the ratio, or the short room where a side needs more than 0.
  */
 export function decideSplit(extent: number, gutter: number, ratio: number | undefined, a: SplitSide, b: SplitSide): SplitDecision {
   const g = px(gutter);
@@ -127,7 +139,9 @@ export function decideSplit(extent: number, gutter: number, ratio: number | unde
     const la = Math.min(room, Math.max(0, lengthA));
     return { a: la, b: Math.max(0, room - la), ratio: at(la), step, divider };
   };
-  const squeeze = (nA: number, nB: number, divider: boolean): SplitDecision => sides((room * nA) / (nA + nB), "squeezed", divider);
+  /** A short room: the ratio decides between what each side's need leaves the other. */
+  const short = (nA: number, nB: number, divider: boolean): SplitDecision =>
+    sides(Math.max(room - nB, Math.min(nA, E * unit(ratio) - g / 2)), "squeezed", divider);
   if (lead) {
     const first = lead === fa;
     if (fa?.keep && fb?.keep) {
@@ -140,14 +154,21 @@ export function decideSplit(extent: number, gutter: number, ratio: number | unde
     }
     const own = first ? needA : needB;
     const other = first ? needB : needA;
-    if (own + other > room + FIT * E) return first ? squeeze(own, other, false) : squeeze(other, own, false);
-    const length = Math.min(Math.max(lead.length, own), room - other);
+    if (own + other > room + FIT * E) return short(needA, needB, false);
+    // The least sizes come before the length: the fixed side's capped at its length, each at least its need.
+    const ownLeast = Math.max(own, Math.min(px(first ? a.least : b.least), lead.length));
+    const otherLeast = Math.max(other, px(first ? b.least : a.least));
+    const over = ownLeast - own + (otherLeast - other);
+    const length =
+      ownLeast + otherLeast > room && over > 0
+        ? own + (Math.max(0, room - own - other) * (ownLeast - own)) / over
+        : Math.min(Math.max(lead.length, own), room - otherLeast);
     return sides(first ? length : room - length, "fixed", false);
   }
   const net = a.net !== false && b.net !== false ? Math.max(0, NET_SHARE * E - g / 2) : 0;
   const nA = Math.max(needA, net);
   const nB = Math.max(needB, net);
-  if (nA + nB > room + FIT * E) return squeeze(nA, nB, true);
+  if (nA + nB > room + FIT * E) return short(nA, nB, true);
   const lo = (nA + g / 2) / E;
   const hi = Math.max(lo, 1 - (nB + g / 2) / E);
   const r = Math.min(Math.max(unit(ratio), lo), hi);

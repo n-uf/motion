@@ -2,16 +2,11 @@
  * Each pane's least size, and the fit rule of two panes for a host that projects a drop's layout itself. A tiling
  * drag judges with `layOutChange` (./change.ts). See docs/placement.md, Entry: tiling.
  */
-import { EPS, type Rect, type Size } from "../geometry";
+import { EPS, type Rect } from "../geometry";
 import type { Side } from "../side";
-import { refuseFold, type SplitOptions } from "./layout";
+import { leastOf, refuseFold, type LeastSize, type SplitOptions } from "./layout";
 
-/**
- * A pane's least size: the width and height, px, under which the pane does not work. The host's fact about each pane
- * (its declared box, else its floor), read the same way by every rule that judges a drop. A value that is not finite
- * and above 0 counts as 0.
- */
-export type LeastSize<K> = (pane: K) => Size;
+export { leastOf, type LeastSize } from "./layout";
 
 /** The layout options a drop is judged under, and `min`: each pane's least size (`LeastSize`). */
 export interface DropOptions<K> extends SplitOptions<K> {
@@ -23,14 +18,6 @@ export interface DropVerdict {
   readonly ok: boolean;
   readonly reason?: string;
 }
-
-const px = (v: number | undefined): number => (v !== undefined && Number.isFinite(v) && v > 0 ? v : 0);
-
-/** `pane`'s least size as the rules read it: each dimension finite and above 0, else 0. @internal */
-export const leastOf = <K>(min: LeastSize<K>, pane: K): Size => {
-  const s = min(pane) as Size | undefined; // a host in plain JS may answer nothing
-  return { width: px(s?.width), height: px(s?.height) };
-};
 
 /**
  * What `dropFits` reads: the `min` (as in `DropOptions`), the `side` of `at` the drop is on, for the reason, and under

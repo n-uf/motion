@@ -14,11 +14,11 @@
  * and no ratio decides anything (a split is judged at the length its parent counted for it, not at the box a ratio
  * gave it).
  */
-import type { Rect } from "../geometry";
+import type { Rect, Size } from "../geometry";
 import type { Axis, Side } from "../side";
 import type { SplitFold, SplitFoldGeometry } from "./fold";
 import { countRule, FoldSteps, leastKeeping, type FoldKept, type FoldStep } from "./fold-steps";
-import { laySplitTree, type FixedLength, type MinLength, type SplitGeometry, type SplitLayout, type SplitOptions } from "./layout";
+import { laySplitTree, Needs, type FixedLength, type MinLength, type SplitGeometry, type SplitLayout, type SplitOptions } from "./layout";
 import { panesOf, type Split } from "./split";
 
 type Branch<K> = Exclude<Split<K>, { readonly pane: K }>;
@@ -171,12 +171,23 @@ const withLength = (lengths: Lengths, axis: Axis, value: number): Lengths => (ax
  * the ratio the layout without the fold draws it at, the panes and splits are that layout's (fresh maps), the needs
  * those the fold chose.
  */
-export function foldLayout<K>(tree: Split<K> | null, area: Rect, options: SplitOptions<K>, fold: SplitFold<K>, ratios: Map<Split<K>, number> | null = null): SplitLayout<K> {
+export function foldLayout<K>(
+  tree: Split<K> | null,
+  area: Rect,
+  options: SplitOptions<K>,
+  fold: SplitFold<K>,
+  ratios: Map<Split<K>, number> | null = null,
+  short: Set<Split<K>> | null = null,
+): SplitLayout<K> {
   const plainRatios = new Map<Split<K>, number>();
-  const base = laySplitTree(tree, area, options, plainRatios);
+  const plainShort = new Set<Split<K>>();
+  const base = laySplitTree(tree, area, options, plainRatios, plainShort);
   if (!tree) return { ...base, spines: new Map(), folds: [] };
-  /** Each kept split's ratio in effect as drawn, by node, into `ratios` (when asked). */
+  /** Each kept split's ratio in effect as drawn, by node, into `ratios` (when asked); those drawn in a short room. */
   const drawnRatios = new Map<Split<K>, number>();
+  const drawnShort = new Set<Split<K>>();
+  /** The least sizes of the tree's sides, where the host gives `min`. */
+  const leastNeeds = options.min ? new Needs(options, px(options.gap), px(options.handle)) : null;
   const steps = new FoldSteps(tree, options, fold);
   const order = fold.order;
   const targetOrder = fold.targetOrder ?? order;
@@ -222,11 +233,19 @@ export function foldLayout<K>(tree: Split<K> | null, area: Rect, options: SplitO
       ...(node.gap !== undefined ? { gap: node.gap } : {}),
     };
     const second = (child: Split<0 | 1>): boolean => "pane" in child && child.pane === 1;
+    // With `min`, each side's least size as the layout reads it, for a split a fixed length decides.
+    const least = leastNeeds
+      ? (pane: 0 | 1): Size => {
+          const length = leastNeeds.least(pane === 1 ? node.b : node.a, axis, node);
+          return { width: length, height: length };
+        }
+      : undefined;
     const laid = laySplitTree(one, rect, {
       gap: options.gap,
       handle: options.handle,
       floor: (child): MinLength => (second(child) ? { min: b, net: sides.b.net } : { min: a, net: sides.a.net }),
       fixed: (child) => (second(child) ? sides.b.fixed : sides.a.fixed),
+      ...(least ? { min: least } : {}),
       fixedAcross: (child) => options.fixedAcross?.(second(child) ? node.b : node.a, axis),
     });
     const empty = (): Rect => ({ x: rect.x, y: rect.y, width: 0, height: 0 });
@@ -393,6 +412,7 @@ export function foldLayout<K>(tree: Split<K> | null, area: Rect, options: SplitO
     const laid = layOutKept(node, rect, chosenNeed(decided.a, axis, node), chosenNeed(decided.b, axis, node));
     if (node.id !== undefined) splits.set(node.id, laid.geometry);
     drawnRatios.set(node, laid.geometry.ratio);
+    if (laid.geometry.step === "squeezed") drawnShort.add(node);
     if (!drawnAt.moved) {
       const plain = plainRatios.get(node);
       if (plain === undefined || !(Math.abs(plain - laid.geometry.ratio) <= RATIO_EPSILON)) drawnAt.moved = true;
@@ -482,8 +502,10 @@ export function foldLayout<K>(tree: Split<K> | null, area: Rect, options: SplitO
       out.set(id, mine === undefined ? geometry : { ...geometry, needs: mine.needs });
     }
     if (ratios) for (const [node, ratio] of plainRatios) ratios.set(node, ratio);
+    if (short) for (const node of plainShort) short.add(node);
     return { panes: base.panes, splits: out, spines, folds: drawn };
   }
   if (ratios) for (const [node, ratio] of drawnRatios) ratios.set(node, ratio);
+  if (short) for (const node of drawnShort) short.add(node);
   return { panes, splits, spines, folds: drawn };
 }

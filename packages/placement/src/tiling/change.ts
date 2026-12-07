@@ -4,8 +4,7 @@
  */
 import { EPS, type Rect, type Size } from "../geometry";
 import type { Axis } from "../side";
-import { leastOf, type LeastSize } from "./drop";
-import type { MinLength, SplitLayout } from "./layout";
+import { leastOf, type LeastSize, type MinLength, type SplitLayout } from "./layout";
 import { panesOf, type Split } from "./split";
 import { layoutSplitTreeRatios, type FoldingSplitOptions } from "./tree-layout";
 import type { TilingFit, TilingTree } from "./tree";
@@ -100,7 +99,8 @@ export function layOutChange<T, K>(tree: T, before: ReadonlyMap<K, Rect>, option
 
   const split = ops.split(tree);
   const plainRatios = new Map<Split<K>, number>();
-  const plain = layoutSplitTreeRatios(split, area, options, plainRatios);
+  const plainRooms = new Set<Split<K>>();
+  const plain = layoutSplitTreeRatios(split, area, options, plainRatios, plainRooms);
   const plainShort = shortOf(split, plain);
   if (!plainShort) return { ...plain, tree, short: null };
 
@@ -113,8 +113,9 @@ export function layOutChange<T, K>(tree: T, before: ReadonlyMap<K, Rect>, option
     if (child.master) return host ?? { min: 0 };
     return { min: 0, ...(net === undefined ? {} : { net }) };
   };
+  // The least sizes the solve reads where a pin decides a split are the owed sizes too.
   const solved = new Map<Split<K>, number>();
-  layoutSplitTreeRatios(split, area, { ...options, floor }, solved);
+  layoutSplitTreeRatios(split, area, { ...options, floor, min: owed }, solved);
 
   /** Whether a ratio decides `node`: no usable fixed length on either side, along its axis (either, with none). */
   const ratioLed = (node: Split<K>): boolean => {
@@ -122,10 +123,12 @@ export function layOutChange<T, K>(tree: T, before: ReadonlyMap<K, Rect>, option
     const axes: readonly Axis[] = node.axis ? [node.axis] : ["x", "y"];
     return !axes.some((axis) => usable(options.fixed?.(node.a, axis)?.length) || usable(options.fixed?.(node.b, axis)?.length));
   };
+  // A ratio is written where the ordinary layout reads it: a split a ratio decides, and a split a pin decides where
+  // the ordinary layout puts it in a short room (there the ratio decides between the needs, the pin claims nothing).
   const writes = new Map<Split<K>, number>();
   for (const [node, ratio] of solved) {
     const was = plainRatios.get(node);
-    if (ratioLed(node) && !(was !== undefined && Math.abs(was - ratio) <= RATIO_EPS)) writes.set(node, ratio);
+    if ((ratioLed(node) || plainRooms.has(node)) && !(was !== undefined && Math.abs(was - ratio) <= RATIO_EPS)) writes.set(node, ratio);
   }
   if (writes.size === 0) return { ...plain, tree, short: plainShort };
 
