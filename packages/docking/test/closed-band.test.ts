@@ -23,7 +23,9 @@
  * 4. **The rule as stated:** the side's one line is never hit over such a band (its `hits` meet no band), except where
  *    the band covers its whole box.
  * **Pending** (an expected failure, `it.fails`): on the outer strip a release joins the column at every pace. A fast
- * one floats there today; it joins once a column that draws nothing gets no new-column line beside it.
+ * one floats there today; it joins once a column that draws nothing gets no new-column line beside it. And, for the same
+ * later change, 2 and 6 px inside the band's inner side a release joins the column at every pace (today a release there
+ * may float, or after a slow approach that held the side's line, open a new column).
  *
  * The approach (`releaseAfter`): from the press point at 8 px a frame (16 ms) to 40 px outside the side's box, a rest
  * of 320 ms there, then at the pace to the point, a rest of 480 ms, the release.
@@ -105,9 +107,10 @@ function closedSides(w: HitWindow, d: Pressed): ClosedSide[] {
  * The probe points of a band, in two parts, at three heights, off a drawn rail:
  * - `inner`: every 48 px across, from the still gate's depth inside its inner side to the depth inside its outer side
  *   (to its outer side where that is the window's edge, as deep as a pointer can go), and the last such point;
- * - `outer`: 6 px and 2 px inside its outer side, where that side is not the window's edge (the depth margin there).
+ * - `outer`: 6 px and 2 px inside its outer side, where that side is not the window's edge (the depth margin there);
+ * - `margin`: 2 px and 6 px inside its inner side (the depth margin there, beside the side's one line).
  */
-function bandPoints(band: Rect, side: "left" | "right", rail: Rect | null, stage: Rect): { inner: Point[]; outer: Point[] } {
+function bandPoints(band: Rect, side: "left" | "right", rail: Rect | null, stage: Rect): { inner: Point[]; outer: Point[]; margin: Point[] } {
   const inner = side === "right" ? band.x : band.x + band.width;
   const outerSide = side === "right" ? band.x + band.width : band.x;
   const into = side === "right" ? 1 : -1;
@@ -119,7 +122,7 @@ function bandPoints(band: Rect, side: "left" | "right", rail: Rect | null, stage
   const ys = [0.1, 0.5, 0.9].map((f) => band.y + band.height * f);
   const off = (p: Point): boolean => !rail || !(p.x >= rail.x && p.x <= rail.x + rail.width && p.y >= rail.y && p.y <= rail.y + rail.height);
   const at = (list: number[]): Point[] => list.flatMap((x) => ys.map((y) => ({ x, y }))).filter(off);
-  return { inner: at(xs), outer: open ? [] : at([outerSide - into * 6, outerSide - into * 2]) };
+  return { inner: at(xs), outer: open ? [] : at([outerSide - into * 6, outerSide - into * 2]), margin: at([inner + into * 2, inner + into * 6]) };
 }
 
 const overlaps = (a: Rect, b: Rect): boolean => a.x < b.x + b.width - 0.01 && b.x < a.x + a.width - 0.01 && a.y < b.y + b.height - 0.01 && b.y < a.y + a.height - 0.01;
@@ -166,10 +169,11 @@ describe("a closed column's band joins it at every pace", () => {
       // 2, 3 and the pending clause: every probe point of the band, at every pace.
       const box = s.line?.rect ?? s.bands[0]!;
       for (const band of s.bands) {
-        const { inner, outer } = bandPoints(band, s.side, s.rail, w.state.stage);
+        const { inner, outer, margin } = bandPoints(band, s.side, s.rail, w.state.stage);
         for (const [part, points] of [
           ["inner", inner],
           ["outer", outer],
+          ["inner margin", margin],
         ] as const)
           for (const p of points) {
             if (ownedElsewhere(p)) {
@@ -186,6 +190,7 @@ describe("a closed column's band joins it at every pace", () => {
               if (part === "inner" && k !== "joins") failed("2", where);
               if (part === "outer" && k !== "joins" && k !== "floats") failed("3", where);
               if (part === "outer" && k !== "joins") failed("pending", where);
+              if (part === "inner margin" && k !== "joins") failed("pending inner", where);
             });
           }
       }
@@ -199,6 +204,7 @@ describe("a closed column's band joins it at every pace", () => {
     expect(counts["sides with the side's one line"] ?? 0, "sides with a line").toBeGreaterThan(40);
     expect(counts["inner band points"] ?? 0, "inner band points").toBeGreaterThan(500);
     expect(counts["outer band points"] ?? 0, "outer band points").toBeGreaterThan(10);
+    expect(counts["inner margin band points"] ?? 0, "inner margin band points").toBeGreaterThan(10);
     expect(counts["inner band points where the band covers the line's box"] ?? 0, "band points where the band covers the line's box").toBeGreaterThan(0);
   });
   it.each([
@@ -213,5 +219,11 @@ describe("a closed column's band joins it at every pace", () => {
   // new-column line beside it.
   it.fails("pending, until a column that draws nothing gets no new-column line beside it: within 8 px of a closed column's band's outer side, a release joins it at every pace", () => {
     expect(fail.pending ?? [], `pending: ${(fail.pending ?? []).length} releases on the outer strip do not join`).toEqual([]);
+  });
+  // Pending, the same later change: 2 and 6 px inside the band's inner side, where the side's one line's hit area
+  // begins, a pointer that holds the line keeps it until the band's depth gate passes, and a release that only rests
+  // there floats; so a release there may open a new column or float today. It joins once the line is gone.
+  it.fails("pending, until a column that draws nothing gets no new-column line beside it: 2 and 6 px inside a closed column's band's inner side, a release joins it at every pace", () => {
+    expect(fail["pending inner"] ?? [], `pending: ${(fail["pending inner"] ?? []).length} releases by the band's inner side do not join`).toEqual([]);
   });
 });
