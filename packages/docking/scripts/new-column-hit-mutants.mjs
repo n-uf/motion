@@ -21,11 +21,11 @@ const landing = "src/drag/landing.ts";
 
 const HITS = "  const laneHits = newColumnHit(list, seen, laneRect) ?? [laneRect];";
 const KIND = '  if (place?.kind !== "column") return undefined;';
-const RAIL = "  const rail = seen.rails[place.side];";
+const RAIL = "  return lessRail(hits, seen.rails[place.side], drawn);";
 const PIECES = "  return pieces.length === 0 ? [drawn] : pieces;";
-const NO_RAIL = "  const pieces = (railDrawn(rail) ? hits.flatMap((h) => subtract(h, rail.rect)) : hits).filter((p) => p.width > EPS && p.height > EPS);";
+const NO_RAIL = "  const pieces = (railDrawn(rail) ? rects.flatMap((h) => subtract(h, rail.rect)) : rects).filter((p) => p.width > EPS && p.height > EPS);";
 const SETTLE = "settle(l, seen, state, dragged, built, options.emptyLanes, laneRectOver(byLane.get(l.id)!, seen, marking).rect)";
-const ZONES = '  const zones = settled.filter((l) => byLane.get(l.id)?.[0]?.target.place.kind === "column").flatMap((l) => l.hits);';
+const ZONES = "? lineZone(list!, seen, l.rect) : [];";
 const CUT_ONLY = "  const laneList = settled.map((l) => (halves.has(l.id) ? lessZones(l, zones) : l));";
 const CUT = "ps.flatMap((p) => subtract(p, z))";
 const KEPT = "  return pieces.length === 0 ? lane : { ...lane, hits: pieces };";
@@ -66,14 +66,14 @@ const MUTANTS = [
   {
     n: 6,
     what: "Hits over the drop's layout, not the layout as seen",
-    patches: [[lanes, RAIL, "  const rail = list[0]!.layout.rails[place.side];"]],
+    patches: [[lanes, RAIL, "  return lessRail(hits, list[0]!.layout.rails[place.side], drawn);"]],
     by: [T, /^hit where offered: /, /clause 1:/],
   },
   {
     n: 7,
     what: "The rail left in the lane: its rect and hits over the drawn rail, not 26.12.13's rect",
     patches: [
-      [lanes, NO_RAIL, "  const pieces = hits.filter((p) => p.width > EPS && p.height > EPS);"],
+      [lanes, NO_RAIL, "  const pieces = rects.filter((p) => p.width > EPS && p.height > EPS);"],
       [lanes, "  if (!railDrawn(rail)) return r;", "  return r;"],
     ],
     by: [T, /^shape: /, /clause 8:/],
@@ -91,7 +91,7 @@ const MUTANTS = [
   {
     n: 13,
     what: "The column cut by a place targets() does not offer as the line: where its box lands",
-    patches: [[lanes, ZONES, '  const zones = settled.filter((l) => byLane.get(l.id)?.[0]?.target.place.kind === "column").map((l) => l.rect);']],
+    patches: [[lanes, ZONES, "? [l.rect] : [];"]],
     by: [T, /^the cut is exact: /, /clause 9:/],
   },
   { n: 14, what: "The whole strip cut where the zone is shorter than the column", patches: [[lanes, CUT, "ps.flatMap((p) => subtract(p, { ...z, y: lane.rect.y, height: lane.rect.height }))"]], by: [T, /^the cut is exact: /, /clause 9:/] },
