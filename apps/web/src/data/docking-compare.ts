@@ -3,7 +3,8 @@
 // Facts about @n-uf/docking come only from its released docs (tag docking-v26.12.14). "Not mentioned" means the pages
 // read do not say it, not that the library lacks it. Maintenance is data with dates and thread numbers, never a verdict.
 
-/** The day every source below was read (UTC calendar day of the research); not the page's go-live day (dates.mjs). */
+/** The day every source below was read (the US Pacific calendar day of the research, as in dates.mjs;
+ *  in UTC it ran into 7 December, so the 26.12.14 release and the last push carry the 7th); not the page's go-live day (dates.mjs). */
 export const CHECKED = "2026-12-06";
 
 export const fmt = (n: number) => n.toLocaleString("en-US");
