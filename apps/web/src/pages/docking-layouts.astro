@@ -31,7 +31,7 @@ const presets: [string, string][] = [["1440,820", "Large"], ["960,560", "Laptop"
 const plain = (html: string) => html.replace(/<[^>]+>/g, "");
 ---
 <Site title={page.title} description={page.description} path={path} headline="Nine ways to lay out a workspace, and what gives way first." jsonLd={jsonLd} ogImage="/og/docking-layouts.png">
-  <p class="lead" slot="lead">This page lays out one workspace nine ways: a toolbar, five tool panels (Files, Outline, Notes, Inspector, History) and a few open documents. Four layouts (labeled A, A2, C and F3) are docked windows, laid out live by <code>solve</code> from <code>@n-uf/docking</code>. The other five are page sketches this page draws by its own rules, for comparison. Drag the sliders to see what gives way when width or height runs out; every box settles to its new place from wherever it is drawn.</p>
+  <p class="lead" slot="lead">This page lays out one IDE-style workspace nine ways: a toolbar, five tool panels (Files, Outline, Notes, Inspector, History) and a few open documents. Four layouts (labeled A, A2, C and F3) are docked windows, laid out live by <code>solve</code> from <code>@n-uf/docking</code>. The other five are page sketches this page draws by its own rules, for comparison. Drag the sliders to see what gives way when width or height runs out; every box settles to its new place from wherever it is drawn.</p>
 
   <Chrome id="figure" class="deskfig" label="Docking layouts: four docked windows and five page sketches, laid out live at a size you choose"
     groups={[{ id: "title", name: "Title" }, { id: "presets", name: "Size presets" }, { id: "size", name: "Size" }, { id: "options", name: "Options" }, { id: "speed", name: "Speed" }]}
@@ -62,6 +62,26 @@ const plain = (html: string) => html.replace(/<[^>]+>/g, "");
   </div>
   <p class="aside lab-link"><a href="/lab/#/docwin">Drag panels in the lab's Document window</a>, a dock state of the same kind, and step through their drop targets from the keyboard.</p>
   <p class="aside">Looking for a ready React component? <code>@n-uf/docking</code> has no React binding and draws nothing; your app draws the panels. For tiled panes users drag beside each other and into tabs, see hypr-tiling's <ExtLink href="https://hypr-tiling.n-uf.com/use-cases/react-dockable-panels">React dockable panels</ExtLink> guide (it has no floating windows).</p>
+
+  <section class="section">
+    <div class="section-head">
+      <span class="eyebrow">In plain JavaScript</span>
+      <h2 class="section-title">How do I make dockable panels in JavaScript?</h2>
+      <p>Describe the window as a <code>DockState</code> from <code>@n-uf/docking</code>: edges along its sides, the panels as items, and any floats. <code>solve(state)</code> returns every rect, and your code draws a panel in each. For a drag, <code>targets(state, id)</code> lists where the panel can go, and each target carries the layout a release there makes, so the preview is the result.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <span class="eyebrow">Three things a panel can do</span>
+      <h2 class="section-title">Dock, float or fold</h2>
+    </div>
+    <div class="rules two">
+      <div class="rule"><h3>Dock</h3><p>The panel sits in a column or a bar along the window's edge, next to your documents. Docked panels share the edge and never overlap.</p></div>
+      <div class="rule"><h3>Float</h3><p>Tear a panel off and it hovers above the documents, placed clear of the docked panels and the window's own controls. Drop it on a column or a rail and it docks again. The app chooses which panels may float.</p></div>
+      <div class="rule"><h3>Fold</h3><p>When room runs out, an open panel folds to its header, then to an icon in the side rail, then into the » menu. When room comes back, it opens again in reverse order. You can also fold one by hand.</p></div>
+    </div>
+  </section>
 
   <section class="section">
     <div class="section-head">
