@@ -7,6 +7,12 @@ package, the docking model shipped as `@n-uf/placement/scene` and `/scene/cases`
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.15
+
+- **Fixed: an empty side's new-column lane (`column:<side>:$`) is hit over its box again, less the rail, as in
+  26.12.13.** 26.12.14 had narrowed it to its line. Where a side shows no column but holds one that draws nothing, a drop
+  on its band goes into that column.
+
 ## 26.12.14
 
 - **Fixed: two new-column lines beside one column were one lane.** Where a new-column line lay on either side of one
