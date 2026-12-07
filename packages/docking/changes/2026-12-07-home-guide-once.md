@@ -5,6 +5,10 @@
   emptied column's box was missing for good). The guide of home is now the screen's whichever way the pointer moves, and
   is never cut by the landing it stands for. The lines on either side of the held panel's own slot are not places and
   are drawn on neither side.
+- `guides(frame)`, **under Near** (`placeGuides: "near"` and `"all"` alike; behavior change): a lane named with the held
+  item's own place (home) is no longer the Near lane, so it no longer cuts the other lanes' marks where they meet it. Where
+  the lanes' marks meet, the other lane's are not cut for it. Over the host-shaped, document and toolbar windows tried,
+  no other lane's guide changed by it; only home's own guide did.
 - `guides(frame)`: **the place the pointer holds has no guide in Outline** (behavior change). Where the room is not open
   (`room: false`, the window drawn at rest) the held place's guide was cut by the landing's rect, but the landing lies in
   the layout the drop makes, not in the window at rest, so the guide stayed and the place was drawn twice, as the
