@@ -5,6 +5,10 @@
   emptied column's box was missing for good). The guide of home is now the screen's whichever way the pointer moves, and
   is never cut by the landing it stands for. The lines on either side of the held panel's own slot are not places and
   are drawn on neither side.
+- `guides(frame)`: **the place the pointer holds has no guide in Outline** (behavior change). Where the room is not open
+  (`room: false`, the window drawn at rest) the held place's guide was cut by the landing's rect, but the landing lies in
+  the layout the drop makes, not in the window at rest, so the guide stayed and the place was drawn twice, as the
+  landing and as a line or box at its place at rest. It is now dropped by its place.
 - `lanes()` / `guides()`: **a line along a lane takes no room from a box**. A column's own line (zero thick across the
   lane, as long as the lane) cut a box in the same column away whole when the pointer stood on it; at that one pixel
   column the box of a place, home's too, vanished. A cut that is a line along the lane's axis is an edge, not room.
