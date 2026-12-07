@@ -19,6 +19,8 @@ const lanes = "src/lanes.ts";
 const WHICH = "  if (columnLineOf(place)?.column !== null) return lineZone(list, seen, drawn);";
 const BOX = "  return lessRail([drawn], seen.rails[place.side], drawn);";
 
+const CUT = '    return place?.kind === "column" && columnLineOf(place)?.column !== null ? lineZone(list!, seen, l.rect) : [];';
+
 const MUTANTS = [
   {
     n: 1,
@@ -37,6 +39,12 @@ const MUTANTS = [
     what: "The rail hit as part of a side's one line",
     patches: [[lanes, BOX, "  return [drawn, ...(railDrawn(seen.rails[place.side]) ? subtract(seen.rails[place.side]!.rect, drawn) : [])];"]],
     by: [N, /^hit where offered: /, /clause 1:/],
+  },
+  {
+    n: 4,
+    what: "A side's one line cuts its zone from a column that draws nothing",
+    patches: [[lanes, CUT, '    return place?.kind === "column" ? lineZone(list!, seen, l.rect) : [];']],
+    by: [E, /^a release at every probe point of an empty side's box commits what 26\.12\.13 commits, but on the rail: /, /clause 1:/],
   },
 ];
 
