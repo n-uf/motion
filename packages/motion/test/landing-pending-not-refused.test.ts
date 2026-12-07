@@ -175,6 +175,20 @@ describe("pending-frame: past the corner hold, inside a touching lane not yet en
     expect(run.frames.at(-1)!.f.pending, "off the refused stretch").toBe("left-1");
   });
 
+  it("over two overlapping touching lanes, one on its refused stretch: the other is pending, its guide shows, and a release goes home", () => {
+    // A bar lane across the column (y 280–420) touches the strip; under the pointer at y 350 the column refuses, the bar doesn't.
+    const regions: LandingRegions = {
+      ...COLUMN_REFUSES,
+      lanes: [...COLUMN_REFUSES.lanes, { id: "band", rect: rect(260, 280, 260, 140), axis: "x", spots: [{ id: "band/s", along: [260, 520], landing: rect(260, 280, 260, 140) }], refused: [] }],
+    };
+    // A fling down the column (no path counts, no slide above 2 px/ms) into the overlap.
+    const run = glide(stretch(NEAR, regions), { x: 330, y: 350 }, 3);
+    const { p, t, f } = run.frames.at(-1)!;
+    expect([f.region, f.lane, f.spot, f.pending, f.held, f.room], "over the overlap").toEqual(["refused", "strip", null, "band", null, false]);
+    expect(f.guides, "the band's guide").toEqual([{ lane: "band", held: { kind: "spot", lane: "band", spot: "band/s", point: p } }]);
+    expect(run.m.release(p, t), "release").toBeNull();
+  });
+
   it("way out 3: into another lane not entered, it is pending there; into open content, the float; over a refused place, refused; past the stage, nowhere", () => {
     // Along x only, so the column's slow path never counts: into the next column, which doesn't touch the strip. The
     // strip is let go (`lane` null), the next column pending.
