@@ -116,6 +116,7 @@
 .use-card.d { --c: var(--dock); }
 .use-card h3 { margin-bottom: var(--s1); font-size: var(--t-md); color: var(--c); }
 .use-card p { margin: 0; font-size: var(--t-sm); color: var(--text-2); }
+.use-card p a { color: var(--c); text-underline-offset: 3px; }
 .use-pair .pair-grid { grid-column: 1 / -1; margin-top: var(--s6); }
 @media (max-width: 640px) {
   .use-cards { grid-template-columns: minmax(0, 1fr); margin-bottom: var(--s5); }
