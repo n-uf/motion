@@ -1,12 +1,17 @@
 /**
- * The property "A new column's lane is hit on its line": a new column's lane is hit only where `targets()` offers its
- * line; the place its box lands on is where it is drawn, never where it is hit. A new-column line owns its zone, as a
+ * The property "A new column's lane is hit on its line": a new column's lane beside a seen column is hit only where
+ * `targets()` offers its line; a side's one line, with no column seen beside it, over its drawn box less the rail. The
+ * place its box lands on is where it is drawn. A new-column line owns its zone, as a
  * drawn rail owns its rect: a column's lane is not hit inside it. A lane says where it is hit in `hits`, inside its
  * `rect`. Every new-column line is its own lane. Over the one-layout sweep's windows, the two host scenes at 700 to
  * 1100 px and the host-shaped windows (a column of two panels, one held, flush and inset, with and without a rail strip:
  * `./new-column-hit-windows`), every side, with and without a drawn rail:
  *
- * 1. **Hit where offered:** at every point of a new-column lane's `hits`, `targets()` offers one of that lane's targets.
+ * 1. **Hit where offered:** a new column's lane beside a seen column is hit only where `targets()` offers its line, so
+ *    that it never takes that column's place. A side's one line, with no column seen beside it, is hit over its drawn
+ *    box, less the rail: on a side that shows no column there is nothing else to mean. (At every point of the `hits` of
+ *    a lane beside a seen column, `targets()` offers one of that lane's targets; a side's one line's `hits` are its
+ *    `rect` less the drawn rail.)
  * 2. **Not shrunk too far:** wherever `targets()` picks a new-column line inside that line's lane's `rect`, the line's
  *    lane is hit.
  * 3. At every point of a new-column line's zone that lies inside that line's lane's `rect`, exactly one lane is hit, the
@@ -35,7 +40,8 @@
  * side. Every other id changes, counted by kind: named another column or side, was the shared fallback, had no lane.
  *
  * And the bars: **reach**, per walk onto a line, the line's landing shows at no fewer resting points than 26.12.13, or
- * than two thirds of the zone, whichever is smaller; **the seam**: a point of a column within `depth` of a new-column
+ * (for a line beside a seen column) than two thirds of the zone, whichever is smaller; for a side's one line the bar is
+ * 26.12.13's count; **the seam**: a point of a column within `depth` of a new-column
  * line's zone may differ from 26.12.13: where 26.12.13 took the line's lane through the overlap, the frame is now the
  * column's own, open and pending on the column until its gate. Every such point is listed with its window
  * (`SEAM_POINTS`), and each listed point is checked: it lies in the column, within `depth` of a line's zone, and
@@ -140,6 +146,12 @@ function grid(r: Rect, dx: number, dy: number): Point[] {
   for (let x = r.x + 0.5; x < r.x + r.width; x += dx) for (let y = r.y + 0.5; y < r.y + r.height; y += dy) out.push({ x, y });
   return out;
 }
+/** Where `a` and `b` meet (a width or height of 0 where they don't). */
+const meetOf = (a: Rect, b: Rect): Rect => {
+  const x = Math.max(a.x, b.x);
+  const y = Math.max(a.y, b.y);
+  return { x, y, width: Math.max(0, Math.min(a.x + a.width, b.x + b.width) - x), height: Math.max(0, Math.min(a.y + a.height, b.y + b.height) - y) };
+};
 const overlap = (a: Rect, b: Rect): boolean => a.x < b.x + b.width - EPS && b.x < a.x + a.width - EPS && a.y < b.y + b.height - EPS && b.y < a.y + a.height - EPS;
 const within = (a: Rect, b: Rect): boolean => a.x >= b.x - EPS && a.y >= b.y - EPS && a.x + a.width <= b.x + b.width + EPS && a.y + a.height <= b.y + b.height + EPS;
 
@@ -156,15 +168,38 @@ for (const w of hitWindows()) {
   const laneOf = (id: string) => lanes.find((l) => l.spots.some((s) => s.target.id === id));
   const hitAt = (p: Point) => lanes.filter((l) => hitIn(l, p));
   const isColumn = (id: string): boolean => !!w.state.edges.find((e) => e.id === id && (e.side === "left" || e.side === "right"));
-  const zones = lanes.filter(isNewColumn).flatMap((l) => l.hits);
+  // A side's one line, with no column seen beside it (`column:<side>:$`).
+  const isOneLine = (l: (typeof lanes)[number]): boolean => l.spots.some((s) => columnLineOf(s.target.place)?.column === null);
+  const railLess = (rs: readonly Rect[], side: "left" | "right"): Rect[] => {
+    const rail = seen.rails[side];
+    return (railDrawn(rail) ? rs.flatMap((r) => subtract(r, rail.rect)) : [...rs]).filter((p) => p.width > EPS && p.height > EPS);
+  };
+  const sideOf = (l: (typeof lanes)[number]): "left" | "right" => (l.spots[0]!.target.place as { side: "left" | "right" }).side;
+  // A line's zone: where `targets()` offers it, inside its lane's rect, less the drawn rail. The line owns it, whether its
+  // lane is hit there only or over its box.
+  const zoneOf = (l: (typeof lanes)[number]): Rect[] => {
+    const z = railLess(l.spots.flatMap((s) => piecesOf(s.target)).map((r) => meetOf(r, l.rect)), sideOf(l));
+    return z.length === 0 ? [l.rect] : z;
+  };
+  const zones = lanes.filter(isNewColumn).flatMap(zoneOf);
   const withRail = (["left", "right"] as const).some((s) => railDrawn(seen.rails[s]));
   count(withRail ? "windows with a drawn rail" : "windows with no drawn rail");
   const base = BASE[w.name];
   if (!base) failed("base", `${w.name}: not in the fixture`);
 
-  // 1. Hit where offered.
+  // 1. Hit where offered: beside a seen column, only where `targets()` offers the line; a side's one line over its drawn
+  // box (its `rect`), less the drawn rail, exactly.
   for (const l of lanes.filter(isNewColumn)) {
     count(`lanes on the ${l.id.split(":")[1]}`);
+    if (isOneLine(l)) {
+      count("clause 1 lanes of a side's one line");
+      const want = railLess([l.rect], sideOf(l));
+      const area = (rs: readonly Rect[]): number => rs.reduce((s, r) => s + r.width * r.height, 0);
+      const rail = seen.rails[sideOf(l)];
+      const onRail = railDrawn(rail) && l.hits.some((h) => overlap(h, rail.rect));
+      if (Math.abs(area(want.length === 0 ? [l.rect] : want) - area(l.hits)) > 1 || onRail) failed("1", `${w.name} | ${l.id}: hits ${l.hits.map(fmt).join(" ")}, its box less the rail ${want.map(fmt).join(" ")}`);
+      continue;
+    }
     for (const h of l.hits)
       for (const p of grid(h, 2, 23)) {
         count("clause 1 points");
@@ -308,8 +343,12 @@ for (const w of hitWindows()) {
     count("resting points", rests.length);
     count("resting points showing the line, 26.12.13", nb);
     count("resting points showing the line, now", nh);
-    const bar = Math.min(nb, Math.ceil((2 * rests.length) / 3));
+    // A side's one line: 26.12.13's count (its reach there was the right one); a line beside a column: the smaller of
+    // that and two thirds of the zone.
+    const oneLine = lines.some((t) => t.id === line && columnLineOf(t.place)?.column === null);
+    const bar = oneLine ? nb : Math.min(nb, Math.ceil((2 * rests.length) / 3));
     reachBars.push(nh - bar);
+    if (oneLine) count("reach: walks onto a side's one line");
     count(bar < nb ? "reach: walks whose bar is two thirds of the zone" : "reach: walks whose bar is 26.12.13's count");
     if (nh === bar) count("reach: walks at the bar");
     if (nh < bar) failed("reach", `${w.name} | ${name}: ${nh} of ${rests.length}, 26.12.13 ${nb}, bar ${bar}`);
@@ -437,7 +476,7 @@ describe("a new column's lane is hit on its line", () => {
     expect(counts["host windows"] ?? 0, "host-shaped windows").toBeGreaterThan(20);
     expect([counts["windows with a drawn rail"] ?? 0, counts["windows with no drawn rail"] ?? 0, counts["lanes on the left"] ?? 0, counts["lanes on the right"] ?? 0].every((n) => n > 20), JSON.stringify(counts)).toBe(true);
     expect(
-      ["clause 1 points", "clause 2 points", "clause 3 points in a line's zone", "clause 3 points on a column's gap", "clause 9 points", "cut lanes", "walks", "seam points farther than depth", "probes with 26.12.13's lanes", "probes where a lane was entered"].every((k) => (counts[k] ?? 0) > 0),
+      ["clause 1 points", "clause 1 lanes of a side's one line", "reach: walks onto a side's one line", "clause 2 points", "clause 3 points in a line's zone", "clause 3 points on a column's gap", "clause 9 points", "cut lanes", "walks", "seam points farther than depth", "probes with 26.12.13's lanes", "probes where a lane was entered"].every((k) => (counts[k] ?? 0) > 0),
       JSON.stringify(counts),
     ).toBe(true);
     expect(counts["cut lanes hit in more than one rect"] ?? 0, "a cut leaves more than one piece somewhere").toBeGreaterThan(0);
