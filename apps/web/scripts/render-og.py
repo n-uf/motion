@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Renders the share images (og:image, 1200x630) of the fixed pages: public/og.png (home) and public/og/<slug>.png for
-the four demo pages. Inter on warm paper with a soft teal glow, and a capture of the page's demo on the right
-(scripts/og-src/*.png, made by scripts/capture-og.mjs). No browser needed here.
+the four demo pages and the libraries comparison. Inter on warm paper with a soft teal glow, and a capture of the
+page's demo on the right (scripts/og-src/*.png, made by scripts/capture-og.mjs); the comparison card draws a table of
+the lab's numbers instead. No browser needed here.
 
   python3 scripts/render-og.py --font /path/to/InterVariable.ttf   (needs Pillow with raqm, and numpy)
 
@@ -27,7 +28,8 @@ CARDS = [
     ("public/og/docking-layout-libraries.png", "n-uf motion · Comparison", "Golden Layout alternatives", "One layout built with six libraries: sizes, setup lines and drag results", "libraries", (560, 400)),
 ]
 
-# the lab's table for the share image: library, framework needed, setup lines (without imports), from src/data/docking-compare.ts
+# the lab's table for the share image: library, framework needed, setup lines (without imports). A copy of LAB in
+# src/data/docking-compare.ts: keep it in step, and re-render this card when LAB's framework or setup figures change.
 LIBRARIES = [("Golden Layout", "None", "31"), ("dockview", "None (core)", "17"), ("FlexLayout", "React", "28"),
              ("rc-dock", "React", "20"), ("react-mosaic", "React", "25"), ("@n-uf/docking", "None", "89")]
 
