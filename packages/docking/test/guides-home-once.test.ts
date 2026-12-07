@@ -16,7 +16,7 @@
  *    slot) is drawn exactly once in every frame whose pointer does not hold home, on either side of the held panel.
  */
 import { describe, expect, it } from "vitest";
-import { dockDrag, solve, type DockDrag, type DockDragOptions, type DockState } from "../src";
+import { dockDrag, solve, type DockDrag, type DockLaneOptions, type DockState } from "../src";
 import { WINDOW_A, WINDOW_B, winState } from "../src/testing/windows";
 import { FLUSH, INSET, kitState } from "./kit-window";
 import { modelOver } from "./landing-model";
@@ -26,7 +26,7 @@ interface Win {
   readonly name: string;
   readonly state: DockState;
   readonly dragged: string;
-  readonly options: DockDragOptions;
+  readonly options: DockLaneOptions;
 }
 
 /** The host-shaped windows, a lone panel in a column too, and the document windows with the same drags. */
