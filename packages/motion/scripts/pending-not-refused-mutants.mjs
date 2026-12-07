@@ -1,7 +1,8 @@
 /**
  * "Can't go here" only over a place that takes nothing, and every distance measured to the nearest hit rect
  * (src/drag/landing.ts), with its red controls: each mutant breaks one part of the rule, and a named assertion of
- * test/landing-pending-not-refused.test.ts has to fail on it. Run with the repository's mutant runner (scripts/mutants.mjs):
+ * test/landing-pending-not-refused.test.ts has to fail on it (mutant 5: of docking's test/line-glide-pending.test.ts, a
+ * host window's glide). Run with the repository's mutant runner (scripts/mutants.mjs):
  *
  *   node scripts/pending-not-refused-mutants.mjs            every mutant (in the package's folder)
  *   node scripts/pending-not-refused-mutants.mjs 2          these
@@ -13,9 +14,14 @@ import { runMutants } from "../../../scripts/mutants.mjs";
 const TEST = "test/landing-pending-not-refused.test.ts";
 const landing = "src/drag/landing.ts";
 
+/** The host-window replay in docking: its files are relative to packages/docking. */
+const REPLAY = "test/line-glide-pending.test.ts";
+const landingFromDocking = "../motion/src/drag/landing.ts";
+
 const PENDING = "if (!s && !inLane(held, p)) {";
 const DISTANCE = "const d = distanceToLane(held, p);";
 const GUIDE = 'if ((region === "lane" || region === "refused") && laneId && !farHeld) {';
+const STRETCH = "inLane(l, p) && !(far && overRefusedStretch(l, p)));";
 
 const MUTANTS = [
   {
@@ -35,6 +41,19 @@ const MUTANTS = [
     what: "the held lane keeps its guide past the corner hold",
     patches: [[landing, GUIDE, 'if ((region === "lane" || region === "refused") && laneId) {']],
     by: [TEST, /\d at \d+,\d+ refused lane strip/, /held-guide-follows-spot/],
+  },
+  {
+    n: 4,
+    what: "past the corner hold, the touching lane's own refused stretch is pending (no tag over a place that takes nothing)",
+    patches: [[landing, STRETCH, "inLane(l, p));"]],
+    by: [TEST, /over the column's refused stretch/, /pending-frame/],
+  },
+  {
+    n: 5,
+    what: "the far refusal restored, on the host window's glide off a new column's line",
+    packagePath: "packages/docking",
+    patches: [[landingFromDocking, PENDING, "if (!s && !far && !inLane(held, p)) {"]],
+    by: [REPLAY, /pending in the column/, /glide-never-refused/],
   },
 ];
 
