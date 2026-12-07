@@ -590,18 +590,29 @@ layout when panes only reorder, and the split tree when a drop splits a pane on 
   it are not laid out. The callbacks are asked about the nodes of the tree being laid out, and `dropOnPane` copies the
   split nodes it changes, so answer by pane key and by split `id`.
 - `canDropOnPane(tree, dragged, at, region, area, { ...layoutOptions, min })` says `{ ok, reason? }` whether a drop
-  leaves room. The center is fine unless `dragged` is `at`. A side needs, in the layout of the tree without `dragged`,
-  a span of `at` along the split of at least `2 * min` plus the gutter and across it of at least `min`; and in the
-  layout the drop makes, both panes at least `min` wide and high. It is exactly the two rules in turn, which a host
-  with its own projected layout (one that re-pins collapsed panes, say) asks itself:
-  `canSplitPane(target, side, { min, gap?, handle? })` is the room rule for the rect of the target (as the host
-  measures it with `dragged` lifted out): along the split (width for left and right, height for top and bottom) at
-  least `2 * min` plus the gutter (`gap` plus `handle`), across it at least `min`. `dropFits(projected, dragged, at,
-  area, { min, side, folded? })` is the fit rule for `projected`, a map of pane to rect for the layout the drop makes:
-  both panes are in it and at least `min` wide and high, but an `at` in `folded` (the panes a folding layout folds,
-  its `folds`' `panes`) is not judged (fine, with nothing to measure, when `area` has no width or no height; `side`
-  only words the reason). Both give `{ ok, reason? }` with the reasons `canDropOnPane` gives, and a
-  `min`, `gap` or `handle` that is negative or not finite is 0.
+  leaves room, for a host that projects the layout itself; `min(pane)` is each pane's least size (`{ width, height }`).
+  The center is fine unless `dragged` is `at`. A side needs, in the layout of the tree without `dragged`, a span of `at`
+  along the split of at least both panes' least lengths plus the gutter and across it of at least the larger; and in
+  the layout the drop makes, each pane at least its own least size wide and high. It is exactly the two rules in turn,
+  which a host with its own projected layout (one that re-pins collapsed panes, say) asks itself:
+  `canSplitPane(target, side, { at, dragged }, { min, gap?, handle? })` is the room rule for the rect of the target (as
+  the host measures it with `dragged` lifted out): along the split (width for left and right, height for top and
+  bottom) at least `at`'s and `dragged`'s least lengths plus the gutter (`gap` plus `handle`), across it at least the
+  larger. `dropFits(projected, dragged, at, area, { min, side, folded? })` is the fit rule for `projected`, a map of
+  pane to rect for the layout the drop makes: both panes are in it and each at least its own least size wide and
+  high, but an `at` in `folded` (the panes a folding layout folds, its `folds`' `panes`) is not judged (fine, with
+  nothing to measure, when `area` has no width or no height; `side` only words the reason). Both give
+  `{ ok, reason? }` with the reasons `canDropOnPane` gives, and a least length, `gap` or `handle` that is negative or
+  not finite is 0. A tiling drag uses none of the three: it lays every change out with `layOutChange`, where the
+  panes around give way, and judges that.
+- `layOutChange(tree, before, { ops, area, min, ...layoutOptions }, { first?, open? })` lays a change to a tiling tree
+  out so that what can fit does. Each pane is owed its least size, or in a dimension its size in `before` where that
+  is smaller. Where the ordinary layout gives every pane drawn open what it is owed, that layout is the result and
+  `tree` comes back as it is. Else the tree is solved with the owed sizes as floors, the ratios of the splits a ratio
+  decides that gave way are written with `ops.ratios`, and the written tree is laid out with the ordinary floors: the
+  result. `short` is the first pane left under what it is owed (`{ code: "fit", pane, dimension, needs, gets }`),
+  `first` before the rest of the tree's order, or null; a pane in `open` that the result folds is short with `gets` 0.
+  A fixed length is kept: a pinned pane does not give way. Laying the committed tree out again changes nothing.
 - `paneRegion(rect, point, previous, { paneCenter })` takes the pane's center rectangle as the host already has it
   (a `PaneCenter`, pane-local px, what `paneCenter(size, options)` gives) and uses it in place of measuring, so
   `center`, `centerX`, `centerY`, `centerMin` and `pixelRatio` are not read; hysteresis still applies. The same center
@@ -690,10 +701,12 @@ the hold), is `drag.hit(basis)`, described after the layout half below.
   null; `after({ kind: "beside", at: 0, side: "right" })` is accepted, its `order` `[2, 0, 1]`, its `opened` `[2]`.
 - **Refusals.** `self`, `still`, `missing` (`at` is not in the base's tree), `folded` (under a fold, `at` is in the
   base's tree and folded there: refused for every kind of place, also a pane the lift draws open, which keeps its
-  target on the lift basis with every place refused), `join`, `room-along` / `room-across` (`{ need, have }`, px, from
-  `canSplitPane` on `at`'s base rect; never under a fold) and `fit` (`{ pane }`: in the layout a side, a swap or a join
-  makes, the subject or `at` is below `min`, `dropFits`' rule; a swap hands each the other's rect, so either may fall
-  below it; under a fold the subject must also be drawn open, and `at` may fold, then it is not judged). A refused
+  target on the lift basis with every place refused), `join` and `fit` (`{ pane, dimension, needs, gets }`: in the
+  layout a side, a swap or a join makes, after the panes around gave way (`layOutChange`), a pane drawn open is under
+  what it is owed, its least size or its size at the lift where that is smaller; the subject is named first, then
+  `at`, then the tree's order; under a fold the subject must also be drawn open, and `at` may fold, then it is not
+  judged). The base's rect of `at` decides nothing on its own: a drop onto a small pane is accepted where the panes
+  around can give it room. A refused
   place's `tree` and `layout` are the lift's, `landing` is null and nothing moves: its release commits nothing. For a
   refused place, draw `base`, not `after().layout`.
 - **The draw rule.** Nothing held, or a refused place: the base. A place held: `after(held).layout` (`hit.drawn(read)`
