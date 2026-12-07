@@ -19,10 +19,12 @@
  *    layout: its guide would be drawn twice, there and as the landing.
  */
 import { describe, expect, it } from "vitest";
+import type { Rect } from "@n-uf/placement";
 import { dockDrag, solve, type DockDrag, type DockLaneOptions, type DockState } from "../src";
 import { WINDOW_A, WINDOW_B, winState } from "../src/testing/windows";
 import { FLUSH, INSET, kitState } from "./kit-window";
 import { modelOver } from "./landing-model";
+import { windows as liftWindows } from "./lift-windows";
 import { hostWindows } from "./new-column-hit-windows";
 
 interface Win {
@@ -30,6 +32,11 @@ interface Win {
   readonly state: DockState;
   readonly dragged: string;
   readonly options: DockLaneOptions;
+  /**
+   * A toolbar window (bars and toolbar rails): a toolbar's spots slide along a free stretch and its home is a stretch, so
+   * only the clauses that hold of every place read it: one guide each and the pointer's place is its landing.
+   */
+  readonly toolbars?: true;
 }
 
 /** The host-shaped windows, a lone panel in a column too, and the document windows with the same drags. */
@@ -47,6 +54,8 @@ export function windows(): Win[] {
           const state = kitState(k, { W, H: 800, left, right });
           for (const p of ids) out.push({ name: `${shape} ${W} ${JSON.stringify(left)}|${JSON.stringify(right)}, ${p}`, state, dragged: p, options: {} });
         }
+  // The toolbar windows (bars, toolbar rails, columns) the guide-continuity sweeps lift in: toolbars' places have striped ends.
+  for (const w of liftWindows()) out.push({ name: w.name, state: w.state, dragged: w.dragged, options: w.options, toolbars: true });
   // The window a host captured for the defect: 1440 x 900, Pages alone in the outer left column, Annotations beside it, Findings
   // on the right; Pages lifted and glided over Annotations' lower part.
   {
@@ -74,16 +83,26 @@ export function windows(): Win[] {
 }
 
 /** The place a guide mark stands for: its lane and what its id says after the lane's and the mark's kind (a cut piece is its guide's). */
-const markPlace = (id: string, lane: string): string => {
-  const base = id.replace(/~(c|l)\d*$/, "");
-  const rest = base.slice(lane.length + 1).replace(/^(line|box|hatch)\//, "");
-  return `${lane} ${rest}`;
+const markPlace = (id: string, lane: string): string => `${lane} ${placeName(id, lane)}`;
+/**
+ * A mark's place name: its id less the lane, the mark's kind and the suffixes of its pieces (a cut piece `~c1`, `~l1`, a
+ * second box `~2`, a refused stretch's piece `#1`). A striped end (`hatch`) is its place's box's, so it goes by the
+ * place too (`:before` / `:after` name the box's end).
+ */
+const placeName = (id: string, lane: string): string => {
+  const pieces = (s: string): string => s.replace(/(?:~[cl]?\d+|#\d+)+$/, "");
+  const rest = id.slice(lane.length + 1);
+  const name = pieces(rest.replace(/^(line|box|hatch)\//, ""));
+  return rest.startsWith("hatch/") ? pieces(name.replace(/:(before|after)$/, "")) : name;
 };
+const sameRect = (a: Rect, b: Rect): boolean => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.width - b.width), Math.abs(a.height - b.height)) < 0.5;
+/** A guide as one: its id less its pieces' suffixes (a hatch is a cue inside its box, not a guide of its own). */
+const guideOf = (id: string): string => id.replace(/(?:~[cl]?\d+|#\d+)+$/, "");
 /** The place a spot is: the same key as its guide's. */
 const spotPlace = (spot: string, lane: string): string => {
   if (spot === `${lane}/start`) return `${lane} ^|$`;
   const edge = spot.slice(lane.length + 1).replace(/^(start|end)\//, "");
-  return `${lane} ${spot.startsWith(`${lane}/start/`) || spot.startsWith(`${lane}/end/`) ? edge : spot}`;
+  return `${lane} ${(spot.startsWith(`${lane}/start/`) || spot.startsWith(`${lane}/end/`) ? edge : spot).replace(/@slide$/, "")}`;
 };
 
 /** What a sweep found: the counts it covered, and each clause's failures (the first of each is shown). */
@@ -99,7 +118,7 @@ interface Result {
   held: string[];
 }
 
-function sweep(w: Win, room: "model" | "rest", r: Result): void {
+export function sweep(w: Win, room: "model" | "rest", r: Result): void {
   const drag: DockDrag = dockDrag(w.state, w.dragged, { ...w.options, previous: solve(w.state) });
   const home = drag.home;
   const places = new Set(drag.regions.lanes.flatMap((l) => l.spots.map((s) => spotPlace(s.id, l.id))));
@@ -117,11 +136,15 @@ function sweep(w: Win, room: "model" | "rest", r: Result): void {
       const seen = new Map<string, Set<string>>();
       for (const g of gs) {
         const place = markPlace(g.id, g.lane);
-        if (!places.has(place)) r.places.push(`${at}: ${g.id} is no place of the drag`);
+        if (!w.toolbars && !places.has(place)) r.places.push(`${at}: ${g.id} is no place of the drag`);
         if (!seen.has(place)) seen.set(place, new Set());
-        seen.get(place)!.add(g.id.replace(/~(c|l)\d*$/, ""));
+        if (g.kind !== "hatch") seen.get(place)!.add(guideOf(g.id));
       }
       for (const [place, ids] of seen) if (ids.size > 1) r.one.push(`${at}: ${place} is drawn as ${[...ids].join(" and ")}`);
+      // Home's rect is drawn by home's guide alone: no other place's guide lies on it (a second guide under another key).
+      if (!w.toolbars && homePlace)
+        for (const h of gs.filter((g) => g.kind !== "hatch" && markPlace(g.id, g.lane) === homePlace))
+          for (const o of gs) if (o.kind !== "hatch" && markPlace(o.id, o.lane) !== homePlace && sameRect(o.rect, h.rect)) r.one.push(`${at}: ${o.id} is drawn on home's rect (${h.id})`);
       // The pointer's place is its landing: no guide (home is another matter: its guide stays, shown as home).
       if (f.held?.kind === "spot" && !(home && f.held.spot === home.spot)) {
         r.heldFrames++;
@@ -129,7 +152,7 @@ function sweep(w: Win, room: "model" | "rest", r: Result): void {
       }
       // (With the room open and the pointer in home, the held panel is drawn over it: nothing is drawn there.)
       const holdsHome = !!home && f.held?.kind === "spot" && f.held.spot === home.spot && room === "model" && f.room;
-      if (homePlace && !holdsHome) {
+      if (!w.toolbars && homePlace && !holdsHome) {
         r.homeFrames++;
         if (!seen.has(homePlace)) r.home.push(`${at}, held ${f.held?.kind ?? "nothing"}: home (${homePlace}) is not drawn`);
       }
