@@ -5,6 +5,10 @@ within the month), the same scheme as `@n-uf/hypr-tiling`.
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.15
+
+No changes in `@n-uf/motion`. Released in step with `@n-uf/placement` and `@n-uf/docking`, which share the version.
+
 ## 26.12.14
 
 - **Added: a lane's `hits`.** A lane can be hit in several rects; every gate reads them. Without `hits`, or with an empty list, nothing changes.
