@@ -99,7 +99,14 @@ const MUTANTS = [
         'const changedTree = normalize(changed); if (held.kind === "beside") { const r = base.layout.get(held.at); const t = options.min(held.at); const s = options.min(subjectKey); const h = held.side === "left" || held.side === "right"; if (r && (h ? r.width < t.width + s.width : r.height < t.height + s.height)) return refused(held, { code: "fit", pane: held.at, dimension: h ? "width" : "height", needs: h ? t.width + s.width : t.height + s.height, gets: h ? r.width : r.height }); }',
       ],
     ],
-    by: [LEAST, /what can fit, does: a strip in a nested group, with room two dividers away, takes a drop beside it/],
+    by: [LEAST, /what can fit, does: a strip in a nested group takes a drop beside it/],
+  },
+  // One least size.
+  {
+    n: 15,
+    what: "a second copy of the least size with a different fallback (a value that is not finite kept, not read as 0)",
+    patches: [[change, "const least = leastOf(options.min, pane);", "const raw = options.min(pane); const least = { width: raw.width > 0 ? raw.width : 0, height: raw.height > 0 ? raw.height : 0 };"]],
+    by: [LEAST, /one least size: the drag reads the one function/],
   },
   // The result holds still.
   {
