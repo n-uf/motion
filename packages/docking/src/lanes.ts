@@ -591,7 +591,7 @@ function lessZones(lane: DockLane, zones: readonly Rect[]): DockLane {
 /**
  * A side's one line (`column:<side>:$`, no column seen beside it) less the bands of the side's columns that draw nothing
  * (their lanes' rects): where a side shows no column but holds one that draws nothing, a drop on its band goes into that
- * column, at every pace. Laid over the band as well, the line would take a rest there wherever it is the deeper lane (it
+ * column: a release there never opens a new column, however the pointer came. Laid over the band as well, the line would take a rest there wherever it is the deeper lane (it
  * reaches the window's edge where an inset band stops short of it), so a fast approach, which earns no path into either
  * lane, would open a new column where a slow one joins. The column's lane keeps its rect whole; only where the line is
  * hit changes, never where it is drawn or its marks. Where nothing of the line is left (the band covers its whole box),
@@ -624,8 +624,9 @@ function columnLaneId(place: object, id: string): string {
 /**
  * Where a new column's lane is hit. A lane beside a seen column is hit only where `targets()` offers its line
  * (`lineZone`), so that it never takes that column's place. A side's one line, with no column seen beside it
- * (`column:<side>:$`), is hit over its drawn box (`drawn`, its `rect`), less the side's drawn rail: on a side that shows
- * no column there is nothing else to mean. The rail owns its rect either way (a column line's zone starts where the
+ * (`column:<side>:$`), is hit over its drawn box (`drawn`, its `rect`), less the side's drawn rail (and, in `build`, less
+ * the band of a column there that draws nothing: `lessClosedBands`): on a side that shows no column there is nothing
+ * else to mean. The rail owns its rect either way (a column line's zone starts where the
  * rail ends, and the rest of the rail is the rail's, home for a tile of it). The place its box lands on is where it is
  * drawn (`laneRectOver`, from the band: its `rect`, its marks and its stretches); only its `hits` (what a pointer is in)
  * follow this. A new column's lane is one whose spots' drops are a `column` place (`list`: the lane's raw spots);
