@@ -47,8 +47,9 @@ import type { LandingRegion } from "./region";
  *   speed is known and steady (a span and a half, 72 ms at 125 Hz, 120 ms at 60 Hz). The hold through a touching lane is
  *   for crossing a corner (the corner hold): more than `exit + path` from the held lane's hit area (the full `exit`,
  *   whatever lane lies there) the held lane keeps no spot: the lane kept, no spot, no landing, the room closed, the
- *   touching lane `pending` (a host shows no tag; over that lane's own refused stretch, which takes nothing, nothing is
- *   pending and the tag shows), and a release goes home, never the float. The held lane then shows no
+ *   touching lane `pending` (a host shows no tag), and a release goes home, never the float. Past the corner hold, a
+ *   touching lane is pending only where it would take the item. Over its own refused stretch nothing is pending. The
+ *   held lane then shows no
  *   guide, as a guide marks a landing; the pending lane's shows. Sticky until the pointer is back within
  *   `exit + path - spot` of the hit area, where the held spot and its guide return together. Out of this stretch: the
  *   touching lane entered by its own gate; or back within that margin; or out of the touching lane (into another lane
