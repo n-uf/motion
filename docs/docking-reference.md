@@ -393,10 +393,10 @@ drag of `id`:
   For most lanes `hits` is `[rect]`. A new column's lane beside a seen column is hit only where `targets()` offers its
   line, so that it never takes that column's place, and a column's lane is not hit inside that line's zone. A side's one
   line, with no column seen beside it, is hit over its drawn box, less the rail and less the band of a column there that
-  draws nothing: on a side that shows no column there is nothing else to mean. Where a side shows no column but holds
-  one that draws nothing, a drop on its band goes into that column. On a side whose only column draws nothing, a
-  release on that column's band, at least 8 px inside the band's inner side, never opens a new column, however the
-  pointer came (within 8 px of the band's outer side, where that is not the window's edge, a release may float). A
+  draws nothing and takes the held item: on a side that shows no column there is nothing else to mean. Where a side
+  shows no column but holds one that draws nothing, a drop on its band goes into that column. On a side whose only
+  column draws nothing, a release on that column's band, more than 12 px inside the band's inner side (the reach of a
+  held lane, `exit`), never opens a new column, however the pointer came. MEASURED (within 8 px of the band's outer side, where that is not the window's edge, a release may float). A
   drawn edge's lane rect is the edge; an empty one's is the band its drop would draw.
   At a corner an empty edge's lane gives way to a drawn edge across it that takes the held item (has a lane for it):
   its rect is clipped along its axis to stop at that edge's side (an empty top bar beside a drawn side rail starts at
@@ -624,9 +624,9 @@ last tile) is the rail's, home for the tile, as it is in `targets()`. The lanes 
 point of a rail, with no exceptions: a drawn rail owns its whole rect, less the held tile's own run (what its stops tile and what they leave), so a
 new-column line's zone starts where the rail ends, and a new column's lane beside a seen column is hit only where
 `targets()` offers its line (its hit rect is its line's zone, less the rail as seen; its marks are drawn where its box
-lands); a side's one line, with no column seen beside it, is hit over its drawn box, less the rail and less the band of a column there that draws nothing. On a side whose only column draws nothing, a
-release on that column's band, at least 8 px inside the band's inner side, never opens a new column, however the pointer
-came. With a tile of the rail held, the
+lands); a side's one line, with no column seen beside it, is hit over its drawn box, less the rail and less the band of a column there that draws nothing and takes the held item. On a side whose only
+column draws nothing, a release on that column's band, more than 12 px inside the band's inner side (the reach of a
+held lane, `exit`), never opens a new column, however the pointer came. With a tile of the rail held, the
 new-column lines about its folded column are the same move as home, their pieces home's (the strip beside the rail), and
 the lanes block that strip as well: a pointer there stays, it floats nowhere.
 
