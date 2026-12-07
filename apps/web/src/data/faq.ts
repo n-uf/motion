@@ -38,7 +38,7 @@ export const FAQS: Record<string, QA[]> = {
   "/window-motion/": [
     {
       q: "What is a critically damped spring?",
-      a: "A spring with just enough damping to reach its target without swinging past it on its own. <code>createSpring</code> in <code>@n-uf/motion</code> is critically damped by default (<code>dampingRatio</code> 1, stiffness 300). It has no fixed duration, keeps the speed it already had and stops exactly on its target, though a fast fling can carry it past and back.",
+      a: "A spring with just enough damping to reach its target without swinging past it when it starts at rest. <code>createSpring</code> in <code>@n-uf/motion</code> is critically damped by default (<code>dampingRatio</code> 1, stiffness 300). It has no fixed duration, keeps its speed when you give it a new target and stops exactly on its target.",
     },
     {
       q: "Why does the settle never overshoot its target?",
