@@ -14,6 +14,9 @@ import { PANE_REGION_DEFAULTS } from "./regions";
 import type { Split } from "./split";
 import { liftable, propertyTally, showHeld, tilingSubjects } from "./conformance";
 
+/** No pane has a least size: every room check passes. */
+const NO_LEAST = (): { width: number; height: number } => ({ width: 0, height: 0 });
+
 /** The properties, by name (each is a key of `TilingHitConformance.counts`). */
 export const TILING_HIT_PROPERTIES = [
   /** The targets after any sequence of frames are the ones built at the lift; with nothing held the place at a point is the same before and after holding every other place. */
@@ -49,7 +52,7 @@ export const TILING_HIT_PROPERTIES = [
   /** Every zone of every pane is convex: the midpoint of two points in one zone is in it too. */
   "zones-convex",
   /**
-   * Room does not move the map: the same drag with every room check passing (`min: 0`) has the same sides on every
+   * Room does not move the map: the same drag with every room check passing (no least size) has the same sides on every
    * pane, every point reads the same place where both are live, and where a place is refused the point falls to the
    * target beneath (nothing, or a part's pane body), never to a neighboring zone.
    */
@@ -148,7 +151,7 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
         // room-free-map: the same drag with no minimum (every room check passes) has the same sides on every pane; a
         // point reads the same place where both are live; where the tight drag refuses a place, the point falls to the
         // target beneath (nothing, or for a part the region of its pane's body), never to a neighboring zone.
-        const roomy = tilingDrag(tree, subject, { ...options, min: 0 });
+        const roomy = tilingDrag(tree, subject, { ...options, min: NO_LEAST });
         const [tight, loose] = [drag.hit(basis, hitOptions), roomy.hit(basis, hitOptions)];
         for (const t of tight.targets) {
           if (t.part || t.home) continue;

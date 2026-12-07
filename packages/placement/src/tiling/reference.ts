@@ -51,6 +51,7 @@ const drawnOf = <K>(s: TilingSubject<K>): K => (s.kind === "pane" ? s.pane : s.s
  * - `join`: the subject's members go into `at`'s stack at `index` (default last; clamped), the first of them drawn; a
  *   pane `at` alone becomes a stack, its id `stack:<at>` (made unique);
  * - `normalize`: a stack of fewer than two members becomes its pane; the same object when there is none;
+ * - `ratios`: each named split node of `split` with its new ratio, its ancestors copied, the rest shared;
  * - `parts` (with `options.bar`): a title bar along each pane's top, `bar` px high; a stack's bar has a slot per member,
  *   left to right, each `tab(member)` px wide (default 80), cut at the bar's end.
  */
@@ -130,6 +131,17 @@ export function splitTreeOps<K>(options: SplitTreeOpsOptions<K> = {}): TilingTre
     normalize(t) {
       const kept = stacksOf(t).filter((s) => s.members.length >= 2);
       return kept.length === stacksOf(t).length ? t : of(t.split, kept);
+    },
+    ratios(t, ratios) {
+      const write = (node: Split<K>): Split<K> => {
+        if ("pane" in node) return node;
+        const a = write(node.a);
+        const b = write(node.b);
+        const ratio = ratios.get(node);
+        return a === node.a && b === node.b && ratio === undefined ? node : { ...node, a, b, ...(ratio === undefined ? {} : { ratio }) };
+      };
+      const split = t.split && write(t.split);
+      return split === t.split ? t : of(split, stacksOf(t));
     },
   };
 }

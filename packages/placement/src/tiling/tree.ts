@@ -77,6 +77,13 @@ export interface TilingTree<T, K> {
   /** Commit-time reconciliation: part of every `after` but home's, so what a frame draws is what a release stores. Default: none. */
   normalize?(tree: T): T;
   /**
+   * `tree` with the splits `ratios` names given those ratios: each key is a split node of `split(tree)` (the same
+   * object), each value the share its first side takes, as `Split.ratio`. Nothing else changes. The change of a drop or
+   * an expand writes the ratios its neighbours give way to here (`layOutChange`), so the tree it commits draws what it
+   * judged. Only splits a ratio decides are named (no fixed length on either side, not a master split).
+   */
+  ratios(tree: T, ratios: ReadonlyMap<Split<K>, number>): T;
+  /**
    * The parts of the drawn pane `pane` that take a join (a title bar, a tab strip), laid on `rect`, its rect in `tree`
    * laid out: declared geometry, with any size the host measured once at the lift (a tab's width, by member). Read once
    * per drag by `TilingDrag.hit`. Leave it out when no pane has one: a join is then never under the pointer.
@@ -99,17 +106,32 @@ export type TilingHeld<K> =
  * - `missing`: `at` is not a pane drawn in the base, nor one the base folds;
  * - `folded`: under a fold, `at` is a pane the base folds (a spine's, or one that shows nothing);
  * - `join`: the adapter has no `join`;
- * - `room-along`, `room-across`: `at` is too short for two panes along the split, or too narrow across it, in the base
- *   (`canSplitPane`): `need` and `have` px. Never under a fold: there the one verdict on room is `fit`;
- * - `fit`: in the layout the release makes (a side, a swap or a join), `pane` (the subject's drawn key or `at`'s) is
- *   below `min` wide or high, the fit rule of `dropFits`. A swap hands each pane the other's rect, so either may fall
- *   below it; a join is judged on the stack's rect. Under a fold the subject must also be drawn open, and `at` may fold
- *   there (then it is not judged).
+ * - `fit`: the change would leave a pane smaller than what it is owed (`TilingFit`). The one verdict on room: there
+ *   is no room rule on the target's rect, as the other panes give way first (`layOutChange`).
  */
-export type TilingRefusal<K> =
-  | { readonly code: "self" | "still" | "missing" | "folded" | "join" }
-  | { readonly code: "room-along" | "room-across"; readonly need: number; readonly have: number }
-  | { readonly code: "fit"; readonly pane: K };
+export type TilingRefusal<K> = { readonly code: "self" | "still" | "missing" | "folded" | "join" } | TilingFit<K>;
+
+/**
+ * A pane a change leaves smaller than what it is owed, in the layout drawn after the change: its least size (the
+ * options' `min`), or its size before the change where that is smaller. So a pane is never the reason for a refusal
+ * unless the change makes it smaller than it is now, and under its least size.
+ *
+ * - `pane`: the pane, as it is drawn in the change (a stack's drawn key);
+ * - `dimension`: `"width"` or `"height"`, width first where both fall short;
+ * - `needs`: what the pane is owed in that dimension, px;
+ * - `gets`: what the change's layout gives it there, px (0 for a subject a fold draws on a spine).
+ *
+ * Where several panes fall short, the one named is the subject first, then the pane at the target, then the first in
+ * the order of the changed tree's split. Every pane drawn open is judged in both dimensions; a pane the change folds
+ * onto a spine is not, except the subject, which must be drawn open. The same shape reports an expand's shortfall.
+ */
+export interface TilingFit<K> {
+  readonly code: "fit";
+  readonly pane: K;
+  readonly dimension: "width" | "height";
+  readonly needs: number;
+  readonly gets: number;
+}
 
 /**
  * A tree laid out: every pane drawn open and its rect, and the geometry of each split that has an id; under a fold

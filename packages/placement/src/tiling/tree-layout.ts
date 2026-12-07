@@ -36,6 +36,16 @@ export function layoutSplitTree<K>(tree: Split<K> | null, area: Rect, options: F
   return { ...laySplitTree(tree, area, options), spines: new Map(), folds: [] };
 }
 
+/**
+ * `layoutSplitTree`, and each split's ratio in effect into `ratios`, by node: every split the layout decides without a
+ * fold; under a fold, every kept split as drawn (a folded split, and the splits under a master split, have none).
+ * @internal
+ */
+export function layoutSplitTreeRatios<K>(tree: Split<K> | null, area: Rect, options: FoldingSplitOptions<K>, ratios: Map<Split<K>, number>): SplitLayout<K> {
+  if (options.fold) return foldLayout(tree, area, options, options.fold, ratios);
+  return { ...laySplitTree(tree, area, options, ratios), spines: new Map(), folds: [] };
+}
+
 /** The options with the fold's order set to `order`; the same options without a fold. @internal */
 export const withOrder = <K>(options: FoldingSplitOptions<K>, order: readonly K[]): FoldingSplitOptions<K> =>
   options.fold ? { ...options, fold: { ...options.fold, order } } : options;
