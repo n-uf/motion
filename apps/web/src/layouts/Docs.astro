@@ -72,7 +72,7 @@ const movedBox = doc.part === "placement" ? dockingDoc : undefined;
         <a class="prev" href={prev.path}><span class="k">Previous</span><span class="t">{prev.nav}</span></a>
         <a class="next" href={next.path}><span class="k">Next</span><span class="t">{next.nav}</span></a>
       </nav>
-      <p class="docs-also">The other libraries: {others.map((o, i) => <>{i > 0 && " · "}<a href={o.path}><code>{o.pkg}</code> docs</a></>)}.</p>
+      <p class="docs-also">The other libraries: {others.map((o, i) => <>{i > 0 && " · "}<a href={o.path}><code>{o.pkg}</code> docs</a></>)}.{doc.part === "docking" && <> See also <a href="/docking-layout-libraries/">how other docking libraries compare</a>.</>}</p>
     </div>
   </div>
 </Site>
