@@ -6,6 +6,7 @@
 import Site from "../layouts/Site.astro";
 import ExtLink from "../components/ExtLink.astro";
 import Faq from "../components/Faq.astro";
+import Sources from "../components/Sources.astro";
 import "../styles/reader.css";
 import "../styles/docking-compare.css";
 import { pageOf } from "../data/pages";
@@ -21,19 +22,19 @@ const h1 = "Golden Layout alternatives: six docking libraries, one layout built 
 const day = (d: string) => new Date(`${d}T00:00:00Z`);
 const live = published[path];
 const changed = updated[path];
+const crumbs = [{ name: "Home", path: "/" }, { name: "Golden Layout alternatives", path }];
 const jsonLd = [
   article({ path, headline: h1, description: page.description, published: day(live), updated: day(changed), image: "/og/docking-layout-libraries.png", about: "docking", type: "TechArticle" }),
-  breadcrumbs([{ name: "Home", path: "/" }, { name: "Golden Layout alternatives", path }]),
+  breadcrumbs(crumbs),
   faqJsonLd(path),
   software("docking"),
   orgNode,
 ];
-const crumbs = [{ name: "Home", path: "/" }, { name: "Golden Layout alternatives", path }];
 const maint = Object.fromEntries(MAINTENANCE.map((m) => [m.name, m]));
 ---
-<Site title={page.title} description={page.description} path={path} headline={h1} crumbs={crumbs} eyebrow="Comparison" jsonLd={jsonLd} ogImage="/og/docking-layout-libraries.png">
+<Site title={page.title} description={page.description} path={path} headline={h1} crumbs={crumbs} eyebrow="Comparison" partId="docking" jsonLd={jsonLd} ogImage="/og/docking-layout-libraries.png">
   <p class="lead" slot="lead">This page puts five Golden Layout alternatives next to Golden Layout itself: dockview, FlexLayout, rc-dock, react-mosaic and @n-uf/docking. Three of the six work without React: Golden Layout, dockview, and @n-uf/docking, which draws nothing. FlexLayout, rc-dock and react-mosaic are React components. We built the same layout with all six; the sizes, setup lines and drag results are below.</p>
-  <p class="byline" slot="lead">Independent comparison; not affiliated with any of these projects. Published by <ExtLink href="https://n-uf.com">n-uf</ExtLink>, which makes @n-uf/docking, one of the six. {live !== changed ? <>Published <time datetime={live}>{releasedText(live)}</time> · updated <time datetime={changed}>{releasedText(changed)}</time></> : <>Published <time datetime={live}>{releasedText(live)}</time></>} · sources read <time datetime={CHECKED}>{releasedText(CHECKED)}</time>.</p>
+  <p class="byline" slot="lead">Independent comparison; not affiliated with any of these projects. Written by <ExtLink href="https://n-uf.com">n-uf</ExtLink>, which makes @n-uf/docking, one of the six. {live !== changed ? <>Published <time datetime={live}>{releasedText(live)}</time> · updated <time datetime={changed}>{releasedText(changed)}</time></> : <>Published <time datetime={live}>{releasedText(live)}</time></>} · sources read <time datetime={CHECKED}>{releasedText(CHECKED)}</time>.</p>
 
   <div class="takeaways">
     <h2 class="cap">Key takeaways</h2>
@@ -56,10 +57,10 @@ const maint = Object.fromEntries(MAINTENANCE.map((m) => [m.name, m]));
 
       <h2 id="vs-dockview">Golden Layout vs dockview</h2>
       <p>Both work in plain JavaScript, and both list popout windows and touch support. dockview also lists floating panels and has React, Vue 3 and Angular packages, where Golden Layout has Angular and Vue examples and dropped React support in version 2. dockview published 68 npm versions in 2026 (25 of them experimental tags) and Golden Layout none. Golden Layout has more GitHub stars (6,727 to 3,578); dockview has more weekly downloads (1,088,152 to 45,918). Golden Layout is MIT. dockview's packages are MIT too, beside a separate commercial edition, dockview-enterprise.</p>
-      <div class="tbl" role="region" aria-label="Golden Layout and dockview side by side" tabindex="0">
-        <table>
+      <div class="table-scroll tbl" role="region" aria-label="Golden Layout and dockview side by side" tabindex="0">
+        <table class="table">
           <caption>Golden Layout and dockview, as read on {releasedText(CHECKED)}</caption>
-          <thead><tr><th scope="col"></th><th scope="col">Golden Layout</th><th scope="col">dockview</th></tr></thead>
+          <thead><tr><td></td><th scope="col">Golden Layout</th><th scope="col">dockview</th></tr></thead>
           <tbody>
             <tr><th scope="row">Latest release</th><td>2.6.0, 2022-09-26</td><td>8.11.1, 2026-12-03</td></tr>
             <tr><th scope="row">npm versions in 2026</th><td>{maint["Golden Layout"]!.in2026}</td><td>{maint["dockview"]!.in2026}</td></tr>
@@ -85,8 +86,8 @@ const maint = Object.fromEntries(MAINTENANCE.map((m) => [m.name, m]));
       <p>The layout: a Files panel on the left, a main area with two tabs (Doc A and Doc B), a Console panel at the bottom. Then we dragged Files to the right edge. We built it with each library from its own docs on {releasedText(CHECKED)}, measured each bundle, counted the setup lines and recorded where Files landed. The settings, and what we did not check, are under <a href="#method">How we tested</a>.</p>
 
       <h3>Size and setup</h3>
-      <div class="tbl" role="region" aria-label="Bundle size and setup per library" tabindex="0">
-        <table>
+      <div class="table-scroll tbl" role="region" aria-label="Bundle size and setup per library" tabindex="0">
+        <table class="table">
           <caption>JavaScript and CSS gzipped (level 9, in bytes), as built and with a React hello of 69,075 bytes taken off; setup lines of the main file, without and with its imports</caption>
           <thead><tr><th scope="col">Library</th><th scope="col">Version</th><th scope="col">Licence</th><th scope="col">Framework needed</th><th scope="col">Gzip as built</th><th scope="col">Gzip minus React</th><th scope="col">Setup lines</th><th scope="col">What we drew ourselves</th></tr></thead>
           <tbody>
@@ -108,8 +109,8 @@ const maint = Object.fromEntries(MAINTENANCE.map((m) => [m.name, m]));
       <p>The setup lines are not alike. In the five libraries that ship their own chrome they are configuration: the layout tree or the panel calls, the panel content, and a call to load or render. @n-uf/docking's 89 are 23 lines of state and 66 of our own drawing and dragging, and those 66 are also inside its 47,914 bytes. Even so, its bundle is larger than Golden Layout's.</p>
 
       <h3>What the docs say, and what a drag did</h3>
-      <div class="tbl" role="region" aria-label="Floating, popout, tabs and touch per docs, and the observed drag" tabindex="0">
-        <table>
+      <div class="table-scroll tbl" role="region" aria-label="Floating, popout, tabs and touch per docs, and the observed drag" tabindex="0">
+        <table class="table">
           <caption>What each library's docs say, and where the Files panel landed when released near the right edge (x 1270 of 1280, unless the cell says otherwise)</caption>
           <thead><tr><th scope="col">Library</th><th scope="col">Floating (docs)</th><th scope="col">Popout (docs)</th><th scope="col">Tabs (docs)</th><th scope="col">Touch (docs)</th><th scope="col">Observed drag of Files to the right</th></tr></thead>
           <tbody>
@@ -140,8 +141,8 @@ const maint = Object.fromEntries(MAINTENANCE.map((m) => [m.name, m]));
 
       <h2 id="maintenance">Maintenance data</h2>
       <p>Figures as read on {releasedText(CHECKED)} from npm, the GitHub API and each project's pages. They are data, not a verdict. Weekly downloads are npm's for 2026-11-29 to 2026-12-05. GitHub's open-issue count includes pull requests, so the two are listed apart. Times are UTC.</p>
-      <div class="tbl" role="region" aria-label="Release and activity data per library" tabindex="0">
-        <table>
+      <div class="table-scroll tbl" role="region" aria-label="Release and activity data per library" tabindex="0">
+        <table class="table">
           <caption>Release and activity data, read {releasedText(CHECKED)}</caption>
           <thead><tr><th scope="col">Library</th><th scope="col">Latest release</th><th scope="col">npm versions in 2026</th><th scope="col">Open issues</th><th scope="col">Open pull requests</th><th scope="col">Last push</th><th scope="col">Stars</th><th scope="col">Weekly downloads</th></tr></thead>
           <tbody>
@@ -185,17 +186,8 @@ const maint = Object.fromEntries(MAINTENANCE.map((m) => [m.name, m]));
 
     <Faq path={path} />
 
-    <div class="sources dc-sources">
-      <h2 class="cap">Sources</h2>
+    <Sources class="dc-sources" groups={SOURCES.map((g) => ({ name: g.name, items: g.items.map((s) => ({ title: s.title, url: s.url, checked: releasedText(CHECKED) })) }))}>
       <p>Every figure and claim above comes from these pages, read on {releasedText(CHECKED)}, and from our own lab run of that day (its settings are under How we tested). The @n-uf/docking pages are its released 26.12.14 docs.</p>
-      {SOURCES.map((g) => (
-        <>
-          <p class="src-name">{g.name}</p>
-          <ul>
-            {g.items.map((s) => <li><ExtLink href={s.url}>{s.title}</ExtLink> <span class="chk">checked {releasedText(CHECKED)}</span></li>)}
-          </ul>
-        </>
-      ))}
-    </div>
+    </Sources>
   </div>
 </Site>
