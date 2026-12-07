@@ -173,10 +173,14 @@ describe("A drop breaks no pane", () => {
             seen.chromeExact++;
             if (owedFits(s, c.changed, c.owed)) wrong.push(`${c.kind} ${c.subject}->${c.at}: refused ${JSON.stringify(c.a.refusal)} where what is owed fits`);
           }
-        } else seen.accepted++;
+        } else {
+          seen.accepted++;
+          const short = shortIn(c.a.layout, c.owed, []);
+          if (short.length) wrong.push(`${c.kind} ${c.subject}->${c.at}: accepted with ${short.map(([k, d]) => `${k} ${d}`).join(", ")} under what it is owed`);
+        }
       }
     }
-    expect(wrong.slice(0, 5), "a drop breaks no pane: refused only where what is owed does not fit").toEqual([]);
+    expect(wrong.slice(0, 5), "a drop breaks no pane: refused only where what is owed does not fit, and accepted with no pane under it").toEqual([]);
     expect([seen.refused > 200, seen.accepted > 2000, seen.chromeExact > 50], `counts ${JSON.stringify(seen)}`).toEqual([true, true, true]);
   });
 

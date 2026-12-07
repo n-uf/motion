@@ -1,0 +1,101 @@
+/**
+ * Each pane's least size in a drag (src/tiling/change.ts, src/tiling/drag.ts) and its red controls: "A drop breaks no
+ * pane", "What can fit, does" and "The result holds still". Each mutant breaks one part of a rule, and a named
+ * assertion has to fail on it. Run with the repository's mutant runner (scripts/mutants.mjs):
+ *
+ *   node scripts/least-size-mutants.mjs            every mutant (in the package's folder)
+ *   node scripts/least-size-mutants.mjs 2 9        these
+ *   node scripts/least-size-mutants.mjs control    none: the tests as they are, all green
+ */
+import { startVitest } from "vitest/node";
+import { runMutants } from "../../../scripts/mutants.mjs";
+
+const LEAST = "test/tiling-least-size.test.ts";
+const change = "src/tiling/change.ts";
+
+const MUTANTS = [
+  // A drop breaks no pane.
+  {
+    n: 1,
+    what: "judge only the dragged pane and the target",
+    patches: [[change, "const names = new Set<K>([...first, ...panesOf(split)]);", "const names = new Set<K>(first);"]],
+    by: [LEAST, /a drop breaks no pane: refused only where what is owed does not fit, and accepted with no pane under it/],
+  },
+  {
+    n: 2,
+    what: "read one number for every pane (the subject's least size)",
+    patches: [[change, "const least = leastOf(options.min, pane);", "const least = leastOf(options.min, judged.first?.[0] ?? pane);"]],
+    by: [LEAST, /a drop breaks no pane/],
+  },
+  {
+    n: 3,
+    what: "read the box in one dimension only",
+    patches: [[change, "if (r.height < o.height - EPS) return", "if (false && r.height < o.height - EPS) return"]],
+    by: [LEAST, /a drop breaks no pane: refused only where what is owed does not fit, and accepted with no pane under it/],
+  },
+  {
+    n: 4,
+    what: "drop \"smaller than it is now\": a small window refuses everything",
+    patches: [[change, "o = now ? { width: Math.min(least.width, Math.max(0, now.width)), height: Math.min(least.height, Math.max(0, now.height)) } : least;", "o = least;"]],
+    by: [LEAST, /a drop breaks no pane: never for a pane it does not make worse/],
+  },
+  {
+    n: 5,
+    what: "drop \"under its least size\": any shrink refuses",
+    patches: [[change, "o = now ? { width: Math.min(least.width, Math.max(0, now.width)), height: Math.min(least.height, Math.max(0, now.height)) } : least;", "o = now ? { width: Math.max(0, now.width), height: Math.max(0, now.height) } : least;"]],
+    by: [LEAST, /a drop breaks no pane: never for a pane it does not make worse/],
+  },
+  {
+    n: 6,
+    what: "name a pane that fits (the last short one, not the first)",
+    patches: [[change, "for (const pane of names) {", "for (const pane of [...names].reverse()) {"]],
+    by: [LEAST, /a drop breaks no pane: the refusal names the first pane short, in order/],
+  },
+  // What can fit, does.
+  {
+    n: 7,
+    what: "give way only among a split's direct children",
+    patches: [[change, "if (ratioLed(node) && !(was", 'if (ratioLed(node) && !("pane" in node) && "pane" in node.a && "pane" in node.b && !(was']],
+    by: [LEAST, /what can fit, does: room is found/],
+  },
+  {
+    n: 8,
+    what: "ignore the cross dimension in the solve",
+    patches: [[change, 'if ("pane" in child) return { min: owed(child.pane)[dimensionOf(axis)],', 'if ("pane" in child) return { min: owed(child.pane).width,']],
+    by: [LEAST, /what can fit, does: room is found/],
+  },
+  {
+    n: 9,
+    what: "raise every pane to its least size in the solve (a pane squeezed by hand jumps)",
+    patches: [[change, 'if ("pane" in child) return { min: owed(child.pane)[dimensionOf(axis)],', 'if ("pane" in child) return { min: leastOf(options.min, child.pane)[dimensionOf(axis)],']],
+    by: [LEAST, /what can fit, does: room is found/],
+  },
+  {
+    n: 10,
+    what: "take room from a pane already at what it is owed",
+    patches: [[change, 'if ("pane" in child) return { min: owed(child.pane)[dimensionOf(axis)],', 'if ("pane" in child) return { min: first.includes(child.pane) ? owed(child.pane)[dimensionOf(axis)] : 0,']],
+    by: [LEAST, /what can fit, does/],
+  },
+  {
+    n: 11,
+    what: "nothing moves that need not: solve with owed floors even where the ordinary layout gives every pane its due",
+    patches: [[change, "if (!plainShort) return { ...plain, tree, short: null };", ""]],
+    by: [LEAST, /what can fit, does: nothing moves that need not/],
+  },
+  {
+    n: 12,
+    what: "judge one layout and commit another (the tree without the ratios that gave way)",
+    patches: [[change, "return { ...laid, tree: written, short:", "return { ...laid, tree, short:"]],
+    by: [LEAST, /what can fit, does: drawn as judged/],
+  },
+  // The result holds still.
+  {
+    n: 13,
+    what: "commit the owed layout's sizes where the ordinary layout would raise a pane",
+    patches: [[change, "const laid = layoutSplitTreeRatios(writtenSplit, area, options, new Map());", "const laid = layoutSplitTreeRatios(writtenSplit, area, { ...options, floor }, new Map());"]],
+    by: [LEAST, /the result holds still/],
+  },
+];
+
+// The file runs whole for every mutant (no `property`): each names the assertion that has to fail, wherever it sits.
+await runMutants({ startVitest, packagePath: "packages/placement", mutants: MUTANTS });
