@@ -1,0 +1,24 @@
+---
+// A reader page's Sources box (styles/reader.css .sources): each page read, linked, with the day it was checked.
+// Used by the Reader layout (one ungrouped list) and the libraries comparison (grouped by project, with an intro in
+// the slot). `checked` comes already written out, since the two pages format their dates differently.
+import ExtLink from "./ExtLink.astro";
+
+export interface Source { title: string; url: string; checked: string }
+export interface SourceGroup { name?: string; items: Source[] }
+
+interface Props { groups: SourceGroup[]; class?: string }
+const { groups, class: cls } = Astro.props;
+---
+<div class:list={["sources", cls]}>
+  <h2 class="cap">Sources</h2>
+  <slot />
+  {groups.map((g) => (
+    <>
+      {g.name && <h3 class="src-name">{g.name}</h3>}
+      <ul>
+        {g.items.map((s) => <li><ExtLink href={s.url}>{s.title}</ExtLink> <span class="chk">checked {s.checked}</span></li>)}
+      </ul>
+    </>
+  ))}
+</div>
