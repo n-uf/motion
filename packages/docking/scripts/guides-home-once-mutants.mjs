@@ -18,6 +18,10 @@ const drag = "src/drag.ts";
 const OWN_LINE = 'if (items.length > 0 && named === pair && !isRefused((a + b) / 2)) out.push({ id: `${lane}/line/${pair}`';
 const HOME = 'const isHome = !!ownPlace && g.held?.kind === "spot" && g.held.spot === ownPlace.spot;';
 const HOLDS = 'const holds = !isHome && screen !== held && g.held?.kind === "spot" ? placeKeys(g.held.spot, g.lane) : null;';
+const OWN = "const own = screen.marks.filter((m) => m.lane === g.lane && notHeld(m));";
+const OWN_TWICE =
+  'const own = screen.marks.filter((m) => m.lane === g.lane && notHeld(m)).flatMap((m) => (isHome && m.kind === "box" ? [m, { ...m, kind: "line" as const, id: m.id.replace("/box/", "/line/") }] : [m]));';
+const HATCH = 'return rest.startsWith("hatch/") ? pieces(name.replace(/:(before|after)$/, "")) : name;';
 const CROSSES =' && c.height > EPS : c.x < r.x + r.width - EPS && r.x < c.x + c.width - EPS && c.width > EPS;';
 
 const MUTANTS = [
@@ -43,6 +47,18 @@ const MUTANTS = [
     n: 4,
     what: "the place the pointer holds drawn as a guide beside its landing (Outline)",
     patches: [[drag, HOLDS, "const holds: string[] | null = null;"]],
+    by: [P, /^pointer's place: it has a guide as well as its landing/, /4\. the pointer's place is its landing \(Outline/],
+  },
+  {
+    n: 5,
+    what: "home's guide drawn a second time under another kind (one place, two guides, one rect)",
+    patches: [[drag, OWN, OWN_TWICE]],
+    by: [P, /^one each: a place has two guides/, /2\. one each \(Outline/],
+  },
+  {
+    n: 6,
+    what: "a striped end of the pointer's place left drawn",
+    patches: [[drag, HATCH, "return name;"]],
     by: [P, /^pointer's place: it has a guide as well as its landing/, /4\. the pointer's place is its landing \(Outline/],
   },
 ];
