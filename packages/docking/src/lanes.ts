@@ -523,11 +523,14 @@ function build(state: DockState, dragged: string, options: DockLaneOptions): Bas
   // `dockDrag`'s rest reads these.
   // Marks lie in the lane's rect as drawn (a new column's band, not its hit rect: `newColumnHit`).
   const settled = newColumnsGiveWay(built.map((l) => settle(l, seen, state, dragged, built, options.emptyLanes, laneRectOver(byLane.get(l.id)!, seen, marking).rect)), (l) => l.id, state);
-  // A new-column line owns its zone, as a drawn rail owns its rect: a column's lane is not hit inside it. The zone, not
-  // the line's hits: a side's one line is hit over its box (`newColumnHit`), but cut only its zone from the column's lane.
+  // A new-column line beside a seen column owns its zone, as a drawn rail owns its rect: a column's lane is not hit
+  // inside it. A side's one line cuts nothing: it is hit over its box (`newColumnHit`), and the lane of a column there
+  // that draws nothing keeps its rect whole, so the two lie over that band as in 26.12.13 and a release there commits
+  // what it committed then.
   const zones = settled.flatMap((l) => {
     const list = byLane.get(l.id);
-    return list?.[0]?.target.place.kind === "column" ? lineZone(list, seen, l.rect) : [];
+    const place = list?.[0]?.target.place;
+    return place?.kind === "column" && columnLineOf(place)?.column !== null ? lineZone(list!, seen, l.rect) : [];
   });
   const laneList = settled.map((l) => (halves.has(l.id) ? lessZones(l, zones) : l));
   const onLanes = new Set(laneList.map((l) => l.id));
@@ -612,9 +615,9 @@ function newColumnHit(list: readonly Raw[], seen: DockLayout, drawn: Rect): Rect
 
 /**
  * A new column line's zone, where `targets()` offers it: its targets' hits over the layout as seen (every piece), within
- * where the lane is drawn (`drawn`, its `rect`: where none lies there, all of it), less the side's drawn rail. The line
- * owns its zone: a column's lane is not hit inside it (`lessZones`), whether the line is hit on its zone only or over
- * its box (`newColumnHit`).
+ * where the lane is drawn (`drawn`, its `rect`: where none lies there, all of it), less the side's drawn rail. A line
+ * beside a seen column is hit there only (`newColumnHit`) and owns it: a column's lane is not hit inside it
+ * (`lessZones`).
  */
 function lineZone(list: readonly Raw[], seen: DockLayout, drawn: Rect): Rect[] {
   const place = list[0]!.target.place as { side: "left" | "right" };
