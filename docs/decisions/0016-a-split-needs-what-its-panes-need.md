@@ -56,6 +56,9 @@ gives way. `floor` is asked at most once per node, axis and measuring split in a
    `net: false`) raises each need to 5 % of the extent less half the gutter, which is the 0.05..0.95 bound while the
    needs fit; it counts here and in the squeeze only.
 5. **Squeezed:** where the needs and the gutter don't fit, both sides share the room in proportion to their needs.
+   *Replaced by the short-room rule ([placement.md](../placement.md), "One order of claims on a split's room"): a
+   short room is decided by the ratio, clamped so neither side is under what its sibling's need leaves, for every
+   split, a pinned one included.*
 
 Across a split, a fixed length is taken when it is shorter than the cross extent; else the child takes the cross
 extent.
@@ -69,7 +72,9 @@ What follows, the contract hosts rely on:
 - With floors or fixed lengths, every pane lies inside the area at every size, panes under a master split aside.
 - No change of the area by d moves a pane's length by more than d. The layout is a function of the tree and the area.
 - Storing the ratio in effect and laying out again gives the same rects.
-- A squeezed split gives both sides the same share of their needs.
+- A squeezed split gives both sides the same share of their needs. *Replaced by the short-room rule
+  ([placement.md](../placement.md), "One order of claims on a split's room"): each side lies between what its
+  sibling's need leaves and its own need, at the ratio's clamp.*
 
 ## Consequences
 

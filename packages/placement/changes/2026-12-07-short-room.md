@@ -2,7 +2,7 @@
   split is laid out by clamping its ratio, `clamp(room · ratio − gap / 2, room − need of b, need of a)`, for every
   caller and every split, pinned or not, with or without `min`. Before this release a short room was shared in
   proportion to the needs, whatever the ratio. A stored ratio in a short room now draws differently: in the tiling
-  sweeps at 560×420, 73 of 150 layouts have a short room and all of them move. Outside a short room, a caller that
+  sweeps at 560×420 (measured at the time of the change), 73 of 150 layouts have a short room and all of them move. Outside a short room, a caller that
   passes no `min` gets the same layout as before, to the pixel. `SplitStep` `"squeezed"` keeps its name and now
   means a short room.
 - **Changed (breaking): a pin gives way to its sibling's least size.** With `min(pane)` in the split options, a
@@ -13,12 +13,12 @@
   divider is set by hand for the size seen, so it does not. Fixing a pane's size beside a pane that was dragged below
   its least size brings that pane up to its least size, and the fixed pane is drawn smaller for now. The size stored
   is the one seen at the press, and it is drawn again when the room allows. The same holds for a pane dropped with its
-  pin and for a saved layout when it loads. In a sweep built to hit this (chrome floors, dividers set anywhere), a
-  press moves panes in 491 of 1,608 presses, about a third of the 1,475 that had a pane under its least size; with
+  pin and for a saved layout when it loads. In a sweep built to hit this (chrome floors, dividers set anywhere;
+  measured at the time of the change), a press moves panes in 491 of 1,608 presses, about a third of the 1,475 that had a pane under its least size; with
   body floors, in none. Drops carrying a pin and loads were not counted.
 - **Changed: `layOutChange` writes the ratio a short room draws** where the ordinary layout reads it. The owed solve
   reads what each pane is owed as `min`, so the pins in that solve give way too.
-- **Added: `min?: LeastSize` on `SplitOptions` and `least?: number` on `SplitSide`.** `LeastSize` and `leastOf` now
-  live in the layout module and are still exported from the package root.
-- In the drag sweeps with `min`, refusals drop: at 900×650, from 552/1686/114 to 122/834/61 (first, second and third
+- **Added: `min?: LeastSize` on `SplitOptions` and `least?: number` on `SplitSide`.** `LeastSize` moved to the
+  layout module and is still exported from `@n-uf/placement/tiling`; `leastOf` is internal.
+- In the drag sweeps with `min` (measured at the time of the change), refusals drop: at 900×650, from 552/1686/114 to 122/834/61 (first, second and third
   pane), and the refusals owed to a short room go from 430/860/53 to none.

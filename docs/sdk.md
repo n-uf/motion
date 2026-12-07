@@ -954,8 +954,9 @@ interface SplitOptions<K> extends TileOptions {
   fixed?: (child: Split<K>, axis: Axis) => FixedLength | undefined;
   fixedAcross?: (child: Split<K>, axis: Axis) => number | undefined;
   floor?: (child: Split<K>, axis: Axis, split: Split<K>) => MinLength;
+  min?: LeastSize<K>;
 }
-interface SplitSide { need?: number; net?: boolean; fixed?: FixedLength }
+interface SplitSide { need?: number; net?: boolean; fixed?: FixedLength; least?: number }
 type SplitStep = "no-room" | "kept" | "fixed" | "ratio" | "squeezed"
 interface SplitTreeOpsOptions<K> { bar?: number; tab?: (member: K) => number }
 interface StackedSplit<K> { split: Split<K> | null; stacks?: TilingStack<K>[] }
