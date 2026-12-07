@@ -10,6 +10,9 @@ export interface PageInfo {
   updated: string;
   /** the short name in the top bar, the breadcrumb and the home page's links */
   nav: string;
+  /** false: a page of the site that is not one of the interactive pages (no pager, not in the 404's list); the top bar's
+   *  four pages come from PARTS (parts.ts), so such a page never enters the nav */
+  demo?: false;
 }
 
 export const pages: PageInfo[] = [
@@ -29,6 +32,10 @@ export const pages: PageInfo[] = [
   { path: "/toolbar-groups/", updated: updated["/toolbar-groups/"], nav: "Toolbar groups",
     title: "Toolbar groups: one grip per group",
     description: "Toolbar groups in @n-uf/docking and @n-uf/motion: drag them between three bars and two side rails, or float them. One grip leads and separates each group." },
+  // A guide, not an interactive page: no pager, not in the 404's list, not in the top bar (demo: false). Main keyword: golden layout alternatives.
+  { path: "/docking-layout-libraries/", updated: updated["/docking-layout-libraries/"], nav: "Golden Layout alternatives", demo: false,
+    title: "Golden Layout alternatives: one layout, six libraries",
+    description: "Golden Layout alternatives, built and measured: dockview, FlexLayout, rc-dock, react-mosaic and @n-uf/docking, with sizes, setup lines and drag results." },
 ];
 export const pageOf = (path: string): PageInfo => {
   const p = pages.find((x) => x.path === path);
@@ -36,4 +43,4 @@ export const pageOf = (path: string): PageInfo => {
   return p;
 };
 /** The four interactive pages, in reading order. */
-export const demoPages = pages.filter((p) => p.path !== "/");
+export const demoPages = pages.filter((p) => p.path !== "/" && p.demo !== false);
