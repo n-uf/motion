@@ -15,7 +15,8 @@
  */
 import { EPS, type Rect } from "../geometry";
 import type { Side } from "../side";
-import { canSplitPane, dropFits, type DropOptions } from "./drop";
+import { layOutChange } from "./change";
+import type { DropOptions } from "./drop";
 import type { SplitFoldGeometry } from "./fold";
 import { createTilingHit, type TilingBasis, type TilingHit, type TilingHitOptions } from "./hit";
 import type { RailOffset } from "./painted";
@@ -23,12 +24,12 @@ import { layoutSplitTree, withOrder, type FoldingSplitOptions } from "./tree-lay
 import { panesOf } from "./split";
 import type { TilingAfter, TilingHeld, TilingLaidOut, TilingMove, TilingRefusal, TilingStack, TilingSubject, TilingTree } from "./tree";
 
-export type { TilingAfter, TilingHeld, TilingLaidOut, TilingMove, TilingRefusal, TilingSize, TilingStack, TilingSubject, TilingTree } from "./tree";
+export type { TilingAfter, TilingFit, TilingHeld, TilingLaidOut, TilingMove, TilingRefusal, TilingSize, TilingStack, TilingSubject, TilingTree } from "./tree";
 
 /**
- * What `tilingDrag` reads: the adapter, the stage, and the layout options (`SplitOptions` plus `min`, the least pane
- * width and height a drop keeps, and `fold`, as `layoutSplitTree` takes it). `fold.order` is the lift's order: the
- * drag derives the base's and each change's from it.
+ * What `tilingDrag` reads: the adapter, the stage, and the layout options (`SplitOptions` plus `min`, each pane's least
+ * width and height, and `fold`, as `layoutSplitTree` takes it). `fold.order` is the lift's order: the drag derives the
+ * base's and each change's from it. The options object is never changed: a change's owed floors are its own.
  */
 export interface TilingDragOptions<T, K> extends DropOptions<K>, FoldingSplitOptions<K> {
   readonly ops: TilingTree<T, K>;
@@ -82,9 +83,6 @@ export interface TilingDrag<T, K> {
 
 const sameRect = (a: Rect, b: Rect): boolean => Math.abs(a.x - b.x) <= EPS && Math.abs(a.y - b.y) <= EPS && Math.abs(a.width - b.width) <= EPS && Math.abs(a.height - b.height) <= EPS;
 
-/** A px option as the drop rules read it: finite and above 0, else 0. */
-const px = (v: number | undefined): number => (v !== undefined && Number.isFinite(v) && v > 0 ? v : 0);
-
 /** Every pane a layout folds: its folds' panes (on a spine, or showing nothing). */
 const foldedOf = <K>(folds: readonly SplitFoldGeometry<K>[]): Set<K> => new Set(folds.flatMap((f) => f.panes));
 
@@ -105,13 +103,15 @@ const openFirst = <T, K>(laid: TilingLaidOut<T, K>): K[] => keyed([laid.order.fi
  * - **`after(held).tree`** is what a release commits: `normalize(change)`, where the change is `beside` or `join` on
  *   the released tree, or `swap` on the lift tree (see `TilingTree` for why). Home's is the lift tree, never normalized.
  * - **`layout`** is that tree laid out, so a frame that draws it draws exactly what the release stores.
- * - **Refusals** are judged on the base (room, and whether `at` is drawn open there) and on the change's own layout
- *   (fit), never on another tree.
+ * - **Refusals** are judged on the base (whether `at` is drawn open there) and on the change's own layout (`fit`),
+ *   never on another tree. There is no room rule on `at`'s rect: the change is laid out by `layOutChange`, the other
+ *   panes giving way, and refused `fit` only where it leaves a pane under what it is owed (`TilingFit`).
+ * - **The committed tree** is the change with the ratios that gave way written in (`TilingTree.ratios`), so a frame
+ *   that draws `layout` draws exactly what was judged.
  * - **Under a fold** (`options.fold`) every layout is folded with its own order: the lift with the host's, the base
  *   with the panes open at the lift first (a torn tab's stack mates in its place), each change with the subject first,
- *   then the panes open at the lift. A pane
- *   the base folds is refused `folded`; there is no room rule (the one verdict on room is `fit` on the change's
- *   layout, where the subject must be drawn open and `at` may fold). The subject may be folded at the lift (a pane
+ *   then the panes open at the lift. A pane the base folds is refused `folded`; in the change's layout the subject
+ *   must be drawn open and the others may fold. The subject may be folded at the lift (a pane
  *   carried in): its lift rect is then its spine segment and `home` is null.
  *
  * Throws when the subject is not in `tree` (neither drawn, open or on a spine, nor a member of a drawn stack): a drag
@@ -188,22 +188,13 @@ export function tilingDrag<T, K>(tree: T, subject: TilingSubject<K>, options: Ti
   /** A refused place: the release commits nothing, so its layout is the lift's. */
   const refused = (held: TilingHeld<K>, refusal: TilingRefusal<K>): TilingAfter<T, K> => ({ ...lift, held, refusal, landing: null, moved: [], opened: [], closed: [] });
 
-  /** The room rule on `at`'s base rect (`canSplitPane`), as a code with the numbers. */
-  const roomFor = (at: K, side: Side): TilingRefusal<K> | null => {
-    const r = base.layout.get(at)!;
-    if (canSplitPane(r, side, options).ok) return null;
-    const along = side === "left" || side === "right";
-    const gutter = px(options.gap) + px(options.handle);
-    const min = px(options.min);
-    const span = along ? r.width : r.height;
-    return span < min * 2 + gutter ? { code: "room-along", need: min * 2 + gutter, have: span } : { code: "room-across", need: min, have: along ? r.height : r.width };
-  };
+  /** Where a pane of a change was drawn at the lift: its own rect, else its stack's (a torn member); none when folded there. */
+  const liftSizeOf = (pane: K): Rect | undefined => lift.layout.get(lift.layout.has(pane) ? pane : drawnAs(tree, pane));
 
   const make = (held: TilingHeld<K>): TilingAfter<T, K> => {
     if (held.kind === "home") return { ...lift, held, refusal: null, landing: liftRect, moved: [], opened: [], closed: [] };
-    // Under a fold the base's rects are not the change's: room is judged by `fit` alone, on the change's own layout.
-    const before = refusalBefore(held) ?? (held.kind === "beside" && !options.fold ? roomFor(held.at, held.side) : null);
-    if (before) return refused(held, before);
+    const early = refusalBefore(held);
+    if (early) return refused(held, early);
     const changed =
       held.kind === "swap"
         ? ops.swap(tree, subject, held.at)
@@ -212,22 +203,20 @@ export function tilingDrag<T, K>(tree: T, subject: TilingSubject<K>, options: Ti
           : ops.join!(base.tree, subject, held.at, held.index);
     const changedTree = normalize(changed);
     const own = drawnAs(changedTree, subjectKey);
+    const partner = drawnAs(changedTree, held.at);
     // Open first: the subject, then the panes open at the lift, then the rest.
     const candidateOrder = keyed([[own], baseOrder]);
-    const laid = lay(changedTree, candidateOrder);
-    // The fit rule, on every change: in the layout it makes, the subject and `at` (each as it is drawn there) keep `min`;
-    // under a fold the subject must be drawn open, and `at` may fold (then it is not judged).
-    // `side` only words `dropFits`' reason, which is not read here.
-    const partner = drawnAs(laid.tree, held.at);
-    const fits = dropFits(laid.layout, own, partner, area, {
-      min: options.min,
-      side: held.kind === "beside" ? held.side : "left",
-      ...(options.fold ? { folded: foldedOf(laid.folds) } : {}),
-    });
-    if (!fits.ok) {
-      const small = (r: Rect | undefined): boolean => !r || r.width < px(options.min) || r.height < px(options.min);
-      return refused(held, { code: "fit", pane: small(laid.layout.get(own)) ? own : partner });
+    // The change laid out so what can fit does (`layOutChange`), then judged: every pane drawn open keeps what it is
+    // owed against its size at the lift; the subject must be drawn open, and any other pane may fold (then it is not
+    // judged). The layout judged is the one committed and drawn: the tree with the ratios that gave way written in.
+    const before = new Map<K, Rect>();
+    for (const pane of panesOf(ops.split(changedTree))) {
+      const r = liftSizeOf(pane);
+      if (r) before.set(pane, r);
     }
+    const change = layOutChange(changedTree, before, { ...withOrder(options, candidateOrder), ops, area, min: options.min }, { first: [own, partner], open: [own] });
+    if (change.short) return refused(held, change.short);
+    const laid: TilingLaidOut<T, K> = { tree: change.tree, layout: change.panes, splits: change.splits, spines: change.spines, folds: change.folds, order: options.fold ? candidateOrder : [] };
     return { ...laid, held, refusal: null, landing: laid.layout.get(own) ?? null, moved: movedIn(laid), ...foldChangesIn(laid) };
   };
 

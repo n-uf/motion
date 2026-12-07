@@ -171,10 +171,12 @@ const withLength = (lengths: Lengths, axis: Axis, value: number): Lengths => (ax
  * the ratio the layout without the fold draws it at, the panes and splits are that layout's (fresh maps), the needs
  * those the fold chose.
  */
-export function foldLayout<K>(tree: Split<K> | null, area: Rect, options: SplitOptions<K>, fold: SplitFold<K>): SplitLayout<K> {
+export function foldLayout<K>(tree: Split<K> | null, area: Rect, options: SplitOptions<K>, fold: SplitFold<K>, ratios: Map<Split<K>, number> | null = null): SplitLayout<K> {
   const plainRatios = new Map<Split<K>, number>();
   const base = laySplitTree(tree, area, options, plainRatios);
   if (!tree) return { ...base, spines: new Map(), folds: [] };
+  /** Each kept split's ratio in effect as drawn, by node, into `ratios` (when asked). */
+  const drawnRatios = new Map<Split<K>, number>();
   const steps = new FoldSteps(tree, options, fold);
   const order = fold.order;
   const targetOrder = fold.targetOrder ?? order;
@@ -390,6 +392,7 @@ export function foldLayout<K>(tree: Split<K> | null, area: Rect, options: SplitO
     const axis = node.axis!;
     const laid = layOutKept(node, rect, chosenNeed(decided.a, axis, node), chosenNeed(decided.b, axis, node));
     if (node.id !== undefined) splits.set(node.id, laid.geometry);
+    drawnRatios.set(node, laid.geometry.ratio);
     if (!drawnAt.moved) {
       const plain = plainRatios.get(node);
       if (plain === undefined || !(Math.abs(plain - laid.geometry.ratio) <= RATIO_EPSILON)) drawnAt.moved = true;
@@ -478,7 +481,9 @@ export function foldLayout<K>(tree: Split<K> | null, area: Rect, options: SplitO
       const mine = splits.get(id);
       out.set(id, mine === undefined ? geometry : { ...geometry, needs: mine.needs });
     }
+    if (ratios) for (const [node, ratio] of plainRatios) ratios.set(node, ratio);
     return { panes: base.panes, splits: out, spines, folds: drawn };
   }
+  if (ratios) for (const [node, ratio] of drawnRatios) ratios.set(node, ratio);
   return { panes, splits, spines, folds: drawn };
 }
