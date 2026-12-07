@@ -16,6 +16,7 @@
 .dc .tbl caption { padding: 10px 14px; text-align: left; font-size: var(--t-sm); color: var(--text-3); caption-side: top; border-bottom: 1px solid var(--line); }
 .dc .tbl th, .dc .tbl td { min-width: 7rem; }
 .dc .tbl thead th { white-space: normal; }
+.dc .tbl thead td { background: var(--bg-subtle); }
 .dc .tbl tbody th { background: var(--bg-subtle); min-width: 9rem; }
 .dc .tbl td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dc .tbl td small { display: block; white-space: normal; color: var(--text-3); font-size: 12.5px; line-height: 1.45; }
