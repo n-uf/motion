@@ -5,6 +5,11 @@ import { seeded, shuffle } from "./stack-fixture";
 
 export { seeded };
 
+/** One least size for every pane, `n` px wide and high: the drop rules' `min` where every pane is alike. */
+export const uniform =
+  (n: number) =>
+  (): { width: number; height: number } => ({ width: n, height: n });
+
 type Branch = Exclude<Split<number>, { readonly pane: number }>;
 
 export interface TreeShape {

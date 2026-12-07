@@ -43,7 +43,7 @@ import {
 } from "../src/tiling";
 import { shuffle } from "./stack-fixture";
 import { liftable } from "../src/tiling/conformance";
-import { hitStartCheck, randomTree, seeded } from "./tiling-fixture";
+import { hitStartCheck, randomTree, seeded, uniform } from "./tiling-fixture";
 
 const inRect = (r: Rect, p: Point): boolean => p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
 const mid = (r: Rect): Point => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
@@ -88,7 +88,7 @@ const ORDER: readonly Key[] = ["intro", "proof", "scenarios", "features", "insta
 /** A wide layout's options: a 14 px gap, an 8 px handle, a 180 px floor, a 20 px spine. */
 const demoOptions = (width: number, height: number): TilingDragOptions<StackedSplit<Key>, Key> => {
   const fold: SplitFold<Key> = { floor: () => 180, spine: 20, order: ORDER };
-  return { ops: demoOps, area: { x: 0, y: 0, width, height }, gap: 14, handle: 8, min: 180, fold };
+  return { ops: demoOps, area: { x: 0, y: 0, width, height }, gap: 14, handle: 8, min: uniform(180), fold };
 };
 const demoDrag = (subject: TilingSubject<Key>, stacked: boolean, width = 820, height = 274) =>
   tilingDrag<StackedSplit<Key>, Key>(stacked ? { split: DEMO_SPLIT, stacks: [HERO] } : { split: DEMO_SPLIT }, subject, demoOptions(width, height));
@@ -194,7 +194,7 @@ function* population(seed: number, count: number): Generator<Case> {
     const railOffset: RailOffset<number> = (_rail, index) => offsets.get(index) ?? 0;
     const stacked = rnd() < 0.33 ? panes[Math.floor(rnd() * panes.length)]! : null;
     const tree: Tree = stacked === null ? { split } : { split, stacks: [{ id: "s", members: [stacked, 100, 101], active: stacked }] };
-    yield { tree, options: { ops, area, gap: Math.floor(rnd() * 8), min: 40, fold, railOffset }, offsets };
+    yield { tree, options: { ops, area, gap: Math.floor(rnd() * 8), min: uniform(40), fold, railOffset }, offsets };
   }
 }
 

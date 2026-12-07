@@ -31,7 +31,7 @@ import {
   type TilingFolded,
 } from "../src/tiling";
 import { shuffle } from "./stack-fixture";
-import { randomTree, seeded } from "./tiling-fixture";
+import { randomTree, seeded, uniform } from "./tiling-fixture";
 
 type Node = Split<number>;
 type Tree = StackedSplit<number>;
@@ -74,7 +74,7 @@ function* population(seed: number, count: number, floors = true): Generator<Case
     };
     const offsets = new Map<number, unknown>();
     const railOffset: RailOffset<number> = (_rail, index) => offsets.get(index) as number;
-    yield { tree, options: { ...split, ops, area, min: MIN, fold }, offsets, railOffset };
+    yield { tree, options: { ...split, ops, area, min: uniform(MIN), fold }, offsets, railOffset };
   }
 }
 
@@ -429,7 +429,7 @@ describe("the strip option and the hit over a fold: by example", () => {
   });
 
   it("a point on a rail is refused folded: the pane painted there, null in a gap", () => {
-    const options: TilingDragOptions<Tree, number> = { ops, area, min: 10, fold: fold({ segmentFloor: 30 }), railOffset: () => 10 };
+    const options: TilingDragOptions<Tree, number> = { ops, area, min: uniform(10), fold: fold({ segmentFloor: 30 }), railOffset: () => 10 };
     const hit = tilingDrag<Tree, number>({ split: six }, { kind: "pane", pane: 0 }, options).hit("lift");
     const x = 295;
     // Content 32..62 (pane 2) is painted at 22..52; 62..64 is the gap at 52..54.
@@ -448,7 +448,7 @@ describe("the strip option and the hit over a fold: by example", () => {
     const options: TilingDragOptions<Tree, number> = {
       ops,
       area: { x: 0, y: 0, width: 1400, height: 900 },
-      min: 40,
+      min: uniform(40),
       fold: { floor: () => 120, spine: 14, order: keys, segmentFloor: 24 },
     };
     const lift = layoutSplitTree(tree, options.area, options);
@@ -466,7 +466,7 @@ describe("the strip option and the hit over a fold: by example", () => {
 
   it("a fold needs every split's axis, so a run's axis is never read off rects a folded half lacks", () => {
     const loose: Node = { axis: "x", a: { pane: 0 }, b: { a: { pane: 1 }, b: { pane: 2 } } };
-    const options: TilingDragOptions<Tree, number> = { ops, area, min: 10, fold: fold() };
+    const options: TilingDragOptions<Tree, number> = { ops, area, min: uniform(10), fold: fold() };
     expect(() => tilingDrag<Tree, number>({ split: loose }, { kind: "pane", pane: 0 }, options), "a split without an axis is refused").toThrow(/axis/);
     // A fully folded half next to the subject: home is still the lift's arrangement (read from the split's own axis).
     const hit = tilingDrag<Tree, number>({ split: six }, { kind: "pane", pane: 0 }, { ...options, fold: fold() }).hit("base");

@@ -31,7 +31,7 @@ import {
   type SplitOptions,
 } from "../src/tiling";
 import { shuffle } from "./stack-fixture";
-import { randomTree, seeded, unsound } from "./tiling-fixture";
+import { randomTree, seeded, uniform, unsound } from "./tiling-fixture";
 
 type Node = Split<number>;
 const pane = (key: number): Node => ({ pane: key });
@@ -175,7 +175,7 @@ describe("layoutSplitTree with a fold: properties over seeded trees", () => {
       expect(() => splitNeed(tree, "x", withFold), "splitNeed refuses a fold").toThrow(/splitNeed does not fold a split tree: use layoutSplitTree/);
       const [a, b] = panesOf(tree);
       if (a === undefined || b === undefined) continue;
-      expect(() => canDropOnPane(tree, a, b, "left", area, { ...withFold, min: 10 }), "canDropOnPane refuses a fold").toThrow(
+      expect(() => canDropOnPane(tree, a, b, "left", area, { ...withFold, min: uniform(10) }), "canDropOnPane refuses a fold").toThrow(
         /canDropOnPane does not fold a split tree: use layoutSplitTree/,
       );
     }
@@ -185,16 +185,16 @@ describe("layoutSplitTree with a fold: properties over seeded trees", () => {
     const area: Rect = { x: 0, y: 0, width: 800, height: 600 };
     const tree: StackedSplit<string> = { split: { axis: "x", a: { pane: "a" }, b: { pane: "b" } } };
     const fold: SplitFold<string> = { floor: () => 100, spine: 14, order: ["a"] };
-    const options: TilingDragOptions<StackedSplit<string>, string> = { ops: splitTreeOps<string>(), area, min: 10, fold };
+    const options: TilingDragOptions<StackedSplit<string>, string> = { ops: splitTreeOps<string>(), area, min: uniform(10), fold };
     expect(tilingConformance([tree], options).failures, "the conformance runs take a fold: tilingConformance").toEqual([]);
     expect(tilingHitConformance([tree], options).failures, "the conformance runs take a fold: tilingHitConformance").toEqual([]);
     expect(() => tilingDrag(tree, { kind: "pane", pane: "a" }, options), "the drag takes a fold: tilingDrag").not.toThrow();
     // The rules read no fold (under a fold the drag has no room rule, and passes `dropFits` the folded panes): a fold
     // key is refused, never ignored.
-    const rules = { min: 10, fold } as { min: number };
-    expect(() => canSplitPane(area, "left", rules), "the room rule refuses a fold: canSplitPane").toThrow(/canSplitPane does not fold a split tree/);
+    const rules = { min: uniform(10), fold } as { min: ReturnType<typeof uniform> };
+    expect(() => canSplitPane(area, "left", { at: "b", dragged: "a" }, rules), "the room rule refuses a fold: canSplitPane").toThrow(/canSplitPane does not fold a split tree/);
     expect(() => dropFits(new Map(), "a", "b", area, { ...rules, side: "left" }), "the fit rule refuses a fold: dropFits").toThrow(/dropFits does not fold a split tree/);
-    expect(dropFits(new Map([["a", area]]), "a", "b", area, { min: 10, side: "left", folded: new Set(["b"]) }).ok, "the fit rule takes folded").toBe(true);
+    expect(dropFits(new Map([["a", area]]), "a", "b", area, { min: uniform(10), side: "left", folded: new Set(["b"]) }).ok, "the fit rule takes folded").toBe(true);
   });
 });
 
