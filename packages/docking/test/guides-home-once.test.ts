@@ -14,6 +14,9 @@
  * 2. **One each.** No place has two guides (the pieces of one cut guide, `~c` and `~l` ids, are one guide).
  * 3. **Home once.** Home's guide (its emptied column's box where the lift emptied the column, else the held panel's own
  *    slot) is drawn exactly once in every frame whose pointer does not hold home, on either side of the held panel.
+ * 4. **The pointer's place is its landing.** The place the pointer holds (a spot other than home) is drawn as the
+ *    landing, so it has no guide, in Outline too, where the window is drawn at rest and the landing lies in another
+ *    layout: its guide would be drawn twice, there and as the landing.
  */
 import { describe, expect, it } from "vitest";
 import { dockDrag, solve, type DockDrag, type DockLaneOptions, type DockState } from "../src";
@@ -44,6 +47,13 @@ export function windows(): Win[] {
           const state = kitState(k, { W, H: 800, left, right });
           for (const p of ids) out.push({ name: `${shape} ${W} ${JSON.stringify(left)}|${JSON.stringify(right)}, ${p}`, state, dragged: p, options: {} });
         }
+  // The window a host captured for the defect: 1440 x 900, Pages alone in the outer left column, Annotations beside it, Findings
+  // on the right; Pages lifted and glided over Annotations' lower part.
+  {
+    const state = kitState(INSET, { W: 1440, H: 900, left: [["pages"], ["annotations"]], right: [["findings"]] });
+    const { notes, ...items } = state.items;
+    out.push({ name: "host capture 1440x900", state: { ...state, items: { ...items, annotations: { ...notes!, id: "annotations" } } }, dragged: "pages", options: {} });
+  }
   for (const [shape, spec] of [
     ["A", WINDOW_A],
     ["B", WINDOW_B],
@@ -85,6 +95,8 @@ interface Result {
   places: string[];
   one: string[];
   home: string[];
+  heldFrames: number;
+  held: string[];
 }
 
 function sweep(w: Win, room: "model" | "rest", r: Result): void {
@@ -110,6 +122,11 @@ function sweep(w: Win, room: "model" | "rest", r: Result): void {
         seen.get(place)!.add(g.id.replace(/~(c|l)\d*$/, ""));
       }
       for (const [place, ids] of seen) if (ids.size > 1) r.one.push(`${at}: ${place} is drawn as ${[...ids].join(" and ")}`);
+      // The pointer's place is its landing: no guide (home is another matter: its guide stays, shown as home).
+      if (f.held?.kind === "spot" && !(home && f.held.spot === home.spot)) {
+        r.heldFrames++;
+        if (seen.has(spotPlace(f.held.spot, f.held.lane))) r.held.push(`${at}: the pointer's place ${f.held.spot} is drawn as a guide too`);
+      }
       // (With the room open and the pointer in home, the held panel is drawn over it: nothing is drawn there.)
       const holdsHome = !!home && f.held?.kind === "spot" && f.held.spot === home.spot && room === "model" && f.room;
       if (homePlace && !holdsHome) {
@@ -123,7 +140,7 @@ const results = new Map<string, Result>();
 export function resultOf(room: "model" | "rest"): Result {
   let r = results.get(room);
   if (!r) {
-    r = { windows: 0, frames: 0, homeFrames: 0, guides: 0, places: [], one: [], home: [] };
+    r = { windows: 0, frames: 0, homeFrames: 0, guides: 0, places: [], one: [], home: [], heldFrames: 0, held: [] };
     for (const w of windows()) {
       r.windows++;
       sweep(w, room, r);
@@ -150,5 +167,10 @@ describe.each([
     expect(r.home.slice(0, 8), "home once: home's guide is not drawn").toEqual([]);
     // The sweep is not empty: the windows, the frames and the frames that ask for home's guide.
     expect([r.windows > 100, r.frames > 20000, r.homeFrames > 15000, r.guides > 100000]).toEqual([true, true, true, true]);
+  });
+  it(`4. the pointer's place is its landing (${what})`, () => {
+    const r = resultOf(room);
+    expect(r.held.slice(0, 8), "pointer's place: it has a guide as well as its landing").toEqual([]);
+    expect(r.heldFrames, "pointer's place: frames that hold a place").toBeGreaterThan(1000);
   });
 });
