@@ -74,6 +74,10 @@ export const FAQS: Record<string, QA[]> = {
       q: "Where does a dragged item land when I release it?",
       a: "On the shown target whenever one shows: the drop is what was shown. With no indicator showing, a release lands on the target under the pointer, and otherwise on nothing. <code>release(point, time, targets)</code> returns that target, or null for home, and a release over home does nothing.",
     },
+    {
+      q: "How is drag intent different from Pragmatic drag and drop or dnd kit?",
+      a: "Pragmatic drag and drop's hitbox and dnd kit's collision detection decide which target, or which edge of it, the pointer is over. Drag intent works a step earlier: from the pointer's path it decides whether and when an indicator shows at all, through aiming, a hold band and a switch delay. Independent; not affiliated with either.",
+    },
   ],
   "/docking-layouts/": [
     {
