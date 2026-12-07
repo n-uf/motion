@@ -115,12 +115,13 @@ export function webPage({ path, name, description, type = "WebPage", published, 
   };
 }
 
-interface ArticleInfo { path: string; headline: string; description: string; published: Date; updated: Date; image?: string }
+interface ArticleInfo { path: string; headline: string; description: string; published: Date; updated: Date; image?: string; about?: PartId; type?: "Article" | "TechArticle" }
 
-export function article({ path, headline, description, published, updated, image }: ArticleInfo) {
+/** An article, `about` one package (default @n-uf/motion): the page then carries that package's software() node. */
+export function article({ path, headline, description, published, updated, image, about = "motion", type = "Article" }: ArticleInfo) {
   return {
     "@context": ctx,
-    "@type": "Article",
+    "@type": type,
     "@id": `${abs(path)}#article`,
     headline,
     description,
@@ -131,7 +132,7 @@ export function article({ path, headline, description, published, updated, image
     inLanguage: "en",
     author: orgRef,
     publisher: orgRef,
-    about: softwareRef("motion"),
+    about: softwareRef(about),
     mainEntityOfPage: abs(path),
   };
 }
