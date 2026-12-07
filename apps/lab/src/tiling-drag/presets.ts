@@ -257,7 +257,7 @@ export const PRESETS: readonly Preset[] = [
   {
     id: "refused-side-draws-rest",
     title: "A side with no room is refused, and the frame stays at rest",
-    expected: "One narrow: lift 03 and hold it at 01's right edge: 01 is too narrow for two panes (room-along), so that zone holds nothing and names the refusal; the frame is the base (02 fills the column), no landing, no wash; released, nothing changes.",
+    expected: "One narrow: lift 03 and hold it at 01's right edge: 01 is too narrow for two panes and 02, a wide pane, gives way only to its 560 px box, so the place is refused (fit, naming 03's width and its shortfall); that zone holds nothing and names the refusal; the frame is the base (02 fills the column), no landing, no wash; released, nothing changes.",
     setup: lifted("narrow", { kind: "pane", pane: "c" }, (h) => at(h, "a", -4, 0.5)),
     check: (h) => {
       const f = new Findings();
@@ -265,13 +265,13 @@ export const PRESETS: readonly Preset[] = [
       const refused = d.read.refused;
       const a = refused ? d.drag.after(refused) : null;
       f.that(d.held === null && refused?.kind === "beside" && refused.side === "right", `held ${JSON.stringify(d.held)}, refused ${JSON.stringify(refused)}`);
-      f.that(a?.refusal?.code === "room-along", `refusal ${JSON.stringify(a?.refusal)}`);
+      f.that(a?.refusal?.code === "fit" && a.refusal.pane === "c" && a.refusal.dimension === "width", `refusal ${JSON.stringify(a?.refusal)}`);
       f.near("02 (the base)", drawn(h).get("b"), d.drag.base.layout.get("b"));
       frameIsAfter(h, f);
       const before = h.tree;
       h.release();
       f.that(h.tree === before, "a refused release changed the tree");
-      if (a?.refusal?.code === "room-along") f.said.push(`need ${a.refusal.need} px, have ${Math.round(a.refusal.have)}`);
+      if (a?.refusal?.code === "fit") f.said.push(`${a.refusal.dimension}: needs ${a.refusal.needs} px, gets ${Math.round(a.refusal.gets)}`);
       return f.verdict();
     },
   },
