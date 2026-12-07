@@ -1,35 +1,38 @@
 import { describe, expect, it } from "vitest";
 import type { Rect } from "../src/shapes";
 import { createLandingModel, type LandingLane, type LandingRegions } from "../src/drag";
-import { listed } from "./listed-geometry";
+import { listed, NEAR } from "./listed-geometry";
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 
 /**
  * The hold through a touching lane is for crossing a corner. A fast flick up an empty rail from the bar under it doesn't
  * enter the rail (a fling is no entry), so the bar still holds; but far beyond it (more than `path`, 40 px, past its exit
- * margin) the frame says so: held but refused, the lane kept (its guides stay), no spot, no landing, nothing pending, and
- * a release goes home. The host shows its "Can't go here" tag.
+ * margin) it holds no spot: the lane kept, no spot, no landing, the rail pending (so a host shows no "Can't go here": the
+ * rail takes the item), its guide the rail's, and a release goes home.
  */
-describe("landing model: far beyond the held lane, the frame is held but refused", () => {
+describe("landing model: past the corner hold, the frame is pending in the touching lane (fling-pending)", () => {
   const regions = (): LandingRegions => {
     const bottom: LandingLane = { id: "bottom", rect: rect(0, 599, 868, 31), axis: "x", spots: [{ id: "bottom/home", along: [0, 868], landing: rect(8, 599, 362, 31) }], refused: [] };
     const rail: LandingLane = { id: "rail-left", rect: rect(0, 0, 30, 599), axis: "y", spots: [{ id: "rail-left/start", along: [0, 599], landing: rect(0, 242, 30, 121) }], refused: [] };
     return { lanes: [bottom, rail], refused: [], content: rect(0, 0, 868, 599), blocked: [rect(12, 12, 220, 575)], stage: rect(0, 0, 868, 630) };
   };
-  it("a flick up the rail, held 288 px from its bar, shows the refused place and releases home", () => {
-    const m = createLandingModel({ ...listed(regions()), home: { lane: "bottom", spot: "bottom/home" }, lift: { x: 25, y: 614 } });
+  it("fling-pending: a flick up the rail, held 288 px from its bar, is pending in the rail with no tag, and releases home", () => {
+    const m = createLandingModel({ ...listed(regions()), home: { lane: "bottom", spot: "bottom/home" }, lift: { x: 25, y: 614 }, preview: NEAR });
     m.update({ x: 25, y: 614 }, 0);
     for (let i = 1; i <= 7; i++) m.update({ x: 25 - (11 * i) / 7, y: 614 - (313 * i) / 7 }, 16 * i);
     const f = m.frame;
-    expect(f.region).toBe("refused"); // the host's "Can't go here" tag shows for refused with no `pending`
-    expect(f.pending).toBeUndefined();
+    expect(f.region).toBe("refused");
+    expect(f.pending, "pending").toBe("rail-left"); // a host shows its "Can't go here" tag only for refused with no `pending`
     expect(f.landing).toBeNull();
+    expect(f.held).toBeNull();
+    expect(f.room).toBe(false);
+    expect(f.guides.map((g) => g.lane), "the rail's guide").toEqual(["rail-left"]);
     expect(m.release({ x: 14, y: 301 }, 112)).toBeNull(); // goes home
     expect(f.lane).toBe("bottom");
     expect(f.spot).toBeNull();
   });
 
-  it("the refusal is sticky: a wobble of ±1.5 px at its edge (52 px past the bar) never flips lane and refused", () => {
+  it("the corner hold's end is sticky: a wobble of ±1.5 px at its edge (52 px past the bar) never flips lane and pending", () => {
     const m = createLandingModel({ ...listed(regions()), home: { lane: "bottom", spot: "bottom/home" }, lift: { x: 25, y: 614 } });
     m.update({ x: 25, y: 614 }, 0);
     // Flung two frames up the rail, to 51 px above the bar (y 548), then wobbling 1.5 px either way.

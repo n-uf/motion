@@ -7,8 +7,8 @@ const rect = (x: number, y: number, width: number, height: number): Rect => ({ x
 /**
  * A flick up an empty rail from the bar under it, then a rest. The rail's band lies over a column that takes nothing, so
  * its over-refused rule enters it on the first slow step, and the held bar's takeover consults the same rule: across the
- * rail (x 14 to 28, where the depth across it may be under the still gate's 8 px), let go at once it is refused and goes
- * home, and after an 80 ms rest the rail takes it.
+ * rail (x 14 to 28, where the depth across it may be under the still gate's 8 px), let go at once it is pending in the
+ * rail (past the bar's corner hold: no tag) and goes home, and after an 80 ms rest the rail takes it.
  */
 describe("landing model: a flick that rests in an empty rail's band docks in it", () => {
   const regions = (): LandingRegions => {
@@ -26,9 +26,9 @@ describe("landing model: a flick that rests in an empty rail's band docks in it"
     return { at, m };
   };
   for (const x of [14, 22, 25, 28])
-    it(`at x ${x}: let go at once it is refused and goes home; after 80 ms of rest the rail takes it`, () => {
+    it(`at x ${x}: let go at once it is pending in the rail and goes home; after 80 ms of rest the rail takes it`, () => {
       const { at, m } = flick(x, 0);
-      expect([at.region, at.pending]).toEqual(["refused", undefined]);
+      expect([at.region, at.pending]).toEqual(["refused", "rail-left"]);
       expect(m.release({ x, y: 301 }, 112)).toBeNull();
       const rested = flick(x, 80);
       expect(rested.m.frame.lane).toBe("rail-left");

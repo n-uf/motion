@@ -388,9 +388,10 @@ describe("landing: no distance into a lane is more than a third of its thickness
     expect(letGo(l, 1, LANDING_TOUCH_MARGINS)).toBe(9);
   });
 
-  it("the far refusal stays `exit + path` (52 px) from the held rect, though a thin touching lane caps the margin into it", () => {
+  it("the corner hold stays `exit + path` (52 px) from the held lane's hit area, though a thin touching lane caps the margin into it", () => {
     // A 28 px bar along the top, held; a 24 px rail down the left over its end (its third: 8 px). A fling down the rail
-    // enters nothing; just under 52 px past the bar it is still the bar's, past 52 px held but refused.
+    // enters nothing; just under 52 px past the bar it is still the bar's, past 52 px the bar holds no spot and the rail
+    // is pending.
     const bar: LandingLane = { id: "bar", axis: "x", rect: rect(0, 0, W, 28), refused: [], spots: [{ id: "bar/home", along: [0, W], landing: rect(0, 0, 102, 28), home: true }] };
     const rail: LandingLane = { id: "rail", axis: "y", rect: rect(0, 0, 24, 700), refused: [], spots: [{ id: "rail/s", along: [0, 700], landing: rect(0, 300, 24, 102) }] };
     const regions: LandingRegions = { lanes: [bar, rail], refused: [], content: rect(0, 0, W, 700), blocked: [], stage: rect(0, 0, W, 700) };
@@ -404,7 +405,7 @@ describe("landing: no distance into a lane is more than a third of its thickness
       return f;
     };
     expect([flung(50).lane, flung(50).region]).toEqual(["bar", "lane"]);
-    expect([flung(56).lane, flung(56).region, flung(56).spot]).toEqual(["bar", "refused", null]);
+    expect([flung(56).lane, flung(56).region, flung(56).spot, flung(56).pending]).toEqual(["bar", "refused", null, "rail"]);
   });
 
   it("only a touching lane caps: a thin lane that doesn't touch the held one, under the pointer with a thick touching one, caps nothing", () => {

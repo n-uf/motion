@@ -16,10 +16,13 @@ import type { LandingRegion } from "./region";
  *
  * - **The stage's edge** is the easiest place to dock: a pointer past the stage by up to `edge` px counts as on its
  *   edge, so it lies deep inside a lane drawn against that edge; beyond, it is nowhere.
- * - **A lane is hit in its `hits`** (else its `rect`): every measure of the pointer below reads the hit area, so "its
- *   rect" there is its hit area; where two of its own hit rects meet there is no side. `rect` is where the lane is drawn,
- *   read only for whether a refused place lies within the lane.
- * - **A lane holds** while the pointer is inside its rect grown by `exit`, whatever lies under it. Inside, over a spot's
+ * - **A lane is hit in its `hits`** (else its `rect`): every measure of the pointer below reads the hit area, and a
+ *   distance to a lane is the distance to the nearest of its hit rects (0 inside one); where two of its own hit rects
+ *   meet there is no side. `rect` is where the lane is drawn, read only for whether a refused place lies within the lane.
+ * - **"Can't go here" is a fact about the place, never about timing:** a frame is refused with nothing pending only over
+ *   a place that takes nothing (a lane's refused stretch, a refused or blocked rect outside every lane, outside the
+ *   content). Inside a lane not entered yet, the frame names that lane `pending`.
+ * - **A lane holds** while the pointer is within `exit` of its hit area, whatever lies under it. Inside, over a spot's
  *   stretch it is at that spot; over a refused stretch of the lane, refused ("Can't go here"). (Docking's `lanes()`
  *   joins a refused stretch shorter than the item to its spots.)
  * - **Entering a lane** needs one of two gates: `path` px of slow pointer path along it inside it (steps of at most
@@ -42,9 +45,14 @@ import type { LandingRegion } from "./region";
  *   entered only by its own gate (the slow path, or a rest past `pause`). The cost: above 2 px/ms a hand sliding along a
  *   corner lane keeps the previous lane's end spot until it slows or rests, and a slide counts only once the hand's
  *   speed is known and steady (a span and a half, 72 ms at 125 Hz, 120 ms at 60 Hz). The hold through a touching lane is
- *   for crossing a corner: more than `exit + path` from the held lane's rect (the full `exit`, whatever lane lies there)
- *   the frame is held but refused (the lane kept for its guides; no spot, no landing, nothing pending; a release goes
- *   home), sticky until the pointer is back within `exit + path - spot`. **Refusal holds no lane shut.** Over a refused
+ *   for crossing a corner (the corner hold): more than `exit + path` from the held lane's hit area (the full `exit`,
+ *   whatever lane lies there) the held lane keeps no spot: the lane kept, no spot, no landing, the room closed, the
+ *   touching lane `pending` (a host shows no tag), and a release goes home, never the float. The held lane then shows no
+ *   guide, as a guide marks a landing; the pending lane's shows. Sticky until the pointer is back within
+ *   `exit + path - spot` of the hit area, where the held spot and its guide return together. Out of this stretch: the
+ *   touching lane entered by its own gate; or back within that margin; or out of the touching lane (into another lane
+ *   not entered, pending there; into open content, the float; over a place that takes nothing, refused; past the stage,
+ *   nowhere). **Refusal holds no lane shut.** Over a refused
  *   place (a lane's band lying over a column that takes nothing: an empty side rail's) a lane is entered on the first
  *   slow step there (not on the lift), as there is nothing else to mean there. The same holds just off one: while what
  *   the pointer was on the way in is refused and it is inside exactly one lane, that lane is entered on the first slow
@@ -97,7 +105,7 @@ import type { LandingRegion } from "./region";
  *   hides the guides.
  * - **Guides** name lanes and the held place each lane's guide stands for (`frame.guides`); the geometry draws them (a lane's
  *   marks in that held place's layout). `"near"` shows a lane only where the pointer can enter it: the held lane's (also over its own
- *   refused stretch); else the pending lane's (the pointer inside it, its gate not passed: a release floats or goes
+ *   refused stretch; not past its corner hold, where it has no spot); else the pending lane's (the pointer inside it, its gate not passed: a release floats or goes
  *   home); else, with the pointer in open space, the approached lane's (the nearest within `reach`, by default the
  *   entry margin `exit`, acquired within `max(reach - spot, reach / 2)` and kept to `reach`, so it never blinks at the
  *   edge: a release floats). Over a refused place outside every lane no guide shows, however near the lane behind it
@@ -169,7 +177,7 @@ export interface LandingGuideRef {
 
 export interface LandingMargins {
   /**
-   * Past a held lane's rect before it lets go, px: at most, since into a lane that touches the held one it is at most
+   * Past a held lane's hit area (its nearest hit rect) before it lets go, px: at most, since into a lane that touches the held one it is at most
    * `laneShare` of that lane's thickness, and so it is into a blocked or refused rect that touches it (no touching lane
    * there; the rect's thickness the way the pointer reaches into it: across a bar beside the held lane, along a rect past
    * its end).
@@ -232,7 +240,7 @@ export interface LandingGates {
  */
 export interface LandingApproach {
   /**
-   * How near a lane's rect the pointer is in open space for the lane's guides to show, px (default 12: the entry
+   * How near a lane's hit area (its nearest hit rect) the pointer is in open space for the lane's guides to show, px (default 12: the entry
    * margin). A lane is acquired within `max(reach - margins.spot, reach / 2)` and kept until `reach` (or `keep`), so
    * at the edge the guide never blinks.
    */
@@ -370,7 +378,7 @@ export interface LandingFrame {
    * The lane the pointer is inside but hasn't entered (its gate not passed yet: a fast pass, or the moment before a slow
    * step), else absent. A host shows no "Can't go here" while it is set: the place under the pointer is a lane's, not a
    * refused one. Where what it was on the way in is refused, a release lands nowhere; that lasts only until the first
-   * slow step inside exactly one lane.
+   * slow step inside exactly one lane. Past a held lane's corner hold, too: the lane kept, no spot, a release goes home.
    */
   readonly pending?: string;
 }
@@ -545,7 +553,7 @@ export function createLandingModel(options: LandingOptions): LandingModel {
   const floatLift = !options.home && !options.regions.lanes.some((l) => l.spots.some((s) => s.home));
   /** Whether a float lift has left its lift zone: once, for good (`floatZone`). */
   let floatLeft = false;
-  /** Whether the held lane's hold is refused for lying far beyond it (sticky, as the lift zone is). */
+  /** Whether the pointer is past the held lane's corner hold, where it keeps no spot (sticky, as the lift zone is). */
   let farHeld = false;
   /**
    * The hand read faster than `gates.slideSpeed` (a fling), and hasn't settled since: until it has read slow (at most
@@ -677,8 +685,9 @@ export function createLandingModel(options: LandingOptions): LandingModel {
    * pending one, else, with the pointer in open space, the approached one (kept with hysteresis).
    */
   function nearLane(p: Point, region: LandingRegion, pending: string | null, regions: LandingRegions): LandingLane | null {
-    // The held lane's, also over its own refused stretch.
-    if ((region === "lane" || region === "refused") && laneId) {
+    // The held lane's, also over its own refused stretch; past its corner hold it has no spot, so no guide (a guide marks
+    // a landing, and no release lands there): the pending lane's shows.
+    if ((region === "lane" || region === "refused") && laneId && !farHeld) {
       approached = laneId;
       return laneIn(regions, laneId) ?? null;
     }
@@ -875,7 +884,7 @@ export function createLandingModel(options: LandingOptions): LandingModel {
       const overRefused = (l: LandingLane): boolean =>
         Number.isFinite(step) && step <= gates.stepSpeed && settled && lanesHere.length === 1 && [...regions.blocked, ...regions.refused].some((b) => strictlyIn(b, p) && !within(b, l));
       const next = homeHere ? undefined : (owner ?? touchingHere.find((l) => gate(l) || slid(l) || overRefused(l)));
-      // (The far refusal belongs to the held lane's hold: any other branch lets it go.)
+      // (Past the corner hold belongs to the held lane's hold: any other branch lets it go.)
       if (!(held && !homeHere && !next && (touching || nearHits(held, p, holdExit)))) farHeld = false;
       if (homeHere) {
         // Its spot is the item's own (a hand within the lift zone is at home: the home spot owns it, so a pointer coming
@@ -887,9 +896,11 @@ export function createLandingModel(options: LandingOptions): LandingModel {
         region = s ? "lane" : "refused";
       } else if (held && !next && (touching || nearHits(held, p, holdExit))) {
         // The hold through a touching lane is for crossing a corner: more than `exit + path` from the held lane's hit area
-        // (a fling up a rail that didn't enter it), the frame is held but refused: the lane kept (its guides stay), no
-        // spot, no landing, nothing pending, so the host shows its tag and a release goes home. Sticky, like the lift
-        // zone: set past `exit + path`, cleared only within `exit + path - spot`, so a wobble at its edge never flips it.
+        // (the nearest hit rect: a slow slant across a strip into the column beside it, a fling up a rail that didn't
+        // enter it), the held lane keeps no spot: the lane kept, no spot, no landing, and the touching lane pending, so a
+        // host shows no tag (the place takes the item, a moment later) and a release goes home. Its guide goes with its
+        // spot: the pending lane's shows (`nearLane`). Sticky, like the lift zone: set past `exit + path`, cleared only
+        // within `exit + path - spot`, so a wobble at its edge never flips it; back within it, spot and guide return.
         const d = distanceToLane(held, p);
         farHeld = farHeld ? d > margins.exit + gates.path - margins.spot : d > margins.exit + gates.path;
         const far = farHeld;
@@ -899,8 +910,8 @@ export function createLandingModel(options: LandingOptions): LandingModel {
         if (!s) spotId = null;
         // Past its own rect, a held lane that refuses still holds (lane to lane never passes through the float), but
         // the pointer is in another lane it hasn't entered yet: that lane is pending, so a host shows no "Can't go here"
-        // in a lane's first pixels when the pointer comes in over a refused stretch next to it.
-        if (!s && !far && !inLane(held, p)) {
+        // in a lane's first pixels when the pointer comes in over a refused stretch next to it, nor past the corner hold.
+        if (!s && !inLane(held, p)) {
           const others = regions.lanes.filter((l) => l.id !== held.id && inLane(l, p));
           if (others.length > 0) pending = pendingIn(others, p, regions.stage);
         }
