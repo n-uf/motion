@@ -43,9 +43,30 @@ interface Run {
   readonly m: LandingModel;
   readonly frames: { p: Point; t: number; f: LandingFrame }[];
 }
+/** The window with a bar lane along the foot of the strip and the column (y 500–540): it touches the strip. */
+const WITH_FOOT: LandingRegions = {
+  ...REGIONS,
+  lanes: [...REGIONS.lanes, { id: "foot", rect: rect(248, 500, 272, 40), axis: "x", spots: [{ id: "foot/s", along: [248, 520], landing: rect(248, 500, 272, 40) }], refused: [] }],
+};
+/** The window with the column refusing the item along y 300–400 (its own refused stretch). */
+const COLUMN_REFUSES: LandingRegions = {
+  ...REGIONS,
+  lanes: REGIONS.lanes.map((l) =>
+    l.id === "left-1"
+      ? {
+          ...l,
+          spots: [
+            { id: "left-1/top", along: [0, 300], landing: rect(260, 0, 260, 250) },
+            { id: "left-1/bottom", along: [400, 500], landing: rect(260, 250, 260, 250) },
+          ],
+          refused: [{ along: [300, 400] }],
+        }
+      : l,
+  ),
+};
 /** A model lifted in the strip (its home), and the frames of `points` played at `hz`. */
-function lifted(preview = NEAR): Run {
-  const m = createLandingModel({ ...listed(REGIONS, float), home: { lane: "strip", spot: "strip/s" }, lift: LIFT, preview });
+function lifted(preview = NEAR, regions = REGIONS): Run {
+  const m = createLandingModel({ ...listed(regions, float), home: { lane: "strip", spot: "strip/s" }, lift: LIFT, preview });
   return { m, frames: [{ p: LIFT, t: 0, f: m.update(LIFT, 0) }] };
 }
 /** On from the run's last point to `to` at `speed` px/ms, a sample every `1000 / hz` ms. */
@@ -95,7 +116,7 @@ describe("glide-never-refused: a slow glide off a held strip into the column bes
 
 describe("pending-frame: past the corner hold, inside a touching lane not yet entered", () => {
   /** 15° at 0.3 px/ms, 125 Hz, to 70 px past the strip: 18 px along the column, its gate not passed. */
-  const stretch = (preview = NEAR): Run => glide(lifted(preview), slantTo(15, 330), 0.3);
+  const stretch = (preview = NEAR, regions = REGIONS): Run => glide(lifted(preview, regions), slantTo(15, 330), 0.3);
 
   it("every field reads as the table says, and a release goes home", () => {
     const run = stretch();
@@ -142,14 +163,35 @@ describe("pending-frame: past the corner hold, inside a touching lane not yet en
     expect(run.m.release(at.p, at.t), "release").toMatchObject({ kind: "spot", lane: "strip", spot: "strip/s" });
   });
 
+  it("over the touching lane's own refused stretch it takes nothing: refused with nothing pending (the tag), no guide, and a release goes home", () => {
+    // A fling down the column (no path counts, no slide above 2 px/ms) to the middle of its refused stretch, y 350.
+    const run = glide(stretch(NEAR, COLUMN_REFUSES), { x: 330, y: 350 }, 3);
+    const { p, f } = run.frames.at(-1)!;
+    expect([f.region, f.lane, f.spot, f.pending, f.held, f.room], "over the column's refused stretch").toEqual(["refused", "strip", null, undefined, null, false]);
+    expect(f.guides, "no guide over a place that takes nothing").toEqual([]);
+    expect(run.m.release(p, run.frames.at(-1)!.t), "release").toBeNull();
+    // Back off the refused stretch into the column, it is pending there again.
+    glide(run, { x: 330, y: 420 }, 3);
+    expect(run.frames.at(-1)!.f.pending, "off the refused stretch").toBe("left-1");
+  });
+
   it("way out 3: into another lane not entered, it is pending there; into open content, the float; over a refused place, refused; past the stage, nowhere", () => {
-    // Along x only, so the column's slow path never counts: into the next column, which doesn't touch the strip.
+    // Along x only, so the column's slow path never counts: into the next column, which doesn't touch the strip. The
+    // strip is let go (`lane` null), the next column pending.
     const next = stretch();
     glide(next, { x: 560, y: next.frames.at(-1)!.p.y }, 0.3);
     const n = next.frames.at(-1)!;
-    expect([n.f.region, n.f.pending, n.f.held, n.f.landing, n.f.room], "another lane").toEqual(["refused", "left-2", null, null, false]);
+    expect([n.f.region, n.f.lane, n.f.pending, n.f.held, n.f.landing, n.f.room], "another lane, not touching the strip").toEqual(["refused", null, "left-2", null, null, false]);
+    expect(n.f.lane, "the strip let go").toBeNull();
     expect(guideLanes(n.f), "another lane's guide").toEqual(["left-2"]);
     expect(next.m.release(n.p, n.t), "another lane's release").toBeNull();
+    // A fling down into a lane that touches the strip (a bar along its foot): the hold goes on (`lane` kept), and that
+    // lane is the pending one.
+    const foot = glide(stretch(NEAR, WITH_FOOT), { x: 330, y: 520 }, 3);
+    const ft = foot.frames.at(-1)!;
+    expect([ft.f.region, ft.f.lane, ft.f.spot, ft.f.pending, ft.f.held, ft.f.room], "another lane, touching the strip").toEqual(["refused", "strip", null, "foot", null, false]);
+    expect(guideLanes(ft.f), "the touching lane's guide").toEqual(["foot"]);
+    expect(foot.m.release(ft.p, ft.t), "the touching lane's release").toBeNull();
     // A fling down out of the column (no path counts, no slide above 2 px/ms) into open content: the float.
     const open = stretch();
     glide(open, { x: 330, y: 540 }, 3);
