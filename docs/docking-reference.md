@@ -393,7 +393,8 @@ drag of `id`:
   For most lanes `hits` is `[rect]`. A new column's lane beside a seen column is hit only where `targets()` offers its
   line, so that it never takes that column's place, and a column's lane is not hit inside that line's zone. A side's one
   line, with no column seen beside it, is hit over its drawn box, less the rail: on a side that shows no column there is
-  nothing else to mean. A drawn edge's lane rect is the edge; an empty one's is the band its drop would draw.
+  nothing else to mean. Where a side shows no column but holds one that draws nothing, a drop on its band goes into that
+  column. A drawn edge's lane rect is the edge; an empty one's is the band its drop would draw.
   At a corner an empty edge's lane gives way to a drawn edge across it that takes the held item (has a lane for it):
   its rect is clipped along its axis to stop at that edge's side (an empty top bar beside a drawn side rail starts at
   the rail's inner side). Only a drawn edge standing across the band's middle line cuts. A drawn edge that refuses the
