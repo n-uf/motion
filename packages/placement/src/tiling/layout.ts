@@ -36,10 +36,10 @@ export interface MinLength {
  *   kept, and it is its pane's need; two kept lengths keep their own and the room left stays empty, the second cut at
  *   the split's end. Else the first side with a usable length (above 0, finite; an unusable first lets the second
  *   decide) takes it held between the two needs: no shorter than its own need, no longer than the extent less the
- *   gutter and its sibling's need; where the needs don't fit, the split is squeezed by them. A pane's need is the host's
- *   floor, so a host that wants a length under that floor honoured gives the pane a floor no larger than the length; a
- *   split node's need is its panes' need. A split a fixed length decides has no divider; its stored
- *   ratio is never read.
+ *   gutter and its sibling's least size (`min`; its need without one); where the needs don't fit, a short room, the
+ *   ratio decides between them and the length claims nothing. A pane's need is the host's floor, so a host that wants
+ *   a length under that floor honoured gives the pane a floor no larger than the length; a split node's need is its
+ *   panes' need. A split a fixed length decides has no divider; outside a short room its stored ratio is never read.
  * - `fixedAcross(child, axis)`: the child's fixed length across the split; the child takes it, when positive, finite
  *   and shorter than the cross extent, from the start of the cross axis instead of the whole cross extent; a longer
  *   one takes the cross extent. It never enters a need.
@@ -49,7 +49,8 @@ export interface MinLength {
  *   own floor is 0. A side's need is its own floor, or its kept length, or for a nested split with an axis the larger
  *   of its own floor and its sides' needs (along: both and the gutter, and where a ratio decides it with its net on,
  *   room for the net's 5 % as well; across: the larger). Each side lands at its
- *   need where the split's needs fit its extent; where they don't, both sides are squeezed in proportion. A master
+ *   need where the split's needs fit its extent; where they don't (a short room), the ratio decides between what each
+ *   need leaves the other: no side over its need. A master
  *   split and a split with no axis report their own floor only. With no `floor` there are no needs, and a split with
  *   no fixed length keeps the gap rule (`layoutSplit`). `giveWay` is the other policy of the same minimum: it floats
  *   the newest pane instead of squeezing the ratio, and a host chooses one for a pane.

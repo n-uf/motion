@@ -572,15 +572,20 @@ layout when panes only reorder, and the split tree when a drop splits a pane on 
   own least length, asked once per node, axis and measuring split (the nearest split above it along `axis`; none: not
   asked, 0). Each side of a split needs its floor, its kept length, or for a nested split its sides' needs and
   gutter, with room for its net's 5 % where a ratio decides it (a row of 0 and 300 with a gutter of 10 needs
-  305 / 0.95, about 321, with the net on); each side lands at its need where the split fits, and where it doesn't both sides are squeezed in
-  proportion. Example: floors of 40 and 0 in 1000 px with a gutter of 10, ratio 0.02 and the net off: the first side
-  is 40 long and the second starts at 50; floors of 180 and 40 in 100 px: the sides are 73.6 and 16.4. The net (on
+  305 / 0.95, about 321, with the net on); each side lands at its need where the split fits, and where it doesn't (a
+  short room) the ratio decides between what each need leaves the other, no side over its need. Example: floors of
+  40 and 0 in 1000 px with a gutter of 10, ratio 0.02 and the net off: the first side is 40 long and the second starts
+  at 50; floors of 180 and 40 in 100 px at ratio 0.9: the sides are 85 and 5, and at ratio 0.1, 50 and 40. The net (on
   unless a side says `net: false`) raises each need to 5 % of the extent less half the gutter where a ratio decides
   the split. `fixed(child, axis)` gives `{ length, keep? }`: a kept length is exact, cut only by the extent less the
   gutter, and decides over one that is not kept; else the first usable length is held between the two needs, no
-  shorter than its own side's need and no longer than the extent less the gutter and its sibling's need allow (300 px
-  beside a sibling that needs 150, gutter 20: 300 from 470 px up, 230 at 400; 120 px on a side that needs 300 lands at
-  300), and where the two needs don't fit both sides are squeezed by them (decision 0019); two kept lengths keep their own and the leftover stays empty, the second cut at the split's end.
+  shorter than its own side's need and no longer than the extent less the gutter and its sibling's least size allow
+  (`min`, each pane's least size; without it the sibling's need: 300 px beside a sibling that needs 150, gutter 20: 300
+  from 470 px up, 230 at 400; 120 px on a side that needs 300 lands at 300); where the two least sizes don't fit, the
+  room above the needs is shared by each side's least less its need, and where the two needs don't fit it is a short
+  room, decided by the ratio between the needs as any other (decision 0019); two kept lengths keep their own and the
+  leftover stays empty, the second cut at the split's end. A pin stands across window sizes, so it gives way to its
+  sibling's least size. A divider is set by hand for the size seen, so it does not.
   `fixedAcross(child, axis)` gives a length across the split, taken when shorter than the cross extent (a longer one
   takes the cross extent). `decideSplit` is one split's decision, for a host that draws or stores a split itself; its
   sides' needs are `SplitGeometry.needs`. A negative or non-finite `gap` or `handle` is
@@ -622,8 +627,8 @@ layout when panes only reorder, and the split tree when a drop splits a pane on 
   that side of the center of `from`; its score is the center distance along the direction plus a quarter of the one
   across it, plus 100 when it does not overlap `from` across the direction; the lowest score wins, ties to the first in
   the map's order. The host chooses the rects. One option: lay the tree out in a unit square with no `floor`, `fixed`
-  or `fixedAcross` (px floors cannot fit a unit square: every split would be squeezed by its floors, and a px fixed
-  length would take the whole room). The real layout's rects work too.
+  or `fixedAcross` (px floors cannot fit a unit square: every split is then a short room, laid out by its ratio as
+  without them, and a px fixed length would take the whole room). The real layout's rects work too.
 - `giveWay(panes, layout, min, age)` floats the newest pane while any pane is laid out below its minimum. It is the
   other policy of the same minimum: a floor moves the ratio while both sides can keep theirs, `giveWay` floats a pane
   when a minimum is still broken.
