@@ -5,7 +5,8 @@
  * strip, the side's column closed, absent, folded into its rail, or the held panel floated out of it):
  *
  * 1. **As in 26.12.13:** a release at every probe point of the side's box commits what 26.12.13 commits there. Every
- *    difference is counted and listed; the only ones allowed are on the rail.
+ *    difference is counted and listed, and none is allowed: on the rail too (a drawn rail or a rail drop strip keeps its
+ *    own drop, as in 26.12.13), a release commits what 26.12.13 commits.
  * 2. **No dead strip at the rail:** a slow rest on the side's rail, and a slow pass across it, land on the side's line;
  *    where the lane of a column that draws nothing lies over the rail too, in that column, as in 26.12.13 (a side's one
  *    line cuts nothing from it, and it wins the tie there, as it did). Where another lane owns the rail (it is drawn, with its tiles, or a rail drop strip lies over it) they land as in
@@ -35,11 +36,8 @@ const fail: Record<string, string[]> = {};
 const failed = (clause: string, what: string): void => void (fail[clause] ??= []).push(what);
 const counts: Record<string, number> = {};
 const count = (k: string, n = 1): void => void (counts[k] = (counts[k] ?? 0) + n);
-const onRail: string[] = [];
-const offRail = new Map<string, number>();
 const inside = (r: Rect, p: Point): boolean => p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
 const overlap = (a: Rect, b: Rect): boolean => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-const kind = (c: string | undefined): string => (!c ? "-" : c.startsWith("float") ? "float" : c.split(":").slice(0, 2).join(":"));
 
 for (const { w, sides } of emptySideWindows()) {
   const d = pressOf(lib, w);
@@ -70,15 +68,8 @@ for (const { w, sides } of emptySideWindows()) {
       count("probe points");
       if (s.rail && inside(s.rail, p)) count("probe points on the rail");
       if (c === was[i]) return;
-      const at = `${w.name} | ${s.side} at ${p.x.toFixed(1)},${p.y.toFixed(1)}: ${was[i]} -> ${c}`;
-      if (s.rail && inside(s.rail, p)) {
-        count(`differences on the rail, ${kind(was[i])} -> ${kind(c)}`);
-        onRail.push(at);
-      } else {
-        count(`differences off the rail, ${kind(was[i])} -> ${kind(c)}`);
-        offRail.set(w.name, (offRail.get(w.name) ?? 0) + 1);
-        failed("1", at);
-      }
+      count(s.rail && inside(s.rail, p) ? "differences on the rail" : "differences off the rail");
+      failed("1", `${w.name} | ${s.side} at ${p.x.toFixed(1)},${p.y.toFixed(1)}: ${was[i]} -> ${c}`);
     });
     // 2. The rail passes.
     const rail = railPasses(createLandingModel, d, s);
@@ -115,8 +106,8 @@ for (const { w, sides } of emptySideWindows()) {
 
 describe("an empty side docks as in 26.12.13", () => {
   it("the property is not vacuous", () => {
-    // eslint-disable-next-line no-console -- the property's counts and the differences on the rail, for whoever reads the log
-    console.log(JSON.stringify(counts, null, 1), `\n${onRail.slice(0, 40).join("\n")}`, `\n${[...offRail].map(([k, n]) => `off the rail: ${k}: ${n}`).join("\n")}`);
+    // eslint-disable-next-line no-console -- the property's counts, for whoever reads the log
+    console.log(JSON.stringify(counts, null, 1));
     expect(counts.windows ?? 0, "windows").toBeGreaterThan(60);
     expect(counts["host windows"] ?? 0, "host-shaped windows").toBeGreaterThan(50);
     expect(
@@ -125,7 +116,7 @@ describe("an empty side docks as in 26.12.13", () => {
     ).toBe(true);
   });
   it.each([
-    ["1", "a release at every probe point of an empty side's box commits what 26.12.13 commits, but on the rail"],
+    ["1", "a release at every probe point of an empty side's box commits what 26.12.13 commits"],
     ["2", "a slow rest on an empty side's rail and a slow pass across it land on the side's line"],
     ["base", "every window and side is in the fixture"],
   ])("clause %s: %s", (clause, what) => {

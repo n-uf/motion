@@ -26,7 +26,7 @@ const MUTANTS = [
     n: 1,
     what: "A side's one line narrowed to its zone again",
     patches: [[lanes, WHICH, "  return lineZone(list, seen, drawn);"]],
-    by: [E, /^a release at every probe point of an empty side's box commits what 26\.12\.13 commits, but on the rail: /, /clause 1:/],
+    by: [E, /^a release at every probe point of an empty side's box commits what 26\.12\.13 commits: /, /clause 1:/],
   },
   {
     n: 2,
@@ -44,7 +44,7 @@ const MUTANTS = [
     n: 4,
     what: "A side's one line cuts its zone from a column that draws nothing",
     patches: [[lanes, CUT, '    return place?.kind === "column" ? lineZone(list!, seen, l.rect) : [];']],
-    by: [E, /^a release at every probe point of an empty side's box commits what 26\.12\.13 commits, but on the rail: /, /clause 1:/],
+    by: [E, /^a release at every probe point of an empty side's box commits what 26\.12\.13 commits: /, /clause 1:/],
   },
 ];
 
