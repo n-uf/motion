@@ -277,19 +277,23 @@ describe("A drop breaks no pane", () => {
     expect(compared).toBeGreaterThan(1000);
   });
 
-  it("the short room: places where the owed solve spares every pane and the ordinary layout squeezes one again, counted by kind", () => {
-    // Under body floors in a window too small for the boxes, the ordinary layout of the written tree raises panes
-    // toward their boxes and squeezes the one the owed solve spared, so the place is refused. Counted by kind and
-    // pinned, so a change to this behaviour shows here.
+  it("the short room: no place is refused where the owed solve spares every pane, counted by kind", () => {
+    // Under body floors in a window too small for the boxes, a split in a short room reads its ratio, so the ratios a
+    // change writes draw the owed solve: no place the solve spares is refused. Counted by kind and pinned (26.12.15:
+    // 178 / 382 / 144), so a change to this behaviour shows here; the refusals counted beside it keep it from passing
+    // on an empty sweep.
     const count: Record<Kind, number> = { swap: 0, beside: 0, join: 0 };
+    let refused = 0;
     for (const s of scenes(7317, 90, { regimes: ["body"] })) {
       for (const c of casesOf(s)) {
         if (!c.a.refusal) continue;
+        refused++;
         const solved = layoutSplitTree(c.changed.split, s.options.area, { ...plainOptions(s), floor: owedFloorOf(s, c.owed) });
         if (shortIn(solved.panes, c.owed, []).length === 0) count[c.kind]++;
       }
     }
-    expect(count, "a drop breaks no pane: the short room, counted by kind").toEqual({ swap: 178, beside: 382, join: 144 });
+    expect(refused, "the sweep refuses places").toBeGreaterThan(100);
+    expect(count, "a drop breaks no pane: the short room, counted by kind").toEqual({ swap: 0, beside: 0, join: 0 });
   });
 });
 

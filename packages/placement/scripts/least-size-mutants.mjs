@@ -57,7 +57,7 @@ const MUTANTS = [
   {
     n: 7,
     what: "give way only among a split's direct children",
-    patches: [[change, "if (ratioLed(node) && !(was", 'if (ratioLed(node) && !("pane" in node) && "pane" in node.a && "pane" in node.b && !(was']],
+    patches: [[change, "if ((ratioLed(node) || plainRooms.has(node)) && !(was", 'if ((ratioLed(node) || plainRooms.has(node)) && !("pane" in node) && "pane" in node.a && "pane" in node.b && !(was']],
     by: [LEAST, /what can fit, does: room is found/],
   },
   {

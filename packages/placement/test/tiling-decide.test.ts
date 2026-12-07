@@ -35,16 +35,19 @@ describe("one split's decision", () => {
     expect(decideSplit(1000, 10, 0.99, { need: 0 }, { need: 0 }).ratio, "capped at 0.95").toBeCloseTo(0.95, 12);
     // With the net off, a need of 0 still keeps its half of the gutter: 0.001 is raised to 5 / 1000.
     expect(decideSplit(1000, 10, 0.001, { need: 0, net: false }, { need: 0 }).ratio, "either side's false takes it off").toBeCloseTo(0.005, 12);
-    // A need larger than the net leaves is squeezed with the net's need, not capped at 95 %.
+    // A need larger than the room is a short room beside the net's need: the other side keeps the net's 45 px.
     const d = decideSplit(1000, 10, 0.5, { need: 2000 }, { need: 0 });
-    expect([d.step, d.b], "squeezed beside the net's need").toEqual(["squeezed", expect.closeTo(990 - (990 * 2000) / 2045, 9)]);
+    expect([d.step, d.b], "a short room beside the net's need").toEqual(["squeezed", expect.closeTo(45, 9)]);
     // A fixed length decides with no net: its sibling with no need gets nothing.
     expect(decideSplit(1000, 10, 0.5, { need: 0, fixed: { length: 2000 } }, { need: 0 }), "no net beside a fixed length").toMatchObject({ a: 990, b: 0, step: "fixed" });
   });
 
-  it("a split whose needs don't fit is squeezed in proportion to them", () => {
+  it("a split whose needs don't fit (a short room): the ratio decides between what each need leaves the other", () => {
+    // The ratio's 85 px lies between 90 − 40 and 180: drawn where the ratio puts it.
     const d = decideSplit(100, 10, 0.9, { need: 180, net: false }, { need: 40, net: false });
-    expect([d.a, d.b, d.step], "in proportion").toEqual([expect.closeTo((90 * 180) / 220, 9), expect.closeTo((90 * 40) / 220, 9), "squeezed"]);
+    expect([d.a, d.b, d.step], "a short room reads the ratio").toEqual([expect.closeTo(85, 9), expect.closeTo(5, 9), "squeezed"]);
+    // At ratio 0.1 the first side is held at what the second's need leaves: 90 − 40.
+    expect(decideSplit(100, 10, 0.1, { need: 180, net: false }, { need: 40, net: false }).a, "a short room: no side under what its sibling's need leaves").toBeCloseTo(50, 9);
     expect(decideSplit(100, 10, 0.5, { need: 0, net: false }, { need: 200, net: false }).a, "a side with no need and the net off gets nothing").toBe(0);
   });
 
@@ -55,9 +58,10 @@ describe("one split's decision", () => {
       expect(d.b, `the sibling at ${extent}`).toBeCloseTo(extent - 20 - d.a, 9);
       expect(d.step, `step at ${extent}`).toBe("fixed");
     }
-    // A fixed side whose own need and its sibling's don't fit is squeezed by the two needs, whatever its length.
+    // A fixed side whose own need and its sibling's don't fit is a short room: the ratio decides between the needs,
+    // whatever its length (0.5 × 150 − 10 = 65, within −20..100).
     const s = decideSplit(150, 20, 0.5, { need: 100, fixed: { length: 60 } }, { need: 150 });
-    expect([s.a, s.step], "squeezed fixed side").toEqual([expect.closeTo((130 * 100) / 250, 9), "squeezed"]);
+    expect([s.a, s.step], "a short room's fixed side").toEqual([expect.closeTo(65, 9), "squeezed"]);
   });
 
   it("a fixed length is honoured between the two needs: no shorter than its own, no longer than its sibling's leaves", () => {

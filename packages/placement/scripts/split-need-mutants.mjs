@@ -28,7 +28,7 @@ const MUTANTS = [
   {
     n: 2,
     what: "a fixed length ignores its sibling's need",
-    patches: [[decision, "const length = Math.min(Math.max(lead.length, own), room - other);", "const length = Math.min(Math.max(lead.length, own), room);"]],
+    patches: [[decision, ": Math.min(Math.max(lead.length, own), room - otherLeast);", ": Math.min(Math.max(lead.length, own), room);"]],
     by: [DECIDE, /the pin at/],
   },
   {
@@ -64,8 +64,8 @@ const MUTANTS = [
   {
     n: 8,
     what: "a split whose needs don't fit goes to 0.5 (a cliff)",
-    patches: [[decision, "if (nA + nB > room + FIT * E) return squeeze(nA, nB, true);", 'if (nA + nB > room + FIT * E) return { a: Math.max(0, E / 2 - g / 2), b: Math.max(0, E / 2 - g / 2), ratio: 0.5, step: "squeezed", divider: true };']],
-    by: [DECIDE, /in proportion/],
+    patches: [[decision, "if (nA + nB > room + FIT * E) return short(nA, nB, true);", 'if (nA + nB > room + FIT * E) return { a: Math.max(0, E / 2 - g / 2), b: Math.max(0, E / 2 - g / 2), ratio: 0.5, step: "squeezed", divider: true };']],
+    by: [DECIDE, /a short room reads the ratio/],
   },
   {
     n: 9,
@@ -73,8 +73,8 @@ const MUTANTS = [
     patches: [
       [
         decision,
-        "    const length = Math.min(Math.max(lead.length, own), room - other);\n",
-        '    if (Math.max(lead.length, own) > room - other) return { a: Math.max(0, E * unit(ratio) - g / 2), b: Math.max(0, E * (1 - unit(ratio)) - g / 2), ratio: unit(ratio), step: "ratio", divider: true };\n    const length = Math.max(lead.length, own);\n',
+        "    if (own + other > room + FIT * E) return short(needA, needB, false);\n",
+        '    if (Math.max(lead.length, own) > room - other) return { a: Math.max(0, E * unit(ratio) - g / 2), b: Math.max(0, E * (1 - unit(ratio)) - g / 2), ratio: unit(ratio), step: "ratio", divider: true };\n',
       ],
     ],
     by: [DECIDE, /the pin at/],
@@ -117,15 +117,15 @@ const MUTANTS = [
   },
   {
     n: 16,
-    what: "a fixed side's own need in the squeeze is capped by its length (the withdrawn rule)",
+    what: "a fixed side's own need in a short room is capped by its length (the withdrawn rule)",
     patches: [
       [
         decision,
-        "return first ? squeeze(own, other, false) : squeeze(other, own, false);",
-        "return first ? squeeze(Math.min(lead.length, own), other, false) : squeeze(other, Math.min(lead.length, own), false);",
+        "return short(needA, needB, false);",
+        "return short(first ? Math.min(lead.length, needA) : needA, first ? needB : Math.min(lead.length, needB), false);",
       ],
     ],
-    by: [DECIDE, /squeezed fixed side/],
+    by: [DECIDE, /a short room's fixed side/],
   },
   {
     n: 17,
@@ -154,13 +154,13 @@ const MUTANTS = [
   {
     n: 21,
     what: "a fixed length is not held under what its sibling's need leaves",
-    patches: [[decision, "const length = Math.min(Math.max(lead.length, own), room - other);", "const length = Math.max(lead.length, own);"]],
+    patches: [[decision, ": Math.min(Math.max(lead.length, own), room - otherLeast);", ": Math.max(lead.length, own);"]],
     by: [DECIDE, /the pin at/],
   },
   {
     n: 22,
     what: "a fixed length is raised to its need on the first side only",
-    patches: [[decision, "const length = Math.min(Math.max(lead.length, own), room - other);", "const length = Math.min(first ? Math.max(lead.length, own) : lead.length, room - other);"]],
+    patches: [[decision, ": Math.min(Math.max(lead.length, own), room - otherLeast);", ": Math.min(first ? Math.max(lead.length, own) : lead.length, room - otherLeast);"]],
     by: [DECIDE, /raised to its need, second/],
   },
 ];

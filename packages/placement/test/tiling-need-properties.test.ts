@@ -130,22 +130,28 @@ function specLadder(E: number, g: number, ratio: number | undefined, a: SplitSid
   // Who decides, in the docs' words: the kept sides first, in order, then the usable ones, in order.
   const usableSides = [fa, fb].filter((f): f is FixedLength => f !== undefined);
   const lead = [...usableSides.filter((f) => f.keep), ...usableSides.filter((f) => !f.keep)][0];
+  // A short room: the ratio decides between what each need leaves the other.
+  const shortRoom = (nA: number, nB: number): { a: number; b: number } => {
+    const la = Math.min(room, Math.max(0, room - nB, Math.min(nA, E * r0 - g / 2)));
+    return { a: la, b: room - la };
+  };
   if (lead) {
     const first = lead === fa;
     let l: number;
     if (lead.keep) l = Math.min(lead.length, room);
     else {
-      // Held between the two needs; squeezed by them where they don't fit.
+      // Held between the two needs (no least size here); where they don't fit, a short room: the length claims nothing.
       const own = (first ? a.need : b.need) ?? 0;
       const other = (first ? b.need : a.need) ?? 0;
-      l = own + other > room ? (room * own) / (own + other) : Math.min(Math.max(lead.length, own), room - other);
+      if (own + other > room) return shortRoom(a.need ?? 0, b.need ?? 0);
+      l = Math.min(Math.max(lead.length, own), room - other);
     }
     return first ? { a: l, b: room - l } : { a: room - l, b: l };
   }
   const net = a.net !== false && b.net !== false ? Math.max(0, 0.05 * E - g / 2) : 0;
   const nA = Math.max(a.need ?? 0, net);
   const nB = Math.max(b.need ?? 0, net);
-  if (nA + nB > room) return { a: (room * nA) / (nA + nB), b: room - (room * nA) / (nA + nB) };
+  if (nA + nB > room) return shortRoom(nA, nB);
   const la = Math.min(Math.max(E * r0 - g / 2, nA), room - nB);
   return { a: la, b: room - la };
 }
@@ -379,7 +385,7 @@ describe("what a split needs, over seeded trees", () => {
     expect(bad, `a pane under its floor: ${first}`).toBe(0);
   });
 
-  it("one squeeze: a squeezed split gives both sides the same share of their needs, never above 1", () => {
+  it("one short room: a split in a short room gives no side more than its need, or less than its sibling's need leaves", () => {
     let seen = 0;
     let bad = 0;
     for (const { t, h, area } of cases(7, 3000, { pins: false, nets: false, loose: false })) {
@@ -394,17 +400,18 @@ describe("what a split needs, over seeded trees", () => {
             const r = "pane" in c ? laid.panes.get(c.pane)! : laid.splits.get(c.id!)!.rect;
             return s.axis === "x" ? r.width : r.height;
           };
-          const shareA = length(n.a) / s.needs[0];
-          const shareB = length(n.b) / s.needs[1];
-          if (Math.abs(shareA - shareB) > 1e-9 || shareA > 1 + 1e-9) bad++;
+          const room = Math.max(0, (s.axis === "x" ? s.rect.width : s.rect.height) - gutterOf(h, n));
+          const [a, b] = [length(n.a), length(n.b)];
+          const e = 1e-9 * (1 + room);
+          if (a > s.needs[0] + e || b > s.needs[1] + e || a < room - s.needs[1] - e || b < room - s.needs[0] - e || Math.abs(a + b - room) > 1e-6) bad++;
         }
         walk(n.a);
         walk(n.b);
       };
       walk(t);
     }
-    expect(seen, "squeezed splits").toBeGreaterThan(500);
-    expect(bad, "unequal shares").toBe(0);
+    expect(seen, "splits in a short room").toBeGreaterThan(500);
+    expect(bad, "a side outside what the needs leave").toBe(0);
   });
 
   it("the need is tight, the net on or off: splitNeed is the spec need; at the need nothing is squeezed, 1 px under something is", () => {
