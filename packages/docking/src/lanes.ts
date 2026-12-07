@@ -27,7 +27,7 @@ import { SNAP_DISTANCE, SPOT_PITCH, aimCut, aimSlack, crossFreeCuts, cutsByHalve
 import { aimOnce, grabKey, grabOf, grabResolver, readerOf, sizeOf, type DockGrab, type Grab } from "./grab";
 import { givesWay, landsAt, neighbors, onEdge, slideRange, slideRoom, type SlideEdge, type SlideRoom } from "./slide";
 import { axisOf, keepClearFor, floatRegion, railDrawn } from "./helpers";
-import type { DockState, DockLayout, DockItemLayout, Zone } from "./model";
+import type { DockState, DockLayout, DockItemLayout, DockRailLayout, Zone } from "./model";
 import { solve } from "./solve";
 import { parseTargetId, targetsAndRefusals, withGrab } from "./targets";
 import { landedLayout } from "./targets/edges";
@@ -523,8 +523,12 @@ function build(state: DockState, dragged: string, options: DockLaneOptions): Bas
   // `dockDrag`'s rest reads these.
   // Marks lie in the lane's rect as drawn (a new column's band, not its hit rect: `newColumnHit`).
   const settled = newColumnsGiveWay(built.map((l) => settle(l, seen, state, dragged, built, options.emptyLanes, laneRectOver(byLane.get(l.id)!, seen, marking).rect)), (l) => l.id, state);
-  // A new-column line owns its zone, as a drawn rail owns its rect: a column's lane is not hit inside it.
-  const zones = settled.filter((l) => byLane.get(l.id)?.[0]?.target.place.kind === "column").flatMap((l) => l.hits);
+  // A new-column line owns its zone, as a drawn rail owns its rect: a column's lane is not hit inside it. The zone, not
+  // the line's hits: a side's one line is hit over its box (`newColumnHit`), but cut only its zone from the column's lane.
+  const zones = settled.flatMap((l) => {
+    const list = byLane.get(l.id);
+    return list?.[0]?.target.place.kind === "column" ? lineZone(list, seen, l.rect) : [];
+  });
   const laneList = settled.map((l) => (halves.has(l.id) ? lessZones(l, zones) : l));
   const onLanes = new Set(laneList.map((l) => l.id));
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- guard for a rail entry left undefined in a layout built by JavaScript callers
@@ -590,20 +594,37 @@ function columnLaneId(place: object, id: string): string {
 }
 
 /**
- * A new column's lane is hit only where `targets()` offers its line: its `hits` are its targets' hits over the layout
- * as seen (every piece), within where the lane is drawn (`drawn`, its `rect`: where none lies there, all of it), less
- * the side's drawn rail. The rail owns its rect (a column line's zone starts where the rail ends, and the rest of the rail is the
- * rail's, home for a tile of it). The place its box lands on is where it is drawn (`laneRectOver`, from the band: its
- * `rect`, its marks and its stretches), never where it is hit: only its `hits` (what a pointer is in) follow this. A new
- * column's lane is one whose spots' drops are a `column` place (`list`: the lane's raw spots); undefined for any other
- * lane.
+ * Where a new column's lane is hit. A lane beside a seen column is hit only where `targets()` offers its line
+ * (`lineZone`), so that it never takes that column's place. A side's one line, with no column seen beside it
+ * (`column:<side>:$`), is hit over its drawn box (`drawn`, its `rect`), less the side's drawn rail: on a side that shows
+ * no column there is nothing else to mean. The rail owns its rect either way (a column line's zone starts where the
+ * rail ends, and the rest of the rail is the rail's, home for a tile of it). The place its box lands on is where it is
+ * drawn (`laneRectOver`, from the band: its `rect`, its marks and its stretches); only its `hits` (what a pointer is in)
+ * follow this. A new column's lane is one whose spots' drops are a `column` place (`list`: the lane's raw spots);
+ * undefined for any other lane.
  */
 function newColumnHit(list: readonly Raw[], seen: DockLayout, drawn: Rect): Rect[] | undefined {
   const place = list[0]?.target.place;
   if (place?.kind !== "column") return undefined;
+  if (columnLineOf(place)?.column !== null) return lineZone(list, seen, drawn);
+  return lessRail([drawn], seen.rails[place.side], drawn);
+}
+
+/**
+ * A new column line's zone, where `targets()` offers it: its targets' hits over the layout as seen (every piece), within
+ * where the lane is drawn (`drawn`, its `rect`: where none lies there, all of it), less the side's drawn rail. The line
+ * owns its zone: a column's lane is not hit inside it (`lessZones`), whether the line is hit on its zone only or over
+ * its box (`newColumnHit`).
+ */
+function lineZone(list: readonly Raw[], seen: DockLayout, drawn: Rect): Rect[] {
+  const place = list[0]!.target.place as { side: "left" | "right" };
   const hits = list.flatMap((r) => r.target.hits ?? [r.hit]).map((h) => meet(h, drawn));
-  const rail = seen.rails[place.side];
-  const pieces = (railDrawn(rail) ? hits.flatMap((h) => subtract(h, rail.rect)) : hits).filter((p) => p.width > EPS && p.height > EPS);
+  return lessRail(hits, seen.rails[place.side], drawn);
+}
+
+/** `rects` less the side's `rail` where it is drawn, every piece; where nothing is left, all of `drawn`. */
+function lessRail(rects: readonly Rect[], rail: DockRailLayout | null | undefined, drawn: Rect): Rect[] {
+  const pieces = (railDrawn(rail) ? rects.flatMap((h) => subtract(h, rail.rect)) : rects).filter((p) => p.width > EPS && p.height > EPS);
   return pieces.length === 0 ? [drawn] : pieces;
 }
 
