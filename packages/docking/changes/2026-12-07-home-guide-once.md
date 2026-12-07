@@ -1,0 +1,10 @@
+- `guides(frame)`, **under `placeGuides: "all"` home is one place, drawn once** (behavior change). Every place of the frame
+  gets one guide and home is one place: its emptied column's box where the lift emptied the column, else the held panel's
+  own slot, shown as home. It was drawn on one side of the held panel only: with the pointer over the lane next to home
+  the guide stood for the landing the pointer would take, which is the held panel's own slot, and was cut away by it (an
+  emptied column's box was missing for good). The guide of home is now the screen's whichever way the pointer moves, and
+  is never cut by the landing it stands for. The lines on either side of the held panel's own slot are not places and
+  are drawn on neither side.
+- `lanes()` / `guides()`: **a line along a lane takes no room from a box**. A column's own line (zero thick across the
+  lane, as long as the lane) cut a box in the same column away whole when the pointer stood on it; at that one pixel
+  column the box of a place, home's too, vanished. A cut that is a line along the lane's axis is an edge, not room.
