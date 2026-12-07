@@ -1,0 +1,201 @@
+---
+// /docking-layout-libraries/: "Golden Layout alternatives", a hands-on comparison of six docking libraries. A fixed page
+// (src/data/pages.ts, demo: false: no pager, not in the top bar) in the reader's look (styles/reader.css), because the
+// content collections would put it under /blog/ and create a Blog section. Its figures are in src/data/docking-compare.ts,
+// its dates in src/data/dates.mjs, its questions in src/data/faq.ts. Every claim traces to a page in the Sources list.
+import Site from "../layouts/Site.astro";
+import ExtLink from "../components/ExtLink.astro";
+import Faq from "../components/Faq.astro";
+import "../styles/reader.css";
+import "../styles/docking-compare.css";
+import { pageOf } from "../data/pages";
+import { published, updated } from "../data/dates.mjs";
+import { releasedText } from "../data/site";
+import { article, breadcrumbs, orgNode, software } from "../data/schema";
+import { faqJsonLd } from "../data/faq";
+import { CHECKED, DOCS_AND_DRAG, LAB, MAINTENANCE, SNAGS, SOURCES, THREADS, fmt } from "../data/docking-compare";
+
+const path = "/docking-layout-libraries/";
+const page = pageOf(path);
+const h1 = "Golden Layout alternatives: six docking libraries, one layout built six times";
+const day = (d: string) => new Date(`${d}T00:00:00Z`);
+const live = published[path];
+const changed = updated[path];
+const jsonLd = [
+  article({ path, headline: h1, description: page.description, published: day(live), updated: day(changed), image: "/og/docking-layout-libraries.png", about: "docking", type: "TechArticle" }),
+  breadcrumbs([{ name: "Home", path: "/" }, { name: "Golden Layout alternatives", path }]),
+  faqJsonLd(path),
+  software("docking"),
+  orgNode,
+];
+const crumbs = [{ name: "Home", path: "/" }, { name: "Golden Layout alternatives", path }];
+const maint = Object.fromEntries(MAINTENANCE.map((m) => [m.name, m]));
+---
+<Site title={page.title} description={page.description} path={path} headline={h1} crumbs={crumbs} eyebrow="Comparison" jsonLd={jsonLd} ogImage="/og/docking-layout-libraries.png">
+  <p class="lead" slot="lead">The Golden Layout alternatives are dockview, FlexLayout, rc-dock, react-mosaic and @n-uf/docking. Three of the six work without React: Golden Layout itself, dockview, and @n-uf/docking, which draws nothing. FlexLayout, rc-dock and react-mosaic are React components. We built one layout with all six, and the results are below.</p>
+  <p class="byline" slot="lead">Independent comparison; not affiliated with any of these projects. Published by <ExtLink href="https://n-uf.com">n-uf</ExtLink>, which makes @n-uf/docking, one of the six. {live !== changed ? <>Published <time datetime={live}>{releasedText(live)}</time> · updated <time datetime={changed}>{releasedText(changed)}</time></> : <>Published <time datetime={live}>{releasedText(live)}</time></>} · sources read <time datetime={CHECKED}>{releasedText(CHECKED)}</time>.</p>
+
+  <div class="takeaways">
+    <h2 class="cap">Key takeaways</h2>
+    <ul>
+      <li>Golden Layout's latest npm release is 2.6.0, from 26 September 2022. Its site says the npm modules have not been updated in a long time and recommends building from source; its dev branch is meant to become version 3.0.</li>
+      <li>Only Golden Layout, dockview and @n-uf/docking work without React. FlexLayout, rc-dock and react-mosaic-component are React components.</li>
+      <li>In our lab five of the six gave us tabs, splitters and drop indicators ready-made. @n-uf/docking, which draws nothing, took 89 setup lines against 17 to 31 for the others.</li>
+      <li>Gzipped JavaScript and CSS as built: Golden Layout 32,885 bytes, @n-uf/docking 47,914, dockview-core 114,644 and 118,953 to 148,578 for the three React libraries (49,878 to 79,503 without a React hello).</li>
+      <li>@n-uf/docking is young, not stable and source-available (PolyForm Perimeter 1.0.1). It has no ready-made tabs or splitters; Golden Layout, dockview, FlexLayout and rc-dock list popout windows in their docs and it does not.</li>
+    </ul>
+  </div>
+
+  <div class="main-col dc-col">
+    <article class="prose dc">
+      <h2 id="maintained">Is Golden Layout still maintained?</h2>
+      <p>Golden Layout's own pages say that, apart from simple bug fixes, work goes to a <code>dev</code> branch that is meant to become version 3.0 and is described as unstable and not backwards compatible. Its site says the npm modules have not been updated in a long time and currently recommends building from source. When we read the sources on {releasedText(CHECKED)}, npm's latest release was 2.6.0 from 26 September 2022 with none in 2026, GitHub showed a push to <code>dev</code> on 12 September 2026, and 96 issues and 9 pull requests were open. The <a href="#maintenance">maintenance data</a> lists these with the dates, next to four threads on the question.</p>
+
+      <h2 id="replaces">What replaces Golden Layout?</h2>
+      <p>Golden Layout's own pages name one library: its version 2 notes recommend FlexLayout to developers who use React, since React support was dropped in version 2. In thread <ExtLink href="https://github.com/golden-layout/golden-layout/issues/888">#888</ExtLink> a user suggested dockview in January 2025, and in January 2026 Per Bothner, who works on its <code>dev</code> branch, wrote that dockview appears to have recent commits and releases and named dock-spawn-ts as another active project, adding that he had tried neither. This page builds one layout with dockview, FlexLayout, rc-dock, react-mosaic-component and @n-uf/docking; dock-spawn-ts is not among them.</p>
+
+      <h2 id="vs-dockview">Golden Layout vs dockview</h2>
+      <p>Both work in plain JavaScript, and both list popout windows and touch support. dockview also lists floating panels and has React, Vue 3 and Angular packages, where Golden Layout has Angular and Vue examples and dropped React support in version 2. dockview published 68 npm versions in 2026 (25 of them experimental tags) and Golden Layout none; Golden Layout has more GitHub stars and dockview far more weekly downloads. Its MIT packages sit beside a commercial edition, dockview-enterprise; Golden Layout is MIT.</p>
+      <div class="tbl" role="region" aria-label="Golden Layout and dockview side by side" tabindex="0">
+        <table>
+          <caption>Golden Layout and dockview, as read on {releasedText(CHECKED)}</caption>
+          <thead><tr><th scope="col"></th><th scope="col">Golden Layout</th><th scope="col">dockview</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Latest release</th><td>2.6.0, 2022-09-26</td><td>8.11.1, 2026-12-03</td></tr>
+            <tr><th scope="row">npm versions in 2026</th><td>{maint["Golden Layout"]!.in2026}</td><td>{maint["dockview"]!.in2026}</td></tr>
+            <tr><th scope="row">Licence</th><td>MIT</td><td>MIT; a separate commercial edition, dockview-enterprise</td></tr>
+            <tr><th scope="row">Weekly downloads</th><td>{maint["Golden Layout"]!.weekly}</td><td>{maint["dockview"]!.weekly}</td></tr>
+            <tr><th scope="row">GitHub stars</th><td>{maint["Golden Layout"]!.stars}</td><td>{maint["dockview"]!.stars}</td></tr>
+            <tr><th scope="row">Open issues, open pull requests</th><td>{maint["Golden Layout"]!.issues}, {maint["Golden Layout"]!.prs}</td><td>{maint["dockview"]!.issues}, {maint["dockview"]!.prs}</td></tr>
+            <tr><th scope="row">Frameworks</th><td>Plain JavaScript; Angular and Vue through virtual components; React support dropped in version 2</td><td>Plain TypeScript, React, Vue 3 and Angular, in separate packages</td></tr>
+            <tr><th scope="row">Floating panels</th><td>Not mentioned</td><td>Yes</td></tr>
+            <tr><th scope="row">Popout windows</th><td>Yes, more limited than in version 1</td><td>Yes</td></tr>
+            <tr><th scope="row">Touch</th><td>Listed in its features</td><td>Yes, touch and pen on its licensing page</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="plain-javascript">Which ones work in plain JavaScript?</h2>
+      <p>Three of the six work without React: Golden Layout, dockview and @n-uf/docking. Golden Layout is a JavaScript layout manager, with Angular and Vue through virtual components. dockview has a zero-dependency vanilla TypeScript core and a <code>dockview</code> package for JavaScript. @n-uf/docking has no DOM and no framework at all, because it draws nothing. FlexLayout, rc-dock and react-mosaic-component are React components: they need <code>react</code> and <code>react-dom</code> (18 or 19 for FlexLayout, 18 or later for rc-dock, 16 to 19 for react-mosaic-component).</p>
+
+      <h2 id="floating-popout">Which handle floating and popout windows?</h2>
+      <p>By their own docs, dockview, FlexLayout and rc-dock list both floating panels and popout windows. Golden Layout lists popout windows, more limited than in its version 1, and its pages do not mention floating panels; react-mosaic-component mentions neither. @n-uf/docking keeps floats inside the window as part of its model (the host draws them), and its released docs mention no popout windows. We checked all of this against the docs only; we did not run floating or popout windows ourselves.</p>
+
+      <h2 id="lab">The same layout, built six times</h2>
+      <p>The layout: a Files panel on the left, a main area with two tabs (Doc A and Doc B), a Console panel at the bottom. Then we dragged Files to the right edge. We built it with each library from its own docs, in a lab on {releasedText(CHECKED)}, and measured the bundle, counted the setup lines and watched the drag. How, and what we did not check, is under <a href="#method">How we tested</a>.</p>
+
+      <h3>Size and setup</h3>
+      <div class="tbl" role="region" aria-label="Bundle size and setup per library" tabindex="0">
+        <table>
+          <caption>JavaScript and CSS gzipped (level 9, in bytes), as built and with a React hello of 69,075 bytes taken off; setup lines of the main file, without and with its imports</caption>
+          <thead><tr><th scope="col">Library</th><th scope="col">Version</th><th scope="col">Licence</th><th scope="col">Framework needed</th><th scope="col">Gzip as built</th><th scope="col">Gzip minus React</th><th scope="col">Setup lines</th><th scope="col">What we drew ourselves</th></tr></thead>
+          <tbody>
+            {LAB.map((r) => (
+              <tr>
+                <th scope="row">{r.name}{r.pkg !== r.name && <><br /><code>{r.pkg}</code></>}</th>
+                <td>{r.version}</td>
+                <td>{r.licence}</td>
+                <td>{r.framework}</td>
+                <td class="num">{fmt(r.gzip)}{r.gzipNote && <small> ({r.gzipNote})</small>}</td>
+                <td class="num">{r.noReact ? fmt(r.noReact) : "no React needed"}</td>
+                <td class="num">{r.setup}</td>
+                <td>{r.drawn}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>The setup lines are not alike. In the five libraries that ship their own chrome they are configuration: the layout tree or the panel calls, a factory for the panel content, one call to load or render. @n-uf/docking's 89 are 23 lines of state and 66 of our own drawing and dragging, and its bundle is larger than Golden Layout's.</p>
+
+      <h3>What the docs say, and what a drag did</h3>
+      <div class="tbl" role="region" aria-label="Floating, popout, tabs and touch per docs, and the observed drag" tabindex="0">
+        <table>
+          <caption>Per each library's docs, and the Files panel released near the right edge (x 1270 of 1280)</caption>
+          <thead><tr><th scope="col">Library</th><th scope="col">Floating (docs)</th><th scope="col">Popout (docs)</th><th scope="col">Tabs (docs)</th><th scope="col">Touch (docs)</th><th scope="col">Observed drag of Files to the right</th></tr></thead>
+          <tbody>
+            {DOCS_AND_DRAG.map((r) => (
+              <tr><th scope="row">{r.name}</th><td>{r.floating}</td><td>{r.popout}</td><td>{r.tabs}</td><td>{r.touch}</td><td>{r.observed}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>The drag column shows each library's own drop behaviour for one release point; it is not a ranking. The touch drags were synthetic events in headless Chrome, not a phone or a tablet, so FlexLayout's result says nothing about its mobile support.</p>
+
+      <h3>What went wrong along the way</h3>
+      <ul class="snags">
+        {SNAGS.map((s) => <li><b>{s.name}.</b> {s.text}</li>)}
+      </ul>
+
+      <h2 id="method">How we tested</h2>
+      <ul>
+        <li><b>Build.</b> esbuild 0.28.2 with <code>--bundle --minify --format=iife --target=es2020</code>, the production React define, and a file loader for png, svg and font files. Gzip is Node's zlib at level 9. Every bundle includes the same panel-content stubs. The React hello (223,502 bytes, 69,075 gzipped) was built with the same settings, and taking it off is an approximation, because gzip does not subtract exactly.</li>
+        <li><b>Install and types.</b> <code>npm install --ignore-scripts --save-exact</code>, exact versions as in the table, and a strict TypeScript 7.0.2 check of each page's code.</li>
+        <li><b>Drag.</b> Installed Chrome in headless mode, driven by playwright-core 1.58.2 at 1280 by 800 over file:// pages. Mouse drags used mouse events. Touch drags used synthetic touch events through the Chrome DevTools Protocol: that is not a touch device.</li>
+        <li><b>Setup lines.</b> The non-blank, non-comment lines of each page's main file, counted without and with its import lines.</li>
+        <li><b>dockview.</b> We measured <code>dockview-core</code>, through its UMD build, because its ESM entry ships no CSS. Its own README says dockview-core is not a supported install target and points to the <code>dockview</code> package, which we did not build.</li>
+        <li><b>Floating and popout.</b> Checked from each library's docs only. We did not run them.</li>
+        <li><b>Not verified.</b> Real touch devices, Safari and Firefox, floating and popout behaviour, splitter resizing, other viewport sizes, runtime performance, the <code>dockview</code> package itself, and Brotli sizes.</li>
+        <li><b>Who ran it.</b> n-uf, which makes one of the six libraries. The lab is ours; its settings are listed here and its figures are in the tables above, so you can check them against your own build.</li>
+      </ul>
+
+      <h2 id="maintenance">Maintenance data</h2>
+      <p>Figures as read on {releasedText(CHECKED)} from npm, the GitHub API and each project's pages. They are data, not a verdict. Weekly downloads are npm's for 2026-11-29 to 2026-12-05. GitHub's open-issue count includes pull requests, so the two are listed apart. Times are UTC.</p>
+      <div class="tbl" role="region" aria-label="Release and activity data per library" tabindex="0">
+        <table>
+          <caption>Release and activity data, read {releasedText(CHECKED)}</caption>
+          <thead><tr><th scope="col">Library</th><th scope="col">Latest release</th><th scope="col">npm versions in 2026</th><th scope="col">Open issues</th><th scope="col">Open pull requests</th><th scope="col">Last push</th><th scope="col">Stars</th><th scope="col">Weekly downloads</th></tr></thead>
+          <tbody>
+            {MAINTENANCE.map((m) => (
+              <tr><th scope="row">{m.name}</th><td>{m.latest}</td><td>{m.in2026}</td><td class="num">{m.issues}</td><td class="num">{m.prs}</td><td>{m.push}</td><td class="num">{m.stars}</td><td>{m.weekly}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>@n-uf/docking's latest release was published at 01:24 UTC on 7 December, which is the afternoon of 6 December in US Pacific time, where its release was tagged. Pre-release tags are counted where the table says so.</p>
+
+      <h3>Threads about the project's status</h3>
+      <p>We searched each repository's issue titles and bodies for words such as maintained, maintainer, status, future and alive. These are the threads we found, by number, in neutral terms. dockview and react-mosaic had none by that search; a thread worded another way could be missed.</p>
+      <ul class="threads">
+        {THREADS.map((t) => (
+          <li><b>{t.repo}, <ExtLink href={t.url}>#{t.n}</ExtLink></b> ({t.facts}). {t.text}</li>
+        ))}
+      </ul>
+
+      <h2 id="more-sense">Where each one makes more sense</h2>
+      <p>None of these Golden Layout alternatives suits every case. Each fits a different one.</p>
+      <dl class="where">
+        <dt>Golden Layout</dt>
+        <dd>When you want ready-made tabs, splitters and drop indicators in plain JavaScript, with popout windows in its docs, and the smallest bundle of the six in our lab (32,885 bytes gzipped, nothing drawn by us). It has 6,727 GitHub stars and 45,918 weekly downloads. The trade: its npm modules were last published in 2022, and its site recommends building from source.</dd>
+        <dt>dockview</dt>
+        <dd>When you want tabs, groups, floating panels and popout windows in plain TypeScript, React, Vue 3 or Angular, with 1,088,152 weekly downloads for <code>dockview</code> and 68 npm versions in 2026. It took the fewest setup lines in our lab (17). Some features, such as smart guides, layout undo and redo and auto-hide edge groups, are in the commercial Enterprise edition.</dd>
+        <dt>FlexLayout</dt>
+        <dd>In a React app that wants tabsets, border tabsets, maximizing, submodels, and popouts to floating panels or new browser windows, with a model you save as JSON and a README that lists mobile support for iPad and Android. It is MIT, at version 0.11.2, and has 183,519 weekly downloads. It is the one library Golden Layout's own version 2 notes name.</dd>
+        <dt>rc-dock</dt>
+        <dd>In a React app that wants dock boxes and a float box from one component, a popup panel in a new browser window, and <code>saveLayout</code> and <code>loadLayout</code> for the data. It took the fewest setup lines of the three React libraries in our lab (20). Its README does not mention touch, and in our drag a release away from a compass target made a floating panel.</dd>
+        <dt>react-mosaic-component</dt>
+        <dd>In a React app that wants an i3-style tiling of resizable windows, with tabs as a node type and a plain JSON tree, and touch built in through react-dnd's touch backend. It has 153,567 weekly downloads, 4,804 GitHub stars, and the smallest gzip of the three React libraries once a React hello is taken off (49,878 bytes). Its docs mention no floating or popout windows.</dd>
+      </dl>
+
+      <h2 id="n-uf-docking">Where @n-uf/docking fits, and where it does not</h2>
+      <p>@n-uf/docking is a framework-neutral model of an app window, not a widget. A window's edges (bars, rails and columns), its items and its floats are one plain-data <code>DockState</code>; <code>solve</code> turns it into every rect; <code>targets</code> and <code>refusals</code> give the drop targets of each drag, and each target carries the state and layout a release there makes, so the preview is the result. Items declare forms that step down as room runs out, and <code>storeDockState</code> and <code>readDockState</code> keep the layout as plain data. The <a href="/docs/docking/">docs</a> have the entries, and <a href="/docking-layouts/">docking layouts</a> and <a href="/toolbar-groups/">toolbar groups</a> are two pages built on it.</p>
+      <p>It draws nothing, and that is the trade. The library has no DOM and no framework: you draw the rects, measure your items and feed pointer samples to a drag intent. In our lab that was 89 setup lines and a bundle larger than Golden Layout's. It is not a like-for-like swap for Golden Layout: your panels, tab strip and drag come from you, and its model is edges, items and forms, not a tree of rows, columns and stacks.</p>
+      <p>What it does not have: popout windows (its released docs describe floats inside the window and no popout), tab strips or tab groups for content, splitter widgets (it can compute a resize, but we drew and wired none), and React, Vue or other components. Touch is not in the docking package; the touch rules for a drag (a 180 ms hold, then 8 px) are in the <a href="/drag-intent/">drag intent</a> of <code>@n-uf/motion</code>.</p>
+      <p>It is young. Its README opens with a box headed "Not yet stable": the library is young and still changing, its API is not final, versions are dates (YY.M.R) rather than semantic versions so any release may break things, and you should pin an exact version and read the CHANGELOG before you upgrade. It is source-available under PolyForm Perimeter 1.0.1. On npm its first version is 26.11.54 from 2026-11-21, it has 2,553 weekly downloads, and the repository has 1 GitHub star. It fits an app that has its own rendering and wants a window of bars, rails, columns and floating panels, with a preview that is the result of the drop; for ready-made widgets, the other five are the ones to look at.</p>
+    </article>
+
+    <Faq path={path} />
+
+    <div class="sources dc-sources">
+      <h2 class="cap">Sources</h2>
+      <p>Every figure and claim above comes from these pages, read on {releasedText(CHECKED)}, and from our own lab run of that day (its settings are under How we tested). The @n-uf/docking pages are its released 26.12.14 docs.</p>
+      {SOURCES.map((g) => (
+        <>
+          <p class="src-name">{g.name}</p>
+          <ul>
+            {g.items.map((s) => <li><ExtLink href={s.url}>{s.title}</ExtLink> <span class="chk">checked {releasedText(CHECKED)}</span></li>)}
+          </ul>
+        </>
+      ))}
+    </div>
+  </div>
+</Site>
