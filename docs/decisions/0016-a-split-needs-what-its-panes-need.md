@@ -4,7 +4,7 @@
 
 Each split of a split tree is decided from its two sides' **needs**, the least length each lands at: a floor is a
 landed length, a nested split needs its panes, a fixed length is taken as far as its box allows, and a split whose
-needs don't fit is squeezed in proportion. One function, `decideSplit`, makes the decision for the layout and for any
+needs don't fit is squeezed in proportion (replaced: a short room now reads the ratio, see step 5 below). One function, `decideSplit`, makes the decision for the layout and for any
 host that draws or stores a split itself.
 
 ## Context
@@ -28,7 +28,8 @@ to cancel each defect.
 Weighed for a fixed length that doesn't fit beside its sibling: falling back to the ratio (a cliff, and a stale ratio
 takes over), dropping it (state lost to one small window), and giving up only what the sibling needs. Weighed for a
 split that doesn't fit: 0.5 (a cliff), the larger floor first (the other side goes to nothing), and a squeeze in
-proportion to the needs, the shape a stack already has ([0015](0015-a-stack-that-does-not-fit-is-squeezed.md)).
+proportion to the needs, the shape a stack already has ([0015](0015-a-stack-that-does-not-fit-is-squeezed.md))
+(replaced by the short-room rule, see step 5 below).
 
 ## Decision
 
