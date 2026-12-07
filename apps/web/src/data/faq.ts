@@ -19,32 +19,12 @@ export const FAQS: Record<string, QA[]> = {
       a: "Yes. None of the three libraries needs React or any framework. <code>@n-uf/motion</code> has no DOM, no framework and no globals in its core: the host hands in a clock. <code>@n-uf/placement</code> and <code>@n-uf/docking</code> are pure functions over plain data with no DOM and no framework, so you can call all three from plain TypeScript or from any framework's code.",
     },
     {
-      q: "What is @n-uf/placement for?",
-      a: "Apps where users rearrange the screen have to decide, after every drag or resize, where each piece goes and how big it is. <code>@n-uf/placement</code> makes that decision: panes divide the area without overlapping, toolbars fold into a menu when the edge runs short, and popups flip when they don't fit.",
-    },
-    {
       q: "Why use a layout library when CSS already lays out the page?",
       a: "CSS lays out what is already on the page. It can't tell you in advance where every pane would go after a drop, which toolbar folds into a menu on a shorter edge, or which side a popup should open on. <code>@n-uf/placement</code> returns these as plain data, so you can preview a drop and animate between layouts.",
     },
     {
-      q: "What is a spring in @n-uf/motion?",
-      a: "An animation with no fixed duration. The value moves toward its target, keeps the speed it already had (after a fling, for example) and slows as it arrives. By default it stops exactly on its target, though a fast fling can carry it past and back. The settle curve never passes its target.",
-    },
-    {
       q: "Why do all animations share one clock?",
       a: "<code>@n-uf/motion</code> runs every animation step once per screen refresh, in a fixed order, from one clock. Springs, drags and layout changes in the same frame are therefore computed for the same moment. In tests you replace the clock with a fake one and advance time yourself, so no test waits for real time.",
-    },
-    {
-      q: "How do I handle long press, pinch, double click and wheel gestures in JavaScript?",
-      a: "Feed pointer, wheel and trackpad events to <code>createRecognizer</code> from <code>@n-uf/motion</code>. It turns plain objects copied from DOM events into one gesture stream: click or drag, double click, long press, pinch, scroll and zoom. Nothing in it touches the DOM, and by default a touch long press fires after 500 ms.",
-    },
-    {
-      q: "What does drag intent do, and which library has it?",
-      a: "During a drag it reads the pointer's path and speed to decide which drop target the user is aiming at. A fast pass over a target doesn't select it, and the selection doesn't flicker between two neighbors. It is in <code>@n-uf/motion</code> because it depends on time; <code>@n-uf/placement</code> supplies the targets as rectangles.",
-    },
-    {
-      q: "How do I position a popup or menu next to its anchor?",
-      a: "Use <code>positionPopup</code> from <code>@n-uf/placement/popup</code>. Give it the anchor rect, popup size, bounds and a rule (anchor point, gravity, offset, and whether it may flip, slide or resize), and it flips, slides or resizes the popup to fit, as far as the rule allows, like Wayland's xdg-positioner. It works on plain data and moves nothing, so your app does the drawing.",
     },
     {
       q: "What license are the n-uf libraries under, and are they stable?",
@@ -54,12 +34,12 @@ export const FAQS: Record<string, QA[]> = {
       q: "How do the three libraries work together?",
       a: "Motion moves things, placement works out where they fit, and docking works out where they dock. Motion imports neither of the others. The targets from <code>targets</code> in <code>@n-uf/docking</code> are what the drag intent in <code>@n-uf/motion/drag</code> takes, its <code>lanes</code> feed the landing model, and a rect from placement or docking is what <code>@n-uf/motion/layout</code> glides to. Motion and placement also work alone.",
     },
-    {
-      q: "Does @n-uf/docking draw panels and tabs?",
-      a: "No. <code>@n-uf/docking</code> draws nothing and touches no DOM. It holds the dock state (bars, rails, columns, items and floats) and works out rects and drop targets from it, as plain data. Your app draws the panels and tabs and reads the pointer, and <code>@n-uf/motion</code> can glide the rects.",
-    },
   ],
   "/window-motion/": [
+    {
+      q: "What is a spring in @n-uf/motion?",
+      a: "An animation with no fixed duration. The value moves toward its target, keeps the speed it already had (after a fling, for example) and slows as it arrives. By default it stops exactly on its target, though a fast fling can carry it past and back. The settle curve never passes its target.",
+    },
     {
       q: "Why does the settle never overshoot its target?",
       a: "Because <code>createSettle</code> follows <code>distance · e^(−omega·t)</code>, a curve that only approaches its target. On every new target each component gets the velocity <code>omega · distance</code> toward it from wherever it is drawn, so there is no overshoot on position and no wobble on size, however often it is retargeted.",

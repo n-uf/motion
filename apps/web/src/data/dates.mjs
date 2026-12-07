@@ -9,8 +9,8 @@
 const RELEASE_DAY = "2026-11-21";
 
 export const updated = {
-  "/": "2026-12-01", // the docking column points to hypr-tiling for a React component (before: home FAQ, description and hero for three libraries, 2026-11-21)
-  "/window-motion/": "2026-11-12",
+  "/": "2026-12-06", // the FAQ is cut from 11 questions to 5 (before: the docking column points to hypr-tiling for a React component, 2026-12-01)
+  "/window-motion/": "2026-12-06", // a FAQ item gained: what a spring is (before: 2026-11-12)
   "/drag-intent/": RELEASE_DAY, // the demo runs the library's intent; rules for band, touch lift, auto-scroll and keys corrected
   "/docking-layouts/": "2026-12-01", // new title, a React note and a FAQ item (before: renamed from /desk-layouts/, 2026-11-21)
   "/toolbar-groups/": RELEASE_DAY, // built-with line, about and FAQ answers changed
