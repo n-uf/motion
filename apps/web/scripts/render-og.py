@@ -23,10 +23,17 @@ CARDS = [
     ("public/og/drag-intent.png", "@n-uf/motion · Drag intent", "A drop indicator only once you aim", "No flicker at boundaries; the drop lands where it showed", "drag-intent.png", (560, 440)),
     ("public/og/docking-layouts.png", "@n-uf/docking · Docking layouts", "Nine ways to lay out a workspace", "Four docked windows and five page sketches: docks, tabs and floating panels", "docking-layouts.png", (560, 440)),
     ("public/og/toolbar-groups.png", "@n-uf/docking · Toolbar groups", "One grip per group", "Five toolbar areas, three zones, and a freeze switch that hides every grip", "toolbar-groups.png", (560, 440)),
+    # no capture: the picture is the lab's own numbers, drawn by libraries_picture() below (docking-compare.ts has them)
+    ("public/og/docking-layout-libraries.png", "n-uf motion · Comparison", "Golden Layout alternatives", "One layout built with six libraries: sizes, setup lines and drag results", "libraries", (560, 400)),
 ]
+
+# the lab's table for the share image: library, framework needed, setup lines (without imports), from src/data/docking-compare.ts
+LIBRARIES = [("Golden Layout", "None", "31"), ("dockview", "None (core)", "17"), ("FlexLayout", "React", "28"),
+             ("rc-dock", "React", "20"), ("react-mosaic", "React", "25"), ("@n-uf/docking", "None", "89")]
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--font", required=True)
+ap.add_argument("--only", help="render only the cards whose file name contains this text (e.g. docking-layout-libraries)")
 args = ap.parse_args()
 
 def font(size, wght):
@@ -65,6 +72,32 @@ def picture(path, box_w, box_h):
     card.alpha_composite(im, (pad, pad))
     return card
 
+def libraries_picture(box_w, box_h):
+    """The six libraries as a small table on a white card, in the same card look as picture()."""
+    pad, r = 22, 16
+    card = Image.new("RGBA", (box_w, box_h), (0, 0, 0, 0))
+    mask = Image.new("L", card.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, card.width - 1, card.height - 1), r, fill=255)
+    card.paste((255, 255, 255, 255), (0, 0), mask)
+    d = ImageDraw.Draw(card)
+    d.rounded_rectangle((0, 0, card.width - 1, card.height - 1), r, outline=(222, 220, 214, 255), width=2)
+    head, body, num = font(17, 650), font(25, 600), font(25, 650)
+    cols = (pad, 268, box_w - pad)   # the library, the framework needed, the setup lines (right-aligned)
+    y = pad + 20
+    d.text((cols[0], y), "LIBRARY", font=head, fill=FAINT, anchor="ls")
+    d.text((cols[1], y), "FRAMEWORK", font=head, fill=FAINT, anchor="ls")
+    d.text((cols[2], y), "SETUP LINES", font=head, fill=FAINT, anchor="rs")
+    step = (box_h - 2 * pad - 20) // len(LIBRARIES)
+    for i, (name, fw, lines) in enumerate(LIBRARIES):
+        y0 = pad + 32 + i * step
+        d.line((pad, y0, box_w - pad, y0), fill=(227, 225, 219, 255), width=2)
+        y = y0 + step // 2 + 9
+        ours = name.startswith("@n-uf")
+        d.text((cols[0], y), name, font=body, fill=ACCENT if ours else INK, anchor="ls")
+        d.text((cols[1], y), fw, font=font(25, 450), fill=MUTED, anchor="ls")
+        d.text((cols[2], y), lines, font=num, fill=ACCENT if ours else INK, anchor="rs")
+    return card
+
 def mark(img, x, y, s):
     """The site's mark (components/Mark.astro: a settle curve that arrives flat into its solid target line, the dot on it)
     at (x, y), s px square, drawn at 4x and scaled down so the edges are smooth."""
@@ -90,6 +123,8 @@ def mark(img, x, y, s):
     img.alpha_composite(layer.resize((s, s), Image.LANCZOS), (x, y))
 
 for out_path, label, head, sub, pic, box in CARDS:
+    if args.only and args.only not in out_path:
+        continue
     out = background()
     d = ImageDraw.Draw(out)
     mark(out, 64, 74, 38)
@@ -110,7 +145,7 @@ for out_path, label, head, sub, pic, box in CARDS:
         d.text((64, y + 22), line, font=sf, fill=MUTED, anchor="ls")
         y += 34
     d.text((64, 578), "motion.n-uf.com", font=font(20, 550), fill=ACCENT, anchor="ls")
-    img = picture(os.path.join(ROOT, "scripts/og-src", pic), *box)
+    img = libraries_picture(*box) if pic == "libraries" else picture(os.path.join(ROOT, "scripts/og-src", pic), *box)
     x, y0 = 1200 - 48 - img.width, (H - img.height) // 2
     shadow = Image.new("RGBA", out.size, (0, 0, 0, 0))
     shadow.paste((20, 20, 16, 60), (x, y0 + 16), img.split()[3])
