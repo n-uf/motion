@@ -79,7 +79,7 @@ export interface TilingTree<T, K> {
   /**
    * `tree` with the splits `ratios` names given those ratios: each key is a split node of `split(tree)` (the same
    * object), each value the share its first side takes, as `Split.ratio`. Nothing else changes. The change of a drop or
-   * an expand writes the ratios its neighbours give way to here (`layOutChange`), so the tree it commits draws what it
+   * an expand writes the ratios its panes give way to here (`layOutChange`), so the tree it commits draws what it
    * judged. Only splits a ratio decides are named (no fixed length on either side, not a master split).
    */
   ratios(tree: T, ratios: ReadonlyMap<Split<K>, number>): T;

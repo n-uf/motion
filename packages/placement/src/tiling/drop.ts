@@ -30,7 +30,7 @@ const px = (v: number | undefined): number => (v !== undefined && Number.isFinit
 
 /** `pane`'s least size as the rules read it: each dimension finite and above 0, else 0. @internal */
 export const leastOf = <K>(min: LeastSize<K>, pane: K): Size => {
-  const s = min(pane);
+  const s = min(pane) as Size | undefined; // a host in plain JS may answer nothing
   return { width: px(s?.width), height: px(s?.height) };
 };
 

@@ -29,7 +29,7 @@ export interface TilingChangeJudged<K> {
 
 /** A change laid out: the tree to commit, that tree laid out, and the first pane it leaves short of what it is owed. */
 export interface TilingChange<T, K> extends SplitLayout<K> {
-  /** The changed tree, with the ratios its neighbours gave way to written in (`TilingTree.ratios`), or as it came where none was written. */
+  /** The changed tree, with the ratios its panes gave way to written in (`TilingTree.ratios`), or as it came where none was written. */
   readonly tree: T;
   /** The first pane the layout leaves under what it is owed (`TilingFit`), or null. */
   readonly short: TilingFit<K> | null;
