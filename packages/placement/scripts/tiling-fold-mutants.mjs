@@ -333,13 +333,8 @@ const MUTANTS = [
     patches: [["src/tiling/tree-layout.ts", "if (options.fold) return foldLayout(tree, area, options, options.fold);", ""]],
     by: [LAYOUT, /cases that fold/],
   },
-  // 48, 49 and 50 (tilingDrag and the two conformance runs take a fold) are retired: they take one now.
-  {
-    n: 51,
-    what: "the room rule takes a fold and ignores it",
-    patches: [[drop, 'refuseFold(options, "canSplitPane");', ""]],
-    by: [LAYOUT, /the room rule refuses a fold: canSplitPane/],
-  },
+  // 48, 49 and 50 (tilingDrag and the two conformance runs take a fold) are retired: they take one now. 51 (the room
+  // rule takes a fold) is retired with the room rule.
   {
     n: 52,
     what: "the fit rule takes a fold and ignores it",
