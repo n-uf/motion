@@ -287,6 +287,26 @@ describe("What can fit, does", () => {
     }
     expect([untouched > 1000, gaveWay > 100], `untouched ${untouched}, gave way ${gaveWay}`).toEqual([true, true]);
   });
+
+  it("a strip in a nested group, with room two dividers away, takes a drop beside it", () => {
+    // A 62 px strip S over A, beside C, all in the top 180 px; E and D share the bottom. D dropped under S needs
+    // 40 + 96 px in a group 180 px high, beside A's 96: the room is in the bottom, two dividers away from S. S's own
+    // rect (62 px high) could never take D; the change, where the root divider gives way, does.
+    const [S, A, C, E, D] = [0, 1, 2, 3, 4];
+    const tree: Tree = {
+      split: { axis: "y", ratio: 0.3, a: { axis: "x", ratio: 0.5, a: { axis: "y", ratio: 62 / 180, a: { pane: S }, b: { pane: A } }, b: { pane: C } }, b: { axis: "x", ratio: 0.5, a: { pane: E }, b: { pane: D } } },
+    };
+    const area: Rect = { x: 0, y: 0, width: 800, height: 600 };
+    const options: TilingDragOptions<Tree, K> = { ops, area, min: (k) => (k === S ? { width: 100, height: 40 } : { width: 100, height: 96 }), floor: () => ({ min: 40, net: false }) };
+    const drag = tilingDrag(tree, { kind: "pane", pane: D }, options);
+    expect(drag.lift.layout.get(S)!.height, "the strip is 62 px high at the lift").toBeCloseTo(62, 6);
+    const a = drag.after({ kind: "beside", at: S, side: "bottom" });
+    expect(a.refusal, "what can fit, does: a strip in a nested group, with room two dividers away, takes a drop beside it").toBeNull();
+    const d = a.layout.get(D)!;
+    const s = a.layout.get(S)!;
+    expect([d.height >= 96 - EPS, s.height >= 40 - EPS, d.y >= s.y + s.height - EPS], "D under S, each at what it is owed").toEqual([true, true, true]);
+    expect(a.layout.get(E)!.y, "the root divider gave way: the top grew past 180 px").toBeGreaterThan(180 + EPS);
+  });
 });
 
 describe("The result holds still", () => {

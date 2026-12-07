@@ -12,6 +12,7 @@ import { runMutants } from "../../../scripts/mutants.mjs";
 
 const LEAST = "test/tiling-least-size.test.ts";
 const change = "src/tiling/change.ts";
+const drag = "src/tiling/drag.ts";
 
 const MUTANTS = [
   // A drop breaks no pane.
@@ -87,6 +88,18 @@ const MUTANTS = [
     what: "judge one layout and commit another (the tree without the ratios that gave way)",
     patches: [[change, "return { ...laid, tree: written, short:", "return { ...laid, tree, short:"]],
     by: [LEAST, /what can fit, does: drawn as judged/],
+  },
+  {
+    n: 14,
+    what: "refuse by the target's own rect before laying out (the room rule)",
+    patches: [
+      [
+        drag,
+        "const changedTree = normalize(changed);",
+        'const changedTree = normalize(changed); if (held.kind === "beside") { const r = base.layout.get(held.at); const t = options.min(held.at); const s = options.min(subjectKey); const h = held.side === "left" || held.side === "right"; if (r && (h ? r.width < t.width + s.width : r.height < t.height + s.height)) return refused(held, { code: "fit", pane: held.at, dimension: h ? "width" : "height", needs: h ? t.width + s.width : t.height + s.height, gets: h ? r.width : r.height }); }',
+      ],
+    ],
+    by: [LEAST, /what can fit, does: a strip in a nested group, with room two dividers away, takes a drop beside it/],
   },
   // The result holds still.
   {
