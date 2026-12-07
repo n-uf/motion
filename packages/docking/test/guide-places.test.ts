@@ -22,7 +22,7 @@ describe("a mark's place", () => {
   });
 
   it("goes by the box for a striped end, with or without its pieces", () => {
-    for (const id of ["top/hatch/A|B:before", "top/hatch/A|B:after", "top/hatch/A|B:before~c1", "top/hatch/A|B#1:after", "top/hatch/A|B#1:before~c2"]) expect(placeOf(id, "top"), id).toBe("A|B");
+    for (const id of ["top/hatch/A|B:before", "top/hatch/A|B:after", "top/hatch/A|B:before~c1", "top/hatch/A|B#1~c1", "top/hatch/A|B:after~c2"]) expect(placeOf(id, "top"), id).toBe("A|B");
   });
 
   it("keeps a box's own `:before` / `:after` (the room beside the held item is a place of its own name)", () => {
@@ -40,6 +40,6 @@ describe("a spot's place", () => {
 
   it("matches the place of each of its marks, whatever their pieces", () => {
     const spot = "bar:top/start/A|B@slide";
-    for (const id of ["bar:top/box/A|B", "bar:top/box/A|B#1", "bar:top/box/A|B~c1", "bar:top/hatch/A|B:before", "bar:top/hatch/A|B#1:after~l1"]) expect(placeKeys(spot, "bar:top"), id).toContain(placeOf(id, "bar:top"));
+    for (const id of ["bar:top/box/A|B", "bar:top/box/A|B#1", "bar:top/box/A|B~c1", "bar:top/hatch/A|B:before", "bar:top/hatch/A|B:after~l1"]) expect(placeKeys(spot, "bar:top"), id).toContain(placeOf(id, "bar:top"));
   });
 });

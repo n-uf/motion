@@ -11,12 +11,16 @@
  *
  * 1. **Places only.** Every guide a frame draws stands for a place of the drag's lanes (a spot, or the emptied column's
  *    one place): no line beside the held panel's own slot, no mark of another place.
- * 2. **One each.** No place has two guides (the pieces of one cut guide, `~c` and `~l` ids, are one guide).
+ * 2. **One each.** No place has two guides (the pieces of one guide are one guide: a cut piece `~c1` / `~l1`, a second box
+ *    `~2`, a refused stretch's piece `#1`; a striped end is its box's), and no other place's guide lies on home's rect.
  * 3. **Home once.** Home's guide (its emptied column's box where the lift emptied the column, else the held panel's own
  *    slot) is drawn exactly once in every frame whose pointer does not hold home, on either side of the held panel.
  * 4. **The pointer's place is its landing.** The place the pointer holds (a spot other than home) is drawn as the
  *    landing, so it has no guide, in Outline too, where the window is drawn at rest and the landing lies in another
  *    layout: its guide would be drawn twice, there and as the landing.
+ *
+ * The toolbar windows (bars and toolbar rails, from the guide-continuity corpus) run only clauses 2 and 4: a toolbar's
+ * spots slide along a free stretch and its home is a stretch, so clauses 1 and 3 are read over panel drags only.
  */
 import { describe, expect, it } from "vitest";
 import type { Rect } from "@n-uf/placement";
