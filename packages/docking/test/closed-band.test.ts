@@ -13,8 +13,9 @@
  * Over that scene and host-shaped windows (inset and flush, 1400 and 1600 px wide, columns with and without a middle hit
  * band, the right column closed or folded into its rail and closed) and every empty-side window of
  * `./empty-side-measure` (1000 and 1280 px, and the captured window at four widths) whose side holds a column that
- * draws nothing, at probe points of that column's band (three heights; off a drawn rail and off any other lane's hit
- * area, a rail's or a rail drop strip's, which keeps its own drop), after a 2, 8 and 120 px/frame approach:
+ * draws nothing, at probe points of that column's band (three heights; on a drawn rail too, a rail with no lane of
+ * its own being no other lane, but off any other lane's hit area, a rail's or a rail drop strip's, which keeps its own
+ * drop), after a 2, 8 and 120 px/frame approach:
  * 2. **Inside the margins:** at least 8 px (the still gate's depth) inside each side of the band that is not on the
  *    window's edge, every 48 px across, a release joins the column. This pins the case where the band covers the
  *    line's whole box too (the line is kept there, and the column's lane wins the tie).
@@ -104,13 +105,14 @@ function closedSides(w: HitWindow, d: Pressed): ClosedSide[] {
 }
 
 /**
- * The probe points of a band, in two parts, at three heights, off a drawn rail:
+ * The probe points of a band, in three parts, at three heights (on a drawn rail too: a rail with no lane of its own is
+ * no other lane, so a point there is skipped only where another lane's hit area holds it):
  * - `inner`: every 48 px across, from the still gate's depth inside its inner side to the depth inside its outer side
  *   (to its outer side where that is the window's edge, as deep as a pointer can go), and the last such point;
  * - `outer`: 6 px and 2 px inside its outer side, where that side is not the window's edge (the depth margin there);
  * - `margin`: 2 px and 6 px inside its inner side (the depth margin there, beside the side's one line).
  */
-function bandPoints(band: Rect, side: "left" | "right", rail: Rect | null, stage: Rect): { inner: Point[]; outer: Point[]; margin: Point[] } {
+function bandPoints(band: Rect, side: "left" | "right", stage: Rect): { inner: Point[]; outer: Point[]; margin: Point[] } {
   const inner = side === "right" ? band.x : band.x + band.width;
   const outerSide = side === "right" ? band.x + band.width : band.x;
   const into = side === "right" ? 1 : -1;
@@ -120,10 +122,11 @@ function bandPoints(band: Rect, side: "left" | "right", rail: Rect | null, stage
   for (let d = DEPTH + 0.5; d < last; d += 48) xs.push(inner + into * d);
   if (last > DEPTH) xs.push(inner + into * last);
   const ys = [0.1, 0.5, 0.9].map((f) => band.y + band.height * f);
-  const off = (p: Point): boolean => !rail || !(p.x >= rail.x && p.x <= rail.x + rail.width && p.y >= rail.y && p.y <= rail.y + rail.height);
-  const at = (list: number[]): Point[] => list.flatMap((x) => ys.map((y) => ({ x, y }))).filter(off);
+  const at = (list: number[]): Point[] => list.flatMap((x) => ys.map((y) => ({ x, y })));
   return { inner: at(xs), outer: open ? [] : at([outerSide - into * 6, outerSide - into * 2]), margin: at([inner + into * 2, inner + into * 6]) };
 }
+
+const inRect = (p: Point, r: Rect): boolean => p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
 
 const overlaps = (a: Rect, b: Rect): boolean => a.x < b.x + b.width - 0.01 && b.x < a.x + a.width - 0.01 && a.y < b.y + b.height - 0.01 && b.y < a.y + a.height - 0.01;
 const into = (c: string, edges: readonly string[]): boolean => edges.some((e) => c.startsWith(`gap:${e}:`));
@@ -169,7 +172,7 @@ describe("a closed column's band joins it at every pace", () => {
       // 2, 3 and the pending clause: every probe point of the band, at every pace.
       const box = s.line?.rect ?? s.bands[0]!;
       for (const band of s.bands) {
-        const { inner, outer, margin } = bandPoints(band, s.side, s.rail, w.state.stage);
+        const { inner, outer, margin } = bandPoints(band, s.side, w.state.stage);
         for (const [part, points] of [
           ["inner", inner],
           ["outer", outer],
@@ -181,6 +184,7 @@ describe("a closed column's band joins it at every pace", () => {
               continue;
             }
             count(`${part} band points`);
+            if (s.rail && inRect(p, s.rail)) count(`${part} band points on a drawn rail`);
             if (covered) count(`${part} band points where the band covers the line's box`);
             PACES.forEach((pace) => {
               const c = releaseAt(d, approachStart(s.side, box, p), p, pace);
