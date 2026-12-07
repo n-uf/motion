@@ -76,13 +76,18 @@ const spotPlace = (spot: string, lane: string): string => {
   return `${lane} ${spot.startsWith(`${lane}/start/`) || spot.startsWith(`${lane}/end/`) ? edge : spot}`;
 };
 
-interface Stats {
+/** What a sweep found: the counts it covered, and each clause's failures (the first of each is shown). */
+interface Result {
   windows: number;
   frames: number;
   homeFrames: number;
   guides: number;
+  places: string[];
+  one: string[];
+  home: string[];
 }
-function sweep(w: Win, room: "model" | "rest", stats: Stats, fail: (why: string) => void): void {
+
+function sweep(w: Win, room: "model" | "rest", r: Result): void {
   const drag: DockDrag = dockDrag(w.state, w.dragged, { ...w.options, previous: solve(w.state) });
   const home = drag.home;
   const places = new Set(drag.regions.lanes.flatMap((l) => l.spots.map((s) => spotPlace(s.id, l.id))));
@@ -94,37 +99,56 @@ function sweep(w: Win, room: "model" | "rest", stats: Stats, fail: (why: string)
     for (const y of [height * 0.07, height * 0.4, height * 0.75]) {
       const f = m.update({ x, y }, (t += 40));
       const gs = room === "rest" ? drag.guides({ held: f.held, room: false, guides: f.named }) : f.guides;
-      stats.frames++;
-      stats.guides += gs.length;
+      const at = `${w.name}, ${room}, (${x},${Math.round(y)})`;
+      r.frames++;
+      r.guides += gs.length;
       const seen = new Map<string, Set<string>>();
       for (const g of gs) {
         const place = markPlace(g.id, g.lane);
-        if (!places.has(place)) fail(`${w.name} ${room} (${x},${y}): ${g.id} is no place of the drag`);
+        if (!places.has(place)) r.places.push(`${at}: ${g.id} is no place of the drag`);
         if (!seen.has(place)) seen.set(place, new Set());
         seen.get(place)!.add(g.id.replace(/~(c|l)\d*$/, ""));
       }
-      for (const [place, ids] of seen) if (ids.size > 1) fail(`${w.name} ${room} (${x},${y}): ${place} is drawn as ${[...ids].join(" and ")}`);
-      const holdsHome = !!home && !!f.held && f.held.kind === "spot" && f.held.spot === home.spot && room === "model" && f.room;
+      for (const [place, ids] of seen) if (ids.size > 1) r.one.push(`${at}: ${place} is drawn as ${[...ids].join(" and ")}`);
+      // (With the room open and the pointer in home, the held panel is drawn over it: nothing is drawn there.)
+      const holdsHome = !!home && f.held?.kind === "spot" && f.held.spot === home.spot && room === "model" && f.room;
       if (homePlace && !holdsHome) {
-        stats.homeFrames++;
-        if (!seen.has(homePlace)) fail(`${w.name} ${room} (${x},${y}) held ${JSON.stringify(f.held?.kind)}: home (${homePlace}) is not drawn`);
+        r.homeFrames++;
+        if (!seen.has(homePlace)) r.home.push(`${at}, held ${f.held?.kind ?? "nothing"}: home (${homePlace}) is not drawn`);
       }
     }
 }
 
-describe("Under All, home is one place, drawn once", () => {
-  const wins = windows();
-  for (const room of ["rest", "model"] as const)
-    it(`places only, one each, home once: ${room === "rest" ? "Outline (the window at rest)" : "the frame's own room"}`, () => {
-      const stats: Stats = { windows: 0, frames: 0, homeFrames: 0, guides: 0 };
-      const failures: string[] = [];
-      for (const w of wins) {
-        stats.windows++;
-        sweep(w, room, stats, (why) => failures.push(why));
-      }
-      expect(failures.slice(0, 12)).toEqual([]);
-      expect(stats.windows).toBeGreaterThan(100);
-      expect(stats.frames).toBeGreaterThan(20000);
-      expect(stats.homeFrames).toBeGreaterThan(15000);
-    });
+const results = new Map<string, Result>();
+export function resultOf(room: "model" | "rest"): Result {
+  let r = results.get(room);
+  if (!r) {
+    r = { windows: 0, frames: 0, homeFrames: 0, guides: 0, places: [], one: [], home: [] };
+    for (const w of windows()) {
+      r.windows++;
+      sweep(w, room, r);
+    }
+    results.set(room, r);
+  }
+  return r;
+}
+
+describe.each([
+  ["rest", "Outline (the window at rest)"],
+  ["model", "the frame's own room"],
+] as const)("Under All, home is one place, drawn once: %s", (room, what) => {
+  it(`1. places only (${what})`, () => {
+    const r = resultOf(room);
+    expect(r.places.slice(0, 8), "places only: a guide is no place of the drag").toEqual([]);
+  });
+  it(`2. one each (${what})`, () => {
+    const r = resultOf(room);
+    expect(r.one.slice(0, 8), "one each: a place has two guides").toEqual([]);
+  });
+  it(`3. home once (${what})`, () => {
+    const r = resultOf(room);
+    expect(r.home.slice(0, 8), "home once: home's guide is not drawn").toEqual([]);
+    // The sweep is not empty: the windows, the frames and the frames that ask for home's guide.
+    expect([r.windows > 100, r.frames > 20000, r.homeFrames > 15000, r.guides > 100000]).toEqual([true, true, true, true]);
+  });
 });
