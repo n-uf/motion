@@ -38,7 +38,8 @@ const MUTANTS = [
     n: 4,
     what: "drop \"smaller than it is now\": a small window refuses everything",
     patches: [[change, "o = now ? { width: Math.min(least.width, Math.max(0, now.width)), height: Math.min(least.height, Math.max(0, now.height)) } : least;", "o = least;"]],
-    by: [LEAST, /a drop breaks no pane: never for a pane it does not make worse/],
+    // The refusal checked apart from the drag (a layout rebuilt from what each pane is owed) names another pane first.
+    by: [LEAST, /a drop breaks no pane: (never for a pane it does not make worse|the refusal names the first pane short, in order)/, /never refused for a pane it does not make smaller than it is now/],
   },
   {
     n: 5,
