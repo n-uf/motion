@@ -10,6 +10,7 @@ const SWEEP_FILES = [
   "test/bar-zones.test.ts",
   "test/closed-band.test.ts",
   "test/drop-grab.test.ts",
+  "test/empty-side.test.ts",
   "test/grab-fold-sweep.test.ts",
   "test/grab-function.test.ts",
   "test/guides-home-once.test.ts",
