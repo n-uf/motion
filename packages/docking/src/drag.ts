@@ -253,6 +253,9 @@ export function dockDrag(state: DockState, dragged: string, options: DockLaneOpt
   // The item's own place: the first spot `lanes()` marks home (absent for a float).
   const home = base.lanes.flatMap((l) => l.spots.filter((s) => s.home).map((s) => ({ lane: l.id, spot: s.id })))[0];
   const ownPlace = home;
+  // The place a mark stands for (its id less its lane, its kind and a cut piece's suffix), and the names a spot's place goes by in marks.
+  const placeOf = (id: string, lane: string): string => id.replace(/~(c|l)\d*$/, "").slice(lane.length + 1).replace(/^(line|box|hatch)\//, "");
+  const placeKeys = (spot: string, lane: string): string[] => (spot === `${lane}/start` ? ["^|$"] : [spot.slice(lane.length + 1).replace(/^(start|end)\//, ""), spot]);
 
   const guides = (frame: DockGuideFrame): DockLaneMark[] => {
     if (frame.guides.length === 0) return [];
@@ -278,9 +281,14 @@ export function dockDrag(state: DockState, dragged: string, options: DockLaneOpt
         // it, its one spot's; every other lane in the screen's layout. A lane of no edge (a new column beside one) marks its
         // spots' landings, each in its own layout: it too is drawn as the layout that creates it, and gives way like one.
         // (A dynamic column the screen deletes, emptied by the lift, has no edge there: not drawn either.)
-        const own = screen.marks.filter((m) => m.lane === g.lane);
+        // The place the pointer holds is drawn as its landing: no guide of its own. Where the window is drawn at rest (the
+        // room is not open: Outline) the landing lies in the held place's layout, which the cut by the landing's rect
+        // below cannot see, so that guide goes by its place. (Home keeps its guide.)
+        const holds = !isHome && screen !== held && g.held?.kind === "spot" ? placeKeys(g.held.spot, g.lane) : null;
+        const notHeld = (m: DockLaneMark): boolean => !holds || !holds.includes(placeOf(m.id, m.lane));
+        const own = screen.marks.filter((m) => m.lane === g.lane && notHeld(m));
         const edgeless = !state.edges.some((e) => e.id === g.lane);
-        const made = edgeless ? own : !drawnThere(g.lane) ? created(g.lane) : null;
+        const made = edgeless ? own : !drawnThere(g.lane) ? created(g.lane)?.filter(notHeld) ?? null : null;
         shown.push(made ? { lane: g.lane, marks: made, created: true } : { lane: g.lane, marks: own });
         continue;
       }
