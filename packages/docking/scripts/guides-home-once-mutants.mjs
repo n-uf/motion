@@ -17,7 +17,8 @@ const drag = "src/drag.ts";
 
 const OWN_LINE = 'if (items.length > 0 && named === pair && !isRefused((a + b) / 2)) out.push({ id: `${lane}/line/${pair}`';
 const HOME = 'const isHome = !!ownPlace && g.held?.kind === "spot" && g.held.spot === ownPlace.spot;';
-const CROSSES = ' && c.height > EPS : c.x < r.x + r.width - EPS && r.x < c.x + c.width - EPS && c.width > EPS;';
+const HOLDS = 'const holds = !isHome && screen !== held && g.held?.kind === "spot" ? placeKeys(g.held.spot, g.lane) : null;';
+const CROSSES =' && c.height > EPS : c.x < r.x + r.width - EPS && r.x < c.x + c.width - EPS && c.width > EPS;';
 
 const MUTANTS = [
   {
@@ -37,6 +38,12 @@ const MUTANTS = [
     what: "a line along a lane takes the room of a box",
     patches: [[lanes, CROSSES, " : c.x < r.x + r.width - EPS && r.x < c.x + c.width - EPS;"]],
     by: [P, /^home once: home's guide is not drawn/, /3\. home once/],
+  },
+  {
+    n: 4,
+    what: "the place the pointer holds drawn as a guide beside its landing (Outline)",
+    patches: [[drag, HOLDS, "const holds: string[] | null = null;"]],
+    by: [P, /^pointer's place: it has a guide as well as its landing/, /4\. the pointer's place is its landing \(Outline/],
   },
 ];
 
