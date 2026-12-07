@@ -15,7 +15,7 @@
  * 2. **Not shrunk too far:** wherever `targets()` picks a new-column line inside that line's lane's `rect`, the line's
  *    lane is hit.
  * 3. At every point of a new-column line's zone that lies inside that line's lane's `rect`, exactly one lane is hit, the
- *    line's. At every point of a column where `targets()` picks one of the column's gaps, the column's lane is hit. The
+ *    line's (a side's one line cuts nothing: the lane of a column there that draws nothing is hit too, as in 26.12.13). At every point of a column where `targets()` picks one of the column's gaps, the column's lane is hit. The
  *    pieces of a line's zone outside its lane's `rect` are counted, and the lanes hit there are 26.12.13's: none.
  * 4. Besides new-column lanes, only a column's lane changes, and only by losing the zones of the new-column lines
  *    `targets()` offers inside it. Every other lane keeps its 26.12.13 hit rect.
@@ -181,7 +181,8 @@ for (const w of hitWindows()) {
     const z = railLess(l.spots.flatMap((s) => piecesOf(s.target)).map((r) => meetOf(r, l.rect)), sideOf(l));
     return z.length === 0 ? [l.rect] : z;
   };
-  const zones = lanes.filter(isNewColumn).flatMap(zoneOf);
+  // The zones that cut a column's lane: those of the lines beside a seen column (a side's one line cuts nothing).
+  const zones = lanes.filter((l) => isNewColumn(l) && !isOneLine(l)).flatMap(zoneOf);
   const withRail = (["left", "right"] as const).some((s) => railDrawn(seen.rails[s]));
   count(withRail ? "windows with a drawn rail" : "windows with no drawn rail");
   const base = BASE[w.name];
@@ -218,8 +219,10 @@ for (const w of hitWindows()) {
           if (over.length !== 0) failed("3", `${w.name} | ${t.id} at ${p.x},${p.y}, outside its lane's rect: lanes ${over.map((o) => o.id).join("+")}`);
           continue;
         }
-        count("clause 3 points in a line's zone");
-        if (over.length !== 1 || over[0] !== own) failed("3", `${w.name} | ${t.id} at ${p.x},${p.y}: lanes ${over.map((o) => o.id).join("+") || "none"}`);
+        // (A side's one line cuts nothing: under its zone the lane of a column that draws nothing lies too, as in 26.12.13.)
+        const oneLine = !!own && isOneLine(own);
+        count(oneLine ? "clause 3 points in a side's one line's zone" : "clause 3 points in a line's zone");
+        if (oneLine ? !over.includes(own) || over.some((o) => o !== own && !isColumn(o.id)) : over.length !== 1 || over[0] !== own) failed("3", `${w.name} | ${t.id} at ${p.x},${p.y}: lanes ${over.map((o) => o.id).join("+") || "none"}`);
         const k = pick(p);
         const l = k.startsWith("column:") ? laneOf(k) : undefined;
         if (k.startsWith("column:") && (!l || inside(l.rect, p))) {
