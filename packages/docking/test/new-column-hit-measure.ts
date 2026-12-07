@@ -181,13 +181,16 @@ export function seamWalksOf(lib: Lib, w: HitWindow, d: Pressed, create: Create =
 }
 
 /** One frame, as what a host draws and lands from it. */
-const frameKey = (f: LandingFrame): string => [f.region, f.lane ?? "-", f.spot ?? "-", f.held ? (f.held.kind === "spot" ? f.held.spot : "float") : "-", fmt(f.landing), f.pending ?? "-"].join("|");
+const frameKey = (f: LandingFrame, withPending = true): string =>
+  [f.region, f.lane ?? "-", f.spot ?? "-", f.held ? (f.held.kind === "spot" ? f.held.spot : "float") : "-", fmt(f.landing), ...(withPending ? [f.pending ?? "-"] : [])].join("|");
 
 /** A probe of the rule over a refused place: where it lies, the lanes under it (by what they are), and its frames. */
 export interface Probe {
   readonly name: string;
   readonly lanes: string;
   readonly frames: string;
+  /** The same frames with each frame's pending lane left out (for the allowance "pending past the corner hold"). */
+  readonly bare: string;
   /** The probed lane holds the pointer on one of the still frames there. */
   readonly entered: boolean;
 }
@@ -231,7 +234,7 @@ export function probesOf(d: Pressed, create: Create = createLandingModel): Probe
         const fs: LandingFrame[] = [];
         for (let k = 0; k < 10; k++) fs.push(model.update(p, (time += 8)));
         const under = lanes.filter((x) => hitIn(x, p)).map(nameOf).sort().join("+");
-        out.push({ name: `${l.id} ${side} over ${fmt(b)}`, lanes: under, frames: digest(fs.map(frameKey).join("\n")), entered: fs.some((f) => f.lane === l.id) });
+        out.push({ name: `${l.id} ${side} over ${fmt(b)}`, lanes: under, frames: digest(fs.map((f) => frameKey(f)).join("\n")), bare: digest(fs.map((f) => frameKey(f, false)).join("\n")), entered: fs.some((f) => f.lane === l.id) });
       }
     }
   }

@@ -30,7 +30,7 @@ it("records 26.12.13's side", () => {
     const seams = {};
     for (const [k, rs] of seamWalksOf(base, w, d, createLandingModel)) seams[k] = runs(rs.map((r) => r.shown));
     const probes = {};
-    for (const p of probesOf(d, createLandingModel)) probes[p.name] = { lanes: p.lanes, frames: p.frames, entered: p.entered };
+    for (const p of probesOf(d, createLandingModel)) probes[p.name] = { lanes: p.lanes, frames: p.frames, bare: p.bare, entered: p.entered };
     windows[w.name] = { rects: rectsOf(d.drag), marks: marksOf(d.drag), lines: linesOf(d.drag), walks, seams, probes };
   }
   writeFileSync(join(here, "../../test/fixtures/new-column-hit-base.json"), `${JSON.stringify({ base: "7e1ccbab", windows }, null, 1)}\n`);
