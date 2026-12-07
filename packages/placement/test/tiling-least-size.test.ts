@@ -12,6 +12,7 @@
 import { describe, expect, it } from "vitest";
 import type { Rect, Size } from "../index";
 import {
+  dropFits,
   layOutChange,
   layoutSplitTree,
   panesOf,
@@ -159,6 +160,45 @@ function shortIn(layout: ReadonlyMap<K, Rect>, owed: (k: K) => Size, order: read
 
 const plainOptions = (s: Scene) => ({ gap: s.options.gap, handle: s.options.handle, floor: s.options.floor, fixed: s.options.fixed, ...(s.options.fold ? { fold: s.options.fold } : {}) });
 
+/** The host's floors with each pane's owed length as its floor (the net as the host's floor says; a split node 0). */
+const owedFloorOf =
+  (s: Scene, owed: (k: K) => Size) =>
+  (c: Split<K>, axis: "x" | "y", at: Split<K>): MinLength => {
+    const net = s.options.floor!(c, axis, at).net;
+    return { min: "pane" in c ? owed(c.pane)[dim(axis)] : 0, ...(net === undefined ? {} : { net }) };
+  };
+
+/** `split` with every split node given an id of its own (`n0`, `n1`, …), so a layout reports each one's ratio. */
+function withIds(split: Split<K>): Split<K> {
+  let next = 0;
+  const go = (n: Split<K>): Split<K> => ("pane" in n ? n : { ...n, id: `n${next++}`, a: go(n.a), b: go(n.b) });
+  return go(split);
+}
+
+/**
+ * The layout the rules commit for `changed` (no fold), rebuilt here from `layoutSplitTree` alone, apart from
+ * `layOutChange`: the ordinary layout where it gives every pane what it is owed; else the ratios of a solve on the
+ * owed floors written into every split no fixed length decides, and the result laid out with the ordinary floors.
+ */
+function committedApart(s: Scene, changed: Tree, owed: (k: K) => Size): { layout: ReadonlyMap<K, Rect>; split: Split<K> } {
+  const ided = withIds(changed.split!);
+  const plain = layoutSplitTree(ided, s.options.area, plainOptions(s));
+  if (shortIn(plain.panes, owed, []).length === 0) return { layout: plain.panes, split: ided };
+  const solved = layoutSplitTree(ided, s.options.area, { ...plainOptions(s), floor: owedFloorOf(s, owed) });
+  const fixedOn = (n: Split<K>, axis: "x" | "y"): boolean => s.options.fixed?.(n, axis) !== undefined;
+  const write = (n: Split<K>): Split<K> => {
+    if ("pane" in n) return n;
+    const axes: ("x" | "y")[] = n.axis ? [n.axis] : ["x", "y"];
+    const led = !axes.some((axis) => fixedOn(n.a, axis) || fixedOn(n.b, axis));
+    const was = plain.splits.get(n.id!)?.ratio;
+    const now = solved.splits.get(n.id!)?.ratio;
+    const ratio = led && now !== undefined && !(was !== undefined && Math.abs(was - now) <= 1e-9) ? now : n.ratio;
+    return { ...n, ...(ratio === undefined ? {} : { ratio }), a: write(n.a), b: write(n.b) };
+  };
+  const written = write(ided);
+  return { layout: layoutSplitTree(written, s.options.area, plainOptions(s)).panes, split: written };
+}
+
 describe("A drop breaks no pane", () => {
   it("refused fit only where what the panes are owed does not fit, and accepted with no pane under it", () => {
     const seen = { refused: 0, accepted: 0, chromeExact: 0 };
@@ -197,13 +237,12 @@ describe("A drop breaks no pane", () => {
         // Never for a pane the change does not make worse: smaller than it was, and under its least size.
         expect(r.gets < least - EPS && (before === undefined || r.gets < before[r.dimension] - EPS), "a drop breaks no pane: never for a pane it does not make worse").toBe(true);
         expect(r.needs, "a drop breaks no pane: needs is what the pane is owed").toBeCloseTo(c.owed(r.pane)[r.dimension], 9);
-        // The layout the change makes, judged here apart from the drag: the first pane short of what it is owed, in order.
-        const lift = new Map(panesOf(c.changed.split).flatMap((k) => (c.now(k) ? [[k, c.now(k)!] as const] : [])));
-        const change = layOutChange(c.changed, lift, s.options, { first: [c.subject, at], open: [c.subject] });
-        const short = shortIn(change.panes, c.owed, [c.subject, at, ...panesOf(change.tree.split)]);
-        const named = change.panes.has(c.subject) ? short[0] : ([c.subject, r.dimension] as const);
-        expect(named && [named[0], named[1]], "a drop breaks no pane: the refusal names the first pane short, in order").toEqual([r.pane, r.dimension]);
-        if (change.panes.has(r.pane)) expect(r.gets, "a drop breaks no pane: gets is the laid-out size").toBeCloseTo(change.panes.get(r.pane)![r.dimension], 9);
+        // The layout the change makes, rebuilt here from `layoutSplitTree` alone (not `layOutChange`): the first pane
+        // short of what it is owed, in order, and its size there.
+        const committed = committedApart(s, c.changed, c.owed);
+        const short = shortIn(committed.layout, c.owed, [c.subject, at, ...panesOf(committed.split)]);
+        expect(short[0] && [short[0][0], short[0][1]], "a drop breaks no pane: the refusal names the first pane short, in order").toEqual([r.pane, r.dimension]);
+        expect(r.gets, "a drop breaks no pane: gets is the laid-out size").toBeCloseTo(committed.layout.get(r.pane)![r.dimension], 9);
       }
     }
     expect(refusals, "fit refusals seen").toBeGreaterThan(200);
@@ -231,6 +270,61 @@ describe("A drop breaks no pane", () => {
           const r1 = d1.after(h1).refusal;
           const named = r1 && r1.code === "fit" ? { ...r1, pane: back.get(r1.pane)! } : r1;
           expect(named, "a drop breaks no pane: no pane is special").toEqual(r0);
+          compared++;
+        }
+      }
+    }
+    expect(compared).toBeGreaterThan(1000);
+  });
+
+  it("the short room: places where the owed solve spares every pane and the ordinary layout squeezes one again, counted by kind", () => {
+    // Under body floors in a window too small for the boxes, the ordinary layout of the written tree raises panes
+    // toward their boxes and squeezes the one the owed solve spared, so the place is refused. Counted by kind and
+    // pinned, so a change to this behaviour shows here.
+    const count: Record<Kind, number> = { swap: 0, beside: 0, join: 0 };
+    for (const s of scenes(7317, 90, { regimes: ["body"] })) {
+      for (const c of casesOf(s)) {
+        if (!c.a.refusal) continue;
+        const solved = layoutSplitTree(c.changed.split, s.options.area, { ...plainOptions(s), floor: owedFloorOf(s, c.owed) });
+        if (shortIn(solved.panes, c.owed, []).length === 0) count[c.kind]++;
+      }
+    }
+    expect(count, "a drop breaks no pane: the short room, counted by kind").toEqual({ swap: 178, beside: 382, join: 144 });
+  });
+});
+
+describe("One least size", () => {
+  it("every reader takes a pane's least size from the one function: a least size that is not finite and above 0 reads as 0", () => {
+    // A host's `min` with values that are not finite and above 0 in either dimension, and the same `min` with those
+    // values read as 0 (the documented rule, written here apart from the library): every verdict, layout and tree is
+    // the same, for the drag (and so `layOutChange`) and for `dropFits`.
+    const odd = [Number.NaN, -7, Number.POSITIVE_INFINITY, 0, Number.NEGATIVE_INFINITY];
+    const clean = (v: number): number => (Number.isFinite(v) && v > 0 ? v : 0);
+    let compared = 0;
+    const rnd = seeded(8318);
+    for (const s of scenes(8317, 40)) {
+      const raw = new Map<K, Size>();
+      for (const k of panesOf(s.tree.split)) {
+        const b = s.box.get(k)!;
+        const r = rnd();
+        raw.set(k, r < 0.25 ? { width: odd[Math.floor(rnd() * odd.length)]!, height: b.height } : r < 0.5 ? { width: b.width, height: odd[Math.floor(rnd() * odd.length)]! } : b);
+      }
+      const minRaw = (k: K): Size => raw.get(k)!;
+      const minClean = (k: K): Size => ({ width: clean(raw.get(k)!.width), height: clean(raw.get(k)!.height) });
+      for (const subject of panesOf(s.tree.split)) {
+        const d0 = tilingDrag(s.tree, { kind: "pane", pane: subject }, { ...s.options, min: minRaw });
+        const d1 = tilingDrag(s.tree, { kind: "pane", pane: subject }, { ...s.options, min: minClean });
+        for (const held of placesOf(s.tree, subject)) {
+          if (held.kind === "home") continue;
+          const a0 = d0.after(held);
+          const a1 = d1.after(held);
+          expect([a0.refusal, a0.layout, a0.tree], "one least size: the drag reads the one function").toEqual([a1.refusal, a1.layout, a1.tree]);
+          if (held.kind === "beside") {
+            const side = held.side;
+            const f0 = dropFits(a1.layout, subject, held.at, s.options.area, { min: minRaw, side });
+            const f1 = dropFits(a1.layout, subject, held.at, s.options.area, { min: minClean, side });
+            expect(f0, "one least size: dropFits reads the one function").toEqual(f1);
+          }
           compared++;
         }
       }
@@ -286,6 +380,33 @@ describe("What can fit, does", () => {
       }
     }
     expect([untouched > 1000, gaveWay > 100], `untouched ${untouched}, gave way ${gaveWay}`).toEqual([true, true]);
+  });
+
+  it("a strip in a nested group takes a drop beside it, over the sweep: its own rect decides nothing", () => {
+    // Every place beside a strip (a box 40 to 62 px high) two or more splits deep, across its height, where the strip's
+    // own rect at the base could not hold it and the dropped pane: wherever what the panes are owed fits (and under body
+    // floors the boxes too), the drop is accepted.
+    let seen = 0;
+    const wrong: string[] = [];
+    const depthOf = (n: Split<K> | null, pane: K, d = 0): number => (!n ? -1 : "pane" in n ? (n.pane === pane ? d : -1) : Math.max(depthOf(n.a, pane, d + 1), depthOf(n.b, pane, d + 1)));
+    for (const s of scenes(4317, 90)) {
+      const gutter = (s.options.gap ?? 0) + (s.options.handle ?? 0);
+      for (const c of casesOf(s)) {
+        if (c.held.kind !== "beside" || (c.held.side !== "top" && c.held.side !== "bottom")) continue;
+        const box = s.box.get(c.at)!;
+        if (box.height < 40 || box.height > 62 || s.pins.has(c.at)) continue;
+        if (depthOf(c.drag.base.tree.split, c.at) < 2) continue;
+        const rect = c.drag.base.layout.get(c.at);
+        if (!rect || rect.height >= box.height + s.box.get(c.subject)!.height + gutter) continue;
+        if (!owedFits(s, c.changed, c.owed)) continue;
+        if (s.regime === "chrome" && !panesOf(c.changed.split).every((k) => c.owed(k).width >= 40 && c.owed(k).height >= 40)) continue;
+        if (s.regime === "body" && !boxesFit(s, c.changed)) continue;
+        seen++;
+        if (c.a.refusal) wrong.push(`${s.regime} ${c.subject}->${c.at} ${c.held.side}: refused ${JSON.stringify(c.a.refusal)}`);
+      }
+    }
+    expect(wrong.slice(0, 5), "what can fit, does: a strip in a nested group takes a drop beside it").toEqual([]);
+    expect(seen, "strips in nested groups whose own rect could not take the drop").toBeGreaterThan(50);
   });
 
   it("a strip in a nested group, with room two dividers away, takes a drop beside it", () => {
