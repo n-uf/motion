@@ -17,7 +17,11 @@
   measured at the time of the change), a press moves panes in 491 of 1,608 presses, about a third of the 1,475 that had a pane under its least size; with
   body floors, in none. Drops carrying a pin and loads were not counted.
 - **Changed: `layOutChange` writes the ratio a short room draws** where the ordinary layout reads it. The owed solve
-  reads what each pane is owed as `min`, so the pins in that solve give way too.
+  reads what each pane is owed as `min`, so the pins in that solve give way too. A host opening a collapsed pane
+  commits the tree this gives and keeps the pin as the person set it; no pin is searched for. Such an expand can leave
+  another pane short, but only a pane that was already under its least size before the collapse (all 43 such expands
+  in the sweeps, measured at the time of the change): the expand gives it about what it had then, and it is reported
+  in `short` for the host to show.
 - **Added: `min?: LeastSize` on `SplitOptions` and `least?: number` on `SplitSide`.** `LeastSize` moved to the
   layout module and is still exported from `@n-uf/placement/tiling`; `leastOf` is internal.
 - In the drag sweeps with `min` (measured at the time of the change), refusals drop: at 900×650, from 552/1686/114 to 122/834/61 (first, second and third
