@@ -10,8 +10,9 @@ const RELEASE_DAY = "2026-11-21";
 
 // /docking-layout-libraries/ ("Golden Layout alternatives"): the day it goes live, its datePublished. It is also the
 // page's first dateModified and sitemap lastmod. TODO: set to the go-live day when the hub names it (after 10 Dec 2026,
-// likely 14 to 16 Dec); until then it is the day the page was written, so the built head can be tried. This is the one
-// place for it (its sources' "read on" date is a separate fact, in src/data/docking-compare.ts).
+// likely 14 to 16 Dec); until then it is the day the page was written, so the built head can be tried. The page is not
+// a draft, so it goes live when the branch merges: set this in the merging commit. /drag-intent/'s new FAQ item ships
+// with it and takes the same day. This is the one place for it (its sources' "read on" date is a separate fact, in src/data/docking-compare.ts).
 const DOCKING_COMPARE_LIVE_DAY = "2026-12-06";
 
 /** The day each fixed page that has one went live (datePublished); the others have no date here. */
@@ -22,7 +23,7 @@ export const published = {
 export const updated = {
   "/": "2026-12-06", // the FAQ is cut from 11 questions to 5 (before: the docking column points to hypr-tiling for a React component, 2026-12-01)
   "/window-motion/": "2026-12-06", // the spring FAQ item asks what a critically damped spring is (same day: a FAQ item gained, what a spring is; before: 2026-11-12)
-  "/drag-intent/": "2026-12-06", // a FAQ item gained: how drag intent differs from the hitbox and collision detection of Pragmatic drag and drop and dnd kit (before: RELEASE_DAY, when the demo ran the library's intent and the rules for band, touch lift, auto-scroll and keys were corrected)
+  "/drag-intent/": DOCKING_COMPARE_LIVE_DAY, // ships with the comparison page, so its text goes public that day; a FAQ item gained: how drag intent differs from the hitbox and collision detection of Pragmatic drag and drop and dnd kit (before: RELEASE_DAY, when the demo ran the library's intent and the rules for band, touch lift, auto-scroll and keys were corrected)
   "/docking-layouts/": "2026-12-06", // "IDE-style" in the intro, a JavaScript answer, a "Dock, float or fold" section and a Vue, Svelte and Angular FAQ item (before: new title, a React note and a FAQ item, 2026-12-01)
   "/docking-layout-libraries/": DOCKING_COMPARE_LIVE_DAY, // a new page (its dateModified starts at its go-live day)
   "/toolbar-groups/": RELEASE_DAY, // built-with line, about and FAQ answers changed

@@ -1,6 +1,8 @@
 /* /docking-layout-libraries/: the comparison guide, in the reader's look (reader.css). The prose column is as wide as the
    page so its tables can be; its text stays at 70 characters. Tables scroll inside their own box, never the page. */
-.dc { max-width: none; }
+/* min-width: 0, because .main-col is a grid with an auto track: without it the tables' min-content width widens the
+   article, and the whole page scrolls sideways on a phone. */
+.dc { max-width: none; min-width: 0; }
 .dc > p, .dc > ul, .dc > dl, .dc > h2, .dc > h3 { max-width: 70ch; }
 .dc h2 { scroll-margin-top: calc(var(--topbar) + 16px); }
 .dc ul { padding-left: 1.2em; display: grid; gap: var(--s2); }
