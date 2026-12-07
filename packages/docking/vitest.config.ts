@@ -11,6 +11,7 @@ const SWEEP_FILES = [
   "test/drop-grab.test.ts",
   "test/grab-fold-sweep.test.ts",
   "test/grab-function.test.ts",
+  "test/guides-home-once.test.ts",
   "test/keep-clear-scope.test.ts",
   "test/kit-edges.test.ts",
   "test/lanes-corner.test.ts",
