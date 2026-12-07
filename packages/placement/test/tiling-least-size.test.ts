@@ -127,7 +127,7 @@ function* casesOf(s: Scene) {
       if (otherRefusal(a.refusal)) continue;
       const sub = { kind: "pane", pane: subject } as const;
       const changed = ops.normalize!(held.kind === "swap" ? ops.swap(s.tree, sub, held.at) : held.kind === "beside" ? ops.beside(drag.base.tree, sub, held.at, held.side, { kind: "half" }) : ops.join!(drag.base.tree, sub, held.at, undefined));
-      yield { subject, held, at: held.at, kind: held.kind as Kind, a, drag, changed, owed, now };
+      yield { subject, held, at: held.at, kind: held.kind, a, drag, changed, owed, now };
     }
   }
 }
