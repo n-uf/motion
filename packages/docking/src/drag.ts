@@ -253,9 +253,18 @@ export function dockDrag(state: DockState, dragged: string, options: DockLaneOpt
   // The item's own place: the first spot `lanes()` marks home (absent for a float).
   const home = base.lanes.flatMap((l) => l.spots.filter((s) => s.home).map((s) => ({ lane: l.id, spot: s.id })))[0];
   const ownPlace = home;
-  // The place a mark stands for (its id less its lane, its kind and a cut piece's suffix), and the names a spot's place goes by in marks.
-  const placeOf = (id: string, lane: string): string => id.replace(/~(c|l)\d*$/, "").slice(lane.length + 1).replace(/^(line|box|hatch)\//, "");
-  const placeKeys = (spot: string, lane: string): string[] => (spot === `${lane}/start` ? ["^|$"] : [spot.slice(lane.length + 1).replace(/^(start|end)\//, ""), spot]);
+  // The place a mark stands for: its id less its lane, its kind and its pieces' suffixes (a cut piece `~c1` / `~l1`, a second
+  // box `~2`, a refused stretch's piece `#1`); a striped end (`hatch`) is its place's box's, so it goes by the place too
+  // (`:before` / `:after` name the box's end). And the names a spot's place goes by in marks (a sliding spot's `@slide` is
+  // no part of it).
+  const pieces = (s: string): string => s.replace(/(?:~[cl]?\d+|#\d+)+$/, "");
+  const placeOf = (id: string, lane: string): string => {
+    const rest = id.slice(lane.length + 1);
+    const name = pieces(rest.replace(/^(line|box|hatch)\//, ""));
+    return rest.startsWith("hatch/") ? pieces(name.replace(/:(before|after)$/, "")) : name;
+  };
+  const placeKeys = (spot: string, lane: string): string[] =>
+    spot === `${lane}/start` ? ["^|$"] : [spot.slice(lane.length + 1).replace(/^(start|end)\//, "").replace(/@slide$/, ""), spot];
 
   const guides = (frame: DockGuideFrame): DockLaneMark[] => {
     if (frame.guides.length === 0) return [];
