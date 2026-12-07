@@ -585,7 +585,10 @@ layout when panes only reorder, and the split tree when a drop splits a pane on 
   room above the needs is shared by each side's least less its need, and where the two needs don't fit it is a short
   room, decided by the ratio between the needs as any other (decision 0019); two kept lengths keep their own and the
   leftover stays empty, the second cut at the split's end. A pin stands across window sizes, so it gives way to its
-  sibling's least size. A divider is set by hand for the size seen, so it does not.
+  sibling's least size. A divider is set by hand for the size seen, so it does not. Fixing a pane's size beside a pane
+  that was dragged below its least size brings that pane up to its least size, and the fixed pane is drawn smaller for
+  now. The size stored is the one seen at the press, and it is drawn again when the room allows. The same holds for a
+  pane dropped with its pin and for a saved layout when it loads.
   `fixedAcross(child, axis)` gives a length across the split, taken when shorter than the cross extent (a longer one
   takes the cross extent). `decideSplit` is one split's decision, for a host that draws or stores a split itself; its
   sides' needs are `SplitGeometry.needs`. A negative or non-finite `gap` or `handle` is

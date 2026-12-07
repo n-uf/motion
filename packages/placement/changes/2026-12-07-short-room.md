@@ -10,7 +10,12 @@
   read in one order: the needs, then the least sizes (a pinned side's least size is capped at its pin), then the pin,
   then the ratio. Where both least sizes don't fit, the room above the needs is shared in proportion to what each
   least size asks above its need. A pin stands across window sizes, so it gives way to its sibling's least size. A
-  divider is set by hand for the size seen, so it does not.
+  divider is set by hand for the size seen, so it does not. Fixing a pane's size beside a pane that was dragged below
+  its least size brings that pane up to its least size, and the fixed pane is drawn smaller for now. The size stored
+  is the one seen at the press, and it is drawn again when the room allows. The same holds for a pane dropped with its
+  pin and for a saved layout when it loads. In a sweep built to hit this (chrome floors, dividers set anywhere), a
+  press moves panes in 491 of 1,608 presses, about a third of the 1,475 that had a pane under its least size; with
+  body floors, in none. Drops carrying a pin and loads were not counted.
 - **Changed: `layOutChange` writes the ratio a short room draws** where the ordinary layout reads it. The owed solve
   reads what each pane is owed as `min`, so the pins in that solve give way too.
 - **Added: `min?: LeastSize` on `SplitOptions` and `least?: number` on `SplitSide`.** `LeastSize` and `leastOf` now
