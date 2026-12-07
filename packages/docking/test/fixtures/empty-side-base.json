@@ -1,0 +1,593 @@
+{
+ "base": "v26.12.13",
+ "windows": {
+  "columns per side free, 640 px wide, panel p3": {
+   "left": {
+    "commits": "gap:col-left:start:2*2\nnone*3\ngap:col-left:start:2*2\nnone*3\ncolumn:left:2*50\nfloat 175.5,0 280x360*2\nfloat 175.5,12 280x360*1\nfloat 175.5,131.8 280x360*1\nfloat 175.5,239 280x360*1\ngap:col-left:start:2*1\nnone*2\ngap:col-left:start:2*1\nnone*2\ngap:col-left:start:2*1\nnone*2\ngap:col-left:start:2*1\nnone*2\ngap:col-left:start:2*1\nnone*2\ngap:col-left:start:2*1\nnone*2\ngap:col-left:start:2*1\nnone*2\ngap:col-left:start:2*1\nnone*2\ngap:col-left:start:2*1\nnone*2\ngap:col-left:start:2*1\nnone*2\ngap:col-left:start:2*1\nnone*2\ngap:col-left:start:2*1\nnone*2\ngap:col-left:start:2*1\nnone*2\ngap:col-left:start:2*1\nnone*2\ngap:col-left:start:2*1\nnone*2\ngap:col-left:start:2*1\nnone*2",
+    "rest": "none",
+    "pass": "none"
+   }
+  },
+  "two left columns, the right one emptied, panel p1": {
+   "right": {
+    "commits": "float 524,0 280x360*1\nfloat 524,38.9 280x360*1\nfloat 524,158.8 280x360*1\nfloat 524,239 280x360*2\ncolumn:right:1*103",
+    "rest": "column:right:1",
+    "pass": "column:right:1"
+   }
+  },
+  "two left columns, the right one emptied, panel p2": {
+   "right": {
+    "commits": "float 524,0 280x360*1\nfloat 524,38.9 280x360*1\nfloat 524,158.8 280x360*1\nfloat 524,239 280x360*2\ncolumn:right:1*103",
+    "rest": "column:right:1",
+    "pass": "column:right:1"
+   }
+  },
+  "two left columns, the right one emptied, panel p3": {
+   "right": {
+    "commits": "float 436.5,0 280x360*2\nfloat 436.5,12 280x360*1\nfloat 436.5,131.8 280x360*1\nfloat 436.5,239 280x360*1\ncolumn:right:1*113",
+    "rest": "column:right:1",
+    "pass": "column:right:1"
+   }
+  },
+  "flush host at 1000, right column closed, pages": {
+   "right": {
+    "commits": "float 580.5,0 280x440*1\nfloat 580.5,40 280x440*1\nfloat 580.5,200 280x440*1\nfloat 580.5,360 280x440*2\ngap:right-0:start:0*108",
+    "rest": "gap:right-0:start:0",
+    "pass": "gap:right-0:start:0"
+   }
+  },
+  "flush host at 1000, right column closed, notes": {
+   "right": {
+    "commits": "float 580.5,0 280x440*1\nfloat 580.5,40 280x440*1\nfloat 580.5,200 280x440*1\nfloat 580.5,360 280x440*2\ngap:right-0:start:0*108",
+    "rest": "gap:right-0:start:0",
+    "pass": "gap:right-0:start:0"
+   }
+  },
+  "flush host at 1000, no right column, pages": {
+   "right": {
+    "commits": "float 580.5,0 280x440*1\nfloat 580.5,40 280x440*1\nfloat 580.5,200 280x440*1\nfloat 580.5,360 280x440*2\ncolumn:right:0*108",
+    "rest": "column:right:0",
+    "pass": "column:right:0"
+   }
+  },
+  "flush host at 1000, no right column, notes": {
+   "right": {
+    "commits": "float 580.5,0 280x440*1\nfloat 580.5,40 280x440*1\nfloat 580.5,200 280x440*1\nfloat 580.5,360 280x440*2\ncolumn:right:0*108",
+    "rest": "column:right:0",
+    "pass": "column:right:0"
+   }
+  },
+  "flush host at 1000, right column folded, pages": {
+   "right": {
+    "commits": "float 580.5,0 280x440*1\nfloat 580.5,40 280x440*1\nfloat 580.5,200 280x440*1\nfloat 580.5,360 280x440*2\ncolumn:right:1*45\nfloat 688,0 280x440*1\nfloat 720,40 280x440*1\nfloat 720,200 280x440*1\nfloat 720,360 280x440*2\nrail:right:0*10\nfloat 720,0 280x440*1\nfloat 720,200 280x440*1\nfloat 720,360 280x440*1\nfloat 720,0 280x440*1\nfloat 720,200 280x440*1\nfloat 720,360 280x440*1\nfloat 720,0 280x440*1\nfloat 720,200 280x440*1\nfloat 720,360 280x440*1\nfloat 720,0 280x440*1\nfloat 720,200 280x440*1\nfloat 720,360 280x440*1\nrail:right:0*36",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "flush host at 1000, right column folded, notes": {
+   "right": {
+    "commits": "float 580.5,0 280x440*1\nfloat 580.5,40 280x440*1\nfloat 580.5,200 280x440*1\nfloat 580.5,360 280x440*2\ncolumn:right:1*45\nfloat 688,0 280x440*1\nfloat 720,40 280x440*1\nfloat 720,200 280x440*1\nfloat 720,360 280x440*2\nrail:right:0*10\nfloat 720,0 280x440*1\nfloat 720,200 280x440*1\nfloat 720,360 280x440*1\nfloat 720,0 280x440*1\nfloat 720,200 280x440*1\nfloat 720,360 280x440*1\nfloat 720,0 280x440*1\nfloat 720,200 280x440*1\nfloat 720,360 280x440*1\nfloat 720,0 280x440*1\nfloat 720,200 280x440*1\nfloat 720,360 280x440*1\nrail:right:0*36",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "flush host at 1000, right column folded, closed, pages": {
+   "right": {
+    "commits": "float 580.5,0 280x440*1\nfloat 580.5,40 280x440*1\nfloat 580.5,200 280x440*1\nfloat 580.5,360 280x440*2\ngap:right-0:start:0*108",
+    "rest": "gap:right-0:start:0",
+    "pass": "gap:right-0:start:0"
+   }
+  },
+  "flush host at 1000, right column folded, closed, notes": {
+   "right": {
+    "commits": "float 580.5,0 280x440*1\nfloat 580.5,40 280x440*1\nfloat 580.5,200 280x440*1\nfloat 580.5,360 280x440*2\ngap:right-0:start:0*108",
+    "rest": "gap:right-0:start:0",
+    "pass": "gap:right-0:start:0"
+   }
+  },
+  "flush host at 1000, held panel floated, its side empty, pages": {
+   "left": {
+    "commits": "column:left:0*60\nfloat 129.5,0 300x440*1\nfloat 129.5,20 300x440*1\nfloat 129.5,180 300x440*1\nfloat 129.5,340 300x440*1\nfloat 129.5,360 300x440*1\ncolumn:left:0*48",
+    "rest": "column:left:0",
+    "pass": "column:left:0"
+   }
+  },
+  "flush host at 1000, held panel floated, its side's panel closed, pages": {
+   "left": {
+    "commits": "gap:left-0:start:0*60\nfloat 129.5,0 300x440*1\nfloat 129.5,20 300x440*1\nfloat 129.5,180 300x440*1\nfloat 129.5,340 300x440*1\nfloat 129.5,360 300x440*1\ngap:left-0:start:0*48",
+    "rest": "gap:left-0:start:0",
+    "pass": "gap:left-0:start:0"
+   }
+  },
+  "flush host at 1000, rail strip, right column closed, pages": {
+   "right": {
+    "commits": "float 580.5,0 280x440*1\nfloat 580.5,40 280x440*1\nfloat 580.5,200 280x440*1\nfloat 580.5,360 280x440*2\ncolumn:right:1*50\nrail:right:0*10\ncolumn:right:1*12\nrail:right:0*36",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "flush host at 1000, rail strip, right column closed, notes": {
+   "right": {
+    "commits": "float 580.5,0 280x440*1\nfloat 580.5,40 280x440*1\nfloat 580.5,200 280x440*1\nfloat 580.5,360 280x440*2\ncolumn:right:1*50\nrail:right:0*10\ncolumn:right:1*12\nrail:right:0*36",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "flush host at 1000, rail strip, no right column, pages": {
+   "right": {
+    "commits": "float 580.5,0 280x440*1\nfloat 580.5,40 280x440*1\nfloat 580.5,200 280x440*1\nfloat 580.5,360 280x440*2\ncolumn:right:0*50\nrail:right:0*10\ncolumn:right:0*12\nrail:right:0*36",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "flush host at 1000, rail strip, no right column, notes": {
+   "right": {
+    "commits": "float 580.5,0 280x440*1\nfloat 580.5,40 280x440*1\nfloat 580.5,200 280x440*1\nfloat 580.5,360 280x440*2\ncolumn:right:0*50\nrail:right:0*10\ncolumn:right:0*12\nrail:right:0*36",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "flush host at 1000, rail strip, right column folded, pages": {
+   "right": {
+    "commits": "float 580.5,0 280x440*1\nfloat 580.5,40 280x440*1\nfloat 580.5,200 280x440*1\nfloat 580.5,360 280x440*2\ncolumn:right:1*45\nfloat 688,0 280x440*1\nfloat 720,40 280x440*1\nfloat 720,200 280x440*1\nfloat 720,360 280x440*2\nrail:right:0*10\nfloat 720,0 280x440*1\nfloat 720,200 280x440*1\nfloat 720,360 280x440*1\nfloat 720,0 280x440*1\nfloat 720,200 280x440*1\nfloat 720,360 280x440*1\nfloat 720,0 280x440*1\nfloat 720,200 280x440*1\nfloat 720,360 280x440*1\nfloat 720,0 280x440*1\nfloat 720,200 280x440*1\nfloat 720,360 280x440*1\nrail:right:0*36",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "flush host at 1000, rail strip, right column folded, notes": {
+   "right": {
+    "commits": "float 580.5,0 280x440*1\nfloat 580.5,40 280x440*1\nfloat 580.5,200 280x440*1\nfloat 580.5,360 280x440*2\ncolumn:right:1*45\nfloat 688,0 280x440*1\nfloat 720,40 280x440*1\nfloat 720,200 280x440*1\nfloat 720,360 280x440*2\nrail:right:0*10\nfloat 720,0 280x440*1\nfloat 720,200 280x440*1\nfloat 720,360 280x440*1\nfloat 720,0 280x440*1\nfloat 720,200 280x440*1\nfloat 720,360 280x440*1\nfloat 720,0 280x440*1\nfloat 720,200 280x440*1\nfloat 720,360 280x440*1\nfloat 720,0 280x440*1\nfloat 720,200 280x440*1\nfloat 720,360 280x440*1\nrail:right:0*36",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "flush host at 1000, rail strip, right column folded, closed, pages": {
+   "right": {
+    "commits": "float 580.5,0 280x440*1\nfloat 580.5,40 280x440*1\nfloat 580.5,200 280x440*1\nfloat 580.5,360 280x440*2\ncolumn:right:1*50\nrail:right:0*10\ncolumn:right:1*12\nrail:right:0*36",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "flush host at 1000, rail strip, right column folded, closed, notes": {
+   "right": {
+    "commits": "float 580.5,0 280x440*1\nfloat 580.5,40 280x440*1\nfloat 580.5,200 280x440*1\nfloat 580.5,360 280x440*2\ncolumn:right:1*50\nrail:right:0*10\ncolumn:right:1*12\nrail:right:0*36",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "flush host at 1000, rail strip, held panel floated, its side empty, pages": {
+   "left": {
+    "commits": "rail:left:0*5\ncolumn:left:0*55\nfloat 129.5,0 300x440*1\nfloat 129.5,20 300x440*1\nfloat 129.5,180 300x440*1\nfloat 129.5,340 300x440*1\nfloat 129.5,360 300x440*1\nrail:left:0*36\ncolumn:left:0*12",
+    "rest": "rail:left:0",
+    "pass": "rail:left:0"
+   }
+  },
+  "flush host at 1000, rail strip, held panel floated, its side's panel closed, pages": {
+   "left": {
+    "commits": "rail:left:0*5\ncolumn:left:1*55\nfloat 129.5,0 300x440*1\nfloat 129.5,20 300x440*1\nfloat 129.5,180 300x440*1\nfloat 129.5,340 300x440*1\nfloat 129.5,360 300x440*1\nrail:left:0*36\ncolumn:left:1*12",
+    "rest": "rail:left:0",
+    "pass": "rail:left:0"
+   }
+  },
+  "flush host at 1280, right column closed, pages": {
+   "right": {
+    "commits": "float 860.5,0 280x440*1\nfloat 860.5,40 280x440*1\nfloat 860.5,200 280x440*1\nfloat 860.5,360 280x440*2\ngap:right-0:start:0*108",
+    "rest": "gap:right-0:start:0",
+    "pass": "gap:right-0:start:0"
+   }
+  },
+  "flush host at 1280, right column closed, notes": {
+   "right": {
+    "commits": "float 860.5,0 280x440*1\nfloat 860.5,40 280x440*1\nfloat 860.5,200 280x440*1\nfloat 860.5,360 280x440*2\ngap:right-0:start:0*108",
+    "rest": "gap:right-0:start:0",
+    "pass": "gap:right-0:start:0"
+   }
+  },
+  "flush host at 1280, no right column, pages": {
+   "right": {
+    "commits": "float 860.5,0 280x440*1\nfloat 860.5,40 280x440*1\nfloat 860.5,200 280x440*1\nfloat 860.5,360 280x440*2\ncolumn:right:0*108",
+    "rest": "column:right:0",
+    "pass": "column:right:0"
+   }
+  },
+  "flush host at 1280, no right column, notes": {
+   "right": {
+    "commits": "float 860.5,0 280x440*1\nfloat 860.5,40 280x440*1\nfloat 860.5,200 280x440*1\nfloat 860.5,360 280x440*2\ncolumn:right:0*108",
+    "rest": "column:right:0",
+    "pass": "column:right:0"
+   }
+  },
+  "flush host at 1280, right column folded, pages": {
+   "right": {
+    "commits": "float 860.5,0 280x440*1\nfloat 860.5,40 280x440*1\nfloat 860.5,200 280x440*1\nfloat 860.5,360 280x440*2\ncolumn:right:1*45\nfloat 968,0 280x440*1\nfloat 1000,40 280x440*1\nfloat 1000,200 280x440*1\nfloat 1000,360 280x440*2\nrail:right:0*10\nfloat 1000,0 280x440*1\nfloat 1000,200 280x440*1\nfloat 1000,360 280x440*1\nfloat 1000,0 280x440*1\nfloat 1000,200 280x440*1\nfloat 1000,360 280x440*1\nfloat 1000,0 280x440*1\nfloat 1000,200 280x440*1\nfloat 1000,360 280x440*1\nfloat 1000,0 280x440*1\nfloat 1000,200 280x440*1\nfloat 1000,360 280x440*1\nrail:right:0*36",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "flush host at 1280, right column folded, notes": {
+   "right": {
+    "commits": "float 860.5,0 280x440*1\nfloat 860.5,40 280x440*1\nfloat 860.5,200 280x440*1\nfloat 860.5,360 280x440*2\ncolumn:right:1*45\nfloat 968,0 280x440*1\nfloat 1000,40 280x440*1\nfloat 1000,200 280x440*1\nfloat 1000,360 280x440*2\nrail:right:0*10\nfloat 1000,0 280x440*1\nfloat 1000,200 280x440*1\nfloat 1000,360 280x440*1\nfloat 1000,0 280x440*1\nfloat 1000,200 280x440*1\nfloat 1000,360 280x440*1\nfloat 1000,0 280x440*1\nfloat 1000,200 280x440*1\nfloat 1000,360 280x440*1\nfloat 1000,0 280x440*1\nfloat 1000,200 280x440*1\nfloat 1000,360 280x440*1\nrail:right:0*36",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "flush host at 1280, right column folded, closed, pages": {
+   "right": {
+    "commits": "float 860.5,0 280x440*1\nfloat 860.5,40 280x440*1\nfloat 860.5,200 280x440*1\nfloat 860.5,360 280x440*2\ngap:right-0:start:0*108",
+    "rest": "gap:right-0:start:0",
+    "pass": "gap:right-0:start:0"
+   }
+  },
+  "flush host at 1280, right column folded, closed, notes": {
+   "right": {
+    "commits": "float 860.5,0 280x440*1\nfloat 860.5,40 280x440*1\nfloat 860.5,200 280x440*1\nfloat 860.5,360 280x440*2\ngap:right-0:start:0*108",
+    "rest": "gap:right-0:start:0",
+    "pass": "gap:right-0:start:0"
+   }
+  },
+  "flush host at 1280, held panel floated, its side empty, pages": {
+   "left": {
+    "commits": "column:left:0*60\nfloat 129.5,0 300x440*1\nfloat 129.5,20 300x440*1\nfloat 129.5,180 300x440*1\nfloat 129.5,340 300x440*1\nfloat 129.5,360 300x440*1\ncolumn:left:0*48",
+    "rest": "column:left:0",
+    "pass": "column:left:0"
+   }
+  },
+  "flush host at 1280, held panel floated, its side's panel closed, pages": {
+   "left": {
+    "commits": "gap:left-0:start:0*60\nfloat 129.5,0 300x440*1\nfloat 129.5,20 300x440*1\nfloat 129.5,180 300x440*1\nfloat 129.5,340 300x440*1\nfloat 129.5,360 300x440*1\ngap:left-0:start:0*48",
+    "rest": "gap:left-0:start:0",
+    "pass": "gap:left-0:start:0"
+   }
+  },
+  "flush host at 1280, rail strip, right column closed, pages": {
+   "right": {
+    "commits": "float 860.5,0 280x440*1\nfloat 860.5,40 280x440*1\nfloat 860.5,200 280x440*1\nfloat 860.5,360 280x440*2\ncolumn:right:1*50\nrail:right:0*10\ncolumn:right:1*12\nrail:right:0*36",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "flush host at 1280, rail strip, right column closed, notes": {
+   "right": {
+    "commits": "float 860.5,0 280x440*1\nfloat 860.5,40 280x440*1\nfloat 860.5,200 280x440*1\nfloat 860.5,360 280x440*2\ncolumn:right:1*50\nrail:right:0*10\ncolumn:right:1*12\nrail:right:0*36",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "flush host at 1280, rail strip, no right column, pages": {
+   "right": {
+    "commits": "float 860.5,0 280x440*1\nfloat 860.5,40 280x440*1\nfloat 860.5,200 280x440*1\nfloat 860.5,360 280x440*2\ncolumn:right:0*50\nrail:right:0*10\ncolumn:right:0*12\nrail:right:0*36",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "flush host at 1280, rail strip, no right column, notes": {
+   "right": {
+    "commits": "float 860.5,0 280x440*1\nfloat 860.5,40 280x440*1\nfloat 860.5,200 280x440*1\nfloat 860.5,360 280x440*2\ncolumn:right:0*50\nrail:right:0*10\ncolumn:right:0*12\nrail:right:0*36",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "flush host at 1280, rail strip, right column folded, pages": {
+   "right": {
+    "commits": "float 860.5,0 280x440*1\nfloat 860.5,40 280x440*1\nfloat 860.5,200 280x440*1\nfloat 860.5,360 280x440*2\ncolumn:right:1*45\nfloat 968,0 280x440*1\nfloat 1000,40 280x440*1\nfloat 1000,200 280x440*1\nfloat 1000,360 280x440*2\nrail:right:0*10\nfloat 1000,0 280x440*1\nfloat 1000,200 280x440*1\nfloat 1000,360 280x440*1\nfloat 1000,0 280x440*1\nfloat 1000,200 280x440*1\nfloat 1000,360 280x440*1\nfloat 1000,0 280x440*1\nfloat 1000,200 280x440*1\nfloat 1000,360 280x440*1\nfloat 1000,0 280x440*1\nfloat 1000,200 280x440*1\nfloat 1000,360 280x440*1\nrail:right:0*36",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "flush host at 1280, rail strip, right column folded, notes": {
+   "right": {
+    "commits": "float 860.5,0 280x440*1\nfloat 860.5,40 280x440*1\nfloat 860.5,200 280x440*1\nfloat 860.5,360 280x440*2\ncolumn:right:1*45\nfloat 968,0 280x440*1\nfloat 1000,40 280x440*1\nfloat 1000,200 280x440*1\nfloat 1000,360 280x440*2\nrail:right:0*10\nfloat 1000,0 280x440*1\nfloat 1000,200 280x440*1\nfloat 1000,360 280x440*1\nfloat 1000,0 280x440*1\nfloat 1000,200 280x440*1\nfloat 1000,360 280x440*1\nfloat 1000,0 280x440*1\nfloat 1000,200 280x440*1\nfloat 1000,360 280x440*1\nfloat 1000,0 280x440*1\nfloat 1000,200 280x440*1\nfloat 1000,360 280x440*1\nrail:right:0*36",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "flush host at 1280, rail strip, right column folded, closed, pages": {
+   "right": {
+    "commits": "float 860.5,0 280x440*1\nfloat 860.5,40 280x440*1\nfloat 860.5,200 280x440*1\nfloat 860.5,360 280x440*2\ncolumn:right:1*50\nrail:right:0*10\ncolumn:right:1*12\nrail:right:0*36",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "flush host at 1280, rail strip, right column folded, closed, notes": {
+   "right": {
+    "commits": "float 860.5,0 280x440*1\nfloat 860.5,40 280x440*1\nfloat 860.5,200 280x440*1\nfloat 860.5,360 280x440*2\ncolumn:right:1*50\nrail:right:0*10\ncolumn:right:1*12\nrail:right:0*36",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "flush host at 1280, rail strip, held panel floated, its side empty, pages": {
+   "left": {
+    "commits": "rail:left:0*5\ncolumn:left:0*55\nfloat 129.5,0 300x440*1\nfloat 129.5,20 300x440*1\nfloat 129.5,180 300x440*1\nfloat 129.5,340 300x440*1\nfloat 129.5,360 300x440*1\nrail:left:0*36\ncolumn:left:0*12",
+    "rest": "rail:left:0",
+    "pass": "rail:left:0"
+   }
+  },
+  "flush host at 1280, rail strip, held panel floated, its side's panel closed, pages": {
+   "left": {
+    "commits": "rail:left:0*5\ncolumn:left:1*55\nfloat 129.5,0 300x440*1\nfloat 129.5,20 300x440*1\nfloat 129.5,180 300x440*1\nfloat 129.5,340 300x440*1\nfloat 129.5,360 300x440*1\nrail:left:0*36\ncolumn:left:1*12",
+    "rest": "rail:left:0",
+    "pass": "rail:left:0"
+   }
+  },
+  "inset host at 1000, right column closed, pages": {
+   "right": {
+    "commits": "float 538.5,0 300x440*1\nfloat 538.5,53.8 300x440*1\nfloat 538.5,209 300x440*1\nfloat 538.5,360 300x440*2\ngap:right-0:start:0*55\nrail:right:0*10\ngap:right-0:start:0*24\nrail:right:0*24",
+    "rest": "gap:right-0:start:0",
+    "pass": "gap:right-0:start:0"
+   }
+  },
+  "inset host at 1000, right column closed, notes": {
+   "right": {
+    "commits": "float 538.5,0 300x440*1\nfloat 538.5,53.8 300x440*1\nfloat 538.5,209 300x440*1\nfloat 538.5,360 300x440*2\ngap:right-0:start:0*55\nrail:right:0*10\ngap:right-0:start:0*24\nrail:right:0*24",
+    "rest": "gap:right-0:start:0",
+    "pass": "gap:right-0:start:0"
+   }
+  },
+  "inset host at 1000, no right column, pages": {
+   "right": {
+    "commits": "float 538.5,0 300x440*1\nfloat 538.5,53.8 300x440*1\nfloat 538.5,209 300x440*1\nfloat 538.5,360 300x440*2\ncolumn:right:0*55\nrail:right:0*10\ncolumn:right:0*27\nrail:right:0*21",
+    "rest": "column:right:0",
+    "pass": "column:right:0"
+   }
+  },
+  "inset host at 1000, no right column, notes": {
+   "right": {
+    "commits": "float 538.5,0 300x440*1\nfloat 538.5,53.8 300x440*1\nfloat 538.5,209 300x440*1\nfloat 538.5,360 300x440*2\ncolumn:right:0*55\nrail:right:0*10\ncolumn:right:0*27\nrail:right:0*21",
+    "rest": "column:right:0",
+    "pass": "column:right:0"
+   }
+  },
+  "inset host at 1000, right column folded, pages": {
+   "right": {
+    "commits": "float 538.5,0 300x440*1\nfloat 538.5,53.8 300x440*1\nfloat 538.5,209 300x440*1\nfloat 538.5,360 300x440*2\ncolumn:right:1*50\nfloat 656,0 300x440*1\nfloat 688,53.8 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*2\nrail:right:0*5\nfloat 688,0 300x440*1\nfloat 688,53.8 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*2\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nrail:right:0*24\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "inset host at 1000, right column folded, notes": {
+   "right": {
+    "commits": "float 538.5,0 300x440*1\nfloat 538.5,53.8 300x440*1\nfloat 538.5,209 300x440*1\nfloat 538.5,360 300x440*2\ncolumn:right:1*50\nfloat 656,0 300x440*1\nfloat 688,53.8 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*2\nrail:right:0*5\nfloat 688,0 300x440*1\nfloat 688,53.8 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*2\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nrail:right:0*24\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "inset host at 1000, right column folded, closed, pages": {
+   "right": {
+    "commits": "float 538.5,0 300x440*1\nfloat 538.5,53.8 300x440*1\nfloat 538.5,209 300x440*1\nfloat 538.5,360 300x440*2\ngap:right-0:start:0*55\nrail:right:0*10\ngap:right-0:start:0*24\nrail:right:0*24",
+    "rest": "gap:right-0:start:0",
+    "pass": "gap:right-0:start:0"
+   }
+  },
+  "inset host at 1000, right column folded, closed, notes": {
+   "right": {
+    "commits": "float 538.5,0 300x440*1\nfloat 538.5,53.8 300x440*1\nfloat 538.5,209 300x440*1\nfloat 538.5,360 300x440*2\ngap:right-0:start:0*55\nrail:right:0*10\ngap:right-0:start:0*24\nrail:right:0*24",
+    "rest": "gap:right-0:start:0",
+    "pass": "gap:right-0:start:0"
+   }
+  },
+  "inset host at 1000, held panel floated, its side empty, pages": {
+   "left": {
+    "commits": "rail:left:0*5\ncolumn:left:0*60\nfloat 161.5,0 300x440*1\nfloat 161.5,24.8 300x440*1\nfloat 161.5,180 300x440*1\nfloat 161.5,335.2 300x440*1\nfloat 161.5,360 300x440*1\nrail:left:0*24\ncolumn:left:0*24",
+    "rest": "column:left:0",
+    "pass": "column:left:0"
+   }
+  },
+  "inset host at 1000, held panel floated, its side's panel closed, pages": {
+   "left": {
+    "commits": "rail:left:0*5\ngap:left-0:start:0*60\nfloat 161.5,0 300x440*1\nfloat 161.5,24.8 300x440*1\nfloat 161.5,180 300x440*1\nfloat 161.5,335.2 300x440*1\nfloat 161.5,360 300x440*1\nrail:left:0*24\ngap:left-0:start:0*24",
+    "rest": "gap:left-0:start:0",
+    "pass": "gap:left-0:start:0"
+   }
+  },
+  "inset host at 1000, rail strip, right column closed, pages": {
+   "right": {
+    "commits": "float 538.5,0 300x440*1\nfloat 538.5,53.8 300x440*1\nfloat 538.5,209 300x440*1\nfloat 538.5,360 300x440*2\ncolumn:right:1*55\nrail:right:0*10\ncolumn:right:1*30\nrail:right:0*18",
+    "rest": "column:right:1",
+    "pass": "rail:right:0"
+   }
+  },
+  "inset host at 1000, rail strip, right column closed, notes": {
+   "right": {
+    "commits": "float 538.5,0 300x440*1\nfloat 538.5,53.8 300x440*1\nfloat 538.5,209 300x440*1\nfloat 538.5,360 300x440*2\ncolumn:right:1*55\nrail:right:0*10\ncolumn:right:1*30\nrail:right:0*18",
+    "rest": "column:right:1",
+    "pass": "rail:right:0"
+   }
+  },
+  "inset host at 1000, rail strip, no right column, pages": {
+   "right": {
+    "commits": "float 538.5,0 300x440*1\nfloat 538.5,53.8 300x440*1\nfloat 538.5,209 300x440*1\nfloat 538.5,360 300x440*2\ncolumn:right:0*55\nrail:right:0*10\ncolumn:right:0*30\nrail:right:0*18",
+    "rest": "column:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "inset host at 1000, rail strip, no right column, notes": {
+   "right": {
+    "commits": "float 538.5,0 300x440*1\nfloat 538.5,53.8 300x440*1\nfloat 538.5,209 300x440*1\nfloat 538.5,360 300x440*2\ncolumn:right:0*55\nrail:right:0*10\ncolumn:right:0*30\nrail:right:0*18",
+    "rest": "column:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "inset host at 1000, rail strip, right column folded, pages": {
+   "right": {
+    "commits": "float 538.5,0 300x440*1\nfloat 538.5,53.8 300x440*1\nfloat 538.5,209 300x440*1\nfloat 538.5,360 300x440*2\ncolumn:right:1*50\nfloat 656,0 300x440*1\nfloat 688,53.8 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*2\nrail:right:0*5\nfloat 688,0 300x440*1\nfloat 688,53.8 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*2\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nrail:right:0*24\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "inset host at 1000, rail strip, right column folded, notes": {
+   "right": {
+    "commits": "float 538.5,0 300x440*1\nfloat 538.5,53.8 300x440*1\nfloat 538.5,209 300x440*1\nfloat 538.5,360 300x440*2\ncolumn:right:1*50\nfloat 656,0 300x440*1\nfloat 688,53.8 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*2\nrail:right:0*5\nfloat 688,0 300x440*1\nfloat 688,53.8 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*2\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nrail:right:0*24\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1\nfloat 688,0 300x440*1\nfloat 688,209 300x440*1\nfloat 688,360 300x440*1",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "inset host at 1000, rail strip, right column folded, closed, pages": {
+   "right": {
+    "commits": "float 538.5,0 300x440*1\nfloat 538.5,53.8 300x440*1\nfloat 538.5,209 300x440*1\nfloat 538.5,360 300x440*2\ncolumn:right:1*55\nrail:right:0*10\ncolumn:right:1*30\nrail:right:0*18",
+    "rest": "column:right:1",
+    "pass": "rail:right:0"
+   }
+  },
+  "inset host at 1000, rail strip, right column folded, closed, notes": {
+   "right": {
+    "commits": "float 538.5,0 300x440*1\nfloat 538.5,53.8 300x440*1\nfloat 538.5,209 300x440*1\nfloat 538.5,360 300x440*2\ncolumn:right:1*55\nrail:right:0*10\ncolumn:right:1*30\nrail:right:0*18",
+    "rest": "column:right:1",
+    "pass": "rail:right:0"
+   }
+  },
+  "inset host at 1000, rail strip, held panel floated, its side empty, pages": {
+   "left": {
+    "commits": "rail:left:0*5\ncolumn:left:0*60\nfloat 161.5,0 300x440*1\nfloat 161.5,24.8 300x440*1\nfloat 161.5,180 300x440*1\nfloat 161.5,335.2 300x440*1\nfloat 161.5,360 300x440*1\nrail:left:0*18\ncolumn:left:0*30",
+    "rest": "column:left:0",
+    "pass": "rail:left:0"
+   }
+  },
+  "inset host at 1000, rail strip, held panel floated, its side's panel closed, pages": {
+   "left": {
+    "commits": "rail:left:0*5\ncolumn:left:1*60\nfloat 161.5,0 300x440*1\nfloat 161.5,24.8 300x440*1\nfloat 161.5,180 300x440*1\nfloat 161.5,335.2 300x440*1\nfloat 161.5,360 300x440*1\nrail:left:0*18\ncolumn:left:1*30",
+    "rest": "column:left:1",
+    "pass": "rail:left:0"
+   }
+  },
+  "inset host at 1280, right column closed, pages": {
+   "right": {
+    "commits": "float 818.5,0 300x440*1\nfloat 818.5,53.8 300x440*1\nfloat 818.5,209 300x440*1\nfloat 818.5,360 300x440*2\ngap:right-0:start:0*55\nrail:right:0*10\ngap:right-0:start:0*24\nrail:right:0*24",
+    "rest": "gap:right-0:start:0",
+    "pass": "gap:right-0:start:0"
+   }
+  },
+  "inset host at 1280, right column closed, notes": {
+   "right": {
+    "commits": "float 818.5,0 300x440*1\nfloat 818.5,53.8 300x440*1\nfloat 818.5,209 300x440*1\nfloat 818.5,360 300x440*2\ngap:right-0:start:0*55\nrail:right:0*10\ngap:right-0:start:0*24\nrail:right:0*24",
+    "rest": "gap:right-0:start:0",
+    "pass": "gap:right-0:start:0"
+   }
+  },
+  "inset host at 1280, no right column, pages": {
+   "right": {
+    "commits": "float 818.5,0 300x440*1\nfloat 818.5,53.8 300x440*1\nfloat 818.5,209 300x440*1\nfloat 818.5,360 300x440*2\ncolumn:right:0*55\nrail:right:0*10\ncolumn:right:0*27\nrail:right:0*21",
+    "rest": "column:right:0",
+    "pass": "column:right:0"
+   }
+  },
+  "inset host at 1280, no right column, notes": {
+   "right": {
+    "commits": "float 818.5,0 300x440*1\nfloat 818.5,53.8 300x440*1\nfloat 818.5,209 300x440*1\nfloat 818.5,360 300x440*2\ncolumn:right:0*55\nrail:right:0*10\ncolumn:right:0*27\nrail:right:0*21",
+    "rest": "column:right:0",
+    "pass": "column:right:0"
+   }
+  },
+  "inset host at 1280, right column folded, pages": {
+   "right": {
+    "commits": "float 818.5,0 300x440*1\nfloat 818.5,53.8 300x440*1\nfloat 818.5,209 300x440*1\nfloat 818.5,360 300x440*2\ncolumn:right:1*50\nfloat 936,0 300x440*1\nfloat 968,53.8 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*2\nrail:right:0*5\nfloat 968,0 300x440*1\nfloat 968,53.8 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*2\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nrail:right:0*24\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "inset host at 1280, right column folded, notes": {
+   "right": {
+    "commits": "float 818.5,0 300x440*1\nfloat 818.5,53.8 300x440*1\nfloat 818.5,209 300x440*1\nfloat 818.5,360 300x440*2\ncolumn:right:1*50\nfloat 936,0 300x440*1\nfloat 968,53.8 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*2\nrail:right:0*5\nfloat 968,0 300x440*1\nfloat 968,53.8 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*2\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nrail:right:0*24\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "inset host at 1280, right column folded, closed, pages": {
+   "right": {
+    "commits": "float 818.5,0 300x440*1\nfloat 818.5,53.8 300x440*1\nfloat 818.5,209 300x440*1\nfloat 818.5,360 300x440*2\ngap:right-0:start:0*55\nrail:right:0*10\ngap:right-0:start:0*24\nrail:right:0*24",
+    "rest": "gap:right-0:start:0",
+    "pass": "gap:right-0:start:0"
+   }
+  },
+  "inset host at 1280, right column folded, closed, notes": {
+   "right": {
+    "commits": "float 818.5,0 300x440*1\nfloat 818.5,53.8 300x440*1\nfloat 818.5,209 300x440*1\nfloat 818.5,360 300x440*2\ngap:right-0:start:0*55\nrail:right:0*10\ngap:right-0:start:0*24\nrail:right:0*24",
+    "rest": "gap:right-0:start:0",
+    "pass": "gap:right-0:start:0"
+   }
+  },
+  "inset host at 1280, held panel floated, its side empty, pages": {
+   "left": {
+    "commits": "rail:left:0*5\ncolumn:left:0*60\nfloat 161.5,0 300x440*1\nfloat 161.5,24.8 300x440*1\nfloat 161.5,180 300x440*1\nfloat 161.5,335.2 300x440*1\nfloat 161.5,360 300x440*1\nrail:left:0*24\ncolumn:left:0*24",
+    "rest": "column:left:0",
+    "pass": "column:left:0"
+   }
+  },
+  "inset host at 1280, held panel floated, its side's panel closed, pages": {
+   "left": {
+    "commits": "rail:left:0*5\ngap:left-0:start:0*60\nfloat 161.5,0 300x440*1\nfloat 161.5,24.8 300x440*1\nfloat 161.5,180 300x440*1\nfloat 161.5,335.2 300x440*1\nfloat 161.5,360 300x440*1\nrail:left:0*24\ngap:left-0:start:0*24",
+    "rest": "gap:left-0:start:0",
+    "pass": "gap:left-0:start:0"
+   }
+  },
+  "inset host at 1280, rail strip, right column closed, pages": {
+   "right": {
+    "commits": "float 818.5,0 300x440*1\nfloat 818.5,53.8 300x440*1\nfloat 818.5,209 300x440*1\nfloat 818.5,360 300x440*2\ncolumn:right:1*55\nrail:right:0*10\ncolumn:right:1*30\nrail:right:0*18",
+    "rest": "column:right:1",
+    "pass": "rail:right:0"
+   }
+  },
+  "inset host at 1280, rail strip, right column closed, notes": {
+   "right": {
+    "commits": "float 818.5,0 300x440*1\nfloat 818.5,53.8 300x440*1\nfloat 818.5,209 300x440*1\nfloat 818.5,360 300x440*2\ncolumn:right:1*55\nrail:right:0*10\ncolumn:right:1*30\nrail:right:0*18",
+    "rest": "column:right:1",
+    "pass": "rail:right:0"
+   }
+  },
+  "inset host at 1280, rail strip, no right column, pages": {
+   "right": {
+    "commits": "float 818.5,0 300x440*1\nfloat 818.5,53.8 300x440*1\nfloat 818.5,209 300x440*1\nfloat 818.5,360 300x440*2\ncolumn:right:0*55\nrail:right:0*10\ncolumn:right:0*30\nrail:right:0*18",
+    "rest": "column:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "inset host at 1280, rail strip, no right column, notes": {
+   "right": {
+    "commits": "float 818.5,0 300x440*1\nfloat 818.5,53.8 300x440*1\nfloat 818.5,209 300x440*1\nfloat 818.5,360 300x440*2\ncolumn:right:0*55\nrail:right:0*10\ncolumn:right:0*30\nrail:right:0*18",
+    "rest": "column:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "inset host at 1280, rail strip, right column folded, pages": {
+   "right": {
+    "commits": "float 818.5,0 300x440*1\nfloat 818.5,53.8 300x440*1\nfloat 818.5,209 300x440*1\nfloat 818.5,360 300x440*2\ncolumn:right:1*50\nfloat 936,0 300x440*1\nfloat 968,53.8 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*2\nrail:right:0*5\nfloat 968,0 300x440*1\nfloat 968,53.8 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*2\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nrail:right:0*24\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "inset host at 1280, rail strip, right column folded, notes": {
+   "right": {
+    "commits": "float 818.5,0 300x440*1\nfloat 818.5,53.8 300x440*1\nfloat 818.5,209 300x440*1\nfloat 818.5,360 300x440*2\ncolumn:right:1*50\nfloat 936,0 300x440*1\nfloat 968,53.8 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*2\nrail:right:0*5\nfloat 968,0 300x440*1\nfloat 968,53.8 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*2\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nrail:right:0*24\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1\nfloat 968,0 300x440*1\nfloat 968,209 300x440*1\nfloat 968,360 300x440*1",
+    "rest": "rail:right:0",
+    "pass": "rail:right:0"
+   }
+  },
+  "inset host at 1280, rail strip, right column folded, closed, pages": {
+   "right": {
+    "commits": "float 818.5,0 300x440*1\nfloat 818.5,53.8 300x440*1\nfloat 818.5,209 300x440*1\nfloat 818.5,360 300x440*2\ncolumn:right:1*55\nrail:right:0*10\ncolumn:right:1*30\nrail:right:0*18",
+    "rest": "column:right:1",
+    "pass": "rail:right:0"
+   }
+  },
+  "inset host at 1280, rail strip, right column folded, closed, notes": {
+   "right": {
+    "commits": "float 818.5,0 300x440*1\nfloat 818.5,53.8 300x440*1\nfloat 818.5,209 300x440*1\nfloat 818.5,360 300x440*2\ncolumn:right:1*55\nrail:right:0*10\ncolumn:right:1*30\nrail:right:0*18",
+    "rest": "column:right:1",
+    "pass": "rail:right:0"
+   }
+  },
+  "inset host at 1280, rail strip, held panel floated, its side empty, pages": {
+   "left": {
+    "commits": "rail:left:0*5\ncolumn:left:0*60\nfloat 161.5,0 300x440*1\nfloat 161.5,24.8 300x440*1\nfloat 161.5,180 300x440*1\nfloat 161.5,335.2 300x440*1\nfloat 161.5,360 300x440*1\nrail:left:0*18\ncolumn:left:0*30",
+    "rest": "column:left:0",
+    "pass": "rail:left:0"
+   }
+  },
+  "inset host at 1280, rail strip, held panel floated, its side's panel closed, pages": {
+   "left": {
+    "commits": "rail:left:0*5\ncolumn:left:1*60\nfloat 161.5,0 300x440*1\nfloat 161.5,24.8 300x440*1\nfloat 161.5,180 300x440*1\nfloat 161.5,335.2 300x440*1\nfloat 161.5,360 300x440*1\nrail:left:0*18\ncolumn:left:1*30",
+    "rest": "column:left:1",
+    "pass": "rail:left:0"
+   }
+  }
+ }
+}
