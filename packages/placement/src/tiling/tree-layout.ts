@@ -10,7 +10,7 @@ import type { Split } from "./split";
 
 /**
  * `SplitOptions` plus the fold, which only `layoutSplitTree` (and the drag and its conformance runs) takes:
- * `layoutSplit`, `splitNeed`, `canDropOnPane`, `canSplitPane` and `dropFits` throw on it.
+ * `layoutSplit`, `splitNeed` and `dropFits` throw on it.
  */
 export interface FoldingSplitOptions<K> extends SplitOptions<K> {
   readonly fold?: SplitFold<K>;

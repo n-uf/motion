@@ -545,7 +545,7 @@ layout when panes only reorder, and the split tree when a drop splits a pane on 
   `folds[0]` is `{ open: "a", edge: "right", panes: [1], target: 1, railOf: 0, parent: null, … }`
   (`SplitFoldGeometry`). `SplitLayout.spines` has a segment for each folded pane that shows; `SplitLayout.folds`
   lists the folded splits outermost first, `railOf` and `parent` indices into it. Without `fold` both are empty.
-  `layoutSplit`, `splitNeed`, `canDropOnPane`, `canSplitPane` and `dropFits` throw when their options hold a `fold`
+  `layoutSplit`, `splitNeed` and `dropFits` throw when their options hold a `fold`
   key ("… does not fold a split tree: use layoutSplitTree"); the two conformance runs take one. The rules are on
   [placement.md](./placement.md), *A folding split tree*.
 - **A segment floor and the painted rail.** With `segmentFloor`, the floor used is the smaller of it and the rail
@@ -589,22 +589,13 @@ layout when panes only reorder, and the split tree when a drop splits a pane on 
   `master: { count?, side? }` lays its panes out flat through `masterStack` by its ratio and its gap; the splits under
   it are not laid out. The callbacks are asked about the nodes of the tree being laid out, and `dropOnPane` copies the
   split nodes it changes, so answer by pane key and by split `id`.
-- `canDropOnPane(tree, dragged, at, region, area, { ...layoutOptions, min })` says `{ ok, reason? }` whether a drop
-  leaves room, for a host that projects the layout itself; `min(pane)` is each pane's least size (`{ width, height }`).
-  The center is fine unless `dragged` is `at`. A side needs, in the layout of the tree without `dragged`, a span of `at`
-  along the split of at least both panes' least lengths plus the gutter and across it of at least the larger; and in
-  the layout the drop makes, each pane at least its own least size wide and high. It is exactly the two rules in turn,
-  which a host with its own projected layout (one that re-pins collapsed panes, say) asks itself:
-  `canSplitPane(target, side, { at, dragged }, { min, gap?, handle? })` is the room rule for the rect of the target (as
-  the host measures it with `dragged` lifted out): along the split (width for left and right, height for top and
-  bottom) at least `at`'s and `dragged`'s least lengths plus the gutter (`gap` plus `handle`), across it at least the
-  larger. `dropFits(projected, dragged, at, area, { min, side, folded? })` is the fit rule for `projected`, a map of
-  pane to rect for the layout the drop makes: both panes are in it and each at least its own least size wide and
-  high, but an `at` in `folded` (the panes a folding layout folds, its `folds`' `panes`) is not judged (fine, with
-  nothing to measure, when `area` has no width or no height; `side` only words the reason). Both give
-  `{ ok, reason? }` with the reasons `canDropOnPane` gives, and a least length, `gap` or `handle` that is negative or
-  not finite is 0. A tiling drag uses none of the three: it lays every change out with `layOutChange`, where the
-  panes around give way, and judges that.
+- `dropFits(projected, dragged, at, area, { min, side, folded? })` is the fit rule of two panes, for a host that
+  projects the layout a drop makes itself (one that re-pins collapsed panes, say); `min(pane)` is each pane's least
+  size (`{ width, height }`). `projected` is a map of pane to rect for the layout the drop makes: both panes are in it
+  and each at least its own least size wide and high, but an `at` in `folded` (the panes a folding layout folds, its
+  `folds`' `panes`) is not judged (fine, with nothing to measure, when `area` has no width or no height; `side` only
+  words the reason). A least length that is negative or not finite is 0. It is not a drag's verdict: a tiling drag
+  lays every change out with `layOutChange`, where the panes around give way, and judges every pane of it.
 - `layOutChange(tree, before, { ops, area, min, ...layoutOptions }, { first?, open? })` lays a change to a tiling tree
   out so that what can fit does. Each pane is owed its least size, or in a dimension its size in `before` where that
   is smaller. Where the ordinary layout gives every pane drawn open what it is owed, that layout is the result and

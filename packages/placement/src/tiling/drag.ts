@@ -6,7 +6,7 @@
  * The host keeps its own tree type and its own changes; it hands them over as a `TilingTree` adapter. The library owns
  * the rules: what is released and when, which tree each change takes, home, the refusals, and the one layout per held
  * place. Geometry has one source: the adapter gives the tree as a `Split` (`split`), and the library lays it out with
- * `layoutSplitTree` under the drag's options (`SplitOptions` plus `min`, as `canDropOnPane` takes them, and the host's
+ * `layoutSplitTree` under the drag's options (`SplitOptions` plus `min`, each pane's least size, and the host's
  * `fold`). Under a fold every layout of the drag is folded with its own order (`TilingLaidOut.order`), so the drag hits
  * and judges the rects the host draws.
  *
