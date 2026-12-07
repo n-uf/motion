@@ -47,11 +47,13 @@ import type { LandingRegion } from "./region";
  *   speed is known and steady (a span and a half, 72 ms at 125 Hz, 120 ms at 60 Hz). The hold through a touching lane is
  *   for crossing a corner (the corner hold): more than `exit + path` from the held lane's hit area (the full `exit`,
  *   whatever lane lies there) the held lane keeps no spot: the lane kept, no spot, no landing, the room closed, the
- *   touching lane `pending` (a host shows no tag), and a release goes home, never the float. The held lane then shows no
+ *   touching lane `pending` (a host shows no tag; over that lane's own refused stretch, which takes nothing, nothing is
+ *   pending and the tag shows), and a release goes home, never the float. The held lane then shows no
  *   guide, as a guide marks a landing; the pending lane's shows. Sticky until the pointer is back within
  *   `exit + path - spot` of the hit area, where the held spot and its guide return together. Out of this stretch: the
  *   touching lane entered by its own gate; or back within that margin; or out of the touching lane (into another lane
- *   not entered, pending there; into open content, the float; over a place that takes nothing, refused; past the stage,
+ *   not entered, pending there: the hold goes on where it touches the held lane, and is let go where it doesn't; a
+ *   release goes home either way; into open content, the float; over a place that takes nothing, refused; past the stage,
  *   nowhere). **Refusal holds no lane shut.** Over a refused
  *   place (a lane's band lying over a column that takes nothing: an empty side rail's) a lane is entered on the first
  *   slow step there (not on the lift), as there is nothing else to mean there. The same holds just off one: while what
@@ -509,6 +511,11 @@ const entryInto = (lane: LandingLane, a: Point, b: Point): number => Math.min(..
 const distanceTo = (r: Rect, p: Point): number => Math.hypot(Math.max(r.x - p.x, 0, p.x - (r.x + r.width)), Math.max(r.y - p.y, 0, p.y - (r.y + r.height)));
 const alongOf = (lane: LandingLane, p: Point): number => (lane.axis === "x" ? p.x : p.y);
 const acrossOf = (lane: LandingLane, p: Point): number => (lane.axis === "x" ? p.y : p.x);
+/** `p` lies along one of the lane's refused stretches. */
+const overRefusedStretch = (lane: LandingLane, p: Point): boolean => {
+  const a = alongOf(lane, p);
+  return lane.refused.some((r) => a >= r.along[0] && a <= r.along[1]);
+};
 /** Two rects meet: they overlap or touch (within 1 px), corners included. */
 const touches = (a: Rect, b: Rect): boolean => a.x <= b.x + b.width + 1 && b.x <= a.x + a.width + 1 && a.y <= b.y + b.height + 1 && b.y <= a.y + a.height + 1;
 /** `p` onto `stage` when it lies past it by at most `reach`; else null (nowhere). */
@@ -911,8 +918,10 @@ export function createLandingModel(options: LandingOptions): LandingModel {
         // Past its own rect, a held lane that refuses still holds (lane to lane never passes through the float), but
         // the pointer is in another lane it hasn't entered yet: that lane is pending, so a host shows no "Can't go here"
         // in a lane's first pixels when the pointer comes in over a refused stretch next to it, nor past the corner hold.
+        // Past the corner hold, a lane's own refused stretch takes nothing, so it is no pending lane there: with none
+        // left, the frame is refused with nothing pending, and the host says so.
         if (!s && !inLane(held, p)) {
-          const others = regions.lanes.filter((l) => l.id !== held.id && inLane(l, p));
+          const others = regions.lanes.filter((l) => l.id !== held.id && inLane(l, p) && !(far && overRefusedStretch(l, p)));
           if (others.length > 0) pending = pendingIn(others, p, regions.stage);
         }
       } else {
