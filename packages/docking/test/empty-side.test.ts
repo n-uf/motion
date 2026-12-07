@@ -11,9 +11,10 @@
  *    line cuts nothing from it, and it wins the tie there, as it did). Where another lane owns the rail (it is drawn, with its tiles, or a rail drop strip lies over it) they land as in
  *    26.12.13, and never nowhere.
  *
- * 26.12.13's side is `fixtures/empty-side-base.json`, written from that release's docking source by
- * `scripts/empty-side/run.sh`, through this checkout's landing model, with `./empty-side-measure`, which this file
- * reads too.
+ * The baseline is 26.12.13's lanes under today's landing model, not the released 26.12.13 whole: it is
+ * `fixtures/empty-side-base.json`, written from that release's docking source by `scripts/empty-side/run.sh`, played
+ * through this checkout's landing model, with `./empty-side-measure`, which this file reads too. So a difference is
+ * docking's own change, with nothing of the landing model's in it.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
