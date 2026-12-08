@@ -38,7 +38,8 @@ const MUTANTS = [
     n: 3,
     what: "the opening pane claims first (the other side yields in a short room)",
     patches: [[layout, "return decideSplit(extent, gutter, ya ? 0 : 1, a, b).ratio;", "return decideSplit(extent, gutter, ya ? 1 : 0, a, b).ratio;"]],
-    by: [EXPAND, /the exception: every other pane keeps what it is owed/],
+    // With the check on the other panes the expand is refused instead, so the counts move.
+    by: [EXPAND, /the exception: every other pane keeps what it is owed|the exception's counts|a fixed case/],
   },
   {
     n: 4,
@@ -53,8 +54,8 @@ const MUTANTS = [
     patches: [
       [
         change,
-        "if (!held(pane, solved.laid.panes.get(pane))) continue;",
-        "if (!held(pane, solved.laid.panes.get(pane)) || [...opening].some((p) => !held(p, solved.laid.panes.get(p)))) continue;",
+        "if (othersKept && !held(pane, solved.laid.panes.get(pane))) continue;",
+        "if (othersKept && (!held(pane, solved.laid.panes.get(pane)) || [...opening].some((p) => !held(p, solved.laid.panes.get(p))))) continue;",
       ],
     ],
     by: [EXPAND, /all or nothing/],
@@ -74,7 +75,7 @@ const MUTANTS = [
   {
     n: 8,
     what: "under a fold, a kept split's solve drops the order of claims (no side yields)",
-    patches: [[fold, "...(yields ? { yields: (child: Split<0 | 1>): boolean => yields(second(child) ? node.b : node.a) } : {}),", ""]],
+    patches: [[fold, "...(yields ? { yields: (child: Split<0 | 1>, ax: Axis): boolean => yields(second(child) ? node.b : node.a, ax) } : {}),", ""]],
     by: [EXPAND, /under a fold/],
   },
   {
@@ -88,6 +89,21 @@ const MUTANTS = [
       ],
     ],
     by: [EXPAND, /never ends above its least size/],
+  },
+  {
+    n: 10,
+    what: "the check on the other panes is dropped (with a solve that lets the opening side claim first, its fault is applied)",
+    patches: [
+      [layout, "return decideSplit(extent, gutter, ya ? 0 : 1, a, b).ratio;", "return decideSplit(extent, gutter, ya ? 1 : 0, a, b).ratio;"],
+      [change, "const othersKept = [...solved.laid.panes].every(([pane, r]) => {", "const othersKept = true || [...solved.laid.panes].every(([pane, r]) => {"],
+    ],
+    by: [EXPAND, /the exception: every other pane keeps what it is owed/],
+  },
+  {
+    n: 11,
+    what: "the opener claims room across its fold (a side yields on splits along both axes)",
+    patches: [[change, "opening.has(pane) && collapsed.get(pane)!.axis === axis);", "opening.has(pane));"]],
+    by: [EXPAND, /across its fold/],
   },
 ];
 
