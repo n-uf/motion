@@ -599,7 +599,7 @@ layout when panes only reorder, and the split tree when a drop splits a pane on 
   split nodes it changes, so answer by pane key and by split `id`.
 - `dropFits(projected, dragged, at, area, { min, side, folded? })` is the fit rule of two panes, for a host that
   projects the layout a drop makes itself (one that re-pins collapsed panes, say); `min(pane)` is each pane's least
-  size (`{ width, height }`). `projected` is a map of pane to rect for the layout the drop makes: both panes are in it
+  size (`{ width, height }`) in the tree the host projected (`dropFits` lays out no tree, so it passes none). `projected` is a map of pane to rect for the layout the drop makes: both panes are in it
   and each at least its own least size wide and high, but an `at` in `folded` (the panes a folding layout folds, its
   `folds`' `panes`) is not judged (fine, with nothing to measure, when `area` has no width or no height; `side` only
   words the reason). A least length that is negative or not finite is 0. It is not a drag's verdict: a tiling drag

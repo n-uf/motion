@@ -922,13 +922,13 @@ Types:
 
 ```ts
 type Direction = "left" | "right" | "up" | "down"
-interface DropFitsOptions<K = unknown> { min: LeastSize<K>; side: Side; folded?: ReadonlySet<K> }
+interface DropFitsOptions<K = unknown> { min: (pane: K) => Size; side: Side; folded?: ReadonlySet<K> }
 interface DropOptions<K> extends SplitOptions<K> { min: LeastSize<K> }
 interface DropVerdict { ok: boolean; reason?: string }
 interface FixedLength { length: number; keep?: boolean }
 interface FoldingSplitOptions<K> extends SplitOptions<K> { fold?: SplitFold<K> }
 interface MasterOptions { count?: number; side?: Side }
-type LeastSize<K> = (pane: K) => Size
+type LeastSize<K> = (pane: K, tree: Split<K>) => Size
 interface MinLength { min: number; net?: boolean }
 type OrderLayout = <K>(panes: K[], area: Rect, options?: OrderOptions) => Map<K, Rect>
 type OrderOptions = TileOptions & MasterOptions
