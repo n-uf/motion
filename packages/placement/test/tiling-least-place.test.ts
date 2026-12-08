@@ -92,12 +92,13 @@ describe("A least size that depends on place", () => {
       for (const subject of panesOf(s.tree.split)) {
         const { min, asked } = recording(s.box);
         const drag = tilingDrag(s.tree, { kind: "pane", pane: subject }, s.options(min));
-        const liftTree = s.tree.split;
+        const liftTree = s.tree.split!;
         for (const held of placesOf(s.tree, subject)) {
           const a = drag.after(held);
           if (a.refusal && a.refusal.code !== "fit") continue;
           const sub = { kind: "pane", pane: subject } as const;
-          const changed = ops.normalize!(held.kind === "swap" ? ops.swap(s.tree, sub, held.at) : ops.beside(drag.base.tree, sub, held.at, held.side, { kind: "half" })).split;
+          if (held.kind !== "swap" && held.kind !== "beside") continue;
+          const changed = ops.normalize!(held.kind === "swap" ? ops.swap(s.tree, sub, held.at) : ops.beside(drag.base.tree, sub, held.at, held.side, { kind: "half" })).split!;
           changes++;
           // What each pane is owed: its least size in the changed tree, or its size at the lift where that is smaller.
           const owed = (k: K): Size => {
@@ -131,9 +132,10 @@ describe("A least size that depends on place", () => {
         }
       }
     }
-    expect(changes, "a least size by place: the changes judged").toBeGreaterThan(2000);
-    expect(moved, "a least size by place: changes that move a pane's least size").toBeGreaterThan(600);
-    expect(movedJudged, "a least size by place: changes that move a pane's least size and are drawn").toBeGreaterThan(150);
+    // Measured at the time of the change: 10,130 changes judged, 2,732 move a pane's least size, 1,277 of them drawn.
+    expect(changes, "a least size by place: the changes judged").toBeGreaterThan(5000);
+    expect(moved, "a least size by place: changes that move a pane's least size").toBeGreaterThan(1300);
+    expect(movedJudged, "a least size by place: changes that move a pane's least size and are drawn").toBeGreaterThan(600);
   });
 
   it("a fixed case: a pane swapped into the first place is owed its least size there, read from the changed tree", () => {
