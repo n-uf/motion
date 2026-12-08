@@ -21,7 +21,7 @@
  *    12.5 px every 48 px across, to at least 8 px (the still gate's depth) inside its outer side where that is not the
  *    window's edge, a release joins the column. This pins the case where the band covers the line's whole box too (the
  *    line is kept there, and the column's lane wins the tie).
- * 3. **The outer strip:** within 8 px of the band's outer side, where that is not the window's edge (6 and 2 px in), a
+ * 3. **The outer strip:** within 8 px of the band's outer side, where that is not the window's edge (2, 6, 7 and 8 px in), a
  *    release joins the column or floats, never a new column.
  * 4. **The rule as stated:** the side's one line is never hit over such a band (its `hits` meet no band), except where
  *    the band covers its whole box.
@@ -119,7 +119,8 @@ function closedSides(w: HitWindow, d: Pressed): ClosedSide[] {
  * - `inner`: every 48 px across, from just past the held lane's reach inside its inner side (12.5 px) to the still
  *   gate's depth inside its outer side (to its outer side where that is the window's edge, as deep as a pointer can
  *   go), and the last such point;
- * - `outer`: 6 px and 2 px inside its outer side, where that side is not the window's edge (the depth margin there);
+ * - `outer`: 2, 6, 7 and 8 px inside its outer side, where that side is not the window's edge (the depth margin there,
+ *   up to where `inner` takes over at 8.5 px);
  * - `margin`: 2, 6, 8.5 and 10.5 px inside its inner side (within the held lane's reach, beside the side's one line).
  */
 function bandPoints(band: Rect, side: "left" | "right", stage: Rect): { inner: Point[]; outer: Point[]; margin: Point[] } {
@@ -133,7 +134,7 @@ function bandPoints(band: Rect, side: "left" | "right", stage: Rect): { inner: P
   if (last > EXIT) xs.push(inner + into * last);
   const ys = [0.1, 0.5, 0.9].map((f) => band.y + band.height * f);
   const at = (list: number[]): Point[] => list.flatMap((x) => ys.map((y) => ({ x, y })));
-  return { inner: at(xs), outer: open ? [] : at([outerSide - into * 6, outerSide - into * 2]), margin: at([2, 6, 8.5, 10.5].map((d) => inner + into * d)) };
+  return { inner: at(xs), outer: open ? [] : at([2, 6, 7, 8].map((d) => outerSide - into * d)), margin: at([2, 6, 8.5, 10.5].map((d) => inner + into * d)) };
 }
 
 const inRect = (p: Point, r: Rect): boolean => p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
