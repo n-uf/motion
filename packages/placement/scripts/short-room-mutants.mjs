@@ -79,7 +79,13 @@ const MUTANTS = [
   {
     n: 9,
     what: "the solve classes a split by the owed sizes",
-    patches: [[change, "= { ...options, aim: { floor, read, ...(yields ? { yields } : {}) } };", "= { ...options, floor, min: owed, aim: { floor, read, ...(yields ? { yields } : {}) } };"]],
+    patches: [
+      [
+        change,
+        "= { ...options, aim: { floor, read, ...(yields ? { yields } : {}), ...(stored ? { stored } : {}) } };",
+        "= { ...options, floor, min: owed, aim: { floor, read, ...(yields ? { yields } : {}), ...(stored ? { stored } : {}) } };",
+      ],
+    ],
     by: [SHORT, /the next layout of the returned tree is the solve's layout/],
   },
   {

@@ -15,7 +15,7 @@ const change = "src/tiling/change.ts";
 const layout = "src/tiling/layout.ts";
 const fold = "src/tiling/fold-plan.ts";
 /** The nearest-first solve's one line: the other side gives down to what it is owed and never grows. */
-const NEAREST = "const other = Math.max(Math.min(stored[ya ? 1 : 0], room - line), Math.min(owed, room));";
+const NEAREST = "const other = Math.max(Math.min(stored[ya ? 1 : 0], room - line), Math.min(owed, room), room - most);";
 
 const MUTANTS = [
   {
@@ -64,9 +64,11 @@ const MUTANTS = [
   },
   {
     n: 6,
-    what: "the opening side is not capped at its aim where the room holds both (a pin inside it honoured above the least size)",
-    patches: [[layout, "  if (!yields) return at.ratio;", '  if (at.step !== "squeezed" || !yields) return at.ratio;']],
-    by: [EXPAND, /never ends above its least size/],
+    // Before nearest first this was "the opening side is not capped at its aim where the room holds both"; under
+    // nearest first that mutant equals the solve wherever a split's box does not grow, and survived every scene.
+    what: "the stored layout's side lengths are not read (the line's side cut to its need wherever the room holds both)",
+    patches: [[change, "const recording: FoldingSplitOptions<K> & AimedSplitOptions<K> = { ...options, sides: storedSides };", "const recording: FoldingSplitOptions<K> & AimedSplitOptions<K> = { ...options };"]],
+    by: [EXPAND, /no ancestor side of the opener shrinks|an expand moves a pane outside/],
   },
   {
     n: 7,
@@ -116,7 +118,7 @@ const MUTANTS = [
   {
     n: 13,
     what: "the opener's side is cut to its aim",
-    patches: [[layout, NEAREST, "const other = Math.max(room - line, Math.min(owed, room));"]],
+    patches: [[layout, NEAREST, "const other = Math.max(room - line, Math.min(owed, room), room - most);"]],
     by: [EXPAND, /no ancestor side of the opener shrinks|an expand moves a pane outside|rider 2/],
   },
   {
