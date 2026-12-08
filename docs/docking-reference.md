@@ -398,7 +398,7 @@ drag of `id`:
   column draws nothing, a release on that column's band, more than 12 px inside the band's inner side (the reach of a
   held lane, `exit`, at the default margins), opens no new column when the pointer came from beyond that inner side,
   rested 320 ms, moved there at 2, 8 or 120 px a frame and rested 480 ms (within 8 px of the band's outer side, where
-  that is not the window's edge, a release may float). As tested (`test/closed-band.test.ts`, over its scene,
+  that is not the window's edge, a release may float). As tested (`test/closed-band.test.ts`, over its dock state,
   host-shaped and empty-side windows, at three heights): from 12.5 px in, every 48 px across, a release joins at each
   of those paces; at 2, 6, 8.5 and 10.5 px in, at 8 or 120 px a frame, no release there opens a new column, and
   a release there may not join yet (a pending check). A drawn edge's lane rect is the edge; an empty one's is the band
