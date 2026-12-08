@@ -76,6 +76,18 @@ const MUTANTS = [
     patches: [[fold, "...(yields ? { yields: (child: Split<0 | 1>): boolean => yields(second(child) ? node.b : node.a) } : {}),", ""]],
     by: [EXPAND, /under a fold/],
   },
+  {
+    n: 9,
+    what: "a pane beside the opening line across it asks its least size, not what it is owed (the opening side over-asks)",
+    patches: [
+      [
+        layout,
+        "const across = (side: Split<K>): number => (on(side) ? this.leastOn(side, axis, split, on, off) : off(side, axis, split));",
+        "const across = (side: Split<K>): number => (on(side) ? this.leastOn(side, axis, split, on, off) : this.least(side, axis, split));",
+      ],
+    ],
+    by: [EXPAND, /never ends above its least size/],
+  },
 ];
 
 // The file runs whole for every mutant (no `property`): each names the assertion that has to fail, wherever it sits.
