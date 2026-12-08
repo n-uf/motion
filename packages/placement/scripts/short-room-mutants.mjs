@@ -86,7 +86,7 @@ const MUTANTS = [
     n: 10,
     what: "a write is weighed against the ratio the layout before the change draws",
     patches: [
-      [change, "const plain = layoutSplitTreeRatios(split, area, options, new Map(), plainRooms);", "const plainRatios = new Map<Split<K>, number>();\n  const plain = layoutSplitTreeRatios(split, area, options, plainRatios, plainRooms);"],
+      [change, "  const solved = new Map<Split<K>, number>();\n", "  const plainRatios = new Map<Split<K>, number>();\n  layoutSplitTreeRatios(split, area, options, plainRatios);\n  const solved = new Map<Split<K>, number>();\n"],
       [change, "if (!(Math.abs(storedRatio(node) - ratio) <= RATIO_EPS)) writes.set(node, ratio);", "if (!(Math.abs((plainRatios.get(node) ?? storedRatio(node)) - ratio) <= RATIO_EPS)) writes.set(node, ratio);"],
     ],
     by: [SHORT, /a write is weighed against the stored ratio/],

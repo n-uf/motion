@@ -78,7 +78,13 @@ const MUTANTS = [
   {
     n: 10,
     what: "take room from a pane already at what it is owed",
-    patches: [[change, 'if ("pane" in child) return { min: owed(child.pane)[dimensionOf(axis)],', 'if ("pane" in child) return { min: first.includes(child.pane) ? owed(child.pane)[dimensionOf(axis)] : 0,']],
+    patches: [
+      [
+        change,
+        "const solved = solveAndWrite(tree, split, plain, plainRooms, options, owed);",
+        "const solved = solveAndWrite(tree, split, plain, plainRooms, options, (pane) => (first.includes(pane) ? owed(pane) : { width: 0, height: 0 }));",
+      ],
+    ],
     by: [LEAST, /what can fit, does/],
   },
   {
@@ -90,7 +96,7 @@ const MUTANTS = [
   {
     n: 12,
     what: "judge one layout and commit another (the tree without the ratios that gave way)",
-    patches: [[change, "return { ...laid, tree: written, short:", "return { ...laid, tree, short:"]],
+    patches: [[change, "return { laid, tree: written, split: writtenSplit };", "return { laid, tree, split: writtenSplit };"]],
     by: [LEAST, /what can fit, does: drawn as judged/],
   },
   {
