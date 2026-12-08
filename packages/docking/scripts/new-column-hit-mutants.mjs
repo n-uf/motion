@@ -26,7 +26,7 @@ const PIECES = "  return pieces.length === 0 ? [drawn] : pieces;";
 const NO_RAIL = "  const pieces = (railDrawn(rail) ? rects.flatMap((h) => subtract(h, rail.rect)) : rects).filter((p) => p.width > EPS && p.height > EPS);";
 const SETTLE = "settle(l, seen, state, dragged, built, options.emptyLanes, laneRectOver(byLane.get(l.id)!, seen, marking).rect)";
 const ZONES = "? lineZone(list!, seen, l.rect) : [];";
-const PENDING_IF = "        if (!s && !inLane(held, p)) {";
+const ENTER_OVER_REFUSED = "            if ((gate(l) || overRefused(l)) && (!entered || deep > depthIn(entered, p, regions.stage))) entered = l;";
 const CUT_ONLY = "  const laneList = settled.map((l) => (halves.has(l.id) ? lessZones(l, zones) : l));";
 const CUT = "ps.flatMap((p) => subtract(p, z))";
 const KEPT = "  return pieces.length === 0 ? lane : { ...lane, hits: pieces };";
@@ -148,10 +148,12 @@ const MUTANTS = [
   },
   {
     n: 25,
-    what: "Pending beyond the corner hold: a lane the held lane touches is pending also while the held lane keeps its spot, near it",
+    what: "Pending beyond the corner hold, with no held lane at all: a lane over a refused place is no longer entered at once, only pending",
     // (A path out of the package, as mutant 24: the landing model the docking property loads.) The allowance "pending past
-    // the corner hold" covers only a last frame with no spot, past `exit + path`; this pending is outside it.
-    patches: [[`../motion/${landing}`, PENDING_IF, "        if (!inLane(held, p)) {"]],
+    // the corner hold" covers only a last frame that keeps the held lane with no spot, past `exit + path`; this pending
+    // (no lane held) lies outside it, so the probes' frames must differ from 26.12.13's and the property go red. (A
+    // variant that made a touching lane pending near the held lane, its spot kept, survived: no probe reaches that.)
+    patches: [[`../motion/${landing}`, ENTER_OVER_REFUSED, "            if (gate(l) && (!entered || deep > depthIn(entered, p, regions.stage))) entered = l;"]],
     by: [T, /^over a refused place, /, /clause refused:/],
     bail: 0,
   },
