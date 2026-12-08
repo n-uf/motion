@@ -21,14 +21,9 @@
   room), the solve chooses that ratio, aiming at what each pane is owed, and the change writes it; where the next
   layout reads a pin and least sizes, the solve decides as the layout will and writes nothing. The next layout of the
   returned tree is the solve's layout, to the pixel. The solve does not find every tree that would spare every pane:
-  where none of its ratios does, the change is refused. A host opening a collapsed pane
-  commits the tree this gives and keeps the pin as the person set it; no pin is searched for. Such an expand can leave
-  another pane short. A pane left short was under its least size before the collapse, or the opening pane was: the
-  opening pane is owed its whole least size, so where it had less before the collapse it can take that room from a
-  neighbour that was fine. In seeded hosts with dividers set anywhere (measured at the time of the change), 1,124
-  panes were left short over 3,346 expands, all already under their least size; none was a fine neighbour, though the
-  rule allows it. There is no bound: such a pane can end with less than it had before the
-  collapse. The pane is reported in `short` for the host to show.
+  where none of its ratios does, the change is refused. A pane is under a size in one way only: the refusal of a
+  drop, the `short` report and the laws' tests read it with the same comparison (1e-6 px). Opening a collapsed pane is
+  no longer a change of this kind: it is `layOutExpand`.
 - **Added: `min?: LeastSize` on `SplitOptions` and `least?: number` on `SplitSide`.** `LeastSize` moved to the
   layout module and is still exported from `@n-uf/placement/tiling`; `leastOf` is internal.
 - In the drag sweeps with `min` (measured at the time of the change), refusals drop: at 900×650, from 552/1686/114 to 122/834/61 (first, second and third
