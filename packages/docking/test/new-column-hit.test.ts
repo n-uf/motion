@@ -148,7 +148,7 @@ const notHome = new Map<string, Set<string>>();
 const otherDiffs = new Map<string, number>();
 const carriedOn: string[] = [];
 const reachBars: number[] = [];
-/** The names of the probes the allowance "pending past the corner hold" covers (a name recurs in more than one window). */
+/** The probes (window and name) the allowance "pending past the corner hold" covers. */
 const allowedNames = new Set<string>();
 
 /** Points over `r`: every `dx` px across x, every `dy` px down y, half a pixel in from the edges. */
@@ -472,7 +472,7 @@ for (const w of hitWindows()) {
     if (b.entered) count("probes where a lane was entered");
     if (allowed) {
       count("probes with pending past the corner hold");
-      allowedNames.add(p.name);
+      allowedNames.add(`${w.name} | ${p.name}`);
     }
     if (b.lanes !== p.lanes) {
       // The lanes changed: by kind, what was entered before and what is entered now; the last frame (after the slow
@@ -513,8 +513,8 @@ describe("a new column's lane is hit on its line", () => {
       ["clause 1 points", "clause 1 lanes of a side's one line", "reach: walks onto a side's one line", "clause 2 points", "clause 3 points in a line's zone", "clause 3 points on a column's gap", "clause 9 points", "cut lanes", "walks", "seam points farther than depth", "probes with 26.12.13's lanes", "probes where a lane was entered", "probes with pending past the corner hold"].every((k) => (counts[k] ?? 0) > 0),
       JSON.stringify(counts),
     ).toBe(true);
-    // Exactly these, so the allowance cannot widen silently: 60 probe names, each in two windows.
-    expect(allowedNames.size, "probe names the allowance covers").toBe(60);
+    // Exactly these, so the allowance cannot widen silently: 60 distinct probes, each met twice (the window sweep lists each of them twice).
+    expect(allowedNames.size, "distinct probes (window and name) the allowance covers").toBe(60);
     expect(counts["probes with pending past the corner hold"], "probes (window and name) the allowance covers").toBe(120);
     expect(counts["cut lanes hit in more than one rect"] ?? 0, "a cut leaves more than one piece somewhere").toBeGreaterThan(0);
     expect(counts["clause 3 points of a line's zone outside its lane's rect"] ?? 0, "zone pieces outside the lane's rect").toBeGreaterThan(0);
