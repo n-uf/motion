@@ -40,8 +40,8 @@ const MUTANTS = [
     n: 3,
     what: "the opening pane claims first (the other side gives down to what it is owed wherever it can)",
     patches: [[layout, NEAREST, "const other = Math.min(owed, room);"]],
-    // With the check on the other panes the expand is refused instead, so the counts move.
-    by: [EXPAND, /the exception: every other pane keeps what it is owed|the exception's counts|a fixed case/],
+    // The opening side takes everything past the other side's owed size: the pane is drawn past its least size.
+    by: [EXPAND, /never ends above its least size|the exception: every other pane keeps what it is owed|the exception's counts|a fixed case/],
   },
   {
     n: 4,
