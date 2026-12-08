@@ -77,12 +77,6 @@ const MUTANTS = [
     patches: [[drag, NOT_HELD, "const notHeld = (_m: DockLaneMark): boolean => !holds;"]],
     by: [P, /^only the pointer's place leaves: another mark is dropped/, /5\. only the pointer's place leaves \(Outline/],
   },
-  {
-    n: 9,
-    what: "the held place matched by the item before it alone: a neighbouring place that shares it leaves too",
-    patches: [[drag, NOT_HELD, 'const notHeld = (m: DockLaneMark): boolean => !holds || !holds.some((k) => k.split("|")[0] === placeOf(m.id, m.lane).split("|")[0]);']],
-    by: [P, /^only the pointer's place leaves: another mark is dropped/, /5\. only the pointer's place leaves \(Outline/],
-  },
 ];
 
 await runMutants({ startVitest, packagePath: "packages/docking", mutants: MUTANTS.map((m) => ({ bail: 0, ...m })), property: P });

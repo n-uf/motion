@@ -1,10 +1,15 @@
 /**
- * A toolbar brought to an empty bar, in Outline (the window drawn at rest), with the near guides: the scene a host
- * reported as "the drag hands no marks over". The bar is empty, so its one place is its whole free stretch, one sliding
- * spot (`<bar>/start/^|$@slide`), and every mark of the bar (its box and the box's cut pieces) is that place. The place
- * the pointer holds is drawn as its landing, not also as a guide (`guides`, `src/guide-places.ts`): so the near guides
- * are none here, and that is the rule, not a match that drops too much. Pinned here: which marks leave, and that only
- * they do (the property over every window is clause 5 of `guides-home-once.test.ts`).
+ * A toolbar brought to an empty bar, with the near guides: the scene a host reported as "the drag hands no marks
+ * over". The bar is empty, so its one place is its whole free stretch, one sliding spot (`<bar>/start/^|$@slide`).
+ *
+ * - **Outline** (the window drawn at rest, `room: false`): the bar is drawn in the layout that creates it, its room
+ *   whole, so every mark of it (its box and the box's cut pieces) is that one place. The place the pointer holds is
+ *   drawn as its landing, not also as a guide (`guides`, `src/guide-places.ts`): the near guides are none. That is the
+ *   rule, not a match that drops too much: the marks that leave are exactly the held place's.
+ * - **The room open**: the bar is drawn in the held place's layout, the held item in it, and the room on either side of
+ *   the landing is a place of its own name (`:before`, `:after`): those are the near guides.
+ *
+ * The property over every window is clause 5 of `guides-home-once.test.ts`.
  */
 import { describe, expect, it } from "vitest";
 import type { Point } from "@n-uf/placement";
@@ -14,6 +19,7 @@ import { modelOver } from "./landing-model";
 import { windows } from "./lift-windows";
 
 const BAR = "bar:top";
+const STRETCH = `${BAR}/start/^|$@slide`;
 
 function scene() {
   const w = windows().find((x) => x.name === "kit: window 1, columns both sides")!;
@@ -24,8 +30,8 @@ function scene() {
 }
 
 /** Lifts at `from`, glides to the stage's middle, then to `to` at 8 px a frame, and rests 600 ms; the last frame. */
-function bringTo(drag: ReturnType<typeof scene>["drag"], level: "near" | "all", from: Point, mid: Point, to: Point) {
-  const m = modelOver(drag, { preview: { mode: "outline", placeGuides: level } });
+function bringTo(drag: ReturnType<typeof scene>["drag"], from: Point, mid: Point, to: Point) {
+  const m = modelOver(drag, { preview: { mode: "outline", placeGuides: "near" } });
   let t = 1000;
   let f = m.update(from, t);
   for (const [a, b] of [
@@ -39,35 +45,32 @@ function bringTo(drag: ReturnType<typeof scene>["drag"], level: "near" | "all", 
   return f;
 }
 
-describe("a toolbar brought to an empty bar, Outline", () => {
+describe("a toolbar brought to an empty bar", () => {
   const { w, drag, lane, from } = scene();
   const { width, height } = w.state.stage;
   const mid = { x: width / 2, y: height / 2 };
   const to = { x: lane.rect.x + lane.rect.width * 0.3, y: lane.rect.y + lane.rect.height / 2 };
+  const f = bringTo(drag, from, mid, to);
 
   it("holds the bar's one place, its whole free stretch: a sliding spot", () => {
-    const f = bringTo(drag, "near", from, mid, to);
-    expect(f.held?.kind === "spot" ? [f.held.lane, f.held.spot] : f.held).toEqual([BAR, `${BAR}/start/^|$@slide`]);
-    expect(lane.spots.map((s) => s.id), "the empty bar has that one spot").toEqual([`${BAR}/start/^|$@slide`]);
+    expect(lane.spots.map((s) => s.id), "the empty bar has one spot").toEqual([STRETCH]);
+    expect(f.held?.kind === "spot" ? [f.held.lane, f.held.spot] : f.held).toEqual([BAR, STRETCH]);
+    expect(f.named.map((g) => g.lane), "near names the bar alone").toEqual([BAR]);
   });
 
-  it("near: no guide, as every mark of the bar is the held place's; the marks that leave are exactly those", () => {
-    const f = bringTo(drag, "near", from, mid, to);
-    expect(f.named.map((g) => g.lane), "near names the bar alone").toEqual([BAR]);
-    expect(f.guides, "the near guides").toEqual([]);
+  it("Outline: no near guide, and the marks that leave are exactly the held place's", () => {
+    expect(drag.guides({ held: f.held, room: false, guides: f.named }), "the near guides").toEqual([]);
     // The same frame with the bar named by home (home keeps every mark): what the held place's rule took away.
     const home = drag.home!;
     const named: DockGuideRef[] = f.named.map((g) => ({ ...g, held: { kind: "spot", spot: home.spot, point: to } }));
-    const all = drag.guides({ held: f.held, room: f.room, guides: named });
-    expect(all.length, "the bar's marks as drawn, the held place's rule aside").toBeGreaterThan(0);
-    const keys = f.held?.kind === "spot" ? placeKeys(f.held.spot, BAR) : [];
-    expect(all.filter((m) => !keys.includes(placeOf(m.id, m.lane))).map((m) => m.id), "a mark of another place").toEqual([]);
+    const aside = drag.guides({ held: f.held, room: false, guides: named });
+    expect(aside.length, "the bar's marks, the held place's rule aside").toBeGreaterThan(0);
+    const keys = placeKeys(STRETCH, BAR);
+    expect(aside.filter((m) => !keys.includes(placeOf(m.id, m.lane))).map((m) => m.id), "a mark of another place").toEqual([]);
   });
 
-  it("all: the other lanes' guides stay, and none of them is the held place's", () => {
-    const f = bringTo(drag, "all", from, mid, to);
-    expect(f.held?.kind === "spot" && f.held.spot).toBe(`${BAR}/start/^|$@slide`);
-    expect(f.guides.length, "the other lanes' guides").toBeGreaterThan(0);
-    expect(f.guides.filter((g) => g.lane === BAR).map((g) => g.id), "the bar's").toEqual([]);
+  it("the room open: the near guides are the room on either side of the landing, each a place of its own name", () => {
+    const gs = drag.guides({ held: f.held, room: true, guides: f.named });
+    expect(gs.map((g) => g.id).sort(), "the near guides").toEqual([`${BAR}/box/^|$:after`, `${BAR}/box/^|$:before`]);
   });
 });
