@@ -257,11 +257,11 @@ describe("An expand draws the layout as stored", () => {
 
 describe("The exception: the stored layout gives the pane no more than it holds collapsed", () => {
   it("over the seeded expands: it opens wherever other panes can spare, and only there; the share is the order of claims", () => {
-    const rows = new Map<string, { population: number; spare: number; opens: number; noSpare: number; noSpareOpens: number; along: number[]; least: number }>();
+    const rows = new Map<string, { population: number; spare: number; opens: number; noSpare: number; noSpareOpens: number; least: number; underLeast: number }>();
     for (const { set, e } of expands()) {
       const r = run(e);
       if (!r.exception) continue;
-      const row = rows.get(set) ?? { population: 0, spare: 0, opens: 0, noSpare: 0, noSpareOpens: 0, along: [], least: 0 };
+      const row = rows.get(set) ?? { population: 0, spare: 0, opens: 0, noSpare: 0, noSpareOpens: 0, least: 0, underLeast: 0 };
       rows.set(set, row);
       row.population++;
       const along = dim(e.panes.get(e.opening)!.pin!.axis);
@@ -279,6 +279,15 @@ describe("The exception: the stored layout gives the pane no more than it holds 
         }
         expect(apart(r.next.panes, r.result.panes), "the exception: the next layout of the returned tree is the expand's").toBeLessThanOrEqual(1e-6);
         expect(got, "the exception: an opened pane gets more than it holds collapsed").toBeGreaterThan(BAR);
+        // Opened under its least size: drawn, not refused, and named in `short`.
+        if (under(got, e.panes.get(e.opening)!.box[along])) {
+          row.underLeast++;
+          expect(r.result.short?.pane, "a pane the exception opens under its least size is in short, with refused null").toBe(e.opening);
+        }
+      } else {
+        expect(r.result.short, "short is empty on a refusal").toBeNull();
+        expect(r.result.tree, "on a refusal nothing changed: the tree as it came").toBe(r.tree);
+        expect(apart(r.result.panes, r.stored.panes), "on a refusal nothing changed: the layout as stored").toBe(0);
       }
       // The council's no-room test: no share opens the pane, from the collapsed layout, judged against the stored one.
       const collapsed = layoutSplitTree(e.tree, e.area, opts(shut(e.panes, e.opening), e.floors, e.gap, e.handle)).panes;
@@ -291,20 +300,20 @@ describe("The exception: the stored layout gives the pane no more than it holds 
       row.spare++;
       if (!opened) continue;
       row.opens++;
-      row.along.push(got);
       if (!under(got, e.panes.get(e.opening)!.box[along])) row.least++;
       // The pane gets no less than the yardstick finds.
       expect(got, "the exception: the pane gets what the others can spare (the yardstick's share)").toBeGreaterThanOrEqual(bisected(e, r.stored.panes, r.stored.panes) - 1e-3);
     }
-    const counts = Object.fromEntries([...rows].map(([set, row]) => [set, [row.population, row.spare, row.opens, row.noSpare, row.noSpareOpens, row.least]]));
+    const counts = Object.fromEntries([...rows].map(([set, row]) => [set, [row.population, row.spare, row.opens, row.noSpare, row.noSpareOpens, row.least, row.underLeast]]));
     // Population (the stored layout gives the pane its bar or less), with room by the yardstick, opened, without room
-    // by the yardstick, opened without room, opened at the full least size. The one chrome expand opened without room
-    // by the yardstick opens at its full least size (166 px), every other pane kept: the yardstick's search runs the
-    // change's solve, where a pin inside the opening side shares its split by the least sizes, so it never finds it.
-    expect(counts, "the exception's counts (population, with room, opened, without room, opened without room, at full least)").toEqual({
-      chrome: [396, 246, 246, 150, 1, 99],
-      body: [231, 0, 0, 231, 0, 0],
-      "96 shape": [184, 115, 115, 69, 0, 40],
+    // by the yardstick, opened without room, opened at the full least size (with room), opened under its least size
+    // (all opens, each in `short`). The one chrome expand opened without room by the yardstick opens at its full least
+    // size (166 px), every other pane kept: the yardstick's search runs the change's solve, where a pin inside the
+    // opening side shares its split by the least sizes, so it never finds it.
+    expect(counts, "the exception's counts (population, with room, opened, without room, opened without room, at full least, under least)").toEqual({
+      chrome: [396, 246, 246, 150, 1, 99, 147],
+      body: [231, 0, 0, 231, 0, 0, 0],
+      "96 shape": [184, 115, 115, 69, 0, 40, 75],
     });
   });
 
@@ -328,5 +337,62 @@ describe("The exception: the stored layout gives the pane no more than it holds 
     expect(r.result.panes.get(0)!.height, "the pane opens at its least size").toBeCloseTo(96, 9);
     expect(r.result.panes.get(1)!.height, "its sibling keeps its least size").toBeCloseTo(40, 9);
     expect(r.result.panes.get(2)!.height, "the other pane keeps the rest, more than it is owed").toBeCloseTo(264, 9);
+  });
+});
+
+describe("A refusal is all or nothing", () => {
+  /** `tree` expanded under chrome floors (28 px, no net), gap 0, the panes in `opening` each holding a 28 px bar along y. */
+  const expand = (tree: Node, panes: ReadonlyMap<K, Pane>, area: Rect, opening: readonly K[]) => {
+    const host = opts(panes, "chrome", 0, 0);
+    const stored = layoutSplitTree(tree, area, host);
+    const given: StackedSplit<K> = { split: tree };
+    const result = layOutExpand(given, new Map(opening.map((k) => [k, { axis: "y" as const, length: BAR }])), { ...host, ops, area });
+    return { stored, given, result };
+  };
+  const refusedWhole = (x: ReturnType<typeof expand>, pane: K, what: string): void => {
+    expect(x.result.refused?.pane, `all or nothing: ${what}: refused`).toBe(pane);
+    expect(x.result.short, `all or nothing: ${what}: short is empty on a refusal`).toBeNull();
+    expect(x.result.tree, `all or nothing: ${what}: nothing of the result is applied`).toBe(x.given);
+    expect(apart(x.result.panes, x.stored.panes), `all or nothing: ${what}: drawn as stored`).toBe(0);
+  };
+
+  it("several panes in one call, one with room beside it and one without: the whole expand is refused", () => {
+    // Left, 200 px wide: the fixed case above (pane 0 opens to 96). Right: pane 3 (least 96) over pane 4 (least 372),
+    // at ratio 0.02: pane 3 is at its 28 px floor and pane 4 holds exactly its least size, so nothing can be spared.
+    const panes = new Map<K, Pane>([
+      [0, { box: { width: 40, height: 96 }, pin: { axis: "y", length: 200, keep: false } }],
+      [1, { box: { width: 40, height: 40 } }],
+      [2, { box: { width: 40, height: 60 } }],
+      [3, { box: { width: 40, height: 96 } }],
+      [4, { box: { width: 40, height: 372 } }],
+    ]);
+    const left: Node = { id: "root", axis: "y", ratio: 0.1, a: { id: "top", axis: "y", ratio: 0.5, a: { pane: 0 }, b: { pane: 1 } }, b: { pane: 2 } };
+    const right: Node = { id: "right", axis: "y", ratio: 0.02, a: { pane: 3 }, b: { pane: 4 } };
+    const tree: Node = { id: "sides", axis: "x", ratio: 0.5, a: left, b: right };
+    const area = { x: 0, y: 0, width: 400, height: 400 };
+    const alone = expand(tree, panes, area, [0]);
+    expect(alone.result.refused, "pane 0 alone opens").toBeNull();
+    expect(alone.result.panes.get(0)!.height, "pane 0 alone opens at its least size").toBeCloseTo(96, 9);
+    refusedWhole(expand(tree, panes, area, [3]), 3, "pane 3 alone, no room");
+    const both = expand(tree, panes, area, [0, 3]);
+    refusedWhole(both, 3, "one with room and one without");
+  });
+
+  it("panes on both sides of a short split: one would open, the other not, and the whole expand is refused", () => {
+    // 200 px high: pane 3 (least 96) over (pane 5, least 96, over pane 6, least 140), both splits at ratio 0.02: panes 3
+    // and 5 at their 28 px floors, pane 6 at 144. The outer split is short for both sides; the inner one gives pane 5
+    // what pane 6 can spare (32 px), but nothing reaches pane 3.
+    const panes = new Map<K, Pane>([
+      [3, { box: { width: 40, height: 96 } }],
+      [5, { box: { width: 40, height: 96 } }],
+      [6, { box: { width: 40, height: 140 } }],
+    ]);
+    const tree: Node = { id: "outer", axis: "y", ratio: 0.02, a: { pane: 3 }, b: { id: "inner", axis: "y", ratio: 0.02, a: { pane: 5 }, b: { pane: 6 } } };
+    const area = { x: 0, y: 0, width: 200, height: 200 };
+    const five = expand(tree, panes, area, [5]);
+    expect(five.result.refused, "pane 5 alone opens").toBeNull();
+    expect(five.result.panes.get(5)!.height, "pane 5 alone opens past its bar").toBeGreaterThan(BAR);
+    const both = expand(tree, panes, area, [3, 5]);
+    refusedWhole(both, 3, "both sides of a short split");
   });
 });

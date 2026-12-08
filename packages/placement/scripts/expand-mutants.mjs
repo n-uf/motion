@@ -45,6 +45,18 @@ const MUTANTS = [
     patches: [[layout, "need: least && yields?.(child) ? Math.max(need, least(child)) : need,", "need,"]],
     by: [EXPAND, /a fixed case|the exception's counts/],
   },
+  {
+    n: 5,
+    what: "a refusal is not all or nothing (refused only where no opening pane opens; the others applied)",
+    patches: [
+      [
+        change,
+        "if (!held(pane, solved.laid.panes.get(pane))) continue;",
+        "if (!held(pane, solved.laid.panes.get(pane)) || [...opening].some((p) => !held(p, solved.laid.panes.get(p)))) continue;",
+      ],
+    ],
+    by: [EXPAND, /all or nothing/],
+  },
 ];
 
 // The file runs whole for every mutant (no `property`): each names the assertion that has to fail, wherever it sits.
