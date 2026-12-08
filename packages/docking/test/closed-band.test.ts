@@ -25,6 +25,8 @@
  *    release joins the column or floats, never a new column.
  * 4. **The rule as stated:** the side's one line is never hit over such a band (its `hits` meet no band), except where
  *    the band covers its whole box.
+ * 5. **The inner margin, fast:** 2, 6, 8.5 and 10.5 px inside the band's inner side, a release at 8 or 120 px a frame
+ *    opens no new column (it joins or floats; a slow one there can still open one: pending, below).
  * **Pending** (an expected failure, `it.fails`): on the outer strip a release joins the column at every pace. A fast
  * one floats there today; it joins once a column that draws nothing gets no new-column line beside it. And, for the same
  * later change, 2, 6, 8.5 and 10.5 px inside the band's inner side a release joins the column at every pace (today a release there
@@ -205,6 +207,7 @@ describe("a closed column's band joins it at every pace", () => {
               if (part === "outer" && k !== "joins" && k !== "floats") failed("3", where);
               if (part === "outer" && k !== "joins") failed("pending", where);
               if (part === "inner margin" && k !== "joins") failed("pending inner", where);
+              if (part === "inner margin" && pace !== 2 && k === "new column") failed("5", where);
             });
           }
       }
@@ -228,6 +231,7 @@ describe("a closed column's band joins it at every pace", () => {
     ["2", "a release on a closed column's band, more than 12 px inside its inner side and at least 8 px inside an outer side not on the window's edge, joins it at 2, 8 and 120 px a frame"],
     ["3", "within 8 px of a closed column's band's outer side, a release joins it or floats at 2, 8 and 120 px a frame, never a new column"],
     ["4", "the side's one line is never hit over a closed column's band"],
+    ["5", "2, 6, 8.5 and 10.5 px inside a closed column's band's inner side, a release at 8 and 120 px a frame opens no new column"],
   ])("clause %s: %s", (clause, what) => {
     expect((fail[clause] ?? []).slice(0, 20), `clause ${clause}: ${what}: ${(fail[clause] ?? []).length} failures`).toEqual([]);
   });
