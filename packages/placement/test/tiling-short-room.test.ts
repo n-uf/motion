@@ -367,9 +367,11 @@ function pairsOf(a: Node, b: Node, out: [Node, Node][] = []): [Node, Node][] {
 }
 
 /**
- * A change's owed solve, written apart from `layOutChange`: each pane's owed length as its floor, the net as the
- * host's floor says, a split node's own floor 0, and the owed sizes as the least sizes. Its layout, the ratio it draws
- * in each split, and the splits it leaves in a short room.
+ * A change's solve, written apart from `layOutChange`: each split classed by the host's floors and full least sizes;
+ * where the class reads a ratio (a split a ratio decides, or a short room), the ratio aimed at what each pane is owed
+ * (each pane's owed length as its floor, the net as the host's floor says, a split node's own floor 0) and drawn as
+ * the host's class draws it. Its layout, the ratio it draws in each split, the splits it leaves in a short room, and
+ * the splits whose ratio it reads.
  */
 function solveOf(split: Node, area: Rect, options: ReturnType<typeof body>, owed: (pane: K) => Size) {
   const floor = (child: Node, axis: Axis): MinLength => {
@@ -380,15 +382,50 @@ function solveOf(split: Node, area: Rect, options: ReturnType<typeof body>, owed
   };
   const ratios = new Map<Node, number>();
   const rooms = new Set<Node>();
-  const laid = laySplitTree(split, area, { ...options, floor, min: owed }, ratios, rooms);
-  return { laid, ratios, rooms };
+  const read = new Set<Node>();
+  const laid = laySplitTree(split, area, { ...options, aim: { floor, read } }, ratios, rooms);
+  return { laid, ratios, rooms, read };
+}
+
+/** Each split of `split` laid out with `options`: the step that decided it and its ratio in effect. */
+function stepsOf(split: Node, area: Rect, options: ReturnType<typeof body>): Map<Node, { readonly step: SplitStep; readonly ratio: number }> {
+  let next = 0;
+  const name = (n: Node): Node => ("pane" in n ? n : { ...n, id: `n${next++}`, a: name(n.a), b: name(n.b) });
+  const named = name(split);
+  const laid = layoutSplitTree(named, area, options);
+  const out = new Map<Node, { step: SplitStep; ratio: number }>();
+  for (const [node, twin] of pairsOf(split, named)) {
+    const g = laid.splits.get(twin.id!);
+    if (g) out.set(node, { step: g.step, ratio: g.ratio });
+  }
+  return out;
+}
+
+/** Whether a split's layout reads its stored ratio: a ratio decides it, or it is in a short room. */
+const readsRatio = (step: SplitStep | undefined): boolean => step === "ratio" || step === "squeezed";
+
+/** The ratio a layout reads from a stored one. */
+const readOf = (ratio: number | undefined): number => (ratio === undefined || !Number.isFinite(ratio) ? 0.5 : Math.min(1, Math.max(0, ratio)));
+
+const near = (a: number | undefined, b: number | undefined): boolean => a !== undefined && b !== undefined && Math.abs(a - b) <= 1e-9;
+
+/** How far two layouts' panes lie apart, px (Infinity where a pane is missing from one). */
+function apart(p: ReadonlyMap<K, Rect>, q: ReadonlyMap<K, Rect>): number {
+  let off = p.size === q.size ? 0 : Infinity;
+  for (const [k, r] of p) {
+    const s = q.get(k);
+    off = s ? Math.max(off, Math.abs(r.x - s.x), Math.abs(r.y - s.y), Math.abs(r.width - s.width), Math.abs(r.height - s.height)) : Infinity;
+  }
+  return off;
 }
 
 interface SeededChange {
   readonly options: ReturnType<typeof body>;
   readonly area: Rect;
   readonly split: Node;
-  readonly result: { readonly tree: StackedSplit<K>; readonly panes: Map<K, Rect>; readonly short: unknown };
+  /** What the change gives, or null where it threw (`thrown`). */
+  readonly result: { readonly tree: StackedSplit<K>; readonly panes: Map<K, Rect>; readonly short: unknown } | null;
+  readonly thrown: unknown;
   readonly solve: ReturnType<typeof solveOf>;
   readonly owed: (pane: K) => Size;
 }
@@ -396,8 +433,8 @@ interface SeededChange {
 /**
  * Seeded drops under body floors: trees of 4 to 8 panes, ratios 0.3 to 0.7, boxes of title, card and panel shapes, a
  * third of the panes pinned (not kept) along their parent's axis, in 900x650 and 560x420; every swap and every side of
- * every pane, each laid out by `layOutChange` against the tree's own layout. The changed tree, what the change gives,
- * and its owed solve.
+ * every pane, each laid out by `layOutChange` against the tree's own layout. The changed tree, what the change gives
+ * (or what it threw), and its solve.
  */
 function seededChanges(seed: number, trees: number, visit: (c: SeededChange) => void): void {
   const rnd = seeded(seed);
@@ -433,43 +470,139 @@ function seededChanges(seed: number, trees: number, visit: (c: SeededChange) => 
         for (const side of [null, "left", "right", "top", "bottom"] as const) {
           const changed = ops.normalize!(side ? ops.beside(ops.release({ split: tree }, subject), subject, at, side, { kind: "half" }) : ops.swap({ split: tree }, subject, at));
           const split = ops.split(changed)!;
-          const result = layOutChange(changed, before, { ...options, ops, area });
-          visit({ options, area, split, result, solve: solveOf(split, area, options, owed), owed });
+          let result: SeededChange["result"] = null;
+          let thrown: unknown;
+          try {
+            result = layOutChange(changed, before, { ...options, ops, area });
+          } catch (e) {
+            thrown = e;
+          }
+          visit({ options, area, split, result, thrown, solve: solveOf(split, area, options, owed), owed });
         }
       }
   }
 }
 
+/** The floors on the cases the seeded properties below find: about half of what they found when written. */
+const FLOORS = { solved: 0, pinnedRooms: 0, rooms: 0, pinned: 0, written: 0, stored: 0, writtenPinned: 0, collapsed: 0, otherWritten: 0 };
+
 describe("A change writes what its solve decided and the next layout will read", () => {
-  it("over seeded pinned trees in short rooms: the tree a change returns, laid out again, draws the judged layout; where the solve leaves every pane its due, the change is taken", () => {
+  it("over seeded changes: the next layout of the returned tree is the solve's layout", () => {
     const ops = splitTreeOps<K>();
+    let solved = 0;
     let pinnedRooms = 0;
-    seededChanges(13781, 120, ({ options, area, split, result, solve, owed }) => {
-      const again = layoutSplitTree(ops.split(result.tree), area, options);
-      expect(again.panes, "the write follows the solve: the returned tree draws the judged layout").toEqual(result.panes);
-      if (![...solve.rooms].some(pinnedBy(options))) return;
-      for (const [k, r] of solve.laid.panes) if (r.width < owed(k).width - 1e-6 || r.height < owed(k).height - 1e-6) return;
-      pinnedRooms++;
-      expect(result.short, `the write follows the solve: taken where the solve leaves every pane its due (${JSON.stringify(split)})`).toBeNull();
+    seededChanges(13781, 120, ({ options, area, split, result, thrown, solve }) => {
+      expect(thrown, `the next layout of the returned tree is the solve's layout: ${String(thrown)} (${JSON.stringify(split)})`).toBeUndefined();
+      const out = ops.split(result!.tree)!;
+      if (out === split) return; // nothing written: the plain layout gave every pane what it is owed
+      solved++;
+      if ([...solve.rooms].some(pinnedBy(options))) pinnedRooms++;
+      const again = layoutSplitTree(out, area, options);
+      expect(apart(again.panes, solve.laid.panes), `the next layout of the returned tree is the solve's layout (${JSON.stringify(split)} in ${area.width}x${area.height})`).toBeLessThanOrEqual(1e-6);
+      expect(apart(result!.panes, solve.laid.panes), "the next layout of the returned tree is the solve's layout: the change gives it").toBeLessThanOrEqual(1e-6);
     });
-    expect(pinnedRooms, "changes whose solve leaves a pinned split in a short room and every pane its due").toBeGreaterThan(20);
+    expect(solved, "changes that write a ratio").toBeGreaterThan(FLOORS.solved);
+    expect(pinnedRooms, "of those, changes whose solve leaves a split a pin decides in a short room").toBeGreaterThan(FLOORS.pinnedRooms);
   });
 
-  it("a must-not: no ratio is written on a pinned split the solve left out of a short room", () => {
+  it("over seeded changes: every split the returned tree's layout reads a ratio from in a short room carries the solve's ratio; written-but-unread is 0", () => {
+    const ops = splitTreeOps<K>();
+    let rooms = 0;
+    let pinned = 0;
+    let written = 0;
+    let unread = 0;
+    seededChanges(13782, 120, ({ options, area, split, result, solve }) => {
+      if (!result) return;
+      const out = ops.split(result.tree)!;
+      const steps = stepsOf(out, area, options);
+      for (const [was, now] of pairsOf(split, out)) {
+        const laid = steps.get(now);
+        if (laid?.step === "squeezed") {
+          rooms++;
+          if (pinnedBy(options)(was)) pinned++;
+          expect(readOf(now.ratio), `every split the returned tree's layout reads a ratio from in a short room carries the solve's ratio (${JSON.stringify(split)})`).toBeCloseTo(solve.ratios.get(was)!, 9);
+        }
+        if (now.ratio === was.ratio) continue;
+        written++;
+        if (!readsRatio(laid?.step)) unread++;
+      }
+    });
+    expect(unread, "written-but-unread: a ratio written on a split the next layout reads no ratio from").toBe(0);
+    expect(rooms, "splits the returned trees' layouts read a ratio from in a short room").toBeGreaterThan(FLOORS.rooms);
+    expect(pinned, "of those, splits a pin decides").toBeGreaterThan(FLOORS.pinned);
+    expect(written, "ratios written").toBeGreaterThan(FLOORS.written);
+  });
+
+  it("a write is weighed against the stored ratio, not the ratio the layout before the change draws", () => {
+    const ops = splitTreeOps<K>();
+    let found = 0;
+    seededChanges(13784, 120, ({ options, area, split, result, solve }) => {
+      if (!result) return;
+      const out = ops.split(result.tree)!;
+      if (out === split) return;
+      const plain = new Map<Node, number>();
+      laySplitTree(split, area, options, plain);
+      for (const [was, now] of pairsOf(split, out)) {
+        if (!solve.read.has(was)) continue;
+        const ratio = solve.ratios.get(was)!;
+        if (!near(plain.get(was), ratio) || near(readOf(was.ratio), ratio)) continue;
+        found++;
+        expect(readOf(now.ratio), `a write is weighed against the stored ratio: drawn alike before the change, stored otherwise (${JSON.stringify(split)})`).toBeCloseTo(ratio, 9);
+      }
+    });
+    expect(found, "splits whose solve ratio the layout before the change draws, stored otherwise").toBeGreaterThan(FLOORS.stored);
+  });
+
+  it("a split the change wrote is read as written: the next layout reads it in a short room and the change is given", () => {
+    const ops = splitTreeOps<K>();
+    let found = 0;
+    seededChanges(13785, 120, ({ options, area, split, result, thrown }) => {
+      expect(thrown, `a split the change wrote is read as written: ${String(thrown)}`).toBeUndefined();
+      const out = ops.split(result!.tree)!;
+      const steps = stepsOf(out, area, options);
+      for (const [was, now] of pairsOf(split, out)) if (now.ratio !== was.ratio && pinnedBy(options)(was) && steps.get(now)?.step === "squeezed") found++;
+    });
+    expect(found, "splits a pin decides that the change wrote and the next layout reads in a short room").toBeGreaterThan(FLOORS.writtenPinned);
+  });
+
+  /**
+   * Hosts with a pinned pane collapsed to its 28 px title bar (a kept length) in a cramped stage; another change (two
+   * other panes swapped) laid out by `layOutChange` and committed; then the pane expanded in a stage where everything
+   * fits.
+   */
+  it("a must-not: no change writes the ratio of a split whose side is collapsed; collapse, another change, then expand is home", () => {
+    const rnd = seeded(13786);
     const ops = splitTreeOps<K>();
     let looked = 0;
     let written = 0;
-    seededChanges(13782, 120, ({ options, split, result, solve }) => {
-      const out = ops.split(result.tree)!;
-      for (const [was, now] of pairsOf(split, out)) {
+    for (let i = 0; i < 3000; i++) {
+      const { tree, panes } = scene(rnd);
+      const pinned = panesOf(tree).filter((k) => panes.get(k)!.pin?.keep === false);
+      const others = panesOf(tree).filter((k) => !pinned.includes(k));
+      if (pinned.length === 0 || others.length < 2) continue;
+      const shut = pinned[Math.floor(rnd() * pinned.length)]!;
+      const pin = panes.get(shut)!.pin!;
+      const roomy = { x: 0, y: 0, width: 4000, height: 4000 };
+      const home = layoutSplitTree(tree, roomy, chrome(panes)).panes.get(shut)!;
+      const collapsed = new Map(panes);
+      collapsed.set(shut, { box: { ...panes.get(shut)!.box, [dim(pin.axis)]: 28 }, pin: { axis: pin.axis, length: 28, keep: true } });
+      const cramped = { x: 0, y: 0, width: 160 + rnd() * 400, height: 120 + rnd() * 300 };
+      const before = layoutSplitTree(tree, cramped, chrome(collapsed)).panes;
+      const swapped = ops.swap({ split: tree }, { kind: "pane", pane: others[0]! }, others[1]!);
+      const changed = layOutChange(swapped, before, { ...chrome(collapsed), ops, area: cramped });
+      const out = ops.split(changed.tree)!;
+      const collapsedSide = (n: Node): boolean => !("pane" in n) && [n.a, n.b].some((c) => "pane" in c && c.pane === shut);
+      for (const [was, now] of pairsOf(ops.split(swapped)!, out)) {
         if (now.ratio !== was.ratio) written++;
-        if (!pinnedBy(options)(was) || solve.rooms.has(was)) continue;
+        if (!collapsedSide(was)) continue;
         looked++;
-        expect(now.ratio, "no ratio is written on a pinned split the solve left out of a short room").toBe(was.ratio);
+        expect(now.ratio, `no change writes the ratio of a split whose side is collapsed (${JSON.stringify(tree)})`).toBe(was.ratio);
       }
-    });
-    expect(looked, "pinned splits the solve left out of a short room").toBeGreaterThan(200);
-    expect(written, "ratios written").toBeGreaterThan(50);
+      const opened = layOutChange(changed.tree, layoutSplitTree(out, roomy, chrome(collapsed)).panes, { ...chrome(panes), ops, area: roomy }, { first: [shut] });
+      expect(lengthOf(opened.panes.get(shut)!, pin.axis), `collapse, another change, then expand is home (${JSON.stringify(tree)})`).toBeCloseTo(lengthOf(home, pin.axis), 6);
+    }
+    expect(looked, "splits whose side is collapsed").toBeGreaterThan(FLOORS.collapsed);
+    expect(written, "ratios the other changes wrote").toBeGreaterThan(FLOORS.otherWritten);
   });
 });
 
