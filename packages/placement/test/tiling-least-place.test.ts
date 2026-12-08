@@ -1,7 +1,7 @@
 /**
  * ./tiling, a least size that depends on place (`LeastSize`): "`min` is asked for the tree being laid out, each pane
  * once per tree. A pane is owed its least size in that tree, or its size before the change where that is smaller."
- * docs/placement.md, *Least sizes*.
+ * docs/placement.md, *One least size*.
  *
  * Scenes: seeded trees of 3 to 7 panes with boxes from 40 to 180 px, under two floor regimes ("chrome": every floor
  * 40 px, no net; "body": the floor is the box), some pinned. The place rule: the pane in the tree's first place (its
