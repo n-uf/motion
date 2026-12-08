@@ -584,3 +584,114 @@ describe("A refusal is all or nothing", () => {
     refusedWhole(both, 3, "both sides of a short split");
   });
 });
+
+type Path = readonly ("a" | "b")[];
+/** The path from `n` to `pane` (`a`/`b` steps), null where it is not in `n`. */
+function pathTo(n: Node, pane: K): Path | null {
+  if ("pane" in n) return n.pane === pane ? [] : null;
+  const a = pathTo(n.a, pane);
+  if (a) return ["a", ...a];
+  const b = pathTo(n.b, pane);
+  return b ? ["b", ...b] : null;
+}
+const nodeAt = (n: Node, path: Path): Node => path.reduce<Node>((m, step) => ("pane" in m ? m : m[step]), n);
+/** `n` with the split at `path` set to `ratio`. */
+function withRatio(n: Node, path: Path, ratio: number): Node {
+  if ("pane" in n) return n;
+  if (path.length === 0) return { ...n, ratio };
+  const [step, ...rest] = path;
+  return step === "a" ? { ...n, a: withRatio(n.a, rest, ratio) } : { ...n, b: withRatio(n.b, rest, ratio) };
+}
+/** A side's extent along `d` in a layout: the span of its panes (the gaps inside it are the same in both layouts). */
+function extentOf(laid: ReadonlyMap<K, Rect>, side: Node, d: "width" | "height"): number {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const k of panesOf(side)) {
+    const r = laid.get(k)!;
+    const at = d === "width" ? r.x : r.y;
+    lo = Math.min(lo, at);
+    hi = Math.max(hi, at + r[d]);
+  }
+  return hi - lo;
+}
+
+describe("Who gains in the exception: the opener's ancestor sides along its fold", () => {
+  it("over the seeded expands that open: gains only inside the opener's ancestor sides along the fold, by kind; losses bounded by the side they face", () => {
+    const EPS = 1e-6;
+    const kinds = { shares: 0, noRatio: 0, other: 0 };
+    const losses = { panes: 0, faced: 0 };
+    const misses = { outside: 0, underOwed: 0, across: 0, rider1: 0, rider2: 0, lossBound: 0 };
+    let opened = 0;
+    let worst: { gain: number; what: string } = { gain: 0, what: "" };
+    let worstRider2: { over: number; what: string } = { over: 0, what: "" };
+    for (const { set, e } of expands()) {
+      const r = run(e);
+      if (!r.exception || r.result.refused !== null) continue;
+      opened++;
+      const axis = e.panes.get(e.opening)!.pin!.axis;
+      const d = dim(axis);
+      const across = d === "width" ? "height" : "width";
+      const stored = r.stored.panes;
+      const laid = r.result.panes;
+      const written = r.result.tree.split!;
+      const line = pathTo(e.tree, e.opening)!;
+      const gainOf = (side: Node): number => extentOf(laid, side, d) - extentOf(stored, side, d);
+      /** Whether the next layout reads a ratio at the split at `path`: setting it elsewhere moves a pane. */
+      const reads = (path: Path): boolean =>
+        [0.05, 0.95].some((v) => apart(layoutSplitTree(withRatio(written, path, v), e.area, r.host).panes, r.next.panes) > EPS);
+      const what = `${set}: ${JSON.stringify(e.tree)} in ${e.area.width}x${e.area.height}, gap ${e.gap}, opening ${e.opening}`;
+      // The outermost ancestor split along the fold: below it, the opener's ancestor sides.
+      const first = line.findIndex((_, i) => (nodeAt(e.tree, line.slice(0, i)) as { axis?: Axis }).axis === axis);
+      // Rider 1: on the opener's line, at a split along the fold, the side without it gains only where no ratio is read.
+      for (let i = 0; i < line.length; i++) {
+        const x = nodeAt(e.tree, line.slice(0, i)) as { axis?: Axis };
+        if (x.axis !== axis) continue;
+        const other = nodeAt(e.tree, [...line.slice(0, i), line[i] === "a" ? "b" : "a"]);
+        if (gainOf(other) > EPS && reads(line.slice(0, i))) misses.rider1++;
+      }
+      // Rider 2: an ancestor side grows no more than the side inside it that holds the opener.
+      for (let i = 1; i < line.length; i++) {
+        const over = gainOf(nodeAt(e.tree, line.slice(0, i))) - gainOf(nodeAt(e.tree, line.slice(0, i + 1)));
+        if (over > EPS) {
+          misses.rider2++;
+          if (over > worstRider2.over) worstRider2 = { over, what: `${what}: the side at ${line.slice(0, i).join("") || "root"} grows ${over} more than the side inside it` };
+        }
+      }
+      for (const [k, q] of laid) {
+        if (k === e.opening) continue;
+        const s = stored.get(k)!;
+        if (Math.abs(q[across] - s[across]) > EPS) misses.across++;
+        const path = pathTo(e.tree, k)!;
+        let at = 0;
+        while (path[at] === line[at]) at++;
+        const lca = nodeAt(e.tree, line.slice(0, at)) as { axis?: Axis };
+        const gain = q[d] - s[d];
+        if (gain > EPS) {
+          if (first < 0 || at <= first) misses.outside++;
+          if (lca.axis === axis) {
+            if (reads(line.slice(0, at))) kinds.other++;
+            else kinds.noRatio++;
+          } else if (gain <= gainOf(nodeAt(e.tree, line.slice(0, at))) + EPS) kinds.shares++;
+          else kinds.other++;
+          if (gain > worst.gain) worst = { gain, what: `${what}: pane ${k} gains ${gain} (${s[d]} to ${q[d]})` };
+        } else if (gain < -EPS) {
+          losses.panes++;
+          const owed = Math.min(e.panes.get(k)!.box[d], s[d]);
+          if (under(q[d], owed)) misses.underOwed++;
+          // The opener's ancestor side it faces: the opener's side of the split that parts them, where it runs along the fold.
+          const faces = lca.axis === axis ? gainOf(nodeAt(e.tree, line.slice(0, at + 1))) : 0;
+          if (lca.axis === axis) losses.faced++;
+          if (-gain > faces + EPS) misses.lossBound++;
+        }
+      }
+    }
+    process.stderr.write(`MEASURE opened ${opened}; gains ${JSON.stringify(kinds)}; losses ${JSON.stringify(losses)}; misses ${JSON.stringify(misses)}\nMEASURE worst gain ${worst.gain}: ${worst.what}\nMEASURE worst rider 2: ${worstRider2.over}: ${worstRider2.what}\n`);
+    expect(misses.outside, "the property: an expand moves a pane outside the opener's ancestor sides").toBe(0);
+    expect(misses.underOwed, "the property: a pane shrinks to no less than it is owed").toBe(0);
+    expect(misses.across, "the property: no pane changes size across the fold").toBe(0);
+    expect(kinds.other, "the gains by kind: none other than a shared extent or a sibling no ratio decides").toBe(0);
+    expect(misses.rider1, "rider 1: the side without the opener gains only where no ratio is read").toBe(0);
+    expect(misses.rider2, "rider 2: an ancestor side grows no more than the side inside it that holds the opener").toBe(0);
+    expect(misses.lossBound, "the loss bound: no pane loses more along the fold than the opener's ancestor side it faces grows").toBe(0);
+  });
+});
