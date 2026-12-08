@@ -44,7 +44,8 @@ const MUTANTS = [
     n: 4,
     what: "the opening side asks only its needs, not its least sizes (a pin inside it shares them in proportion)",
     patches: [[layout, "need: least && yields?.(child) ? Math.max(need, least(child)) : need,", "need,"]],
-    by: [EXPAND, /a fixed case|the exception's counts/],
+    // Capped at its needs alone, a pin on the opening line shares them in proportion and takes from the pane beside it.
+    by: [EXPAND, /a fixed case|the exception's counts|every other pane keeps what it is owed/],
   },
   {
     n: 5,
