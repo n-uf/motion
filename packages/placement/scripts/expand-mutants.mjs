@@ -14,6 +14,8 @@ const EXPAND = "test/tiling-expand.test.ts";
 const change = "src/tiling/change.ts";
 const layout = "src/tiling/layout.ts";
 const fold = "src/tiling/fold-plan.ts";
+/** The nearest-first solve's one line: the other side gives down to what it is owed and never grows. */
+const NEAREST = "const other = Math.max(Math.min(stored[ya ? 1 : 0], room - line), Math.min(owed, room));";
 
 const MUTANTS = [
   {
@@ -36,8 +38,8 @@ const MUTANTS = [
   },
   {
     n: 3,
-    what: "the opening pane claims first (the other side yields in a short room)",
-    patches: [[layout, "return decideSplit(extent, gutter, ya ? 0 : 1, a, b).ratio;", "return decideSplit(extent, gutter, ya ? 1 : 0, a, b).ratio;"]],
+    what: "the opening pane claims first (the other side gives down to what it is owed wherever it can)",
+    patches: [[layout, NEAREST, "const other = Math.min(owed, room);"]],
     // With the check on the other panes the expand is refused instead, so the counts move.
     by: [EXPAND, /the exception: every other pane keeps what it is owed|the exception's counts|a fixed case/],
   },
@@ -94,7 +96,7 @@ const MUTANTS = [
     n: 10,
     what: "the check on the other panes is dropped (with a solve that lets the opening side claim first, its fault is applied)",
     patches: [
-      [layout, "return decideSplit(extent, gutter, ya ? 0 : 1, a, b).ratio;", "return decideSplit(extent, gutter, ya ? 1 : 0, a, b).ratio;"],
+      [layout, NEAREST, "const other = Math.max(0, Math.min(stored[ya ? 1 : 0], room - line));"],
       [change, "const othersKept = [...solved.laid.panes].every(([pane, r]) => {", "const othersKept = true || [...solved.laid.panes].every(([pane, r]) => {"],
     ],
     by: [EXPAND, /the exception: every other pane keeps what it is owed/],
@@ -104,6 +106,24 @@ const MUTANTS = [
     what: "the opener claims room across its fold (a side yields on splits along both axes)",
     patches: [[change, "opening.has(pane) && collapsed.get(pane)!.axis === axis);", "opening.has(pane));"]],
     by: [EXPAND, /across its fold/],
+  },
+  {
+    n: 12,
+    what: "the opener's side asks its sibling's least size where a ratio is read",
+    patches: [[layout, ": reads ? off(s, axis, child) : this.least(s, axis, child));", ": this.least(s, axis, child));"]],
+    by: [EXPAND, /the gains by kind|rider 1|nearest first/],
+  },
+  {
+    n: 13,
+    what: "the opener's side is cut to its aim",
+    patches: [[layout, NEAREST, "const other = Math.max(room - line, Math.min(owed, room));"]],
+    by: [EXPAND, /no ancestor side of the opener shrinks|an expand moves a pane outside|rider 2/],
+  },
+  {
+    n: 14,
+    what: "an expand moves a pane outside the opener's ancestor sides (other panes owed their least sizes, not what they had)",
+    patches: [[change, "return now ? { width: Math.min(asks.width, Math.max(0, now.width)), height: Math.min(asks.height, Math.max(0, now.height)) } : asks;", "return asks;"]],
+    by: [EXPAND, /an expand moves a pane outside the opener's ancestor sides/],
   },
 ];
 
