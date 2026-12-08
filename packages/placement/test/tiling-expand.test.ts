@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import type { Rect, Size } from "../index";
 import { under } from "../src/geometry";
 import { layOutChange, layOutExpand, layoutSplitTree, panesOf, splitTreeOps, type FixedLength, type MinLength, type Split, type StackedSplit } from "../src/tiling";
+import { laySplitTree } from "../src/tiling/layout";
 import { randomTree, seeded } from "./tiling-fixture";
 
 type K = number;
@@ -290,7 +291,26 @@ describe("The exception: the stored layout gives the pane no more than it holds 
         continue;
       }
       row.spare++;
-      if (!opened) continue;
+      if (!opened) {
+        const host = opts(e.panes, e.floors, e.gap, e.handle);
+        const owedOf = (k: K): Size => {
+          const b = e.panes.get(k)!.box;
+          if (k === e.opening) return b;
+          const s = r.stored.panes.get(k)!;
+          return { width: Math.min(b.width, s.width), height: Math.min(b.height, s.height) };
+        };
+        const read = new Set<Node>();
+        const ratios = new Map<Node, number>();
+        const aimFloor = (child: Node, axis: Axis, at: Node): MinLength => {
+          const h = host.floor(child, axis);
+          return "pane" in child ? { min: owedOf(child.pane)[dim(axis)], net: h.net } : { min: 0, net: h.net };
+        };
+        const yields = (child: Node): boolean => panesOf(child).includes(e.opening);
+        const solve = laySplitTree(e.tree, e.area, { ...host, aim: { floor: aimFloor, read, yields } }, ratios);
+        console.log(`MEASURE solve: opener ${JSON.stringify(solve.panes.get(e.opening))} ratios ${JSON.stringify([...ratios].map(([n, v]) => [(n as { id?: string }).id, v, read.has(n)]))} others ${JSON.stringify([...solve.panes].filter(([k]) => k !== e.opening).map(([k, q]) => [k, q.width.toFixed(1), q.height.toFixed(1), owedOf(k).width, owedOf(k).height]))}`);
+        console.log(`MEASURE spare refused ${set}: yardstick ${bisected(e, r.stored.panes, r.stored.panes).toFixed(2)} holds ${JSON.stringify(r.holds)} stored ${JSON.stringify(r.stored.panes.get(e.opening))} opening ${e.opening} ${JSON.stringify(e.tree)} ${e.area.width}x${e.area.height} gap ${e.gap} handle ${e.handle} panes ${JSON.stringify([...e.panes])} steps ${JSON.stringify([...r.stored.splits].map(([id, g]) => [id, g.step, g.ratio]))}`);
+        continue;
+      }
       row.opens++;
       row.along.push(got);
       if (!under(got, e.panes.get(e.opening)!.box[along])) row.least++;
