@@ -8,7 +8,7 @@
  *   reports its box, ratio and divider. `decideSplit` is one split's decision (what each side lands at), and
  *   `splitNeed` the least a tree lands at. A split may lay its panes out as master and stack. A drop splits a pane on a
  *   side or swaps with it (`paneTargets`, `paneRegion`, `dropOnPane`); `layOutChange` lays out and judges any
- *   change, so what can fit does (`dropFits` is the fit rule of two panes, for a host's own projected layout);
+ *   change, so what can fit does, and `layOutExpand` opens collapsed panes as the layout stores them (`dropFits` is the fit rule of two panes, for a host's own projected layout);
  *   `splitFromOrder` builds dwindle (split along the longer side). With a `fold` (`SplitFold`), `layoutSplitTree` folds
  *   a split that cannot keep its panes on their fold floors: one side open, the other a spine (`spines`, `folds`);
  *   `paintedSpines` gives where a rail's segments are painted at the host's offsets.
@@ -30,7 +30,7 @@ export type { Rect } from "../geometry";
 export { columns, grid, masterCount, masterRatio, masterStack, type MasterOptions, type OrderLayout, type OrderOptions, type TileOptions } from "./order";
 export { dropOnPane, panesOf, removePane, splitFromOrder, splitPane, swapPanes, type Split } from "./split";
 export { dropFits, type DropFitsOptions, type DropOptions, type DropVerdict, type LeastSize } from "./drop";
-export { layOutChange, type TilingChange, type TilingChangeJudged, type TilingChangeOptions } from "./change";
+export { layOutChange, layOutExpand, type TilingChange, type TilingChangeJudged, type TilingChangeOptions, type TilingExpand } from "./change";
 export { layoutSplit, splitNeed, type FixedLength, type MinLength, type SplitGeometry, type SplitLayout, type SplitOptions } from "./layout";
 export { layoutSplitTree, type FoldingSplitOptions } from "./tree-layout";
 export type { SplitFold, SplitFoldGeometry } from "./fold";

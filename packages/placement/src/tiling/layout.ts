@@ -82,12 +82,17 @@ export type LeastSize<K> = (pane: K) => Size;
  * it; where the class reads the ratio (`"ratio"`, or `"squeezed"`, a short room), the ratio is first chosen by
  * `decideSplit` on the sides' needs under `aim.floor` (what each pane is owed), at the stored ratio, and the split is
  * then decided as the host's options decide it at that ratio. Each split so decided goes into `aim.read`. The aim
- * never changes how a split is classed. @internal
+ * never changes how a split is classed.
+ *
+ * `aim.yields` (an expand's order of claims, `layOutExpand`): a side that claims last. Where the aim's needs don't fit
+ * a split's room and exactly one side yields, the other side's need is claimed first and the yielding side takes what
+ * is left (the ratio at that bound), whatever the stored ratio. @internal
  */
 export interface AimedSplitOptions<K> extends SplitOptions<K> {
   readonly aim?: {
     readonly floor: (child: Split<K>, axis: Axis, split: Split<K>) => MinLength;
     readonly read: Set<Split<K>>;
+    readonly yields?: (child: Split<K>) => boolean;
   };
 }
 
@@ -97,12 +102,28 @@ export const aimNeeds = <K>(options: AimedSplitOptions<K>): Needs<K> | null =>
 
 /**
  * Where an aim applies to a split decided at `d` (its class reads the ratio): the ratio the aim chooses, by
- * `decideSplit` on the sides' needs under the aim's floors at the stored ratio; else null. @internal
+ * `decideSplit` on the sides' needs under the aim's floors at the stored ratio (where the aim's needs don't fit and
+ * one side yields, at the ratio that gives the other side its need first); else null. @internal
  */
-export function aimedRatio<K>(aim: Needs<K> | null, d: SplitDecision, tree: Branch<K>, axis: Axis, extent: number, gutter: number): number | null {
+export function aimedRatio<K>(
+  aim: Needs<K> | null,
+  d: SplitDecision,
+  tree: Branch<K>,
+  axis: Axis,
+  extent: number,
+  gutter: number,
+  yields?: (child: Split<K>) => boolean,
+): number | null {
   if (!aim || (d.step !== "ratio" && d.step !== "squeezed")) return null;
   const side = (child: Split<K>): SplitSide => ({ need: aim.side(child, axis, tree), net: aim.floor(child, axis, tree).net !== false });
-  return decideSplit(extent, gutter, tree.ratio, side(tree.a), side(tree.b)).ratio;
+  const a = side(tree.a);
+  const b = side(tree.b);
+  const at = decideSplit(extent, gutter, tree.ratio, a, b);
+  if (at.step !== "squeezed" || !yields) return at.ratio;
+  const ya = yields(tree.a);
+  if (ya === yields(tree.b)) return at.ratio;
+  // The yielding side claims last: at ratio 0 (or 1), a short room gives the other side its need, this side the rest.
+  return decideSplit(extent, gutter, ya ? 0 : 1, a, b).ratio;
 }
 
 /** `pane`'s least size as the rules read it: each dimension finite and above 0, else 0. @internal */
@@ -426,7 +447,7 @@ function lay<K>(tree: Split<K> | null, area: Rect, ctx: Ctx<K>, owned: boolean):
   const b = sideOf(tree.b);
   let d = decideSplit(extent, gutter, tree.ratio, a, b);
   // A change's solve: where the class reads the ratio, the ratio the aim chooses, drawn as this class draws it.
-  const aimed = aimedRatio(ctx.aim, d, tree, axis, extent, gutter);
+  const aimed = aimedRatio(ctx.aim, d, tree, axis, extent, gutter, ctx.options.aim?.yields);
   if (aimed !== null) {
     d = decideSplit(extent, gutter, aimed, a, b);
     ctx.options.aim!.read.add(tree);

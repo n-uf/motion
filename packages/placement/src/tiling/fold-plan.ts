@@ -190,6 +190,7 @@ export function foldLayout<K>(
   const leastNeeds = options.min ? new Needs(options, px(options.gap), px(options.handle)) : null;
   /** A change's solve (`AimedSplitOptions`): the needs under the aim's floors, on the whole tree. */
   const aim = aimNeeds(options);
+  const yields = options.aim?.yields;
   const steps = new FoldSteps(tree, options, fold);
   const order = fold.order;
   const targetOrder = fold.targetOrder ?? order;
@@ -252,7 +253,15 @@ export function foldLayout<K>(
       fixed: (child) => (second(child) ? sides.b.fixed : sides.a.fixed),
       ...(least ? { min: least } : {}),
       fixedAcross: (child) => options.fixedAcross?.(second(child) ? node.b : node.a, axis),
-      ...(aim ? { aim: { floor: (child: Split<0 | 1>): MinLength => aimOf(second(child) ? node.b : node.a), read } } : {}),
+      ...(aim
+        ? {
+            aim: {
+              floor: (child: Split<0 | 1>): MinLength => aimOf(second(child) ? node.b : node.a),
+              read,
+              ...(yields ? { yields: (child: Split<0 | 1>): boolean => yields(second(child) ? node.b : node.a) } : {}),
+            },
+          }
+        : {}),
     });
     if (read.size > 0) options.aim!.read.add(node);
     const empty = (): Rect => ({ x: rect.x, y: rect.y, width: 0, height: 0 });
