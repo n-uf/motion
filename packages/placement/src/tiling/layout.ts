@@ -85,16 +85,19 @@ export type LeastSize<K> = (pane: K) => Size;
  * never changes how a split is classed.
  *
  * `aim.yields` (an expand's order of claims, `layOutExpand`): a side that claims last. A yielding side's aim is at
- * least its least size as the layout reads it (with `min`), so a pin inside it has the room its least sizes claim.
- * Where exactly one side of a split yields, the other side's need is claimed first, whatever the stored ratio: the
- * yielding side gets its aim and no more where the room holds both, else what is left (the ratio at that bound). So
- * an opening pane is capped at its least size; a pin inside it is not honoured above it. @internal
+ * least its least size on the opening line as the layout reads it (with `min`; `Needs.leastOn`), so a pin on that line
+ * has the room its least sizes claim, while a pane beside the line across it asks only what it is owed. Where exactly
+ * one side of a split yields, the other side's need is claimed first, whatever the stored ratio: the yielding side
+ * gets its aim and no more where the room holds both, else what is left (the ratio at that bound). So an opening pane
+ * is capped at its least size; a pin inside it is not honoured above it. `aim.least`: that least size of a yielding
+ * side where the caller measures it (a fold's kept split, laid out on its own). @internal
  */
 export interface AimedSplitOptions<K> extends SplitOptions<K> {
   readonly aim?: {
     readonly floor: (child: Split<K>, axis: Axis, split: Split<K>) => MinLength;
     readonly read: Set<Split<K>>;
     readonly yields?: (child: Split<K>) => boolean;
+    readonly least?: (child: Split<K>) => number;
   };
 }
 
@@ -307,6 +310,20 @@ export class Needs<K> {
     return least;
   }
 
+  /**
+   * The least size of `child` (a direct child of `split`, along `axis`) on the line of the sides `on` marks (an
+   * expand's opening side): along a nested split on that line, both sides' (each on the line where `on` marks it, else
+   * its least size) and the gutter; across one, the side on the line's, or the other side's `off` length (what it is
+   * owed) where that is longer. A pin on the line reads its least sizes there; a pane beside the line across it asks
+   * only what it is owed. Asked only with `min`.
+   */
+  leastOn(child: Split<K>, axis: Axis, split: Split<K>, on: (c: Split<K>) => boolean, off: (c: Split<K>, axis: Axis, split: Split<K>) => number): number {
+    if (!on(child) || "pane" in child || child.master || child.axis === undefined) return this.least(child, axis, split);
+    if (child.axis === axis) return this.leastOn(child.a, axis, child, on, off) + this.gutter(child) + this.leastOn(child.b, axis, child, on, off);
+    const across = (side: Split<K>): number => (on(side) ? this.leastOn(side, axis, split, on, off) : off(side, axis, split));
+    return Math.max(across(child.a), across(child.b));
+  }
+
   /** The least size of `node` along `axis` from what it holds, measured by `split`: its pane's, or its sides'. */
   private within(node: Split<K>, axis: Axis, split: Split<K>): number {
     if ("pane" in node) return leastOf(this.options.min!, node.pane)[axis === "x" ? "width" : "height"];
@@ -457,7 +474,8 @@ function lay<K>(tree: Split<K> | null, area: Rect, ctx: Ctx<K>, owned: boolean):
   let d = decideSplit(extent, gutter, tree.ratio, a, b);
   // A change's solve: where the class reads the ratio, the ratio the aim chooses, drawn as this class draws it.
   const yields = ctx.options.aim?.yields;
-  const least = yields && ctx.options.min ? (child: Split<K>): number => ctx.needs.least(child, axis, tree) : undefined;
+  const aimSide = (c: Split<K>, ax: Axis, s: Split<K>): number => ctx.aim!.side(c, ax, s);
+  const least = ctx.options.aim?.least ?? (yields && ctx.options.min ? (child: Split<K>): number => ctx.needs.leastOn(child, axis, tree, yields, aimSide) : undefined);
   const aimed = aimedRatio(ctx.aim, d, tree, axis, extent, gutter, yields, least);
   if (aimed !== null) {
     d = decideSplit(extent, gutter, aimed, a, b);
