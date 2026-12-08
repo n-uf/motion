@@ -201,13 +201,14 @@ export function layOutExpand<T, K>(tree: T, collapsed: ReadonlyMap<K, TilingColl
     const asks = leastIn(pane, split);
     const now = plain.panes.get(pane);
     if (opening.has(pane)) {
-      // Along its fold the opening pane is owed its least size; across it, what the stored layout gives (the ruling).
+      // Along its fold the opening pane is owed its least size; across it, what the stored layout gives: across its
+      // fold the opener claims nothing.
       const across = dimensionOf(collapsed.get(pane)!.axis) === "width" ? "height" : "width";
       return { ...asks, [across]: now ? Math.min(asks[across], Math.max(0, now[across])) : asks[across] };
     }
     return now ? { width: Math.min(asks.width, Math.max(0, now.width)), height: Math.min(asks.height, Math.max(0, now.height)) } : asks;
   };
-  // A side yields on a split along an opening pane's fold; across its fold the pane claims nothing (the ruling).
+  // A side holds the opening line on a split along an opening pane's fold only: across its fold the opener claims nothing.
   const yields = (child: Split<K>, axis: Axis): boolean => panesOf(child).some((pane) => opening.has(pane) && collapsed.get(pane)!.axis === axis);
   const solved = solveAndWrite(tree, split, plain, plainRooms, options, owed, "layOutExpand", yields, storedSides);
   // Every other pane keeps what it is owed, min(least, stored), or nothing of the expand is applied.

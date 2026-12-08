@@ -633,6 +633,8 @@ describe("Who gains in the exception: the opener's ancestor sides along its fold
       if (v > n.v) Object.assign(n, { v, what });
       notes.set(category, n);
     };
+    /** The scenes of the tightness misses (area and opener): the pending rows hold only the one known case. */
+    const tight = new Set<string>();
     for (const { set, e } of expands()) {
       const r = run(e);
       if (!r.exception || r.result.refused !== null) continue;
@@ -648,6 +650,7 @@ describe("Who gains in the exception: the opener's ancestor sides along its fold
       /** Whether the next layout reads a ratio at the split at `path`: setting it elsewhere moves a pane. */
       const reads = (path: Path): boolean =>
         [0.05, 0.95].some((v) => apart(layoutSplitTree(withRatio(written, path, v), e.area, r.host).panes, r.next.panes) > EPS);
+      const scene = `${JSON.stringify(e.tree)} in ${e.area.width}x${e.area.height}, opening ${e.opening}`;
       const what = `${set}: ${JSON.stringify(e.tree)} in ${e.area.width}x${e.area.height}, gap ${e.gap}, opening ${e.opening}`;
       // The outermost ancestor split along the fold: below it, the opener's ancestor sides.
       const first = line.findIndex((_, i) => (nodeAt(e.tree, line.slice(0, i)) as { axis?: Axis }).axis === axis);
@@ -658,6 +661,7 @@ describe("Who gains in the exception: the opener's ancestor sides along its fold
         const other = nodeAt(e.tree, [...line.slice(0, i), line[i] === "a" ? "b" : "a"]);
         if (gainOf(other) > EPS && reads(line.slice(0, i))) {
           misses.rider1++;
+          tight.add(scene);
           note("rider 1", gainOf(other), `${what}: at ${line.slice(0, i).join("") || "root"} the side without the opener grows ${gainOf(other)}, the opener's side ${gainOf(nodeAt(e.tree, line.slice(0, i + 1)))}; the next layout reads its ratio`);
         }
       }
@@ -670,6 +674,7 @@ describe("Who gains in the exception: the opener's ancestor sides along its fold
         const over = gainOf(nodeAt(e.tree, line.slice(0, i))) - gainOf(nodeAt(e.tree, line.slice(0, i + 1))) - allowed;
         if (over > EPS) {
           misses.rider2++;
+          tight.add(scene);
           if (over > worstRider2.over) worstRider2 = { over, what: `${what}: the side at ${line.slice(0, i).join("") || "root"} grows ${over} more than the side inside it` };
         }
       }
@@ -707,6 +712,7 @@ describe("Who gains in the exception: the opener's ancestor sides along its fold
           nearestJudged++;
           if (!atOwed(siblingAt(j))) {
             misses.nearest++;
+            tight.add(scene);
             const grew = gainOf(siblingAt(j)) > EPS;
             note(`nearest first${grew ? ", the sibling grew" : ""}`, gainOf(nodeAt(e.tree, line.slice(0, i))), `${what}: the side at ${line.slice(0, i).join("")} grows ${gainOf(nodeAt(e.tree, line.slice(0, i)))} while the sibling at ${line.slice(0, j).join("") || "root"} is above what it is owed (extent ${extentOf(laid, siblingAt(j), d)}, stored ${extentOf(stored, siblingAt(j), d)})`);
           }
@@ -728,7 +734,10 @@ describe("Who gains in the exception: the opener's ancestor sides along its fold
           else kind = gain <= gainOf(nodeAt(e.tree, line.slice(0, at))) + EPS ? "a" : "c: across, beyond the side's gain";
           if (kind === "a") kinds.shares++;
           else if (kind === "b") kinds.noRatio++;
-          else kinds.other++;
+          else {
+            kinds.other++;
+            tight.add(scene);
+          }
           note(`kind ${kind}`, gain, `${what}: ${where}`);
           if (first < 0 || at <= first) {
             misses.outside++;
@@ -758,7 +767,13 @@ describe("Who gains in the exception: the opener's ancestor sides along its fold
     expect(misses.shrinks, `no ancestor side of the opener shrinks along the fold${why}`).toBe(0);
     // Tightness, pending at its measured count: one expand, where a split a fixed length decides (pane 3's pin) hands
     // the opening line its sibling's least sizes, more than the line can take with the opener at its least size; the
-    // rest goes to the sibling at the split below whose ratio is read (2 panes grow 31 px), not to the opener.
+    // rest goes to the sibling at the split below whose ratio is read (2 panes grow 31 px), not to the opener. The rows
+    // are keyed to that case: a different case in its place turns them red.
+    const KNOWN =
+      '{"a":{"a":{"pane":3},"b":{"a":{"a":{"a":{"pane":0},"b":{"pane":1},"axis":"y","ratio":0.7825907463906333,"id":"s4"},"b":{"pane":5},"axis":"y","ratio":0.725685170502402,"gap":2,"id":"s3"},"b":{"a":{"pane":4},"b":{"pane":2},"axis":"x","ratio":0.49105190702248364,"gap":10,"id":"s5"},"axis":"y","ratio":0.6279114614939317,"id":"s2"},"axis":"y","ratio":0.534256582823582,"gap":5,"id":"s1"},"b":{"pane":6},"axis":"y","ratio":0.31384633446577936,"gap":8,"id":"s0"} in 296.6615427657962x566.2082102545537, opening 5';
+    expect([...tight], `the pending rows hold only the known case${why}`).toEqual(tight.size === 0 ? [] : [KNOWN]);
+    const pendingGain = notes.get("kind c: sibling where a ratio is read")?.v ?? 0;
+    if (kinds.other > 0) expect(pendingGain, `the pending case's largest gain (31 px)${why}`).toBeCloseTo(31.1357, 3);
     expect(kinds.other, `the gains by kind: none other than a shared extent or a sibling no ratio decides, but the pending 2${why}`).toBeLessThanOrEqual(2);
     expect(misses.rider1, `rider 1: the side without the opener gains only where no ratio is read, but the pending 1${why}`).toBeLessThanOrEqual(1);
     expect(misses.rider2, `rider 2: an ancestor side grows no more than the side inside it that holds the opener, plus its sibling's gain where no ratio is read, but the pending 1${why}`).toBeLessThanOrEqual(1);
