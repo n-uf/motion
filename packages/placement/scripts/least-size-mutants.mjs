@@ -11,6 +11,7 @@ import { startVitest } from "vitest/node";
 import { runMutants } from "../../../scripts/mutants.mjs";
 
 const LEAST = "test/tiling-least-size.test.ts";
+const PLACE = "test/tiling-least-place.test.ts";
 const change = "src/tiling/change.ts";
 const layout = "src/tiling/layout.ts";
 const drag = "src/tiling/drag.ts";
@@ -27,7 +28,13 @@ const MUTANTS = [
   {
     n: 2,
     what: "read one number for every pane (the subject's least size)",
-    patches: [[change, "const least = leastOf(options.min, pane);", "const least = leastOf(options.min, judged.first?.[0] ?? pane);"]],
+    patches: [
+      [
+        change,
+        "const least = split ? leastOf(options.min, pane, split) : { width: 0, height: 0 };",
+        "const least = split ? leastOf(options.min, judged.first?.[0] ?? pane, split) : { width: 0, height: 0 };",
+      ],
+    ],
     by: [LEAST, /a drop breaks no pane/],
   },
   {
@@ -72,7 +79,7 @@ const MUTANTS = [
   {
     n: 9,
     what: "raise every pane to its least size in the solve (a pane squeezed by hand jumps)",
-    patches: [[change, 'if ("pane" in child) return { min: owed(child.pane)[dimensionOf(axis)],', 'if ("pane" in child) return { min: leastOf(options.min, child.pane)[dimensionOf(axis)],']],
+    patches: [[change, 'if ("pane" in child) return { min: owed(child.pane)[dimensionOf(axis)],', 'if ("pane" in child) return { min: leastOf(options.min, child.pane, split!)[dimensionOf(axis)],']],
     by: [LEAST, /what can fit, does: room is found/],
   },
   {
@@ -106,7 +113,7 @@ const MUTANTS = [
       [
         drag,
         "const changedTree = normalize(changed);",
-        'const changedTree = normalize(changed); if (held.kind === "beside") { const r = base.layout.get(held.at); const t = options.min(held.at); const s = options.min(subjectKey); const h = held.side === "left" || held.side === "right"; if (r && (h ? r.width < t.width + s.width : r.height < t.height + s.height)) return refused(held, { code: "fit", pane: held.at, dimension: h ? "width" : "height", needs: h ? t.width + s.width : t.height + s.height, gets: h ? r.width : r.height }); }',
+        'const changedTree = normalize(changed); if (held.kind === "beside") { const r = base.layout.get(held.at); const t = options.min(held.at, ops.split(changedTree)); const s = options.min(subjectKey, ops.split(changedTree)); const h = held.side === "left" || held.side === "right"; if (r && (h ? r.width < t.width + s.width : r.height < t.height + s.height)) return refused(held, { code: "fit", pane: held.at, dimension: h ? "width" : "height", needs: h ? t.width + s.width : t.height + s.height, gets: h ? r.width : r.height }); }',
       ],
     ],
     by: [LEAST, /what can fit, does: a strip in a nested group takes a drop beside it/],
@@ -115,7 +122,13 @@ const MUTANTS = [
   {
     n: 15,
     what: "a second copy of the least size with a different fallback (a value that is not finite kept, not read as 0)",
-    patches: [[change, "const least = leastOf(options.min, pane);", "const raw = options.min(pane); const least = { width: raw.width > 0 ? raw.width : 0, height: raw.height > 0 ? raw.height : 0 };"]],
+    patches: [
+      [
+        change,
+        "const least = split ? leastOf(options.min, pane, split) : { width: 0, height: 0 };",
+        "const raw = options.min(pane, split); const least = { width: raw.width > 0 ? raw.width : 0, height: raw.height > 0 ? raw.height : 0 };",
+      ],
+    ],
     by: [LEAST, /one least size: the drag reads the one function/],
   },
   // The result holds still.
@@ -132,6 +145,19 @@ const MUTANTS = [
     what: "the drop's fit reads a different comparison from `short`",
     patches: [[drop, "if (under(r.width, s.width)) return s.width;", "if (r.width < s.width) return s.width;"]],
     by: [LEAST, /a pane is under a size in one way only: the drop's fit/],
+  },
+  // A least size by place: `min` is asked for the tree being laid out.
+  {
+    n: 17,
+    what: "min read from the before tree (the drag's lift tree, not the changed one)",
+    patches: [
+      [
+        drag,
+        "{ ...withOrder(options, candidateOrder), ops, area, min: options.min }",
+        "{ ...withOrder(options, candidateOrder), ops, area, min: (pane: K) => options.min(pane, ops.split(tree)!) }",
+      ],
+    ],
+    by: [PLACE, /a least size by place: (pane \d+ keeps what it is owed|the refusal names)/],
   },
 ];
 
