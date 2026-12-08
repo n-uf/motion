@@ -4,7 +4,7 @@
  */
 import { EPS, type Rect, type Size } from "../geometry";
 import type { Axis } from "../side";
-import { leastOf, type LeastSize, type MinLength, type SplitLayout } from "./layout";
+import { leastOf, type AimedSplitOptions, type LeastSize, type MinLength, type SplitLayout } from "./layout";
 import { panesOf, type Split } from "./split";
 import { layoutSplitTreeRatios, type FoldingSplitOptions } from "./tree-layout";
 import type { TilingFit, TilingTree } from "./tree";
@@ -37,7 +37,8 @@ export interface TilingChange<T, K> extends SplitLayout<K> {
 /** Two ratios this close are the same divider. */
 const RATIO_EPS = 1e-9;
 
-const usable = (v: number | undefined): boolean => v !== undefined && Number.isFinite(v) && v > 0;
+/** Two layouts whose panes lie this close, px, are the same layout. */
+const PX_EPS = 1e-6;
 
 const dimensionOf = (axis: Axis): "width" | "height" => (axis === "x" ? "width" : "height");
 
@@ -49,14 +50,17 @@ const dimensionOf = (axis: Axis): "width" | "height" => (axis === "x" ? "width" 
  *
  * 1. The tree is laid out with the options as they are (the host's ordinary floors). Where that gives every pane drawn
  *    open what it is owed, it is the result: no ratio is written, nothing moves that need not.
- * 2. Else the tree is solved with the owed floors (each pane's owed length as its floor, the net as the host's floor
- *    says, a split node's own floor 0, a master split's the host's), so every split on the way up divides its room by
- *    its sides' owed needs and the panes give way, each no further than it is owed. The ratio the solve drew is written
- *    into the tree (`ops.ratios`) on every split the returned tree's next layout reads a ratio from: each split a
- *    ratio decides, and each split a pin decides that the next layout puts in a short room. Nothing else on a split a
- *    pin decides. Fixed lengths are kept: a pinned pane does not give way.
- * 3. The written tree is laid out with the ordinary floors again: that layout is the result, judged and committed. The
- *    owed floors never reach it, so laying the committed tree out again changes nothing.
+ * 2. Else the tree is solved. The solve models the next layout. It classes each split as the next layout will, by the
+ *    full needs and least sizes. Where the next layout reads a ratio (a split a ratio decides, or any split in a short
+ *    room), the solve chooses that ratio, aiming at what each pane is owed (each pane's owed length as its floor, the
+ *    net as the host's floor says, a split node's own floor 0), and the change writes it into the tree
+ *    (`ops.ratios`). Where the next layout reads a pin and least sizes, the solve decides as the layout will and writes
+ *    nothing. A change writes the ratio its solve drew on every split the returned tree's next layout reads a ratio
+ *    from in a short room. Nothing else on a split a pin decides. Fixed lengths are kept: a pinned pane does not give
+ *    way.
+ * 3. The written tree is laid out with the ordinary floors again: that layout is the result, judged and committed. It
+ *    is the solve's layout, to the pixel; where it is not, the change throws (a fault of this module). The owed sizes
+ *    never reach it, so laying the committed tree out again changes nothing.
  *
  * `short` is the first pane drawn open that the result leaves under what it is owed, width before height; the panes
  * in `judged.first` first, then those of the tree's split, in order. A pane in `judged.open` that the result folds onto
@@ -99,13 +103,12 @@ export function layOutChange<T, K>(tree: T, before: ReadonlyMap<K, Rect>, option
   };
 
   const split = ops.split(tree);
-  const plainRatios = new Map<Split<K>, number>();
   const plainRooms = new Set<Split<K>>();
-  const plain = layoutSplitTreeRatios(split, area, options, plainRatios, plainRooms);
+  const plain = layoutSplitTreeRatios(split, area, options, new Map(), plainRooms);
   const plainShort = shortOf(split, plain);
   if (!plainShort) return { ...plain, tree, short: null };
 
-  // The owed solve: the host's options with each pane's owed length as its floor, a new object for this change.
+  // The solve: the host's options, aimed at each pane's owed length (`AimedSplitOptions`), a new object for this change.
   const hostFloor = options.floor;
   const floor = (child: Split<K>, axis: Axis, at: Split<K>): MinLength => {
     const host = hostFloor?.(child, axis, at);
@@ -114,87 +117,66 @@ export function layOutChange<T, K>(tree: T, before: ReadonlyMap<K, Rect>, option
     if (child.master) return host ?? { min: 0 };
     return { min: 0, ...(net === undefined ? {} : { net }) };
   };
-  // The least sizes the solve reads where a pin decides a split are the owed sizes too.
   const solved = new Map<Split<K>, number>();
-  layoutSplitTreeRatios(split, area, { ...options, floor, min: owed }, solved);
+  const read = new Set<Split<K>>();
+  const aimed: FoldingSplitOptions<K> & AimedSplitOptions<K> = { ...options, aim: { floor, read } };
+  const solve = layoutSplitTreeRatios(split, area, aimed, solved);
 
-  /** Whether a ratio decides `node`: no usable fixed length on either side, along its axis (either, with none). */
-  const ratioLed = (node: Split<K>): boolean => {
-    if ("pane" in node || node.master) return false;
-    const axes: readonly Axis[] = node.axis ? [node.axis] : ["x", "y"];
-    return !axes.some((axis) => usable(options.fixed?.(node.a, axis)?.length) || usable(options.fixed?.(node.b, axis)?.length));
-  };
-  // A change writes the ratio its solve drew on every split the returned tree's next layout reads a ratio from: each
-  // split a ratio decides, and each split a pin decides that the next layout puts in a short room (there the ratio
-  // decides between the needs, the pin claims nothing). Nothing else on a split a pin decides.
+  // A change writes the ratio its solve drew on every split the returned tree's next layout reads a ratio from in a
+  // short room, and on every split a ratio decides: the splits whose ratio the solve read. Nothing else on a split a
+  // pin decides. A ratio the tree stores already is not written again.
   const writes = new Map<Split<K>, number>();
-  for (const [node, ratio] of solved) {
-    const was = plainRatios.get(node);
-    if (ratioLed(node) && !(was !== undefined && Math.abs(was - ratio) <= RATIO_EPS)) writes.set(node, ratio);
+  for (const node of read) {
+    const ratio = solved.get(node)!;
+    if (!(Math.abs(storedRatio(node) - ratio) <= RATIO_EPS)) writes.set(node, ratio);
   }
-  return closeWrites(tree, split, solved, writes, ratioLed, { laid: plain, rooms: plainRooms, short: plainShort }, options, shortOf);
+  if (writes.size === 0) {
+    checkWrite(split, split, plainRooms, writes, solved, plain, solve);
+    return { ...plain, tree, short: plainShort };
+  }
+  const written = ops.ratios(tree, writes);
+  const writtenSplit = ops.split(written);
+  const rooms = new Set<Split<K>>();
+  const laid = layoutSplitTreeRatios(writtenSplit, area, options, new Map(), rooms);
+  checkWrite(split, writtenSplit, rooms, writes, solved, laid, solve);
+  return { ...laid, tree: written, short: shortOf(writtenSplit, laid) };
 }
 
+/** The ratio a layout reads from a split's stored one: clamped to 0..1, 0.5 where none is stored or it is not finite. */
+const storedRatio = <K>(node: Split<K>): number => {
+  const r = "pane" in node ? undefined : node.ratio;
+  return r === undefined || !Number.isFinite(r) ? 0.5 : Math.min(1, Math.max(0, r));
+};
+
 /**
- * The write's closure: lay the written tree out, and where that layout reads a ratio from a split a pin decides (a
- * short room) that carries another ratio than the solve drew there, write the solve's ratio, and lay out again, until
- * a pass finds nothing new. Each split gets one value, the solve's ratio, whichever pass finds it; each pass adds at
- * least one split not met before, so the passes are at most the splits a pin decides, plus one, and a run past that
- * throws.
+ * The write's check: the next layout of the written tree (`laid`, with the splits it decided in a short room, `rooms`)
+ * is the solve's. Every split it reads a ratio from in a short room carries the ratio the solve drew there (written, or
+ * stored already), and every pane lies where the solve laid it. Anything else is a fault of this module, and throws: a
+ * change never commits a tree whose next layout is not the one it judged.
  */
-function closeWrites<T, K>(
-  tree: T,
+function checkWrite<K>(
   split: Split<K> | null,
+  writtenSplit: Split<K> | null,
+  rooms: ReadonlySet<Split<K>>,
+  writes: ReadonlyMap<Split<K>, number>,
   solved: ReadonlyMap<Split<K>, number>,
-  writes: Map<Split<K>, number>,
-  ratioLed: (node: Split<K>) => boolean,
-  plain: { readonly laid: SplitLayout<K>; readonly rooms: ReadonlySet<Split<K>>; readonly short: TilingFit<K> | null },
-  options: TilingChangeOptions<T, K>,
-  shortOf: (split: Split<K> | null, laid: SplitLayout<K>) => TilingFit<K> | null,
-): TilingChange<T, K> {
-  const { ops, area } = options;
-  const pinned: Split<K>[] = [];
-  const walk = (node: Split<K> | null): void => {
-    if (!node || "pane" in node) return;
-    if (!node.master && !ratioLed(node)) pinned.push(node);
-    walk(node.a);
-    walk(node.b);
-  };
-  walk(split);
-  const met = new Set<Split<K>>();
-  let written = tree;
-  let writtenSplit = split;
-  let rooms: ReadonlySet<Split<K>> = plain.rooms;
-  let laid = plain.laid;
-  if (writes.size > 0) {
-    written = ops.ratios(tree, writes);
-    writtenSplit = ops.split(written);
-    const next = new Set<Split<K>>();
-    laid = layoutSplitTreeRatios(writtenSplit, area, options, new Map(), next);
-    rooms = next;
+  laid: SplitLayout<K>,
+  solve: SplitLayout<K>,
+): void {
+  const twins = new Map<Split<K>, Split<K>>();
+  pairSplits(split, writtenSplit, twins);
+  for (const [node, twin] of twins) {
+    if (!rooms.has(twin)) continue;
+    const carried = writes.get(node) ?? storedRatio(node);
+    const ratio = solved.get(node);
+    if (ratio === undefined || !(Math.abs(carried - ratio) <= RATIO_EPS)) throw new Error("layOutChange: the next layout reads a ratio in a short room that is not the solve's");
   }
-  for (let pass = 0; ; pass++) {
-    if (pass > pinned.length) throw new Error("layOutChange: the ratio write did not close within its bound");
-    const twins = new Map<Split<K>, Split<K>>();
-    pairSplits(split, writtenSplit, twins);
-    let more = false;
-    for (const node of pinned) {
-      if (met.has(node) || !rooms.has(twins.get(node)!)) continue;
-      met.add(node);
-      const ratio = solved.get(node);
-      if (ratio === undefined || (node.ratio !== undefined && Math.abs(node.ratio - ratio) <= RATIO_EPS)) continue;
-      writes.set(node, ratio);
-      more = true;
-    }
-    if (!more) break;
-    written = ops.ratios(tree, writes);
-    writtenSplit = ops.split(written);
-    const next = new Set<Split<K>>();
-    laid = layoutSplitTreeRatios(writtenSplit, area, options, new Map(), next);
-    rooms = next;
+  let off = laid.panes.size === solve.panes.size ? 0 : Infinity;
+  for (const [pane, r] of solve.panes) {
+    const q = laid.panes.get(pane);
+    off = q ? Math.max(off, Math.abs(q.x - r.x), Math.abs(q.y - r.y), Math.abs(q.width - r.width), Math.abs(q.height - r.height)) : Infinity;
   }
-  if (writes.size === 0) return { ...plain.laid, tree, short: plain.short };
-  return { ...laid, tree: written, short: shortOf(writtenSplit, laid) };
+  if (!(off <= PX_EPS)) throw new Error("layOutChange: the next layout of the written tree is not the solve's");
 }
 
 /** Each split of `a` mapped to the split at its place in `b`, a tree of the same shape (ratios aside). */

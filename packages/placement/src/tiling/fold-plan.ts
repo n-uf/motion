@@ -18,7 +18,7 @@ import type { Rect, Size } from "../geometry";
 import type { Axis, Side } from "../side";
 import type { SplitFold, SplitFoldGeometry } from "./fold";
 import { countRule, FoldSteps, leastKeeping, type FoldKept, type FoldStep } from "./fold-steps";
-import { laySplitTree, Needs, type FixedLength, type MinLength, type SplitGeometry, type SplitLayout, type SplitOptions } from "./layout";
+import { aimNeeds, laySplitTree, Needs, type AimedSplitOptions, type FixedLength, type MinLength, type SplitGeometry, type SplitLayout } from "./layout";
 import { panesOf, type Split } from "./split";
 
 type Branch<K> = Exclude<Split<K>, { readonly pane: K }>;
@@ -174,7 +174,7 @@ const withLength = (lengths: Lengths, axis: Axis, value: number): Lengths => (ax
 export function foldLayout<K>(
   tree: Split<K> | null,
   area: Rect,
-  options: SplitOptions<K>,
+  options: AimedSplitOptions<K>,
   fold: SplitFold<K>,
   ratios: Map<Split<K>, number> | null = null,
   short: Set<Split<K>> | null = null,
@@ -188,6 +188,8 @@ export function foldLayout<K>(
   const drawnShort = new Set<Split<K>>();
   /** The least sizes of the tree's sides, where the host gives `min`. */
   const leastNeeds = options.min ? new Needs(options, px(options.gap), px(options.handle)) : null;
+  /** A change's solve (`AimedSplitOptions`): the needs under the aim's floors, on the whole tree. */
+  const aim = aimNeeds(options);
   const steps = new FoldSteps(tree, options, fold);
   const order = fold.order;
   const targetOrder = fold.targetOrder ?? order;
@@ -240,6 +242,9 @@ export function foldLayout<K>(
           return { width: length, height: length };
         }
       : undefined;
+    // A change's solve: the aim on the split's own sides, measured in the whole tree.
+    const aimOf = (side: Split<K>): MinLength => ({ min: aim!.side(side, axis, node), net: aim!.floor(side, axis, node).net !== false });
+    const read = new Set<Split<0 | 1>>();
     const laid = laySplitTree(one, rect, {
       gap: options.gap,
       handle: options.handle,
@@ -247,7 +252,9 @@ export function foldLayout<K>(
       fixed: (child) => (second(child) ? sides.b.fixed : sides.a.fixed),
       ...(least ? { min: least } : {}),
       fixedAcross: (child) => options.fixedAcross?.(second(child) ? node.b : node.a, axis),
+      ...(aim ? { aim: { floor: (child: Split<0 | 1>): MinLength => aimOf(second(child) ? node.b : node.a), read } } : {}),
     });
+    if (read.size > 0) options.aim!.read.add(node);
     const empty = (): Rect => ({ x: rect.x, y: rect.y, width: 0, height: 0 });
     return { geometry: laid.splits.get("s")!, a: laid.panes.get(0) ?? empty(), b: laid.panes.get(1) ?? empty() };
   };

@@ -7,7 +7,7 @@ import type { Axis } from "../side";
 import type { SplitFoldGeometry } from "./fold";
 import { masterCount, masterRatio, masterStack, type MasterOptions, type TileOptions } from "./order";
 import { panesOf, type Split } from "./split";
-import { decideSplit, ratioFitExtent, type FixedLength, type SplitSide, type SplitStep } from "./split-decision";
+import { decideSplit, ratioFitExtent, type FixedLength, type SplitDecision, type SplitSide, type SplitStep } from "./split-decision";
 
 export type { FixedLength } from "./split-decision";
 
@@ -77,6 +77,34 @@ export interface SplitOptions<K> extends TileOptions {
  */
 export type LeastSize<K> = (pane: K) => Size;
 
+/**
+ * A change's solve (`layOutChange`): the layout options with an aim. Each split is classed as the host's options class
+ * it; where the class reads the ratio (`"ratio"`, or `"squeezed"`, a short room), the ratio is first chosen by
+ * `decideSplit` on the sides' needs under `aim.floor` (what each pane is owed), at the stored ratio, and the split is
+ * then decided as the host's options decide it at that ratio. Each split so decided goes into `aim.read`. The aim
+ * never changes how a split is classed. @internal
+ */
+export interface AimedSplitOptions<K> extends SplitOptions<K> {
+  readonly aim?: {
+    readonly floor: (child: Split<K>, axis: Axis, split: Split<K>) => MinLength;
+    readonly read: Set<Split<K>>;
+  };
+}
+
+/** The needs under an aim's floors, for one layout, or null with no aim. @internal */
+export const aimNeeds = <K>(options: AimedSplitOptions<K>): Needs<K> | null =>
+  options.aim ? new Needs({ ...options, floor: options.aim.floor, min: undefined }, px(options.gap), px(options.handle)) : null;
+
+/**
+ * Where an aim applies to a split decided at `d` (its class reads the ratio): the ratio the aim chooses, by
+ * `decideSplit` on the sides' needs under the aim's floors at the stored ratio; else null. @internal
+ */
+export function aimedRatio<K>(aim: Needs<K> | null, d: SplitDecision, tree: Branch<K>, axis: Axis, extent: number, gutter: number): number | null {
+  if (!aim || (d.step !== "ratio" && d.step !== "squeezed")) return null;
+  const side = (child: Split<K>): SplitSide => ({ need: aim.side(child, axis, tree), net: aim.floor(child, axis, tree).net !== false });
+  return decideSplit(extent, gutter, tree.ratio, side(tree.a), side(tree.b)).ratio;
+}
+
 /** `pane`'s least size as the rules read it: each dimension finite and above 0, else 0. @internal */
 export const leastOf = <K>(min: LeastSize<K>, pane: K): Size => {
   const s = min(pane) as Size | undefined; // a host in plain JS may answer nothing
@@ -126,7 +154,7 @@ export function refuseFold(options: object, name: string): void {
 }
 
 interface Ctx<K> {
-  readonly options: SplitOptions<K>;
+  readonly options: AimedSplitOptions<K>;
   readonly gap: number;
   readonly handle: number;
   readonly panes: Map<K, Rect>;
@@ -138,6 +166,8 @@ interface Ctx<K> {
   readonly short: Set<Split<K>> | null;
   /** The host's answers and the needs, for this layout. */
   readonly needs: Needs<K>;
+  /** The needs under the aim's floors (`AimedSplitOptions`); null with no aim. */
+  readonly aim: Needs<K> | null;
 }
 
 type Branch<K> = Exclude<Split<K>, { readonly pane: K }>;
@@ -304,7 +334,7 @@ export function layoutSplit<K>(tree: Split<K> | null, area: Rect, options: Split
   refuseFold(options, "layoutSplit");
   const gap = px(options.gap);
   const handle = px(options.handle);
-  const ctx: Ctx<K> = { options, gap, handle, panes: new Map(), splits: null, ratios: null, short: null, needs: new Needs(options, gap, handle) };
+  const ctx: Ctx<K> = { options, gap, handle, panes: new Map(), splits: null, ratios: null, short: null, needs: new Needs(options, gap, handle), aim: null };
   lay(tree, area, ctx, false);
   return ctx.panes;
 }
@@ -312,19 +342,19 @@ export function layoutSplit<K>(tree: Split<K> | null, area: Rect, options: Split
 /**
  * The split tree laid out with no fold: `layoutSplit` and the geometry of every split that has an `id` (`layoutSplitTree`
  * without `fold`). `ratios`, when given, takes each decided split's ratio in effect, by node; `short` each split decided
- * in a short room. Internal.
+ * in a short room. With an aim (`AimedSplitOptions`), a change's solve. Internal.
  */
 export function laySplitTree<K>(
   tree: Split<K> | null,
   area: Rect,
-  options: SplitOptions<K>,
+  options: AimedSplitOptions<K>,
   ratios: Map<Split<K>, number> | null = null,
   short: Set<Split<K>> | null = null,
 ): { panes: Map<K, Rect>; splits: Map<string, SplitGeometry> } {
   const splits = new Map<string, SplitGeometry>();
   const gap = px(options.gap);
   const handle = px(options.handle);
-  const ctx: Ctx<K> = { options, gap, handle, panes: new Map(), splits, ratios, short, needs: new Needs(options, gap, handle) };
+  const ctx: Ctx<K> = { options, gap, handle, panes: new Map(), splits, ratios, short, needs: new Needs(options, gap, handle), aim: aimNeeds(options) };
   lay(tree, area, ctx, false);
   return { panes: ctx.panes, splits };
 }
@@ -394,7 +424,13 @@ function lay<K>(tree: Split<K> | null, area: Rect, ctx: Ctx<K>, owned: boolean):
   };
   const a = sideOf(tree.a);
   const b = sideOf(tree.b);
-  const d = decideSplit(extent, gutter, tree.ratio, a, b);
+  let d = decideSplit(extent, gutter, tree.ratio, a, b);
+  // A change's solve: where the class reads the ratio, the ratio the aim chooses, drawn as this class draws it.
+  const aimed = aimedRatio(ctx.aim, d, tree, axis, extent, gutter);
+  if (aimed !== null) {
+    d = decideSplit(extent, gutter, aimed, a, b);
+    ctx.options.aim!.read.add(tree);
+  }
   ctx.ratios?.set(tree, d.ratio);
   if (d.step === "squeezed") ctx.short?.add(tree);
   // The second side starts after the first and the gutter; under the gap rule, half a gutter past the ratio's middle.
