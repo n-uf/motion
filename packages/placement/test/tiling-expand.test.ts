@@ -376,6 +376,22 @@ describe("An expand under a fold", () => {
   });
 });
 
+describe("Held at its bar: the one comparison decides open against drawn as stored", () => {
+  it("held at its bar: a length within 1e-6 of what the stored layout gives is held (the exception), one 2e-6 under it is not", () => {
+    const c = fixedCase();
+    const s = c.stored.panes.get(0)!.height;
+    for (const length of [s, s + 1e-6, s - 0.5e-6]) {
+      const r = c.expand(length);
+      expect(r.refused, `held at its bar: ${length - s} from the stored length opens`).toBeNull();
+      expect(r.panes.get(0)!.height, `held at its bar: ${length - s} from the stored length opens at its least size`).toBeCloseTo(96, 9);
+    }
+    const r = c.expand(s - 2e-6);
+    expect(r.refused, "held at its bar: 2e-6 under the stored length is drawn as stored").toBeNull();
+    expect(r.tree.split, "held at its bar: 2e-6 under the stored length writes nothing").toBe(c.tree);
+    expect(apart(r.panes, c.stored.panes), "held at its bar: 2e-6 under the stored length is the layout as stored").toBe(0);
+  });
+});
+
 /**
  * The independent judge: runs no solve. Over every setting of the tree's ratios it tries (a search: the stored ratios,
  * the expand's own, and two seeded random starts, each improved split by split over a grid of 25 ratios, two sweeps),

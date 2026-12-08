@@ -59,6 +59,12 @@ const MUTANTS = [
     by: [EXPAND, /all or nothing/],
   },
   {
+    n: 7,
+    what: "held reads a plain comparison, not the one comparison (rounding decides open against drawn as stored)",
+    patches: [[change, "return !r || !under(c.length, r[dimensionOf(c.axis)]);", "return !r || !(c.length < r[dimensionOf(c.axis)]);"]],
+    by: [EXPAND, /held at its bar/],
+  },
+  {
     n: 8,
     what: "under a fold, a kept split's solve drops the order of claims (no side yields)",
     patches: [[fold, "...(yields ? { yields: (child: Split<0 | 1>): boolean => yields(second(child) ? node.b : node.a) } : {}),", ""]],
