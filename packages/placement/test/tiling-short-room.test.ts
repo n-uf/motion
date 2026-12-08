@@ -5,7 +5,7 @@
  *
  * - "A pin after its sibling's least size": a fixed length that is not kept is honoured only after its sibling has its
  *   least size; where everything fits it is exact; a split a ratio decides never reads a least size.
- * - "An expand keeps the pin": an expand laid out by `layOutChange` with the pin stored as it is draws the pin cut to
+ * - "An expand keeps the pin": an expand (`layOutExpand`) with the pin stored as it is draws the pin cut to
  *   what is left, and the pin again once the window grows; nothing writes it.
  * - "A short room reads the ratio": the ratio clamped between what each need leaves the other; the divider stores the
  *   ratio it draws; a split a pin decides takes the same rule there.
@@ -15,8 +15,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Rect, Size } from "../index";
-import { decideSplit, layOutChange, layoutSplitTree, panesOf, splitTreeOps, type FixedLength, type MinLength, type Split, type SplitSide, type SplitStep, type StackedSplit } from "../src/tiling";
-import { under } from "../src/geometry";
+import { decideSplit, layOutChange, layOutExpand, layoutSplitTree, panesOf, splitTreeOps, type FixedLength, type MinLength, type Split, type SplitSide, type SplitStep, type StackedSplit } from "../src/tiling";
 import { laySplitTree } from "../src/tiling/layout";
 import { laySplitTree as laySplitTree261215 } from "./legacy/tiling-layout-26.12.15";
 import { randomTree, seeded } from "./tiling-fixture";
@@ -174,8 +173,8 @@ describe("A pin after its sibling's least size", () => {
 describe("An expand keeps the pin", () => {
   /**
    * A host with one pane pinned 200 px tall above two panes of least 96, and the pane collapsed to its 28 px title
-   * bar (a kept length). The host stores the pin as the person set it; an expand is a change laid out by
-   * `layOutChange`, and the host commits the tree it gives.
+   * bar (a kept length). The host stores the pin as the person set it; an expand is `layOutExpand` (the stored
+   * layout with the pane open), and the host commits the tree it gives.
    */
   function host() {
     const pins = new Map<string, number>([["A", 200]]);
@@ -194,10 +193,9 @@ describe("An expand keeps the pin", () => {
     const area = (height: number): Rect => ({ x: 0, y: 0, width: 400, height });
     const draw = (height: number) => layoutSplitTree(tree.split, area(height), options()).panes;
     const expand = (pane: string, height: number) => {
-      const before = draw(height);
-      before.delete(pane);
+      const holds = draw(height).get(pane)!.height;
       collapsed.delete(pane);
-      const laid = layOutChange(tree, before, { ...options(), ops: splitTreeOps<string>(), area: area(height) }, { first: [pane] });
+      const laid = layOutExpand(tree, new Map([[pane, { axis: "y" as const, length: holds }]]), { ...options(), ops: splitTreeOps<string>(), area: area(height) });
       // The host commits the tree the change gives; the pin stays the person's.
       tree = laid.tree;
       return laid;
@@ -227,57 +225,7 @@ describe("An expand keeps the pin", () => {
     }
   });
 
-  /**
-   * Hosts whose dividers were set by hand anywhere (0.05 to 0.95), so some panes start under their least size; one
-   * pinned pane is collapsed to its title bar (a kept length), then expanded by `layOutChange` with its pin as stored.
-   * "Home" is the layout before the collapse. A pane the expand leaves under what it is owed (its least size, or its
-   * size while the pane was collapsed where that is smaller) was under its least size at home, or the opening pane
-   * was: the opening pane is owed its whole least size, so where it had less at home it takes the room from a
-   * neighbour. How much an already short pane gives is not bounded: at home a divider took it under its least size,
-   * and the change's solve shares the room again by what each pane is owed.
-   */
-  it("over seeded hosts: an expand leaves short only a pane that was under its least size before the collapse, or a neighbour of an opening pane that was", () => {
-    const rnd = seeded(13783);
-    const ops = splitTreeOps<K>();
-    let expands = 0;
-    let shortAfter = 0;
-    for (let i = 0; i < 4000; i++) {
-      const { tree: drawn, panes } = scene(rnd);
-      const byHand = (s: Node): Node => ("pane" in s ? s : { ...s, ratio: 0.05 + 0.9 * rnd(), a: byHand(s.a), b: byHand(s.b) });
-      const tree = byHand(drawn);
-      const area = { x: 0, y: 0, width: 160 + rnd() * 600, height: 120 + rnd() * 450 };
-      const pinned = panesOf(tree).filter((k) => panes.get(k)!.pin?.keep === false);
-      if (pinned.length === 0) continue;
-      const opening = pinned[Math.floor(rnd() * pinned.length)]!;
-      const pin = panes.get(opening)!.pin!;
-      const home = layoutSplitTree(tree, area, chrome(panes)).panes;
-      const shut = new Map(panes);
-      shut.set(opening, { box: { ...panes.get(opening)!.box, [dim(pin.axis)]: 28 }, pin: { axis: pin.axis, length: 28, keep: true } });
-      const collapsed = layoutSplitTree(tree, area, chrome(shut)).panes;
-      const before = new Map(collapsed);
-      before.delete(opening);
-      const result = layOutChange({ split: tree }, before, { ...chrome(panes), ops, area }, { first: [opening] });
-      expands++;
-      for (const [k, r] of result.panes) {
-        if (k === opening) continue;
-        const box = panes.get(k)!.box;
-        const then = collapsed.get(k)!;
-        if (!under(r.width, Math.min(box.width, then.width)) && !under(r.height, Math.min(box.height, then.height))) continue;
-        shortAfter++;
-        const where = `pane ${k} of ${JSON.stringify(tree)} in ${area.width}x${area.height}, opening ${opening}; panes ${JSON.stringify([...panes])}; home ${JSON.stringify([...home])}; collapsed ${JSON.stringify([...collapsed])}; after ${JSON.stringify([...result.panes])}`;
-        const underAtHome = (pane: K): boolean => {
-          const h = home.get(pane)!;
-          const b = panes.get(pane)!.box;
-          return under(h.width, b.width) || under(h.height, b.height);
-        };
-        expect(underAtHome(k) || underAtHome(opening), `an expand leaves short only a pane under its least size before the collapse, or a neighbour of an opening pane that was: ${where}`).toBe(true);
-      }
-    }
-    expect(expands, "expands").toBeGreaterThan(1000);
-    expect(shortAfter, "other panes an expand leaves short").toBeGreaterThan(1000);
-    // Panes fine at home and short beside an opening pane that was not: 13 under the closure, 0 since the solve models
-    // the next layout (1,124 left short over 3,346 expands, all under their least size at home); the law allows both.
-  });
+  // The seeded law of an expand through `layOutChange` is gone: an expand is `layOutExpand` (test/tiling-expand.test.ts).
 });
 
 describe("A short room reads the ratio", () => {
@@ -627,8 +575,8 @@ describe("A change writes what its solve decided and the next layout will read",
 
   /**
    * Hosts with a pinned pane collapsed to its 28 px title bar (a kept length) in a cramped stage; another change (two
-   * other panes swapped) laid out by `layOutChange` and committed; then the pane expanded in a stage where everything
-   * fits.
+   * other panes swapped) laid out by `layOutChange` and committed; then the pane expanded (`layOutExpand`) in a stage
+   * where everything fits.
    */
   it("a must-not: no change writes the ratio of a split whose side is collapsed; collapse, another change, then expand is home", () => {
     const rnd = seeded(13786);
@@ -661,7 +609,8 @@ describe("A change writes what its solve decided and the next layout will read",
         looked++;
         expect(now.ratio, `no change writes the ratio of a split whose side is collapsed (${JSON.stringify(tree)})`).toBe(was.ratio);
       }
-      const opened = layOutChange(changed.tree, layoutSplitTree(out, roomy, chrome(collapsed)).panes, { ...chrome(panes), ops, area: roomy }, { first: [shut] });
+      const holds = lengthOf(layoutSplitTree(out, roomy, chrome(collapsed)).panes.get(shut)!, pin.axis);
+      const opened = layOutExpand(changed.tree, new Map([[shut, { axis: pin.axis, length: holds }]]), { ...chrome(panes), ops, area: roomy });
       if (!atPin) continue;
       homes++;
       expect(lengthOf(opened.panes.get(shut)!, pin.axis), `collapse, another change, then expand is home (${JSON.stringify(tree)})`).toBeCloseTo(pin.length, 6);
