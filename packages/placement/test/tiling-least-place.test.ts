@@ -66,62 +66,110 @@ function* scenes(seed: number, count: number): Generator<Scene> {
   for (let i = 0; i < count; i++) yield scene(rnd, i % 2 === 0 ? "chrome" : "body", [1.2, 0.9, 0.7][i % 3]!);
 }
 
-/** A `min` by the place rule that records every ask: by tree, then pane, how many times. */
-function recording(box: ReadonlyMap<K, Size>) {
+/**
+ * The join rule, neutral: a joined key (a stack's drawn pane) answers the larger of its members' least sizes by the
+ * place rule, in each dimension. `t`: the stacked tree `tree` came from, where known.
+ */
+const joinedAt = (box: ReadonlyMap<K, Size>, pane: K, tree: Split<K>, t: Tree | undefined): Size => {
+  const members = (t && ops.stackOf!(t, pane)?.members) ?? [pane];
+  return members.reduce<Size>(
+    (m, k) => {
+      const l = leastAt(box, k, tree);
+      return { width: Math.max(m.width, l.width), height: Math.max(m.height, l.height) };
+    },
+    { width: 0, height: 0 },
+  );
+};
+
+/**
+ * A `min` by the place and join rules that records every ask: by tree, then pane, how many times. `treeOf`: the
+ * stacked tree each split tree came from (the drag's ops record it), for the join rule; without it, the place rule.
+ */
+function recording(box: ReadonlyMap<K, Size>, treeOf?: ReadonlyMap<Split<K>, Tree>) {
   const asked = new Map<Split<K>, Map<K, number>>();
   const min = (pane: K, tree: Split<K>): Size => {
     let byPane = asked.get(tree);
     if (!byPane) asked.set(tree, (byPane = new Map()));
     byPane.set(pane, (byPane.get(pane) ?? 0) + 1);
-    return leastAt(box, pane, tree);
+    return treeOf ? joinedAt(box, pane, tree, treeOf.get(tree)) : leastAt(box, pane, tree);
   };
   return { min, asked };
+}
+
+/** The tree ops, recording every split tree their `split` hands out, by the stacked tree it came from: the trees the host has seen. */
+function seeing() {
+  const treeOf = new Map<Split<K>, Tree>();
+  const seen: typeof ops = {
+    ...ops,
+    split: (t: Tree) => {
+      const s = ops.split(t);
+      if (s) treeOf.set(s, t);
+      return s;
+    },
+  };
+  return { ops: seen, treeOf };
 }
 
 const placesOf = (tree: Tree, subject: K): TilingHeld<K>[] =>
   panesOf(tree.split)
     .filter((k) => k !== subject)
-    .flatMap((at): TilingHeld<K>[] => [{ kind: "swap", at }, ...SIDES.map((side): TilingHeld<K> => ({ kind: "beside", at, side }))]);
+    .flatMap((at): TilingHeld<K>[] => [{ kind: "swap", at }, ...SIDES.map((side): TilingHeld<K> => ({ kind: "beside", at, side })), { kind: "join", at }]);
 
 describe("A least size that depends on place", () => {
   it("over seeded drags: every pane is owed its least size in the changed tree, the refusal names that, and min is asked for the tree being laid out, each pane once per tree", () => {
     let changes = 0;
     let moved = 0;
     let movedJudged = 0;
+    const joins = { judged: 0, moved: 0, movedDrawn: 0 };
     for (const s of scenes(14611, 90)) {
       for (const subject of panesOf(s.tree.split)) {
-        const { min, asked } = recording(s.box);
-        const drag = tilingDrag(s.tree, { kind: "pane", pane: subject }, s.options(min));
+        const host = seeing();
+        const { min, asked } = recording(s.box, host.treeOf);
+        const drag = tilingDrag(s.tree, { kind: "pane", pane: subject }, { ...s.options(min), ops: host.ops });
         const liftTree = s.tree.split!;
         for (const held of placesOf(s.tree, subject)) {
           const a = drag.after(held);
           if (a.refusal && a.refusal.code !== "fit") continue;
           const sub = { kind: "pane", pane: subject } as const;
-          if (held.kind !== "swap" && held.kind !== "beside") continue;
-          const changed = ops.normalize!(held.kind === "swap" ? ops.swap(s.tree, sub, held.at) : ops.beside(drag.base.tree, sub, held.at, held.side, { kind: "half" })).split!;
-          changes++;
-          // What each pane is owed: its least size in the changed tree, or its size at the lift where that is smaller.
+          if (held.kind !== "swap" && held.kind !== "beside" && held.kind !== "join") continue;
+          const changedTree = ops.normalize!(
+            held.kind === "swap" ? ops.swap(s.tree, sub, held.at) : held.kind === "beside" ? ops.beside(drag.base.tree, sub, held.at, held.side, { kind: "half" }) : ops.join!(drag.base.tree, sub, held.at),
+          );
+          const changed = changedTree.split!;
+          const join = held.kind === "join";
+          if (join) joins.judged++;
+          else changes++;
+          // What each pane is owed: its least size in the changed tree (a joined key, the larger of its members'), or its
+          // size at the lift where that is smaller.
           const owed = (k: K): Size => {
-            const least = leastAt(s.box, k, changed);
+            const least = joinedAt(s.box, k, changed, changedTree);
             const r = drag.lift.layout.get(k);
             return r ? { width: Math.min(least.width, r.width), height: Math.min(least.height, r.height) } : least;
           };
           const movesLeast = panesOf(changed).some((k) => {
-            const before = leastAt(s.box, k, liftTree);
-            const after = leastAt(s.box, k, changed);
-            return before.width !== after.width;
+            const before = joinedAt(s.box, k, liftTree, s.tree);
+            const after = joinedAt(s.box, k, changed, changedTree);
+            return before.width !== after.width || (join && before.height !== after.height);
           });
-          if (movesLeast) moved++;
+          if (movesLeast) {
+            if (join) joins.moved++;
+            else moved++;
+          }
           if (a.refusal) {
             expect(a.refusal.needs, "a least size by place: the refusal names what the pane is owed in the changed tree").toBeCloseTo(owed(a.refusal.pane)[a.refusal.dimension], 9);
             continue;
           }
-          if (movesLeast) movedJudged++;
+          if (movesLeast) {
+            if (join) joins.movedDrawn++;
+            else movedJudged++;
+          }
           for (const [k, r] of a.layout) {
             const o = owed(k);
             expect(under(r.width, o.width) || under(r.height, o.height), `a least size by place: pane ${k} keeps what it is owed in the changed tree`).toBe(false);
           }
         }
+        // Asked about a tree the host has seen: the root it passed in, or one its own `split` returned.
+        for (const tree of asked.keys()) expect(host.treeOf.has(tree), "a least size by place: min is asked only about a tree the host passed in or its split returned").toBe(true);
         // Asked for the tree being laid out: every tree asked holds the pane, and each pane once per tree.
         for (const [tree, byPane] of asked) {
           const holds = new Set(panesOf(tree));
@@ -136,6 +184,9 @@ describe("A least size that depends on place", () => {
     expect(changes, "a least size by place: the changes judged").toBeGreaterThan(5000);
     expect(moved, "a least size by place: changes that move a pane's least size").toBeGreaterThan(1300);
     expect(movedJudged, "a least size by place: changes that move a pane's least size and are drawn").toBeGreaterThan(600);
+    process.stderr.write(`MEASURE place: changes ${changes}, moved ${moved}, drawn ${movedJudged}; joins ${JSON.stringify(joins)}\n`);
+    expect(joins.moved, "a least size by join: joins that move a least size").toBeGreaterThan(0);
+    expect(joins.movedDrawn, "a least size by join: joins that move a least size and are drawn").toBeGreaterThan(0);
   });
 
   it("a fixed case: a pane swapped into the first place is owed its least size there, read from the changed tree", () => {
