@@ -2,7 +2,7 @@
  * The layout of a change to a tiling tree: a drop's, a host's own (`layOutChange`), and an expand's (`layOutExpand`),
  * on one solve and one write, so every change is laid out and judged the same way. See docs/placement.md, Entry: tiling.
  */
-import { EPS, type Rect, type Size } from "../geometry";
+import { under, type Rect, type Size } from "../geometry";
 import type { Axis } from "../side";
 import { leastOf, type AimedSplitOptions, type LeastSize, type MinLength, type SplitLayout } from "./layout";
 import { panesOf, type Split } from "./split";
@@ -96,8 +96,8 @@ export function layOutChange<T, K>(tree: T, before: ReadonlyMap<K, Rect>, option
         const dimension = dimensionOf(fold?.axis ?? "x");
         return { code: "fit", pane, dimension, needs: o[dimension], gets: 0 };
       }
-      if (r.width < o.width - EPS) return { code: "fit", pane, dimension: "width", needs: o.width, gets: r.width };
-      if (r.height < o.height - EPS) return { code: "fit", pane, dimension: "height", needs: o.height, gets: r.height };
+      if (under(r.width, o.width)) return { code: "fit", pane, dimension: "width", needs: o.width, gets: r.width };
+      if (under(r.height, o.height)) return { code: "fit", pane, dimension: "height", needs: o.height, gets: r.height };
     }
     return null;
   };
@@ -147,11 +147,11 @@ export function layOutExpand<T, K>(tree: T, collapsed: ReadonlyMap<K, Size>, opt
   if (!(area.width > 0 && area.height > 0)) return { ...plain, tree, short: null, refused: null };
 
   const fitOf = (pane: K, r: Rect | undefined): TilingFit<K> | null => {
-    const least = leastOf(options.min, pane);
+    const asks = leastOf(options.min, pane);
     const width = r?.width ?? 0;
     const height = r?.height ?? 0;
-    if (width < least.width - EPS) return { code: "fit", pane, dimension: "width", needs: least.width, gets: width };
-    if (height < least.height - EPS) return { code: "fit", pane, dimension: "height", needs: least.height, gets: height };
+    if (under(width, asks.width)) return { code: "fit", pane, dimension: "width", needs: asks.width, gets: width };
+    if (under(height, asks.height)) return { code: "fit", pane, dimension: "height", needs: asks.height, gets: height };
     return null;
   };
   const shortOf = (laid: SplitLayout<K>): TilingFit<K> | null => {
@@ -162,10 +162,10 @@ export function layOutExpand<T, K>(tree: T, collapsed: ReadonlyMap<K, Size>, opt
     }
     return null;
   };
-  /** Whether `r` gives an opening pane no more than it holds collapsed, in either dimension. */
+  /** Whether `r` gives an opening pane no more than it holds collapsed, in either dimension (more: it is under `r`). */
   const held = (pane: K, r: Rect | undefined): boolean => {
     const c = collapsed.get(pane)!;
-    return !r || (r.width <= c.width + EPS && r.height <= c.height + EPS);
+    return !r || (!under(c.width, r.width) && !under(c.height, r.height));
   };
 
   const opening = new Set<K>();
@@ -174,10 +174,10 @@ export function layOutExpand<T, K>(tree: T, collapsed: ReadonlyMap<K, Size>, opt
 
   // The order of claims: every other pane is owed min(least, stored), and claims first; the opening panes yield.
   const owed = (pane: K): Size => {
-    const least = leastOf(options.min, pane);
-    if (opening.has(pane)) return least;
+    const asks = leastOf(options.min, pane);
+    if (opening.has(pane)) return asks;
     const now = plain.panes.get(pane);
-    return now ? { width: Math.min(least.width, Math.max(0, now.width)), height: Math.min(least.height, Math.max(0, now.height)) } : least;
+    return now ? { width: Math.min(asks.width, Math.max(0, now.width)), height: Math.min(asks.height, Math.max(0, now.height)) } : asks;
   };
   const yields = (child: Split<K>): boolean => panesOf(child).some((pane) => opening.has(pane));
   const solved = solveAndWrite(tree, split, plain, plainRooms, options, owed, yields);

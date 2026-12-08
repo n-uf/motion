@@ -27,6 +27,7 @@ import {
   type TilingHeld,
   type TilingRefusal,
 } from "../src/tiling";
+import { under } from "../src/geometry";
 import { laySplitTree } from "../src/tiling/layout";
 import { randomTree, seeded } from "./tiling-fixture";
 
@@ -153,8 +154,8 @@ function shortIn(layout: ReadonlyMap<K, Rect>, owed: (k: K) => Size, order: read
     const r = layout.get(k);
     if (!r) continue;
     const o = owed(k);
-    if (r.width < o.width - EPS) out.push([k, "width"]);
-    else if (r.height < o.height - EPS) out.push([k, "height"]);
+    if (under(r.width, o.width)) out.push([k, "width"]);
+    else if (under(r.height, o.height)) out.push([k, "height"]);
   }
   return out;
 }
@@ -237,7 +238,7 @@ describe("A drop breaks no pane", () => {
         const before = c.now(r.pane);
         const least = s.box.get(r.pane)![r.dimension];
         // Never for a pane the change does not make worse: smaller than it was, and under its least size.
-        expect(r.gets < least - EPS && (before === undefined || r.gets < before[r.dimension] - EPS), "a drop breaks no pane: never for a pane it does not make worse").toBe(true);
+        expect(under(r.gets, least) && (before === undefined || under(r.gets, before[r.dimension])),"a drop breaks no pane: never for a pane it does not make worse").toBe(true);
         expect(r.needs, "a drop breaks no pane: needs is what the pane is owed").toBeCloseTo(c.owed(r.pane)[r.dimension], 9);
         // The layout the change makes, rebuilt here from `layoutSplitTree` alone (not `layOutChange`): the first pane
         // short of what it is owed, in order, and its size there.
@@ -498,5 +499,30 @@ describe("The case that raised it: a thin band", () => {
     expect(figures.after({ kind: "swap", at: BAND }).refusal, "the band case: a pane swaps onto the band's place").toBeNull();
     const editor = tilingDrag(tree, { kind: "pane", pane: EDITOR }, options);
     expect(editor.after({ kind: "beside", at: BAND, side: "right" }).refusal, "the band case: beside the band, across its height").toEqual({ code: "fit", pane: EDITOR, dimension: "height", needs: 96, gets: 62 });
+  });
+});
+
+describe("One comparison", () => {
+  // Two panes 200.5 px wide side by side, each needing a little more than that: refused from just past the
+  // tolerance (1e-6 px) up, by every reader alike; 0.2 px over is a real difference, never rounding.
+  it("a pane is under a size in one way only: a drop's fit, the short report and the laws' tests read the same comparison", () => {
+    const area = { x: 0, y: 0, width: 401, height: 100 };
+    const tree: Tree = { split: { id: "s", axis: "x", ratio: 0.5, a: { pane: 0 }, b: { pane: 1 } } };
+    let refused = 0;
+    let taken = 0;
+    for (const over of [0, 2e-7, 5e-7, 9e-7, 1.1e-6, 2e-6, 0.2, 1]) {
+      const needs = 200.5 + over;
+      const min = (): Size => ({ width: needs, height: 10 });
+      const laid = layoutSplitTree(tree.split, area, { gap: 0, handle: 0 });
+      const gets = laid.panes.get(0)!.width;
+      const isUnder = under(gets, needs);
+      const change = layOutChange(tree, new Map(), { ops, area, min, gap: 0, handle: 0 });
+      expect(change.short !== null, `a pane is under a size in one way only: the short report at ${over} px over`).toBe(isUnder);
+      const verdict = dropFits(laid.panes, 0, 1, area, { min, side: "left" });
+      expect(!verdict.ok, `a pane is under a size in one way only: the drop's fit at ${over} px over`).toBe(isUnder);
+      if (isUnder) refused++;
+      else taken++;
+    }
+    expect([refused, taken], "a pane is under a size in one way only: refused from past the tolerance up").toEqual([4, 4]);
   });
 });

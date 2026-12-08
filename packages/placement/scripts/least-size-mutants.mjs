@@ -14,6 +14,7 @@ const LEAST = "test/tiling-least-size.test.ts";
 const change = "src/tiling/change.ts";
 const layout = "src/tiling/layout.ts";
 const drag = "src/tiling/drag.ts";
+const drop = "src/tiling/drop.ts";
 
 const MUTANTS = [
   // A drop breaks no pane.
@@ -32,7 +33,7 @@ const MUTANTS = [
   {
     n: 3,
     what: "read the box in one dimension only",
-    patches: [[change, "if (r.height < o.height - EPS) return", "if (false && r.height < o.height - EPS) return"]],
+    patches: [[change, "if (under(r.height, o.height)) return", "if (false && under(r.height, o.height)) return"]],
     by: [LEAST, /a drop breaks no pane: refused only where what is owed does not fit, and accepted with no pane under it/],
   },
   {
@@ -118,6 +119,13 @@ const MUTANTS = [
     patches: [[change, "const laid = layoutSplitTreeRatios(writtenSplit, area, options, new Map(), rooms);", "const laid = layoutSplitTreeRatios(writtenSplit, area, { ...options, floor }, new Map(), rooms);"]],
     // The write's check throws on it before the result is held still.
     by: [LEAST, /the result holds still|layOutChange: the next layout/],
+  },
+  // One comparison.
+  {
+    n: 16,
+    what: "the drop's fit reads a different comparison from `short`",
+    patches: [[drop, "if (under(r.width, s.width)) return s.width;", "if (r.width < s.width) return s.width;"]],
+    by: [LEAST, /a pane is under a size in one way only: the drop's fit/],
   },
 ];
 

@@ -136,7 +136,7 @@ const MUTANTS = [
   {
     n: 18,
     what: "dropFits holds min exactly, with no tolerance",
-    patches: [[drop, "if (r.width < s.width - EPS) return s.width;", "if (r.width < s.width) return s.width;"]],
+    patches: [[drop, "if (under(r.width, s.width)) return s.width;", "if (r.width < s.width) return s.width;"]],
     by: [DROP, /half an EPS under/],
   },
   {

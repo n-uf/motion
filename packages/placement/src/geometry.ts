@@ -40,6 +40,13 @@ export const center = (r: Rect): Point => ({ x: r.x + r.width / 2, y: r.y + r.he
 /** The tolerance the geometry compares with, px. */
 export const EPS = 1e-6;
 
+/**
+ * Whether a length `gets` is under a size `needs`: the one comparison, at `EPS`. A drop's `fit`, the `short` report,
+ * an expand's "more than it holds collapsed" and the laws' tests all read it, so a pane is under a size in one way
+ * only. @internal
+ */
+export const under = (gets: number, needs: number): boolean => gets < needs - EPS;
+
 /** A rect that covers any point a page can see (a float target's hit). */
 export const PLANE: Rect = rect(-1e9, -1e9, 2e9, 2e9);
 

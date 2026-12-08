@@ -79,7 +79,7 @@ const MUTANTS = [
   {
     n: 9,
     what: "the solve classes a split by the owed sizes",
-    patches: [[change, "const aimed: FoldingSplitOptions<K> & AimedSplitOptions<K> = { ...options, aim: { floor, read } };", "const aimed: FoldingSplitOptions<K> & AimedSplitOptions<K> = { ...options, floor, min: owed, aim: { floor, read } };"]],
+    patches: [[change, "= { ...options, aim: { floor, read, ...(yields ? { yields } : {}) } };", "= { ...options, floor, min: owed, aim: { floor, read, ...(yields ? { yields } : {}) } };"]],
     by: [SHORT, /the next layout of the returned tree is the solve's layout/],
   },
   {

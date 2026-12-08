@@ -2,7 +2,7 @@
  * Each pane's least size, and the fit rule of two panes for a host that projects a drop's layout itself. A tiling
  * drag judges with `layOutChange` (./change.ts). See docs/placement.md, Entry: tiling.
  */
-import { EPS, type Rect } from "../geometry";
+import { under, type Rect } from "../geometry";
 import type { Side } from "../side";
 import { leastOf, refuseFold, type LeastSize, type SplitOptions } from "./layout";
 
@@ -49,8 +49,8 @@ export function dropFits<K>(projected: ReadonlyMap<K, Rect>, dragged: K, at: K, 
   const misses = (pane: K, r: Rect | undefined): number | null => {
     const s = leastOf(options.min, pane);
     if (!r) return Math.max(s.width, s.height);
-    if (r.width < s.width - EPS) return s.width;
-    if (r.height < s.height - EPS) return s.height;
+    if (under(r.width, s.width)) return s.width;
+    if (under(r.height, s.height)) return s.height;
     return null;
   };
   const miss = misses(dragged, projected.get(dragged)) ?? (folded?.has(at) === true ? null : misses(at, projected.get(at)));

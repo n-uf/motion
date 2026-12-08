@@ -16,6 +16,7 @@
 import { describe, expect, it } from "vitest";
 import type { Rect, Size } from "../index";
 import { decideSplit, layOutChange, layoutSplitTree, panesOf, splitTreeOps, type FixedLength, type MinLength, type Split, type SplitSide, type SplitStep, type StackedSplit } from "../src/tiling";
+import { under } from "../src/geometry";
 import { laySplitTree } from "../src/tiling/layout";
 import { laySplitTree as laySplitTree261215 } from "./legacy/tiling-layout-26.12.15";
 import { randomTree, seeded } from "./tiling-fixture";
@@ -261,13 +262,13 @@ describe("An expand keeps the pin", () => {
         if (k === opening) continue;
         const box = panes.get(k)!.box;
         const then = collapsed.get(k)!;
-        if (r.width >= Math.min(box.width, then.width) - 1e-6 && r.height >= Math.min(box.height, then.height) - 1e-6) continue;
+        if (!under(r.width, Math.min(box.width, then.width)) && !under(r.height, Math.min(box.height, then.height))) continue;
         shortAfter++;
         const where = `pane ${k} of ${JSON.stringify(tree)} in ${area.width}x${area.height}, opening ${opening}; panes ${JSON.stringify([...panes])}; home ${JSON.stringify([...home])}; collapsed ${JSON.stringify([...collapsed])}; after ${JSON.stringify([...result.panes])}`;
         const underAtHome = (pane: K): boolean => {
           const h = home.get(pane)!;
           const b = panes.get(pane)!.box;
-          return h.width < b.width - 1e-6 || h.height < b.height - 1e-6;
+          return under(h.width, b.width) || under(h.height, b.height);
         };
         expect(underAtHome(k) || underAtHome(opening), `an expand leaves short only a pane under its least size before the collapse, or a neighbour of an opening pane that was: ${where}`).toBe(true);
       }
