@@ -266,29 +266,40 @@ describe("The exception: the stored layout gives the pane no more than it holds 
       // The exception's population is the stored layout giving the pane its bar or less along its fold.
       expect(r.stored.panes.get(e.opening)![along], "the exception: the stored layout gives the pane no more than its bar").toBeLessThanOrEqual(BAR + 1e-6);
       const opened = r.result.refused === null;
+      const got = r.result.panes.get(e.opening)?.[along] ?? 0;
+      if (opened) {
+        // The share: every other pane keeps min(least, stored), and the next layout is the expand's.
+        for (const [k, q] of r.result.panes) {
+          if (k === e.opening) continue;
+          const b = e.panes.get(k)!.box;
+          const s = r.stored.panes.get(k)!;
+          expect(under(q.width, Math.min(b.width, s.width)) || under(q.height, Math.min(b.height, s.height)), "the exception: every other pane keeps what it is owed").toBe(false);
+        }
+        expect(apart(r.next.panes, r.result.panes), "the exception: the next layout of the returned tree is the expand's").toBeLessThanOrEqual(1e-6);
+        expect(got, "the exception: an opened pane gets more than it holds collapsed").toBeGreaterThan(BAR);
+      }
       // The council's no-room test: no share opens the pane, from the collapsed layout, judged against the stored one.
       const collapsed = layoutSplitTree(e.tree, e.area, opts(shut(e.panes, e.opening), e.floors, e.gap, e.handle)).panes;
       const noRoom = !(bisected(e, collapsed, r.stored.panes) > BAR + 1e-6);
       if (noRoom) {
         row.noSpare++;
-        if (opened) row.noSpareOpens++;
+        if (opened) {
+          row.noSpareOpens++;
+          console.log(`MEASURE no-room opened ${set}: ${got.toFixed(2)} of ${e.panes.get(e.opening)!.box[along]} ${JSON.stringify(e.tree)} ${e.area.width}x${e.area.height} pins ${JSON.stringify([...e.panes])}`);
+        }
         continue;
       }
       row.spare++;
       if (!opened) continue;
       row.opens++;
-      const got = r.result.panes.get(e.opening)![along];
       row.along.push(got);
       if (!under(got, e.panes.get(e.opening)!.box[along])) row.least++;
-      // The share: every other pane keeps min(least, stored), and the pane gets no less than the yardstick finds.
-      for (const [k, q] of r.result.panes) {
-        if (k === e.opening) continue;
-        const b = e.panes.get(k)!.box;
-        const s = r.stored.panes.get(k)!;
-        expect(under(q.width, Math.min(b.width, s.width)) || under(q.height, Math.min(b.height, s.height)), "the exception: every other pane keeps what it is owed").toBe(false);
-      }
+      // The pane gets no less than the yardstick finds.
       expect(got, "the exception: the pane gets what the others can spare (the yardstick's share)").toBeGreaterThanOrEqual(bisected(e, r.stored.panes, r.stored.panes) - 1e-3);
-      expect(apart(r.next.panes, r.result.panes), "the exception: the next layout of the returned tree is the expand's").toBeLessThanOrEqual(1e-6);
+    }
+    for (const [set, row] of rows) {
+      const s = [...row.along].sort((a, b) => a - b);
+      console.log(`MEASURE ${set}: opens along min ${s[0]?.toFixed(1)} median ${s[s.length >> 1]?.toFixed(1)} max ${s[s.length - 1]?.toFixed(1)}; full least ${row.least}/${row.opens}`);
     }
     const counts = Object.fromEntries([...rows].map(([set, row]) => [set, [row.population, row.spare, row.opens, row.noSpare, row.noSpareOpens]]));
     // population, with room, opened, without room, opened without room
