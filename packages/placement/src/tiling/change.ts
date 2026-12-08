@@ -164,7 +164,8 @@ export function layOutExpand<T, K>(tree: T, collapsed: ReadonlyMap<K, TilingColl
   const plainRooms = new Set<Split<K>>();
   /** Each split's side lengths in the stored layout: what the nearest-first solve never cuts or grows past. */
   const storedSides = new Map<Split<K>, readonly [number, number]>();
-  const plain = layoutSplitTreeRatios(split, area, { ...options, sides: storedSides }, new Map(), plainRooms);
+  const recording: FoldingSplitOptions<K> & AimedSplitOptions<K> = { ...options, sides: storedSides };
+  const plain = layoutSplitTreeRatios(split, area, recording, new Map(), plainRooms);
   if (!(area.width > 0 && area.height > 0)) return { ...plain, tree, short: null, refused: null };
 
   /** A pane's least size in `laid`, the tree being laid out (`LeastSize`). */

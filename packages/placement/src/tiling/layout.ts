@@ -512,24 +512,26 @@ function lay<K>(tree: Split<K> | null, area: Rect, ctx: Ctx<K>, owned: boolean):
   const acrossA = usable(lenA) && lenA < cross ? lenA : cross;
   const acrossB = usable(lenB) && lenB < cross ? lenB : cross;
 
+  // An expand's solve: the sides that hold the opening line along this split, and what the line needs of them.
+  const yieldsAlong = ctx.options.aim?.yields;
+  const yields = yieldsAlong ? (child: Split<K>): boolean => yieldsAlong(child, axis) : undefined;
+  const aimSide = (c: Split<K>, ax: Axis, s: Split<K>): number => ctx.aim!.side(c, ax, s);
+  const least = ctx.options.aim?.least ?? (yields && ctx.options.min ? (child: Split<K>): number => ctx.needs.leastOn(child, axis, tree, yields, aimSide) : undefined);
   // Each side as the decision reads it: its fixed length, and with floors its need and its net (a kept side has none);
-  // with `min`, where a fixed length that is not kept may decide the split, its least size.
+  // with `min`, where a fixed length that is not kept may decide the split, its least size (the side holding an opening
+  // line, what the line needs: no more reaches it than the line needs).
   const pinned = !!ctx.options.min && [tree.a, tree.b].some((c) => usable(ctx.needs.fixed(c, axis)?.length));
   const sideOf = (child: Split<K>): SplitSide => {
     const fixed = ctx.needs.fixed(child, axis);
-    const least = pinned ? { least: ctx.needs.least(child, axis, tree) } : {};
-    if (!floor) return { fixed, ...least };
+    const sideLeast = pinned ? { least: least && yields!(child) ? least(child) : ctx.needs.least(child, axis, tree) } : {};
+    if (!floor) return { fixed, ...sideLeast };
     const kept = !!fixed?.keep && usable(fixed.length);
-    return { fixed, need: ctx.needs.side(child, axis, tree), net: kept || ctx.needs.floor(child, axis, tree).net !== false, ...least };
+    return { fixed, need: ctx.needs.side(child, axis, tree), net: kept || ctx.needs.floor(child, axis, tree).net !== false, ...sideLeast };
   };
   const a = sideOf(tree.a);
   const b = sideOf(tree.b);
   let d = decideSplit(extent, gutter, tree.ratio, a, b);
   // A change's solve: where the class reads the ratio, the ratio the aim chooses, drawn as this class draws it.
-  const yieldsAlong = ctx.options.aim?.yields;
-  const yields = yieldsAlong ? (child: Split<K>): boolean => yieldsAlong(child, axis) : undefined;
-  const aimSide = (c: Split<K>, ax: Axis, s: Split<K>): number => ctx.aim!.side(c, ax, s);
-  const least = ctx.options.aim?.least ?? (yields && ctx.options.min ? (child: Split<K>): number => ctx.needs.leastOn(child, axis, tree, yields, aimSide) : undefined);
   // A split with no room past its gutter draws both sides at 0 whatever its ratio: it reads none. An aim chooses none
   // there and it is no short room, so a change writes no ratio on it: a ratio a person set stays as set.
   const roomless = !(extent - gutter > 0);
