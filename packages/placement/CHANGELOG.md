@@ -5,6 +5,68 @@ Versions are calendar versions, `YY.M.R` (year, month of the release, counter wi
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.16
+
+- **Added (breaking for a host that opened panes through `layOutChange`): `layOutExpand(tree, collapsed, options)`**,
+  `TilingExpand` and `TilingCollapsed`. An expand draws the layout as stored, with the pane open: what a window of this
+  size shows had the pane never been collapsed. It takes nothing from another pane and writes nothing; the pane is
+  reported in `short` where that leaves it under its least size. The exception, the only place an expand takes or
+  writes: where the stored layout gives the pane no more than it holds collapsed along its fold, the expand opens it
+  at its least size as far as other panes can spare (each keeps its least size, or what the stored layout gives it
+  where that is less), on a change's solve, and writes the ratios that do so. Room comes from the nearest first, along
+  the pane's fold only: at each split whose ratio is read, the side holding the pane is raised to what its line needs
+  and never cut, and the other side gives down to what it is owed and never grows; the panes that share its row or
+  column grow with it. Other panes can move more than the opening needs where a split a fixed length decides hands the
+  pane's line more than it can take (1 of 362 opened expands measured, 2 panes 31 px). Where nothing can
+  be spared it is `refused` and the pane stays collapsed. A refusal is all or nothing: where any opening pane in the
+  call is left at what it holds collapsed, nothing of the result is applied, every pane stays collapsed and `short` is
+  null. A pane opened under its least size is drawn and named in `short`; an opened pane never ends above its least
+  size along its fold, whatever its pin asks. `collapsed` holds only the opening panes, each with the axis
+  it is folded along and its length there; no other pane's layout before the expand is read. A host opening a pane
+  through `layOutChange` (the pane passed `first`) now calls `layOutExpand`. In seeded hosts with dividers set
+  anywhere (measured at the time of the change), the stored layout leaves the opening pane at its bar or less in 396
+  of 3,346 expands under 28 px floors; the exception opens all 246 a search over the change's solve finds room for,
+  and 1 more it does not, refuses the other 149, and lands the pane at 28.2 to 179 px (99 at its least size,
+  147 under it, none above it). In a shape of 96 px panes it opens 115 of 184 (40 at the least size, 75 under it,
+  none above) and refuses 69.
+- **Changed (breaking): a short room reads the ratio.** Where a split's room is under what its two sides need, the
+  split is laid out by clamping its ratio, `clamp(room · ratio − gap / 2, room − need of b, need of a)`, for every
+  caller and every split, pinned or not, with or without `min`. Before this release a short room was shared in
+  proportion to the needs, whatever the ratio. A stored ratio in a short room now draws differently: in the tiling
+  sweeps at 560×420 (measured at the time of the change), 73 of 150 layouts have a short room and all of them move. Outside a short room, a caller that
+  passes no `min` gets the same layout as before, to the pixel. `SplitStep` `"squeezed"` keeps its name and now
+  means a short room.
+- **Changed (breaking): a pin gives way to its sibling's least size.** With `min(pane, tree)` in the split options, a
+  pinned side is cut only as far as the other side's least size, after both needs. The claims on a split's room are
+  read in one order: the needs, then the least sizes (a pinned side's least size is capped at its pin), then the pin,
+  then the ratio. Where both least sizes don't fit, the room above the needs is shared in proportion to what each
+  least size asks above its need. A pin stands across window sizes, so it gives way to its sibling's least size. A
+  divider is set by hand for the size seen, so it does not. Fixing a pane's size beside a pane that was dragged below
+  its least size brings that pane up to its least size, and the fixed pane is drawn smaller for now. The size stored
+  is the one seen at the press, and it is drawn again when the room allows. The same holds for a pane dropped with its
+  pin and for a saved layout when it loads. In a sweep built to hit this (chrome floors, dividers set anywhere;
+  measured at the time of the change), a press moves panes in 491 of 1,608 presses, about a third of the 1,475 that had a pane under its least size; with
+  body floors, in none. Drops carrying a pin and loads were not counted.
+- **Changed: `layOutChange`'s solve models the next layout.** It classes each split as the next layout will, by the
+  full needs and least sizes. Where the next layout reads a ratio (a split a ratio decides, or any split in a short
+  room), the solve chooses that ratio, aiming at what each pane is owed, and the change writes it; where the next
+  layout reads a pin and least sizes, the solve decides as the layout will and writes nothing. The next layout of the
+  returned tree is the solve's layout, to the pixel. The solve does not find every tree that would spare every pane:
+  where none of its ratios does, the change is refused. A pane is under a size in one way only: the refusal of a
+  drop, the `short` report and the laws' tests read it with the same comparison (1e-6 px). Opening a collapsed pane is
+  no longer a change of this kind: it is `layOutExpand`.
+- **Added: `min?: LeastSize` on `SplitOptions` and `least?: number` on `SplitSide`.** `LeastSize` moved to the
+  layout module and is still exported from `@n-uf/placement/tiling`; `leastOf` is internal.
+- In the drag sweeps with `min` (measured at the time of the change), refusals drop: at 900×650, from 552/1686/114 to 122/834/61 (first, second and third
+  pane), and the refusals owed to a short room go from 430/860/53 to none.
+- **Changed: `LeastSize<K>` is `(pane, tree) => Size`.** `min` is asked for the tree being laid out (the split tree a
+  layout, a change or an expand lays out, its root), each pane once per tree within one call. A pane is owed its least
+  size in that tree, or its size before the change where that is smaller. A host whose least sizes do not depend on
+  place keeps its `(pane) => Size` and ignores the argument; nothing breaks. `SplitOptions.min`, `DropOptions.min`,
+  `TilingDragOptions.min` and `TilingChangeOptions.min` (so `tilingDrag`, `layOutChange` and `layOutExpand`) pass the
+  tree. `DropFitsOptions.min` is `(pane) => Size`: `dropFits` lays out no tree, so the host answers for its own
+  projection.
+
 ## 26.12.15
 
 - **Changed (breaking): a least size per pane.** `min` on `tilingDrag` (`DropOptions`) and `dropFits`

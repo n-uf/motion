@@ -7,6 +7,46 @@ package, the docking model shipped as `@n-uf/placement/scene` and `/scene/cases`
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.16
+
+- **Fixed: a release on a closed column's band could open a new column** (26.12.15). Where a side shows no column but
+  holds one that draws nothing (its panels closed, or folded into its rail with none drawn), the side's new-column
+  lane (`column:<side>:$`) was hit over that column's band as well, and a release on the band's outer part could open
+  a new column, depending on how the pointer came. The side's one line is now hit over its drawn box less the rail and
+  less that band. On a side whose only column draws nothing, a release on that column's band, more than 12 px inside
+  the band's inner side (the reach of a held lane, `exit`, at the default margins), opens no new column when the
+  pointer came from beyond that inner side, rested 320 ms, moved there at 2, 8 or 120 px a frame and rested 480 ms. At
+  8 and 120 px a frame, no probe of the property on the band opened a new column. Within 12 px of the inner side, a
+  release may not join yet (a pending check at 2, 6, 8.5 and 10.5 px in). Within 8 px of the band's
+  outer side, where that side is not the window's edge, a release can float there (the landing model's depth margin).
+  The column's lane, its marks and the line's drawn box are unchanged. In the strip between the band and the window's
+  edge (an inset), the line is now the only lane hit, so a release there after 2 px a frame now opens a new column, as
+  one after 8 or 120 px a frame already did. A slow rest on the rail place over a closed column's band, or a slow pass
+  across it, now lands in that column, where 26.12.13 landed the side's new-column lane. Where the band covers the
+  line's whole box, the line keeps its box and the column wins the tie, as before.
+- `guides(frame)`, **under `placeGuides: "all"` home is one place, drawn once** (behavior change). Every place of the frame
+  gets one guide and home is one place: its emptied column's box where the lift emptied the column, else the held panel's
+  own slot, shown as home. It was drawn on one side of the held panel only: with the pointer over the lane next to home
+  the guide stood for the landing the pointer would take, which is the held panel's own slot, and was cut away by it (an
+  emptied column's box was missing for good). The guide of home is now the screen's whichever way the pointer moves, and
+  is never cut by the landing it stands for. The lines on either side of the held panel's own slot are not places and
+  are drawn on neither side.
+- `guides(frame)`, **under Near** (`placeGuides: "near"` and `"all"` alike; behavior change): a lane named with the held
+  item's own place (home) is no longer the Near lane, so it no longer cuts the other lanes' marks where they meet it. Where
+  the lanes' marks meet, the other lane's are not cut for it. Over the host-shaped, document and toolbar windows tried
+  (60,117 frames per mode), the Near change moved no other lane's guide; it changed only home's own guide. The 631 panel
+  frames whose guides of other places changed, and 144 of the frames whose home guide changed, belong to the entry below
+  (a line along a lane), not to this one.
+- `guides(frame)`: **the place the pointer holds has no guide in Outline** (behavior change). Where the room is not open
+  (`room: false`, the window drawn at rest) the held place's guide was cut by the landing's rect, but the landing lies in
+  the layout the drop makes, not in the window at rest, so the guide stayed and the place was drawn twice, as the
+  landing and as a line or box at its place at rest. It is now dropped by its place.
+- `lanes()` / `guides()`: **a line along a lane takes no room from a box**. A column's own line (zero thick across the
+  lane, as long as the lane) cut a box in the same column away whole when the pointer stood on it; at that one pixel
+  column the box of a place, home's too, vanished. A cut that is a line along the lane's axis is an edge, not room.
+  Over the same windows it changed other places' guides in 631 of 50,295 panel frames (none on toolbar windows) and home's
+  guide in 144 of them.
+
 ## 26.12.15
 
 - **Fixed: an empty side's new-column lane (`column:<side>:$`) is hit over its box again, less the rail, as in
