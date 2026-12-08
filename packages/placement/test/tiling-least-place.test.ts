@@ -159,8 +159,68 @@ describe("A least size that depends on place", () => {
     expect(r.short, "a least size by place: the swap fits").toBeNull();
     expect(r.panes.get(1)!.width, "a least size by place: pane 1, first, is owed its least size there (140), read from the changed tree").toBeCloseTo(140, 9);
     expect(r.panes.get(0)!.width, "a least size by place: pane 0, second, keeps its least size there").toBeGreaterThanOrEqual(100 - 1e-6);
-    // An expand reads `min` the same way, through the same options.
-    const e = layOutExpand<Tree, K>({ split: swapped }, new Map(), host);
-    expect(e.refused, "a least size by place: an expand with nothing to open refuses nothing").toBeNull();
+  });
+
+  it("an expand: the opening pane in the first place opens to its least size there, and min is asked for the tree as it came, each pane once per tree", () => {
+    // 200 x 400: (pane 0 over pane 1) over pane 2, the root at 0.1; chrome floors (28), no gap. Pane 0 has a 200 px
+    // pin along y and box 56 high; in the first place it asks 40 more, 96. The root gives the top only its floors, 28
+    // each: pane 0 is stored at its bar. It opens to 96, its least size in the first place (its box alone would be 56).
+    const box = new Map<K, Size>([
+      [0, { width: 40, height: 56 }],
+      [1, { width: 40, height: 40 }],
+      [2, { width: 40, height: 60 }],
+    ]);
+    const split: Split<K> = { axis: "y", ratio: 0.1, a: { axis: "y", ratio: 0.5, a: { pane: 0 }, b: { pane: 1 } }, b: { pane: 2 } };
+    const area = { x: 0, y: 0, width: 200, height: 400 };
+    const { min, asked } = recording(box);
+    const host = {
+      ops,
+      area,
+      gap: 0,
+      handle: 0,
+      min,
+      floor: (): MinLength => ({ min: 28, net: false }),
+      fixed: (child: Split<K>, axis: "x" | "y") => ("pane" in child && child.pane === 0 && axis === "y" ? { length: 200, keep: false } : undefined),
+    };
+    const stored = layoutSplitTree(split, area, host).panes;
+    expect(stored.get(0)!.height, "an expand by place: pane 0 stored at its bar").toBeCloseTo(28, 9);
+    asked.clear();
+    const given: Tree = { split };
+    const e = layOutExpand<Tree, K>(given, new Map([[0, { axis: "y" as const, length: stored.get(0)!.height }]]), host);
+    expect(e.refused, "an expand by place: it opens").toBeNull();
+    expect(e.panes.get(0)!.height, "an expand by place: pane 0 opens to its least size in the first place (96), never above it").toBeCloseTo(96, 9);
+    expect(e.panes.get(1)!.height, "an expand by place: pane 1 keeps its least size").toBeGreaterThanOrEqual(40 - 1e-6);
+    expect(e.panes.get(2)!.height, "an expand by place: pane 2 keeps its least size").toBeGreaterThanOrEqual(60 - 1e-6);
+    // Asked for the tree as it came (and the one the written tree's split returns), each pane once per tree.
+    expect(asked.has(split), "an expand by place: min is asked for the tree as it came").toBe(true);
+    for (const [tree, byPane] of asked) {
+      expect(tree === split || tree === ops.split(e.tree), "an expand by place: min is asked only for the tree as it came or the written one").toBe(true);
+      for (const [pane, times] of byPane) expect(times, `an expand by place: min is asked pane ${pane} once per tree`).toBe(1);
+    }
+  });
+});
+
+describe("Once per tree under a fold", () => {
+  it("layoutSplitTree under a fold, given a raw min: each pane is asked once per tree, across every layout the fold makes", () => {
+    // The seeded scenes, each laid out on its own under a fold whose floors fold some splits, with a pin here and there
+    // (a pin reads least sizes). A raw `min`, not wrapped by the caller.
+    let layouts = 0;
+    let asks = 0;
+    for (const s of scenes(14612, 60)) {
+      const { min, asked } = recording(s.box);
+      const o = s.options(min);
+      const order = panesOf(s.tree.split);
+      layoutSplitTree(s.tree.split, o.area, { ...o, fold: { floor: () => 120, spine: 14, order } });
+      layouts++;
+      for (const byPane of asked.values()) {
+        for (const [pane, times] of byPane) {
+          asks++;
+          expect(times, `once per tree under a fold: pane ${pane} asked once`).toBe(1);
+        }
+      }
+    }
+    expect(layouts, "once per tree under a fold: layouts").toBe(60);
+    process.stderr.write(`MEASURE fold asks ${asks}\n`);
+    expect(asks, "once per tree under a fold: panes asked").toBeGreaterThan(0);
   });
 });

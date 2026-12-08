@@ -159,6 +159,12 @@ const MUTANTS = [
     ],
     by: [PLACE, /a least size by place: (pane \d+ keeps what it is owed|the refusal names)/],
   },
+  {
+    n: 18,
+    what: "a fold asks min afresh in each layout it makes (not once per tree)",
+    patches: [["src/tiling/fold-plan.ts", "const options: AimedSplitOptions<K> = given.min ? { ...given, min: askOnce(given.min) } : given;", "const options: AimedSplitOptions<K> = given;"]],
+    by: [PLACE, /once per tree under a fold: pane \d+ asked once/],
+  },
 ];
 
 // The file runs whole for every mutant (no `property`): each names the assertion that has to fail, wherever it sits.
