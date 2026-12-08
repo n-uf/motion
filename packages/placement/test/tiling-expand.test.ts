@@ -698,14 +698,17 @@ describe("Who gains in the exception: the opener's ancestor sides along its fold
         });
         return extentOf(laid, side, d) <= need + EPS;
       };
+      // The side judged grows at a split along the fold whose ratio is read: there its sibling gave, by the solve.
       for (let i = 1; i < line.length; i++) {
         if (!(gainOf(nodeAt(e.tree, line.slice(0, i))) > EPS)) continue;
+        if (!alongAt(i - 1) || !reads(line.slice(0, i - 1))) continue;
         for (let j = i; j < line.length; j++) {
           if (!alongAt(j) || !reads(line.slice(0, j))) continue;
           nearestJudged++;
           if (!atOwed(siblingAt(j))) {
             misses.nearest++;
-            note("nearest first", gainOf(nodeAt(e.tree, line.slice(0, i))), `${what}: the side at ${line.slice(0, i).join("")} grows while the sibling at ${line.slice(0, j).join("") || "root"} is above what it is owed`);
+            const grew = gainOf(siblingAt(j)) > EPS;
+            note(`nearest first${grew ? ", the sibling grew" : ""}`, gainOf(nodeAt(e.tree, line.slice(0, i))), `${what}: the side at ${line.slice(0, i).join("")} grows ${gainOf(nodeAt(e.tree, line.slice(0, i)))} while the sibling at ${line.slice(0, j).join("") || "root"} is above what it is owed (extent ${extentOf(laid, siblingAt(j), d)}, stored ${extentOf(stored, siblingAt(j), d)})`);
           }
         }
       }
