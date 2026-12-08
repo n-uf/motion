@@ -397,9 +397,9 @@ drag of `id`:
   shows no column but holds one that draws nothing, a drop on its band goes into that column. On a side whose only
   column draws nothing, a release on that column's band, more than 12 px inside the band's inner side (the reach of a
   held lane, `exit`, at the default margins), opens no new column when the pointer came from beyond that inner side, rested 320 ms, moved there at 2, 8 or 120 px a frame and rested 480 ms (within 8 px of the band's outer side, where
-  that is not the window's edge, a release may float). Measured every 0.5 px into the band, at three heights and at 2,
-  8 and 120 px a frame, over every window of the package's tests with such a side: the deepest point that did not join
-  was 10.5 px in, after a 2 px a frame approach, on a band the width of the rail. A drawn edge's lane rect is the edge; an empty one's is the band its drop would draw.
+  that is not the window's edge, a release may float). As tested (`test/closed-band.test.ts`, over its scene,
+  host-shaped and empty-side windows, at three heights): from 12.5 px in, every 48 px across, a release joins at each of
+  those paces; at 2, 6, 8.5 and 10.5 px in it may not join yet (a pending check). A drawn edge's lane rect is the edge; an empty one's is the band its drop would draw.
   At a corner an empty edge's lane gives way to a drawn edge across it that takes the held item (has a lane for it):
   its rect is clipped along its axis to stop at that edge's side (an empty top bar beside a drawn side rail starts at
   the rail's inner side). Only a drawn edge standing across the band's middle line cuts. A drawn edge that refuses the
