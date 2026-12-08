@@ -355,7 +355,8 @@ describe("A short room reads the ratio", () => {
       const needB = room - needA + 1 + rnd() * 100;
       const ratio = rnd();
       const a = E * ratio - g / 2;
-      if (!(a > room - needB + 1e-6 && a < needA - 1e-6)) continue;
+      // Inactive: inside both needs' bounds, and inside the room (a side drawn at 0 reports the ratio it draws).
+      if (!(a > Math.max(0, room - needB) + 1e-6 && a < needA - 1e-6)) continue;
       inactive++;
       const d = decideSplit(E, g, ratio, { need: needA, net: false }, { need: needB, net: false });
       expect(Object.is(d.ratio, ratio), `repairing a repaired tree changes nothing, to the bit: a short room reports ${d.ratio} for ${ratio}`).toBe(true);

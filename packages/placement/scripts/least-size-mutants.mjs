@@ -59,7 +59,8 @@ const MUTANTS = [
     n: 7,
     what: "give way only among a split's direct children",
     patches: [[layout, 'if (!aim || (d.step !== "ratio" && d.step !== "squeezed")) return null;', 'if (!aim || (d.step !== "ratio" && d.step !== "squeezed") || !("pane" in tree.a && "pane" in tree.b)) return null;']],
-    by: [LEAST, /what can fit, does: room is found/],
+    // The write's check catches it first: a nested split left unaimed is read in a short room at a ratio not written.
+    by: [LEAST, /what can fit, does: room is found|layOutChange: the next layout/],
   },
   {
     n: 8,
