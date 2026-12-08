@@ -74,8 +74,31 @@ export interface SplitOptions<K> extends TileOptions {
  * A pane's least size: the width and height, px, under which the pane does not work. The host's fact about each pane
  * (its declared box, else its floor), read the same way by every rule that judges a drop and by the layout where a
  * pin decides a split. A value that is not finite and above 0 counts as 0.
+ *
+ * `min` is asked for the tree being laid out (`tree`: the split tree a layout, a change or an expand lays out, its
+ * root), each pane once per tree within one call. A pane is owed its least size in that tree, or its size before the
+ * change where that is smaller. A host whose least sizes do not depend on place ignores `tree`.
  */
-export type LeastSize<K> = (pane: K) => Size;
+export type LeastSize<K> = (pane: K, tree: Split<K>) => Size;
+
+/** A `LeastSize` asked once per pane and tree: each tree's answers kept while the tree lives. @internal */
+export type AskedOnce<K> = LeastSize<K> & { readonly [ONCE]: true };
+
+const ONCE: unique symbol = Symbol("asked once");
+
+/** `min`, asked each pane once per tree (a `min` already asked once is returned as it is). @internal */
+export function askOnce<K>(min: LeastSize<K>): AskedOnce<K> {
+  if ((min as Partial<AskedOnce<K>>)[ONCE]) return min as AskedOnce<K>;
+  const asked = new WeakMap<Split<K>, Map<K, Size>>();
+  const once = (pane: K, tree: Split<K>): Size => {
+    let byPane = asked.get(tree);
+    if (!byPane) asked.set(tree, (byPane = new Map()));
+    let size = byPane.get(pane);
+    if (size === undefined) byPane.set(pane, (size = min(pane, tree)));
+    return size;
+  };
+  return Object.assign(once, { [ONCE]: true as const });
+}
 
 /**
  * A change's solve (`layOutChange`): the layout options with an aim. Each split is classed as the host's options class
@@ -103,7 +126,7 @@ export interface AimedSplitOptions<K> extends SplitOptions<K> {
 
 /** The needs under an aim's floors, for one layout, or null with no aim. @internal */
 export const aimNeeds = <K>(options: AimedSplitOptions<K>): Needs<K> | null =>
-  options.aim ? new Needs({ ...options, floor: options.aim.floor, min: undefined }, px(options.gap), px(options.handle)) : null;
+  options.aim ? new Needs({ ...options, floor: options.aim.floor, min: undefined }, px(options.gap), px(options.handle), null) : null;
 
 /**
  * Where an aim applies to a split decided at `d` (its class reads the ratio): the ratio the aim chooses, by
@@ -138,9 +161,12 @@ export function aimedRatio<K>(
   return decideSplit(extent, gutter, ya ? 0 : 1, a, b).ratio;
 }
 
-/** `pane`'s least size as the rules read it: each dimension finite and above 0, else 0. @internal */
-export const leastOf = <K>(min: LeastSize<K>, pane: K): Size => {
-  const s = min(pane) as Size | undefined; // a host in plain JS may answer nothing
+/** `pane`'s least size in `tree` as the rules read it: each dimension finite and above 0, else 0. @internal */
+export const leastOf = <K>(min: LeastSize<K>, pane: K, tree: Split<K>): Size => leastSize(min(pane, tree));
+
+/** A least size as the rules read it: each dimension finite and above 0, else 0. @internal */
+export const leastSize = (answer: Size): Size => {
+  const s = answer as Size | undefined; // a host in plain JS may answer nothing
   return { width: px(s?.width), height: px(s?.height) };
 };
 
@@ -230,11 +256,16 @@ export class Needs<K> {
   private readonly found = new Map<Split<K>, Map<string, number>>();
   private readonly leasts = new Map<Split<K>, Map<string, number>>();
   private readonly ids = new Map<Split<K>, number>();
+  /** The tree being laid out, which `min` is asked for; null for none. */
+  private readonly tree: Split<K> | null;
+  private readonly min: LeastSize<K> | undefined;
 
-  constructor(options: SplitOptions<K>, gap: number, handle: number) {
+  constructor(options: SplitOptions<K>, gap: number, handle: number, tree: Split<K> | null) {
     this.options = options;
     this.gap = gap;
     this.handle = handle;
+    this.tree = tree;
+    this.min = options.min ? askOnce(options.min) : undefined;
   }
 
   /** The key of an axis and a measuring split. */
@@ -326,7 +357,7 @@ export class Needs<K> {
 
   /** The least size of `node` along `axis` from what it holds, measured by `split`: its pane's, or its sides'. */
   private within(node: Split<K>, axis: Axis, split: Split<K>): number {
-    if ("pane" in node) return leastOf(this.options.min!, node.pane)[axis === "x" ? "width" : "height"];
+    if ("pane" in node) return leastOf(this.min!, node.pane, this.tree!)[axis === "x" ? "width" : "height"];
     if (node.master || node.axis === undefined) return 0;
     if (node.axis === axis) return this.least(node.a, axis, node) + this.gutter(node) + this.least(node.b, axis, node);
     // Across: the larger of its sides', each no less than its need as `split` measures it.
@@ -361,7 +392,7 @@ export class Needs<K> {
 export function splitNeed<K>(tree: Split<K> | null, axis: Axis, options: SplitOptions<K> = {}): number {
   refuseFold(options, "splitNeed");
   if (!tree || !options.floor) return 0;
-  return new Needs(options, px(options.gap), px(options.handle)).of(tree, axis, null);
+  return new Needs(options, px(options.gap), px(options.handle), tree).of(tree, axis, null);
 }
 
 /**
@@ -381,7 +412,7 @@ export function layoutSplit<K>(tree: Split<K> | null, area: Rect, options: Split
   refuseFold(options, "layoutSplit");
   const gap = px(options.gap);
   const handle = px(options.handle);
-  const ctx: Ctx<K> = { options, gap, handle, panes: new Map(), splits: null, ratios: null, short: null, needs: new Needs(options, gap, handle), aim: null };
+  const ctx: Ctx<K> = { options, gap, handle, panes: new Map(), splits: null, ratios: null, short: null, needs: new Needs(options, gap, handle, tree), aim: null };
   lay(tree, area, ctx, false);
   return ctx.panes;
 }
@@ -389,7 +420,8 @@ export function layoutSplit<K>(tree: Split<K> | null, area: Rect, options: Split
 /**
  * The split tree laid out with no fold: `layoutSplit` and the geometry of every split that has an `id` (`layoutSplitTree`
  * without `fold`). `ratios`, when given, takes each decided split's ratio in effect, by node; `short` each split decided
- * in a short room. With an aim (`AimedSplitOptions`), a change's solve. Internal.
+ * in a short room. With an aim (`AimedSplitOptions`), a change's solve. `whole`: the tree `min` is asked for, where
+ * `tree` is a part of it laid out on its own (default `tree`). Internal.
  */
 export function laySplitTree<K>(
   tree: Split<K> | null,
@@ -397,11 +429,12 @@ export function laySplitTree<K>(
   options: AimedSplitOptions<K>,
   ratios: Map<Split<K>, number> | null = null,
   short: Set<Split<K>> | null = null,
+  whole: Split<K> | null = tree,
 ): { panes: Map<K, Rect>; splits: Map<string, SplitGeometry> } {
   const splits = new Map<string, SplitGeometry>();
   const gap = px(options.gap);
   const handle = px(options.handle);
-  const ctx: Ctx<K> = { options, gap, handle, panes: new Map(), splits, ratios, short, needs: new Needs(options, gap, handle), aim: aimNeeds(options) };
+  const ctx: Ctx<K> = { options, gap, handle, panes: new Map(), splits, ratios, short, needs: new Needs(options, gap, handle, whole), aim: aimNeeds(options) };
   lay(tree, area, ctx, false);
   return { panes: ctx.panes, splits };
 }

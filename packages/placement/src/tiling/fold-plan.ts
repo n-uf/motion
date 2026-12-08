@@ -187,7 +187,7 @@ export function foldLayout<K>(
   const drawnRatios = new Map<Split<K>, number>();
   const drawnShort = new Set<Split<K>>();
   /** The least sizes of the tree's sides, where the host gives `min`. */
-  const leastNeeds = options.min ? new Needs(options, px(options.gap), px(options.handle)) : null;
+  const leastNeeds = options.min ? new Needs(options, px(options.gap), px(options.handle), tree) : null;
   /** A change's solve (`AimedSplitOptions`): the needs under the aim's floors, on the whole tree. */
   const aim = aimNeeds(options);
   const yields = options.aim?.yields;
@@ -421,7 +421,7 @@ export function foldLayout<K>(
         return;
       }
       // A master split never folds: laid out as the layout lays it out, its panes flat.
-      const laid = laySplitTree(node, rect, options);
+      const laid = laySplitTree(node, rect, options, null, null, tree);
       for (const [pane, r] of laid.panes) panes.set(pane, r);
       for (const [id, geometry] of laid.splits) splits.set(id, geometry);
       return;

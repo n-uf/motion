@@ -2,9 +2,9 @@
  * Each pane's least size, and the fit rule of two panes for a host that projects a drop's layout itself. A tiling
  * drag judges with `layOutChange` (./change.ts). See docs/placement.md, Entry: tiling.
  */
-import { under, type Rect } from "../geometry";
+import { under, type Rect, type Size } from "../geometry";
 import type { Side } from "../side";
-import { leastOf, refuseFold, type LeastSize, type SplitOptions } from "./layout";
+import { leastSize, refuseFold, type LeastSize, type SplitOptions } from "./layout";
 
 export { leastOf, type LeastSize } from "./layout";
 
@@ -20,11 +20,15 @@ export interface DropVerdict {
 }
 
 /**
- * What `dropFits` reads: the `min` (as in `DropOptions`), the `side` of `at` the drop is on, for the reason, and under
- * a fold the panes the projected layout folds.
+ * What `dropFits` reads: `min`, each pane's least size in the host's projected tree, the `side` of `at` the drop is on,
+ * for the reason, and under a fold the panes the projected layout folds.
  */
 export interface DropFitsOptions<K = unknown> {
-  readonly min: LeastSize<K>;
+  /**
+   * Each pane's least size in the tree the host projected (`LeastSize` asked for that tree): `dropFits` lays out no
+   * tree, so the host answers for its own projection.
+   */
+  readonly min: (pane: K) => Size;
   readonly side: Side;
   /**
    * The panes the projected layout folds (a folding layout's `folds`, their `panes`): a folded `at` is not judged, as
@@ -47,7 +51,7 @@ export function dropFits<K>(projected: ReadonlyMap<K, Rect>, dragged: K, at: K, 
   const folded = options.folded;
   /** The least length `pane` misses in `r`, or null when it fits. */
   const misses = (pane: K, r: Rect | undefined): number | null => {
-    const s = leastOf(options.min, pane);
+    const s = leastSize(options.min(pane));
     if (!r) return Math.max(s.width, s.height);
     if (under(r.width, s.width)) return s.width;
     if (under(r.height, s.height)) return s.height;

@@ -60,7 +60,7 @@ const MUTANTS = [
     what: "a least size is read where the caller passes no min (a made-up one)",
     patches: [
       [layout, PINNED, "const pinned = [tree.a, tree.b].some((c) => usable(ctx.needs.fixed(c, axis)?.length));"],
-      [layout, 'if ("pane" in node) return leastOf(this.options.min!, node.pane)[axis === "x" ? "width" : "height"];', 'if ("pane" in node) return this.options.min ? leastOf(this.options.min, node.pane)[axis === "x" ? "width" : "height"] : 120;'],
+      [layout, 'if ("pane" in node) return leastOf(this.min!, node.pane, this.tree!)[axis === "x" ? "width" : "height"];', 'if ("pane" in node) return this.min ? leastOf(this.min, node.pane, this.tree!)[axis === "x" ? "width" : "height"] : 120;'],
     ],
     by: [SHORT, /without min: byte-equal outside a short room/],
   },

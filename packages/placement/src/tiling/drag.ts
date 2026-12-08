@@ -16,6 +16,7 @@
 import { EPS, type Rect } from "../geometry";
 import type { Side } from "../side";
 import { layOutChange } from "./change";
+import { askOnce } from "./layout";
 import type { DropOptions, LeastSize } from "./drop";
 import type { SplitFoldGeometry } from "./fold";
 import { createTilingHit, type TilingBasis, type TilingHit, type TilingHitOptions } from "./hit";
@@ -118,7 +119,9 @@ const openFirst = <T, K>(laid: TilingLaidOut<T, K>): K[] => keyed([laid.order.fi
  * Throws when the subject is not in `tree` (neither drawn, open or on a spine, nor a member of a drawn stack): a drag
  * has nothing to lift.
  */
-export function tilingDrag<T, K>(tree: T, subject: TilingSubject<K>, options: TilingDragOptions<T, K>): TilingDrag<T, K> {
+export function tilingDrag<T, K>(tree: T, subject: TilingSubject<K>, given: TilingDragOptions<T, K>): TilingDrag<T, K> {
+  // `min` asked each pane once per tree for the whole drag, and for the tree each layout lays out (`LeastSize`).
+  const options: TilingDragOptions<T, K> = { ...given, min: askOnce(given.min) };
   const { ops, area } = options;
   const normalize = (t: T): T => (ops.normalize ? ops.normalize(t) : t);
   const lay = (t: T, order: readonly K[]): TilingLaidOut<T, K> => {
