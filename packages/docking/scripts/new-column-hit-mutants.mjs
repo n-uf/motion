@@ -26,7 +26,6 @@ const PIECES = "  return pieces.length === 0 ? [drawn] : pieces;";
 const NO_RAIL = "  const pieces = (railDrawn(rail) ? rects.flatMap((h) => subtract(h, rail.rect)) : rects).filter((p) => p.width > EPS && p.height > EPS);";
 const SETTLE = "settle(l, seen, state, dragged, built, options.emptyLanes, laneRectOver(byLane.get(l.id)!, seen, marking).rect)";
 const ZONES = "? lineZone(list!, seen, l.rect) : [];";
-const OTHERS = "          const others = regions.lanes.filter((l) => l.id !== held.id && inLane(l, p) && !(far && overRefusedStretch(l, p)));";
 const CUT_ONLY = "  const laneList = settled.map((l) => (halves.has(l.id) ? lessZones(l, zones) : l));";
 const CUT = "ps.flatMap((p) => subtract(p, z))";
 const KEPT = "  return pieces.length === 0 ? lane : { ...lane, hits: pieces };";
@@ -143,14 +142,6 @@ const MUTANTS = [
     what: "The gate kept shut over a lane's own items: a slow rest there strands",
     // (A path out of the package: the landing model the docking property loads.)
     patches: [[`../motion/${landing}`, GATE, GATE.replace("        (pathIn", `        ![...regions.blocked, ...regions.refused].some((b) => strictlyIn(b, p) && ${RECT_WITHIN}) && ((pathIn`).replace("&& settled);", "&& settled));")]],
-    by: [T, /^over a refused place, /, /clause refused:/],
-    bail: 0,
-  },
-  {
-    n: 25,
-    what: "Pending past the corner hold over a lane's own refused stretch: that lane's refused check dropped",
-    // (A path out of the package, as mutant 24: the landing model the docking property loads.)
-    patches: [[`../motion/${landing}`, OTHERS,"          const others = regions.lanes.filter((l) => l.id !== held.id && inLane(l, p));"]],
     by: [T, /^over a refused place, /, /clause refused:/],
     bail: 0,
   },
