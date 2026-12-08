@@ -84,9 +84,10 @@ export type LeastSize<K> = (pane: K) => Size;
  * then decided as the host's options decide it at that ratio. Each split so decided goes into `aim.read`. The aim
  * never changes how a split is classed.
  *
- * `aim.yields` (an expand's order of claims, `layOutExpand`): a side that claims last. Where the aim's needs don't fit
- * a split's room and exactly one side yields, the other side's need is claimed first and the yielding side takes what
- * is left (the ratio at that bound), whatever the stored ratio. @internal
+ * `aim.yields` (an expand's order of claims, `layOutExpand`): a side that claims last. A yielding side's aim is at
+ * least its least size as the layout reads it (with `min`), so a pin inside it has the room its least sizes claim.
+ * Where the aim's needs don't fit a split's room and exactly one side yields, the other side's need is claimed first
+ * and the yielding side takes what is left (the ratio at that bound), whatever the stored ratio. @internal
  */
 export interface AimedSplitOptions<K> extends SplitOptions<K> {
   readonly aim?: {
@@ -113,9 +114,15 @@ export function aimedRatio<K>(
   extent: number,
   gutter: number,
   yields?: (child: Split<K>) => boolean,
+  least?: (child: Split<K>) => number,
 ): number | null {
   if (!aim || (d.step !== "ratio" && d.step !== "squeezed")) return null;
-  const side = (child: Split<K>): SplitSide => ({ need: aim.side(child, axis, tree), net: aim.floor(child, axis, tree).net !== false });
+  // A yielding side asks at least its least size as the layout reads it (`least`, the host's), so a pin decided
+  // inside it has the room its least sizes claim before the pin.
+  const side = (child: Split<K>): SplitSide => {
+    const need = aim.side(child, axis, tree);
+    return { need: least && yields?.(child) ? Math.max(need, least(child)) : need, net: aim.floor(child, axis, tree).net !== false };
+  };
   const a = side(tree.a);
   const b = side(tree.b);
   const at = decideSplit(extent, gutter, tree.ratio, a, b);
@@ -447,7 +454,9 @@ function lay<K>(tree: Split<K> | null, area: Rect, ctx: Ctx<K>, owned: boolean):
   const b = sideOf(tree.b);
   let d = decideSplit(extent, gutter, tree.ratio, a, b);
   // A change's solve: where the class reads the ratio, the ratio the aim chooses, drawn as this class draws it.
-  const aimed = aimedRatio(ctx.aim, d, tree, axis, extent, gutter, ctx.options.aim?.yields);
+  const yields = ctx.options.aim?.yields;
+  const least = yields && ctx.options.min ? (child: Split<K>): number => ctx.needs.least(child, axis, tree) : undefined;
+  const aimed = aimedRatio(ctx.aim, d, tree, axis, extent, gutter, yields, least);
   if (aimed !== null) {
     d = decideSplit(extent, gutter, aimed, a, b);
     ctx.options.aim!.read.add(tree);
