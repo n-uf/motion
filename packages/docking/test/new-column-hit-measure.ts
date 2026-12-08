@@ -180,6 +180,9 @@ export function seamWalksOf(lib: Lib, w: HitWindow, d: Pressed, create: Create =
   return out;
 }
 
+/** The still frames of a probe (its slow rest after the move there): the frames its digests cover. */
+export const STILL = 10;
+
 /** One frame, as what a host draws and lands from it. */
 const frameKey = (f: LandingFrame, withPending = true): string =>
   [f.region, f.lane ?? "-", f.spot ?? "-", f.held ? (f.held.kind === "spot" ? f.held.spot : "float") : "-", fmt(f.landing), ...(withPending ? [f.pending ?? "-"] : [])].join("|");
@@ -232,7 +235,7 @@ export function probesOf(d: Pressed, create: Create = createLandingModel): Probe
         const n = Math.max(1, Math.ceil(Math.hypot(p.x - a.x, p.y - a.y) / 0.6 / 8));
         for (let k = 1; k <= n; k++) model.update((at = { x: a.x + ((p.x - a.x) * k) / n, y: a.y + ((p.y - a.y) * k) / n }), (time += 8));
         const fs: LandingFrame[] = [];
-        for (let k = 0; k < 10; k++) fs.push(model.update(p, (time += 8)));
+        for (let k = 0; k < STILL; k++) fs.push(model.update(p, (time += 8)));
         const under = lanes.filter((x) => hitIn(x, p)).map(nameOf).sort().join("+");
         out.push({ name: `${l.id} ${side} over ${fmt(b)}`, lanes: under, frames: digest(fs.map((f) => frameKey(f)).join("\n")), bare: digest(fs.map((f) => frameKey(f, false)).join("\n")), entered: fs.some((f) => f.lane === l.id) });
       }

@@ -26,7 +26,8 @@ const PIECES = "  return pieces.length === 0 ? [drawn] : pieces;";
 const NO_RAIL = "  const pieces = (railDrawn(rail) ? rects.flatMap((h) => subtract(h, rail.rect)) : rects).filter((p) => p.width > EPS && p.height > EPS);";
 const SETTLE = "settle(l, seen, state, dragged, built, options.emptyLanes, laneRectOver(byLane.get(l.id)!, seen, marking).rect)";
 const ZONES = "? lineZone(list!, seen, l.rect) : [];";
-const ENTER_OVER_REFUSED = "            if ((gate(l) || overRefused(l)) && (!entered || deep > depthIn(entered, p, regions.stage))) entered = l;";
+const OTHERS = "          const others = regions.lanes.filter((l) => l.id !== held.id && inLane(l, p) && !(far && overRefusedStretch(l, p)));";
+const ENTER_OVER_REFUSED ="            if ((gate(l) || overRefused(l)) && (!entered || deep > depthIn(entered, p, regions.stage))) entered = l;";
 const CUT_ONLY = "  const laneList = settled.map((l) => (halves.has(l.id) ? lessZones(l, zones) : l));";
 const CUT = "ps.flatMap((p) => subtract(p, z))";
 const KEPT = "  return pieces.length === 0 ? lane : { ...lane, hits: pieces };";
@@ -154,6 +155,15 @@ const MUTANTS = [
     // (no lane held) lies outside it, so the probes' frames must differ from 26.12.13's and the property go red. (A
     // variant that made a touching lane pending near the held lane, its spot kept, survived: no probe reaches that.)
     patches: [[`../motion/${landing}`, ENTER_OVER_REFUSED, "            if (gate(l) && (!entered || deep > depthIn(entered, p, regions.stage))) entered = l;"]],
+    by: [T, /^over a refused place, /, /clause refused:/],
+    bail: 0,
+  },
+  {
+    n: 26,
+    what: "Pending past the corner hold late: no pending lane for the first 24 ms after a move there, while the held lane keeps no spot",
+    // The allowance holds on every still frame (the same held lane, the same pending lane), not only the last: a pending
+    // that comes after the first still frames differs from 26.12.13's frames in more than the pending lane's name.
+    patches: [[`../motion/${landing}`, OTHERS, "          const others = regions.lanes.filter((l) => l.id !== held.id && inLane(l, p) && !(far && overRefusedStretch(l, p)) && !(far && moved && t - moved.t < 24));"]],
     by: [T, /^over a refused place, /, /clause refused:/],
     bail: 0,
   },
