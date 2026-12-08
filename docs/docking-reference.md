@@ -396,8 +396,10 @@ drag of `id`:
   draws nothing and takes the held item: on a side that shows no column there is nothing else to mean. Where a side
   shows no column but holds one that draws nothing, a drop on its band goes into that column. On a side whose only
   column draws nothing, a release on that column's band, more than 12 px inside the band's inner side (the reach of a
-  held lane, `exit`), never opens a new column, however the pointer came. MEASURED (within 8 px of the band's outer side, where that is not the window's edge, a release may float). A
-  drawn edge's lane rect is the edge; an empty one's is the band its drop would draw.
+  held lane, `exit`), never opens a new column, however the pointer came (within 8 px of the band's outer side, where
+  that is not the window's edge, a release may float). Measured every 0.5 px into the band, at three heights and at 2,
+  8 and 120 px a frame, over every window of the package's tests with such a side: the deepest point that did not join
+  was 10.5 px in, after a 2 px a frame approach, on a band the width of the rail. A drawn edge's lane rect is the edge; an empty one's is the band its drop would draw.
   At a corner an empty edge's lane gives way to a drawn edge across it that takes the held item (has a lane for it):
   its rect is clipped along its axis to stop at that edge's side (an empty top bar beside a drawn side rail starts at
   the rail's inner side). Only a drawn edge standing across the band's middle line cuts. A drawn edge that refuses the
