@@ -258,9 +258,12 @@ export function foldLayout<K>(
             aim: {
               floor: (child: Split<0 | 1>): MinLength => aimOf(second(child) ? node.b : node.a),
               read,
-              ...(yields ? { yields: (child: Split<0 | 1>): boolean => yields(second(child) ? node.b : node.a) } : {}),
+              ...(yields ? { yields: (child: Split<0 | 1>, ax: Axis): boolean => yields(second(child) ? node.b : node.a, ax) } : {}),
               ...(yields && leastNeeds
-                ? { least: (child: Split<0 | 1>): number => leastNeeds.leastOn(second(child) ? node.b : node.a, axis, node, yields, (c, ax, s) => aim!.side(c, ax, s)) }
+                ? {
+                    least: (child: Split<0 | 1>): number =>
+                      leastNeeds.leastOn(second(child) ? node.b : node.a, axis, node, (c) => yields(c, axis), (c, ax, s) => aim!.side(c, ax, s)),
+                  }
                 : {}),
             },
           }

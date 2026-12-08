@@ -107,7 +107,8 @@ export function askOnce<K>(min: LeastSize<K>): AskedOnce<K> {
  * then decided as the host's options decide it at that ratio. Each split so decided goes into `aim.read`. The aim
  * never changes how a split is classed.
  *
- * `aim.yields` (an expand's order of claims, `layOutExpand`): a side that claims last. A yielding side's aim is at
+ * `aim.yields` (an expand's order of claims, `layOutExpand`): a side that claims last on a split along `axis` (a side
+ * holding a pane that opens along that axis; across its fold an opening pane claims nothing). A yielding side's aim is at
  * least its least size on the opening line as the layout reads it (with `min`; `Needs.leastOn`), so a pin on that line
  * has the room its least sizes claim, while a pane beside the line across it asks only what it is owed. Where exactly
  * one side of a split yields, the other side's need is claimed first, whatever the stored ratio: the yielding side
@@ -119,7 +120,7 @@ export interface AimedSplitOptions<K> extends SplitOptions<K> {
   readonly aim?: {
     readonly floor: (child: Split<K>, axis: Axis, split: Split<K>) => MinLength;
     readonly read: Set<Split<K>>;
-    readonly yields?: (child: Split<K>) => boolean;
+    readonly yields?: (child: Split<K>, axis: Axis) => boolean;
     readonly least?: (child: Split<K>) => number;
   };
 }
@@ -506,7 +507,8 @@ function lay<K>(tree: Split<K> | null, area: Rect, ctx: Ctx<K>, owned: boolean):
   const b = sideOf(tree.b);
   let d = decideSplit(extent, gutter, tree.ratio, a, b);
   // A change's solve: where the class reads the ratio, the ratio the aim chooses, drawn as this class draws it.
-  const yields = ctx.options.aim?.yields;
+  const yieldsAlong = ctx.options.aim?.yields;
+  const yields = yieldsAlong ? (child: Split<K>): boolean => yieldsAlong(child, axis) : undefined;
   const aimSide = (c: Split<K>, ax: Axis, s: Split<K>): number => ctx.aim!.side(c, ax, s);
   const least = ctx.options.aim?.least ?? (yields && ctx.options.min ? (child: Split<K>): number => ctx.needs.leastOn(child, axis, tree, yields, aimSide) : undefined);
   const aimed = aimedRatio(ctx.aim, d, tree, axis, extent, gutter, yields, least);
