@@ -59,6 +59,12 @@ const MUTANTS = [
     by: [EXPAND, /all or nothing/],
   },
   {
+    n: 6,
+    what: "the opening side is not capped at its aim where the room holds both (a pin inside it honoured above the least size)",
+    patches: [[layout, "  if (!yields) return at.ratio;", '  if (at.step !== "squeezed" || !yields) return at.ratio;']],
+    by: [EXPAND, /never ends above its least size/],
+  },
+  {
     n: 7,
     what: "held reads a plain comparison, not the one comparison (rounding decides open against drawn as stored)",
     patches: [[change, "return !r || !under(c.length, r[dimensionOf(c.axis)]);", "return !r || !(c.length < r[dimensionOf(c.axis)]);"]],

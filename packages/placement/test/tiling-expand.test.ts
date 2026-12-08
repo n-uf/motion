@@ -311,11 +311,11 @@ describe("The exception: the stored layout gives the pane no more than it holds 
     }
     const counts = Object.fromEntries([...rows].map(([set, row]) => [set, [row.population, row.spare, row.opens, row.noSpare, row.noSpareOpens, row.least, row.underLeast]]));
     // Population (the stored layout gives the pane its bar or less), with room by the yardstick, opened, without room
-    // by the yardstick, opened without room, opened at the full least size (with room), opened under its least size
-    // (all opens, each in `short`). The one chrome expand opened without room by the yardstick opens at its full least
-    // size (166 px), every other pane kept: the yardstick's search runs the change's solve, where a pin inside the
-    // opening side shares its split by the least sizes, so it never finds it.
-    expect(counts, "the exception's counts (population, with room, opened, without room, opened without room, at full least, under least)").toEqual({
+    // by the yardstick, opened without room, opened at its least size (with room; never above it), opened under its
+    // least size (all opens, each in `short`). The one chrome expand opened without room by the yardstick opens at its
+    // least size (166 px), every other pane kept: the yardstick's search runs the change's solve, where a pin inside
+    // the opening side shares its split by the least sizes, so it never finds it.
+    expect(counts, "the exception's counts (population, with room, opened, without room, opened without room, at its least size, under least)").toEqual({
       chrome: [396, 246, 246, 150, 1, 99, 147],
       body: [231, 0, 0, 231, 0, 0, 0],
       "96 shape": [184, 115, 115, 69, 0, 40, 75],
