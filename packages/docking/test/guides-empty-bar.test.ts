@@ -13,7 +13,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Point } from "@n-uf/placement";
-import { dockDrag, solve, type DockGuideRef } from "../src";
+import { dockDrag, solve } from "../src";
 import { placeKeys, placeOf } from "../src/guide-places";
 import { modelOver } from "./landing-model";
 import { windows } from "./lift-windows";
@@ -60,13 +60,11 @@ describe("a toolbar brought to an empty bar", () => {
 
   it("Outline: no near guide, and the marks that leave are exactly the held place's", () => {
     expect(drag.guides({ held: f.held, room: false, guides: f.named }), "the near guides").toEqual([]);
-    // The same frame with the bar named by home (home keeps every mark): what the held place's rule took away.
-    const home = drag.home!;
-    const named: DockGuideRef[] = f.named.map((g) => ({ ...g, held: { kind: "spot", spot: home.spot, point: to } }));
-    const aside = drag.guides({ held: f.held, room: false, guides: named });
-    expect(aside.length, "the bar's marks, the held place's rule aside").toBeGreaterThan(0);
+    // The bar's marks as seen (the held item drawn nowhere): what the held place's rule took away, every one of them the
+    // held place's. (A toolbar lifted here has no home spot, so the frame can't be named by home as the property does.)
+    expect(lane.marks.length, "the bar's marks as seen").toBeGreaterThan(0);
     const keys = placeKeys(STRETCH, BAR);
-    expect(aside.filter((m) => !keys.includes(placeOf(m.id, m.lane))).map((m) => m.id), "a mark of another place").toEqual([]);
+    expect(lane.marks.filter((m) => !keys.includes(placeOf(m.id, BAR))).map((m) => m.id), "a mark of another place").toEqual([]);
   });
 
   it("the room open: the near guides are the room on either side of the landing, each a place of its own name", () => {
