@@ -400,8 +400,9 @@ drag of `id`:
   rested 320 ms, moved there at 2, 8 or 120 px a frame and rested 480 ms (within 8 px of the band's outer side, where
   that is not the window's edge, a release may float). As tested (`test/closed-band.test.ts`, over its scene,
   host-shaped and empty-side windows, at three heights): from 12.5 px in, every 48 px across, a release joins at each
-  of those paces; at 2, 6, 8.5 and 10.5 px in it may not join yet (a pending check). A drawn edge's lane rect is the
-  edge; an empty one's is the band its drop would draw.
+  of those paces; at 2, 6, 8.5 and 10.5 px in, a release at 8 or 120 px a frame joins or floats, and one at 2 px a
+  frame can open a new column (a pending check). A drawn edge's lane rect is the edge; an empty one's is the band its
+  drop would draw.
   At a corner an empty edge's lane gives way to a drawn edge across it that takes the held item (has a lane for it):
   its rect is clipped along its axis to stop at that edge's side (an empty top bar beside a drawn side rail starts at
   the rail's inner side). Only a drawn edge standing across the band's middle line cuts. A drawn edge that refuses the
