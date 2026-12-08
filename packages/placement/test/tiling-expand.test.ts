@@ -294,7 +294,7 @@ describe("The exception: the stored layout gives the pane no more than it holds 
         expect(r.result.tree, "on a refusal nothing changed: the tree as it came").toBe(r.tree);
         expect(apart(r.result.panes, r.stored.panes), "on a refusal nothing changed: the layout as stored").toBe(0);
       }
-      // The council's no-room test: no share opens the pane, from the collapsed layout, judged against the stored one.
+      // The no-room test: no share opens the pane, from the collapsed layout, judged against the stored one.
       const collapsed = layoutSplitTree(e.tree, e.area, opts(shut(e.panes, e.opening), e.floors, e.gap, e.handle)).panes;
       const noRoom = !(bisected(e, collapsed, r.stored.panes) > BAR + 1e-6);
       if (noRoom) {

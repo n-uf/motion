@@ -29,6 +29,8 @@ test("process words fail as plain patterns", () => {
   // Built from parts, so this file passes the check it tests.
   const word = ["Revision", "3"].join(" ");
   assert.equal(scan(`as ${word} says`, lower, exact), word);
+  const body = ["coun", "cil"].join("");
+  assert.equal(scan(`the ${body} ruled`, lower, exact), body);
 });
 
 test("a clean line passes, and so do the allowed phrases", () => {
