@@ -23,7 +23,8 @@
   opening pane is owed its whole least size, so where it had less before the collapse it can take that room from a
   neighbour that was fine. In seeded hosts with dividers set anywhere (measured at the time of the change), 1,206
   panes were left short over 3,346 expands: 1,193 were already under their least size, and 13 were fine neighbours of
-  an opening pane that was under its own. The pane is reported in `short` for the host to show.
+  an opening pane that was under its own. There is no bound: such a pane can end with less than it had before the
+  collapse. The pane is reported in `short` for the host to show.
 - **Added: `min?: LeastSize` on `SplitOptions` and `least?: number` on `SplitSide`.** `LeastSize` moved to the
   layout module and is still exported from `@n-uf/placement/tiling`; `leastOf` is internal.
 - In the drag sweeps with `min` (measured at the time of the change), refusals drop: at 900×650, from 552/1686/114 to 122/834/61 (first, second and third
