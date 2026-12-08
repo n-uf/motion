@@ -153,6 +153,8 @@ describe("an empty side docks as in 26.12.13", () => {
     ).toBe(true);
     // The captured windows are in, and a fast release on their band, where 26.12.13 opened a new column, now joins.
     expect(counts["on a closed column's band, 26.12.13's new column now joins the column, at 120 px/frame"] ?? 0, "band releases that now join at 120 px/frame").toBeGreaterThan(0);
+    // The inset strip's exemption is used: beyond a closed band, a slow release opens the new column as the flick did.
+    expect(counts["beyond a closed column's band, a slow release now opens the new column as a fast one did, at 2 px/frame"] ?? 0, "inset-strip releases exempted at 2 px/frame").toBeGreaterThan(0);
   });
   it.each([
     ["1", "a release at every probe point of an empty side's box commits what 26.12.13 commits"],
