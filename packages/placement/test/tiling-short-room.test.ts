@@ -598,7 +598,7 @@ describe("A change writes what its solve decided and the next layout will read",
       const before = layoutSplitTree(tree, cramped, chrome(collapsed)).panes;
       const swapped = ops.swap({ split: tree }, { kind: "pane", pane: others[0]! }, others[1]!);
       // Home: the changed tree with the pane open, where everything fits; its pin decides it where drawn at the pin.
-      const home = layoutSplitTree(ops.split(swapped)!, roomy, chrome(panes)).panes.get(shut)!;
+      const home = layoutSplitTree(ops.split(swapped), roomy, chrome(panes)).panes.get(shut)!;
       const atPin = Math.abs(lengthOf(home, pin.axis) - pin.length) <= 1e-6;
       const changed = layOutChange(swapped, before, { ...chrome(collapsed), ops, area: cramped });
       const out = ops.split(changed.tree)!;

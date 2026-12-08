@@ -184,7 +184,7 @@ function withIds(split: Split<K>): Split<K> {
  * split whose ratio it read and the tree does not store, and the result laid out with the host's options.
  */
 function committedApart(s: Scene, changed: Tree, owed: (k: K) => Size): { layout: ReadonlyMap<K, Rect>; split: Split<K> } {
-  const host = { ...plainOptions(s), ...(s.options.min ? { min: s.options.min } : {}) };
+  const host = { ...plainOptions(s), min: s.options.min };
   const ided = withIds(changed.split!);
   const plain = layoutSplitTree(ided, s.options.area, host);
   if (shortIn(plain.panes, owed, []).length === 0) return { layout: plain.panes, split: ided };

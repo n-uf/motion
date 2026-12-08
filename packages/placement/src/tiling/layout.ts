@@ -92,7 +92,7 @@ export function askOnce<K>(min: LeastSize<K>): AskedOnce<K> {
   const asked = new WeakMap<Split<K>, Map<K, Size>>();
   const once = (pane: K, tree: Split<K>): Size => {
     let byPane = asked.get(tree);
-    if (!byPane) asked.set(tree, (byPane = new Map()));
+    if (!byPane) asked.set(tree, (byPane = new Map<K, Size>()));
     let size = byPane.get(pane);
     if (size === undefined) byPane.set(pane, (size = min(pane, tree)));
     return size;

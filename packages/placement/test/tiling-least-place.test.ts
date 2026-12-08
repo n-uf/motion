@@ -89,7 +89,7 @@ function recording(box: ReadonlyMap<K, Size>, treeOf?: ReadonlyMap<Split<K>, Tre
   const asked = new Map<Split<K>, Map<K, number>>();
   const min = (pane: K, tree: Split<K>): Size => {
     let byPane = asked.get(tree);
-    if (!byPane) asked.set(tree, (byPane = new Map()));
+    if (!byPane) asked.set(tree, (byPane = new Map<K, number>()));
     byPane.set(pane, (byPane.get(pane) ?? 0) + 1);
     return treeOf ? joinedAt(box, pane, tree, treeOf.get(tree)) : leastAt(box, pane, tree);
   };
