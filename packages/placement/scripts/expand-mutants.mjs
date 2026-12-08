@@ -28,8 +28,8 @@ const MUTANTS = [
     patches: [
       [
         change,
-        "if (opening.size === 0) return { ...plain, tree, short: shortOf(plain), refused: null };",
-        "if (opening.size === 0) return { ...plain, tree: plainRooms.size > 0 ? ops.ratios(tree, new Map([...plainRooms].map((n) => [n, 0.5]))) : tree, short: shortOf(plain), refused: null };",
+        "if (opening.size === 0) return { ...plain, tree, short: shortOf(plain, split), refused: null };",
+        "if (opening.size === 0) return { ...plain, tree: plainRooms.size > 0 ? ops.ratios(tree, new Map([...plainRooms].map((n) => [n, 0.5]))) : tree, short: shortOf(plain, split), refused: null };",
       ],
     ],
     by: [EXPAND, /an expand writes no ratio outside the exception/],
