@@ -16,14 +16,18 @@
   pin and for a saved layout when it loads. In a sweep built to hit this (chrome floors, dividers set anywhere;
   measured at the time of the change), a press moves panes in 491 of 1,608 presses, about a third of the 1,475 that had a pane under its least size; with
   body floors, in none. Drops carrying a pin and loads were not counted.
-- **Changed: `layOutChange` writes the ratio a short room draws** where the ordinary layout reads it. The owed solve
-  reads what each pane is owed as `min`, so the pins in that solve give way too. A host opening a collapsed pane
+- **Changed: `layOutChange`'s solve models the next layout.** It classes each split as the next layout will, by the
+  full needs and least sizes. Where the next layout reads a ratio (a split a ratio decides, or any split in a short
+  room), the solve chooses that ratio, aiming at what each pane is owed, and the change writes it; where the next
+  layout reads a pin and least sizes, the solve decides as the layout will and writes nothing. The next layout of the
+  returned tree is the solve's layout, to the pixel. The solve does not find every tree that would spare every pane:
+  where none of its ratios does, the change is refused. A host opening a collapsed pane
   commits the tree this gives and keeps the pin as the person set it; no pin is searched for. Such an expand can leave
   another pane short. A pane left short was under its least size before the collapse, or the opening pane was: the
   opening pane is owed its whole least size, so where it had less before the collapse it can take that room from a
-  neighbour that was fine. In seeded hosts with dividers set anywhere (measured at the time of the change), 1,206
-  panes were left short over 3,346 expands: 1,193 were already under their least size, and 13 were fine neighbours of
-  an opening pane that was under its own. There is no bound: such a pane can end with less than it had before the
+  neighbour that was fine. In seeded hosts with dividers set anywhere (measured at the time of the change), 1,124
+  panes were left short over 3,346 expands, all already under their least size; none was a fine neighbour, though the
+  rule allows it. There is no bound: such a pane can end with less than it had before the
   collapse. The pane is reported in `short` for the host to show.
 - **Added: `min?: LeastSize` on `SplitOptions` and `least?: number` on `SplitSide`.** `LeastSize` moved to the
   layout module and is still exported from `@n-uf/placement/tiling`; `leastOf` is internal.

@@ -12,6 +12,7 @@ import { runMutants } from "../../../scripts/mutants.mjs";
 
 const LEAST = "test/tiling-least-size.test.ts";
 const change = "src/tiling/change.ts";
+const layout = "src/tiling/layout.ts";
 const drag = "src/tiling/drag.ts";
 
 const MUTANTS = [
@@ -57,7 +58,7 @@ const MUTANTS = [
   {
     n: 7,
     what: "give way only among a split's direct children",
-    patches: [[change, "if ((ratioLed(node) || plainRooms.has(node)) && !(was", 'if ((ratioLed(node) || plainRooms.has(node)) && !("pane" in node) && "pane" in node.a && "pane" in node.b && !(was']],
+    patches: [[layout, 'if (!aim || (d.step !== "ratio" && d.step !== "squeezed")) return null;', 'if (!aim || (d.step !== "ratio" && d.step !== "squeezed") || !("pane" in tree.a && "pane" in tree.b)) return null;']],
     by: [LEAST, /what can fit, does: room is found/],
   },
   {
@@ -113,8 +114,9 @@ const MUTANTS = [
   {
     n: 13,
     what: "commit the owed layout's sizes where the ordinary layout would raise a pane",
-    patches: [[change, "const laid = layoutSplitTreeRatios(writtenSplit, area, options, new Map());", "const laid = layoutSplitTreeRatios(writtenSplit, area, { ...options, floor }, new Map());"]],
-    by: [LEAST, /the result holds still/],
+    patches: [[change, "const laid = layoutSplitTreeRatios(writtenSplit, area, options, new Map(), rooms);", "const laid = layoutSplitTreeRatios(writtenSplit, area, { ...options, floor }, new Map(), rooms);"]],
+    // The write's check throws on it before the result is held still.
+    by: [LEAST, /the result holds still|layOutChange: the next layout/],
   },
 ];
 

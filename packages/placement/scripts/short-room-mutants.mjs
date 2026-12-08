@@ -1,8 +1,9 @@
 /**
  * One order of claims on a split's room (src/tiling/split-decision.ts, src/tiling/layout.ts) and its red controls:
  * "A pin after its sibling's least size", "An expand keeps the pin", "A short room reads the ratio" and "Without min,
- * nothing moves outside a short room", and "A change writes what its solve decided" (src/tiling/change.ts). Each mutant breaks one part of the rule, and a named assertion has to fail on
- * it. Run with the repository's mutant runner (scripts/mutants.mjs):
+ * nothing moves outside a short room", and "A change writes what its solve decided and the next layout will read"
+ * (src/tiling/change.ts, the aim in src/tiling/layout.ts). Each mutant breaks one part of the rule, and a named
+ * assertion has to fail on it. Run with the repository's mutant runner (scripts/mutants.mjs):
  *
  *   node scripts/short-room-mutants.mjs            every mutant (in the package's folder)
  *   node scripts/short-room-mutants.mjs 2 5        these
@@ -76,12 +77,36 @@ const MUTANTS = [
   },
   {
     n: 9,
-    what: "the write follows the plain layout's short rooms",
+    what: "the solve classes a split by the owed sizes",
+    patches: [[change, "const aimed: FoldingSplitOptions<K> & AimedSplitOptions<K> = { ...options, aim: { floor, read } };", "const aimed: FoldingSplitOptions<K> & AimedSplitOptions<K> = { ...options, floor, min: owed, aim: { floor, read } };"]],
+    by: [SHORT, /the next layout of the returned tree is the solve's layout/],
+  },
+  {
+    n: 10,
+    what: "a write is weighed against the ratio the layout before the change draws",
     patches: [
-      [change, "const plain = layoutSplitTreeRatios(split, area, options, plainRatios);", "const plainRooms = new Set<Split<K>>();\n  const plain = layoutSplitTreeRatios(split, area, options, plainRatios, plainRooms);"],
-      [change, "(ratioLed(node) || solvedRooms.has(node))", "(ratioLed(node) || plainRooms.has(node))"],
+      [change, "const plain = layoutSplitTreeRatios(split, area, options, new Map(), plainRooms);", "const plainRatios = new Map<Split<K>, number>();\n  const plain = layoutSplitTreeRatios(split, area, options, plainRatios, plainRooms);"],
+      [change, "if (!(Math.abs(storedRatio(node) - ratio) <= RATIO_EPS)) writes.set(node, ratio);", "if (!(Math.abs((plainRatios.get(node) ?? storedRatio(node)) - ratio) <= RATIO_EPS)) writes.set(node, ratio);"],
     ],
-    by: [SHORT, /no ratio is written on a pinned split the solve left out of a short room/],
+    by: [SHORT, /a write is weighed against the stored ratio/],
+  },
+  {
+    n: 11,
+    what: "the check reads a split's stored ratio, not the one written",
+    patches: [[change, "const carried = writes.get(node) ?? storedRatio(node);", "const carried = storedRatio(node);"]],
+    by: [SHORT, /a split the change wrote is read as written/],
+  },
+  {
+    n: 12,
+    what: "a ratio is written on every split the solve decided, read or not",
+    patches: [[change, "  for (const node of read) {\n", "  for (const node of solved.keys()) {\n"]],
+    by: [SHORT, /written-but-unread/],
+  },
+  {
+    n: 13,
+    what: "the aim also chooses the ratio of a split a kept length decides",
+    patches: [[layout, 'if (!aim || (d.step !== "ratio" && d.step !== "squeezed")) return null;', 'if (!aim || (d.step !== "ratio" && d.step !== "squeezed" && d.step !== "kept")) return null;']],
+    by: [SHORT, /no change writes the ratio of a split whose side is collapsed/],
   },
 ];
 
