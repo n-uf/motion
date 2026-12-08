@@ -624,6 +624,14 @@ describe("Who gains in the exception: the opener's ancestor sides along its fold
     let opened = 0;
     let worst: { gain: number; what: string } = { gain: 0, what: "" };
     let worstRider2: { over: number; what: string } = { over: 0, what: "" };
+    /** By category: how many, and the largest case. */
+    const notes = new Map<string, { count: number; v: number; what: string }>();
+    const note = (category: string, v: number, what: string): void => {
+      const n = notes.get(category) ?? { count: 0, v: -Infinity, what: "" };
+      n.count++;
+      if (v > n.v) Object.assign(n, { v, what });
+      notes.set(category, n);
+    };
     for (const { set, e } of expands()) {
       const r = run(e);
       if (!r.exception || r.result.refused !== null) continue;
@@ -647,7 +655,10 @@ describe("Who gains in the exception: the opener's ancestor sides along its fold
         const x = nodeAt(e.tree, line.slice(0, i)) as { axis?: Axis };
         if (x.axis !== axis) continue;
         const other = nodeAt(e.tree, [...line.slice(0, i), line[i] === "a" ? "b" : "a"]);
-        if (gainOf(other) > EPS && reads(line.slice(0, i))) misses.rider1++;
+        if (gainOf(other) > EPS && reads(line.slice(0, i))) {
+          misses.rider1++;
+          note("rider 1", gainOf(other), `${what}: at ${line.slice(0, i).join("") || "root"} the side without the opener grows ${gainOf(other)}, the opener's side ${gainOf(nodeAt(e.tree, line.slice(0, i + 1)))}; the next layout reads its ratio`);
+        }
       }
       // Rider 2: an ancestor side grows no more than the side inside it that holds the opener.
       for (let i = 1; i < line.length; i++) {
@@ -667,12 +678,18 @@ describe("Who gains in the exception: the opener's ancestor sides along its fold
         const lca = nodeAt(e.tree, line.slice(0, at)) as { axis?: Axis };
         const gain = q[d] - s[d];
         if (gain > EPS) {
-          if (first < 0 || at <= first) misses.outside++;
-          if (lca.axis === axis) {
-            if (reads(line.slice(0, at))) kinds.other++;
-            else kinds.noRatio++;
-          } else if (gain <= gainOf(nodeAt(e.tree, line.slice(0, at))) + EPS) kinds.shares++;
+          const where = `pane ${k} gains ${gain} (${s[d]} to ${q[d]}); parted at ${line.slice(0, at).join("") || "root"} (${lca.axis ?? "no axis"}, its gain ${gainOf(nodeAt(e.tree, line.slice(0, at)))}, reads ${lca.axis === undefined ? "-" : reads(line.slice(0, at))})`;
+          let kind: string;
+          if (lca.axis === axis) kind = reads(line.slice(0, at)) ? "c: sibling where a ratio is read" : "b";
+          else kind = gain <= gainOf(nodeAt(e.tree, line.slice(0, at))) + EPS ? "a" : "c: across, beyond the side's gain";
+          if (kind === "a") kinds.shares++;
+          else if (kind === "b") kinds.noRatio++;
           else kinds.other++;
+          note(`kind ${kind}`, gain, `${what}: ${where}`);
+          if (first < 0 || at <= first) {
+            misses.outside++;
+            note(`outside, kind ${kind}`, gain, `${what}: ${where}`);
+          }
           if (gain > worst.gain) worst = { gain, what: `${what}: pane ${k} gains ${gain} (${s[d]} to ${q[d]})` };
         } else if (gain < -EPS) {
           losses.panes++;
@@ -681,11 +698,15 @@ describe("Who gains in the exception: the opener's ancestor sides along its fold
           // The opener's ancestor side it faces: the opener's side of the split that parts them, where it runs along the fold.
           const faces = lca.axis === axis ? gainOf(nodeAt(e.tree, line.slice(0, at + 1))) : 0;
           if (lca.axis === axis) losses.faced++;
-          if (-gain > faces + EPS) misses.lossBound++;
+          if (-gain > faces + EPS) {
+            misses.lossBound++;
+            note("loss bound", -gain - faces, `${what}: pane ${k} loses ${-gain} (${s[d]} to ${q[d]}); parted at ${line.slice(0, at).join("") || "root"} (${lca.axis ?? "no axis"}), the side it faces grows ${faces}`);
+          }
         }
       }
     }
     process.stderr.write(`MEASURE opened ${opened}; gains ${JSON.stringify(kinds)}; losses ${JSON.stringify(losses)}; misses ${JSON.stringify(misses)}\nMEASURE worst gain ${worst.gain}: ${worst.what}\nMEASURE worst rider 2: ${worstRider2.over}: ${worstRider2.what}\n`);
+    for (const [category, n] of notes) process.stderr.write(`MEASURE ${category}: ${n.count}; largest ${n.v}: ${n.what}\n`);
     expect(misses.outside, "the property: an expand moves a pane outside the opener's ancestor sides").toBe(0);
     expect(misses.underOwed, "the property: a pane shrinks to no less than it is owed").toBe(0);
     expect(misses.across, "the property: no pane changes size across the fold").toBe(0);
