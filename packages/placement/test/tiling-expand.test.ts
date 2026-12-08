@@ -279,6 +279,8 @@ describe("The exception: the stored layout gives the pane no more than it holds 
         }
         expect(apart(r.next.panes, r.result.panes), "the exception: the next layout of the returned tree is the expand's").toBeLessThanOrEqual(1e-6);
         expect(got, "the exception: an opened pane gets more than it holds collapsed").toBeGreaterThan(BAR);
+        // Never above its least size along its fold: the host's least size (`min`), not the length its pin asks.
+        expect(under(e.panes.get(e.opening)!.box[along], got), "the exception: the pane never ends above its least size along its fold").toBe(false);
         // Opened under its least size: drawn, not refused, and named in `short`.
         if (under(got, e.panes.get(e.opening)!.box[along])) {
           row.underLeast++;
