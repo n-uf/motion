@@ -1,7 +1,7 @@
 /**
  * One order of claims on a split's room (src/tiling/split-decision.ts, src/tiling/layout.ts) and its red controls:
  * "A pin after its sibling's least size", "An expand keeps the pin", "A short room reads the ratio" and "Without min,
- * nothing moves outside a short room". Each mutant breaks one part of the rule, and a named assertion has to fail on
+ * nothing moves outside a short room", and "A change writes what its solve decided" (src/tiling/change.ts). Each mutant breaks one part of the rule, and a named assertion has to fail on
  * it. Run with the repository's mutant runner (scripts/mutants.mjs):
  *
  *   node scripts/short-room-mutants.mjs            every mutant (in the package's folder)
@@ -14,6 +14,7 @@ import { runMutants } from "../../../scripts/mutants.mjs";
 const SHORT = "test/tiling-short-room.test.ts";
 const decision = "src/tiling/split-decision.ts";
 const layout = "src/tiling/layout.ts";
+const change = "src/tiling/change.ts";
 
 const PINNED = "const pinned = !!ctx.options.min && [tree.a, tree.b].some((c) => usable(ctx.needs.fixed(c, axis)?.length));";
 const CLAMP = 'sides(Math.max(room - nB, Math.min(nA, E * unit(ratio) - g / 2)), "squeezed", divider);';
@@ -72,6 +73,15 @@ const MUTANTS = [
     what: "no least tier: a pin is held between the needs alone",
     patches: [[decision, "const otherLeast = Math.max(other, px(first ? b.least : a.least));", "const otherLeast = other;"]],
     by: [SHORT, /a pin after its sibling's least size/],
+  },
+  {
+    n: 9,
+    what: "the write follows the plain layout's short rooms",
+    patches: [
+      [change, "const plain = layoutSplitTreeRatios(split, area, options, plainRatios);", "const plainRooms = new Set<Split<K>>();\n  const plain = layoutSplitTreeRatios(split, area, options, plainRatios, plainRooms);"],
+      [change, "(ratioLed(node) || solvedRooms.has(node))", "(ratioLed(node) || plainRooms.has(node))"],
+    ],
+    by: [SHORT, /no ratio is written on a pinned split the solve left out of a short room/],
   },
 ];
 
