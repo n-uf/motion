@@ -18,7 +18,7 @@ import type { Rect, Size } from "../geometry";
 import type { Axis, Side } from "../side";
 import type { SplitFold, SplitFoldGeometry } from "./fold";
 import { countRule, FoldSteps, leastKeeping, type FoldKept, type FoldStep } from "./fold-steps";
-import { aimNeeds, laySplitTree, Needs, type AimedSplitOptions, type FixedLength, type MinLength, type SplitGeometry, type SplitLayout } from "./layout";
+import { aimNeeds, askOnce, laySplitTree, Needs, type AimedSplitOptions, type FixedLength, type MinLength, type SplitGeometry, type SplitLayout } from "./layout";
 import { panesOf, type Split } from "./split";
 
 type Branch<K> = Exclude<Split<K>, { readonly pane: K }>;
@@ -174,11 +174,13 @@ const withLength = (lengths: Lengths, axis: Axis, value: number): Lengths => (ax
 export function foldLayout<K>(
   tree: Split<K> | null,
   area: Rect,
-  options: AimedSplitOptions<K>,
+  given: AimedSplitOptions<K>,
   fold: SplitFold<K>,
   ratios: Map<Split<K>, number> | null = null,
   short: Set<Split<K>> | null = null,
 ): SplitLayout<K> {
+  // `min` asked each pane once per tree for the whole fold, across every layout it makes (`LeastSize`).
+  const options: AimedSplitOptions<K> = given.min ? { ...given, min: askOnce(given.min) } : given;
   const plainRatios = new Map<Split<K>, number>();
   const plainShort = new Set<Split<K>>();
   const base = laySplitTree(tree, area, options, plainRatios, plainShort);
