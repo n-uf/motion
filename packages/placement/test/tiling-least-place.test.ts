@@ -184,9 +184,10 @@ describe("A least size that depends on place", () => {
     expect(changes, "a least size by place: the changes judged").toBeGreaterThan(5000);
     expect(moved, "a least size by place: changes that move a pane's least size").toBeGreaterThan(1300);
     expect(movedJudged, "a least size by place: changes that move a pane's least size and are drawn").toBeGreaterThan(600);
-    process.stderr.write(`MEASURE place: changes ${changes}, moved ${moved}, drawn ${movedJudged}; joins ${JSON.stringify(joins)}\n`);
-    expect(joins.moved, "a least size by join: joins that move a least size").toBeGreaterThan(0);
-    expect(joins.movedDrawn, "a least size by join: joins that move a least size and are drawn").toBeGreaterThan(0);
+    // Joins, measured at the time of the change: 2,026 judged, 1,641 move a least size, 1,147 of them drawn.
+    expect(joins.judged, "a least size by join: joins judged").toBeGreaterThan(1000);
+    expect(joins.moved, "a least size by join: joins that move a least size").toBeGreaterThan(800);
+    expect(joins.movedDrawn, "a least size by join: joins that move a least size and are drawn").toBeGreaterThan(570);
   });
 
   it("a fixed case: a pane swapped into the first place is owed its least size there, read from the changed tree", () => {
@@ -271,7 +272,7 @@ describe("Once per tree under a fold", () => {
       }
     }
     expect(layouts, "once per tree under a fold: layouts").toBe(60);
-    process.stderr.write(`MEASURE fold asks ${asks}\n`);
-    expect(asks, "once per tree under a fold: panes asked").toBeGreaterThan(0);
+    // Measured at the time of the change: 44 panes asked.
+    expect(asks, "once per tree under a fold: panes asked").toBeGreaterThan(22);
   });
 });
