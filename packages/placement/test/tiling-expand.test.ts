@@ -342,6 +342,113 @@ describe("The exception: the stored layout gives the pane no more than it holds 
   });
 });
 
+/**
+ * The independent judge: runs no solve. Over every setting of the tree's ratios it tries (a search: the stored ratios,
+ * the expand's own, and two seeded random starts, each improved split by split over a grid of 25 ratios, two sweeps),
+ * the plain layout with the host's own options (its floors, pins and least sizes) is judged: every other pane keeps
+ * min(least, stored) in both dimensions, and the opening pane's length along its fold is the score. A ratio the next
+ * layout does not read changes nothing, so trying every split's ratio covers those it reads.
+ */
+function judge(e: Expand, from: readonly ReadonlyMap<Node, number>[], rnd: () => number): { best: number; ratios: Map<Node, number> } {
+  const host = opts(e.panes, e.floors, e.gap, e.handle);
+  const along = dim(e.panes.get(e.opening)!.pin!.axis);
+  const stored = layoutSplitTree(e.tree, e.area, host).panes;
+  const branches: Exclude<Node, { readonly pane: K }>[] = [];
+  const walk = (n: Node): void => {
+    if ("pane" in n) return;
+    branches.push(n);
+    walk(n.a);
+    walk(n.b);
+  };
+  walk(e.tree);
+  const build = (ratios: ReadonlyMap<Node, number>, n: Node): Node => ("pane" in n ? n : { ...n, ratio: ratios.get(n) ?? n.ratio, a: build(ratios, n.a), b: build(ratios, n.b) });
+  /** The opening pane's length along its fold where every other pane keeps min(least, stored); else below -1e9, less the shortfall. */
+  const score = (ratios: ReadonlyMap<Node, number>): number => {
+    const laid = layoutSplitTree(build(ratios, e.tree), e.area, host).panes;
+    let shortfall = 0;
+    for (const [k, r] of laid) {
+      if (k === e.opening) continue;
+      const b = e.panes.get(k)!.box;
+      const s = stored.get(k)!;
+      for (const d of ["width", "height"] as const) {
+        const owed = Math.min(b[d], s[d]);
+        if (under(r[d], owed)) shortfall += owed - r[d];
+      }
+    }
+    return shortfall > 0 ? -1e9 - shortfall : (laid.get(e.opening)?.[along] ?? 0);
+  };
+  const GRID = Array.from({ length: 25 }, (_, i) => i / 24);
+  let best = -Infinity;
+  let bestRatios = new Map<Node, number>();
+  const starts = [...from, ...[0, 1].map(() => new Map(branches.map((n) => [n, rnd()] as [Node, number])))];
+  for (const start of starts) {
+    const ratios = new Map<Node, number>(branches.map((n) => [n, start.get(n) ?? n.ratio ?? 0.5] as [Node, number]));
+    let here = score(ratios);
+    for (let sweep = 0; sweep < 2; sweep++) {
+      for (const n of branches) {
+        const keep = ratios.get(n)!;
+        let pick = keep;
+        for (const v of GRID) {
+          ratios.set(n, v);
+          const s = score(ratios);
+          if (s > here) {
+            here = s;
+            pick = v;
+          }
+        }
+        ratios.set(n, pick);
+      }
+    }
+    if (here > best) {
+      best = here;
+      bestRatios = new Map(ratios);
+    }
+  }
+  return { best, ratios: bestRatios };
+}
+
+/** A split tree's ratios by node, read from `tree` laid against the shape of `like` (the same shape). */
+function ratiosAlong(like: Node, tree: Node): Map<Node, number> {
+  const out = new Map<Node, number>();
+  const pair = (a: Node, b: Node): void => {
+    if ("pane" in a || "pane" in b) return;
+    if (b.ratio !== undefined) out.set(a, b.ratio);
+    pair(a.a, b.a);
+    pair(a.b, b.b);
+  };
+  pair(like, tree);
+  return out;
+}
+
+describe("An independent judge (no solve)", () => {
+  it("over the seeded expands: no refused expand could open, and no pane opened under its least size could be given more", () => {
+    const rnd = seeded(14672);
+    const judged = { refused: 0, underLeast: 0 };
+    const found: string[] = [];
+    for (const { set, e } of expands()) {
+      const r = run(e);
+      if (!r.exception) continue;
+      const along = dim(e.panes.get(e.opening)!.pin!.axis);
+      const stored = new Map<Node, number>();
+      if (r.result.refused) {
+        judged.refused++;
+        const j = judge(e, [stored], rnd);
+        if (under(r.holds, j.best)) found.push(`${set}: refused, but the judge opens it to ${j.best} (holds ${r.holds}): ${JSON.stringify(e.tree)} in ${e.area.width}x${e.area.height}, panes ${JSON.stringify([...e.panes])}, opening ${e.opening}, ratios ${JSON.stringify([...j.ratios.values()])}`);
+        continue;
+      }
+      const got = r.result.panes.get(e.opening)![along];
+      if (!under(got, e.panes.get(e.opening)!.box[along])) continue;
+      judged.underLeast++;
+      const j = judge(e, [stored, ratiosAlong(e.tree, r.result.tree.split!)], rnd);
+      if (under(got, j.best)) found.push(`${set}: opened at ${got}, but the judge gives it ${j.best}: ${JSON.stringify(e.tree)} in ${e.area.width}x${e.area.height}, panes ${JSON.stringify([...e.panes])}, opening ${e.opening}, ratios ${JSON.stringify([...j.ratios.values()])}`);
+    }
+    expect(found, "the judge finds no expand the build refuses or opens short that could be given more").toEqual([]);
+    // Judged: 449 refused (149 + 231 + 69) and 222 opened under the least size (147 + 75); floors about half.
+    expect(judged.refused, "refused expands judged").toBeGreaterThan(220);
+    expect(judged.underLeast, "expands opened under the least size judged").toBeGreaterThan(110);
+  });
+});
+
 describe("A refusal is all or nothing", () => {
   /** `tree` expanded under chrome floors (28 px, no net), gap 0, the panes in `opening` each holding a 28 px bar along y. */
   const expand = (tree: Node, panes: ReadonlyMap<K, Pane>, area: Rect, opening: readonly K[]) => {
