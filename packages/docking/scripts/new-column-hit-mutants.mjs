@@ -27,7 +27,7 @@ const NO_RAIL = "  const pieces = (railDrawn(rail) ? rects.flatMap((h) => subtra
 const SETTLE = "settle(l, seen, state, dragged, built, options.emptyLanes, laneRectOver(byLane.get(l.id)!, seen, marking).rect)";
 const ZONES = "? lineZone(list!, seen, l.rect) : [];";
 const OTHERS = "          const others = regions.lanes.filter((l) => l.id !== held.id && inLane(l, p) && !(far && overRefusedStretch(l, p)));";
-const ENTER_OVER_REFUSED ="            if ((gate(l) || overRefused(l)) && (!entered || deep > depthIn(entered, p, regions.stage))) entered = l;";
+const ENTER_OVER_REFUSED = "            if ((gate(l) || overRefused(l)) && (!entered || deep > depthIn(entered, p, regions.stage))) entered = l;";
 const CUT_ONLY = "  const laneList = settled.map((l) => (halves.has(l.id) ? lessZones(l, zones) : l));";
 const CUT = "ps.flatMap((p) => subtract(p, z))";
 const KEPT = "  return pieces.length === 0 ? lane : { ...lane, hits: pieces };";
