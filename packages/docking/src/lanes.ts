@@ -589,14 +589,16 @@ function lessZones(lane: DockLane, zones: readonly Rect[]): DockLane {
 }
 
 /**
- * A side's one line (`column:<side>:$`, no column seen beside it) less the bands of the side's columns that draw nothing
- * and take the held item (their lanes' rects; a column that refuses it has no lane here): where a side shows no column
- * but holds one that draws nothing, a drop on its band goes into that column: a release there, more than 12 px inside
- * the band's inner side (the reach of a held lane, `exit`, at the default margins), opens no new column when the pointer came from beyond that inner side, rested 320 ms, moved there at 2, 8 or 120 px a frame and rested 480 ms. Laid over the band as well, the line would take a rest there wherever it is the deeper lane (it
- * reaches the window's edge where an inset band stops short of it), so a fast approach, which earns no path into either
- * lane, would open a new column where a slow one joins. The column's lane keeps its rect whole; only where the line is
- * hit changes, never where it is drawn or its marks. Where nothing of the line is left (the band covers its whole box),
- * it is kept as it is: the two lanes are one rect there, and the column's lane, the first, takes the tie.
+ * A side's one line (`column:<side>:$`, no column seen beside it) less the bands of the side's columns that draw
+ * nothing and take the held item (their lanes' rects; a column that refuses it has no lane here): where a side shows
+ * no column but holds one that draws nothing, a drop on its band goes into that column: a release there, more than
+ * 12 px inside the band's inner side (the reach of a held lane, `exit`, at the default margins), opens no new column
+ * when the pointer came from beyond that inner side, rested 320 ms, moved there at 2, 8 or 120 px a frame and rested
+ * 480 ms. Laid over the band as well, the line would take a rest there wherever it is the deeper lane (it reaches
+ * the window's edge where an inset band stops short of it), so a fast approach, which earns no path into either
+ * lane, would open a new column where a slow one joins. The column's lane keeps its rect whole; only where the line
+ * is hit changes, never where it is drawn or its marks. Where nothing of the line is left (the band covers its whole
+ * box), it is kept as it is: the two lanes are one rect there, and the column's lane, the first, takes the tie.
  */
 function lessClosedBands(lanes: readonly DockLane[], byLane: ReadonlyMap<string, readonly Raw[]>, state: DockState, seen: DockLayout): DockLane[] {
   return lanes.map((l) => {
