@@ -277,6 +277,12 @@ describe("The exception: the stored layout gives the pane no more than it holds 
           const s = r.stored.panes.get(k)!;
           expect(under(q.width, Math.min(b.width, s.width)) || under(q.height, Math.min(b.height, s.height)), "the exception: every other pane keeps what it is owed").toBe(false);
         }
+        // Across its fold the opening pane claims nothing: no other pane changes size across the fold.
+        const across = along === "width" ? "height" : "width";
+        for (const [k, q] of r.result.panes) {
+          if (k === e.opening) continue;
+          expect(Math.abs(q[across] - r.stored.panes.get(k)![across]), `the exception: no other pane changes size across its fold (pane ${k})`).toBeLessThanOrEqual(1e-6);
+        }
         expect(apart(r.next.panes, r.result.panes), "the exception: the next layout of the returned tree is the expand's").toBeLessThanOrEqual(1e-6);
         expect(got, "the exception: an opened pane gets more than it holds collapsed").toBeGreaterThan(BAR);
         // Never above its least size along its fold: the host's least size (`min`), not the length its pin asks.
@@ -373,6 +379,29 @@ describe("An expand under a fold", () => {
     expect(r.panes.get(1)!.height, "under a fold: its sibling keeps its least size").toBeCloseTo(40, 9);
     expect(r.panes.get(2)!.height, "under a fold: the other pane keeps the rest").toBeCloseTo(264, 9);
     expect(apart(layoutSplitTree(r.tree.split, c.area, c.host).panes, r.panes), "under a fold: the next layout of the returned tree is the expand's").toBeLessThanOrEqual(1e-6);
+  });
+});
+
+describe("Two opening panes that both open", () => {
+  it("two openers on both sides of a split both open at their least size, never above it, and the other pane keeps what it is owed", () => {
+    // 400 x 200, chrome floors (28), no gap: (pane 0 | pane 1) at 0.5 beside pane 2, the root at 0.15. The pair gets
+    // 60, 30 each: both are held. Both open along x: least 96 each, pane 2 least 100.
+    const panes = new Map<K, Pane>([
+      [0, { box: { width: 96, height: 40 } }],
+      [1, { box: { width: 96, height: 40 } }],
+      [2, { box: { width: 100, height: 40 } }],
+    ]);
+    const tree: Node = { id: "root", axis: "x", ratio: 0.15, a: { id: "pair", axis: "x", ratio: 0.5, a: { pane: 0 }, b: { pane: 1 } }, b: { pane: 2 } };
+    const area = { x: 0, y: 0, width: 400, height: 200 };
+    const host = opts(panes, "chrome", 0, 0);
+    const stored = layoutSplitTree(tree, area, host).panes;
+    expect(stored.get(0)!.width, "two openers: pane 0 stored").toBeCloseTo(30, 9);
+    const collapsed = new Map([0, 1].map((k) => [k, { axis: "x" as const, length: stored.get(k)!.width }]));
+    const r = layOutExpand<StackedSplit<K>, K>({ split: tree }, collapsed, { ...host, ops, area });
+    expect(r.refused, "two openers: both open").toBeNull();
+    for (const k of [0, 1]) expect(r.panes.get(k)!.width, `two openers: pane ${k} opens at its least size, never above it`).toBeCloseTo(96, 9);
+    expect(r.panes.get(2)!.width, "two openers: the other pane keeps what it is owed").toBeGreaterThanOrEqual(100 - 1e-6);
+    expect(apart(layoutSplitTree(r.tree.split, area, host).panes, r.panes), "two openers: the next layout is the expand's").toBeLessThanOrEqual(1e-6);
   });
 });
 
