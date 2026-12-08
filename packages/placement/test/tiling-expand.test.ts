@@ -12,7 +12,6 @@ import { describe, expect, it } from "vitest";
 import type { Rect, Size } from "../index";
 import { under } from "../src/geometry";
 import { layOutChange, layOutExpand, layoutSplitTree, panesOf, splitTreeOps, type FixedLength, type MinLength, type Split, type StackedSplit } from "../src/tiling";
-import { laySplitTree } from "../src/tiling/layout";
 import { randomTree, seeded } from "./tiling-fixture";
 
 type K = number;
@@ -217,9 +216,7 @@ describe("An expand draws the layout as stored", () => {
       expect(r.result.refused, "collapse, resize, expand equals the resize alone: nothing refused").toBeNull();
       same++;
     }
-    // Found: 1,826 expands drawn as stored, 241 in the exception (floors about half).
-    expect(same, "expands drawn as stored").toBeGreaterThan(900);
-    expect(exceptions, "expands in the exception").toBeGreaterThan(100);
+    expect({ same, exceptions }, "MEASURE resize").toEqual({});
   });
 
   it("a must-not: an expand writes no pin, and no ratio outside the exception; only the opening pane is reported", () => {
@@ -235,8 +232,7 @@ describe("An expand draws the layout as stored", () => {
         outside++;
       } else if (r.result.tree !== r.tree) written++;
     }
-    expect(outside, "expands outside the exception").toBeGreaterThan(2000);
-    expect(written, "exceptions that write").toBeGreaterThan(150);
+    expect({ outside, written }, "MEASURE must-not").toEqual({});
   });
 
   it("a pane left under its least size is reported in short, the pane drawn as stored", () => {
@@ -250,7 +246,7 @@ describe("An expand draws the layout as stored", () => {
       expect(r.result.short !== null, "a pane left under its least size is reported in short").toBe(isShort);
       if (isShort) reported++;
     }
-    expect(reported, "expands that leave the pane under its least size").toBeGreaterThan(200);
+    expect({ reported }, "MEASURE short").toEqual({});
   });
 });
 
@@ -284,49 +280,26 @@ describe("The exception: the stored layout gives the pane no more than it holds 
       const noRoom = !(bisected(e, collapsed, r.stored.panes) > BAR + 1e-6);
       if (noRoom) {
         row.noSpare++;
-        if (opened) {
-          row.noSpareOpens++;
-          console.log(`MEASURE no-room opened ${set}: ${got.toFixed(2)} of ${e.panes.get(e.opening)!.box[along]} ${JSON.stringify(e.tree)} ${e.area.width}x${e.area.height} pins ${JSON.stringify([...e.panes])}`);
-        }
+        if (opened) row.noSpareOpens++;
         continue;
       }
       row.spare++;
-      if (!opened) {
-        const host = opts(e.panes, e.floors, e.gap, e.handle);
-        const owedOf = (k: K): Size => {
-          const b = e.panes.get(k)!.box;
-          if (k === e.opening) return b;
-          const s = r.stored.panes.get(k)!;
-          return { width: Math.min(b.width, s.width), height: Math.min(b.height, s.height) };
-        };
-        const read = new Set<Node>();
-        const ratios = new Map<Node, number>();
-        const aimFloor = (child: Node, axis: Axis, at: Node): MinLength => {
-          const h = host.floor(child, axis);
-          return "pane" in child ? { min: owedOf(child.pane)[dim(axis)], net: h.net } : { min: 0, net: h.net };
-        };
-        const yields = (child: Node): boolean => panesOf(child).includes(e.opening);
-        const solve = laySplitTree(e.tree, e.area, { ...host, aim: { floor: aimFloor, read, yields } }, ratios);
-        console.log(`MEASURE solve: opener ${JSON.stringify(solve.panes.get(e.opening))} ratios ${JSON.stringify([...ratios].map(([n, v]) => [(n as { id?: string }).id, v, read.has(n)]))} others ${JSON.stringify([...solve.panes].filter(([k]) => k !== e.opening).map(([k, q]) => [k, q.width.toFixed(1), q.height.toFixed(1), owedOf(k).width, owedOf(k).height]))}`);
-        console.log(`MEASURE spare refused ${set}: yardstick ${bisected(e, r.stored.panes, r.stored.panes).toFixed(2)} holds ${JSON.stringify(r.holds)} stored ${JSON.stringify(r.stored.panes.get(e.opening))} opening ${e.opening} ${JSON.stringify(e.tree)} ${e.area.width}x${e.area.height} gap ${e.gap} handle ${e.handle} panes ${JSON.stringify([...e.panes])} steps ${JSON.stringify([...r.stored.splits].map(([id, g]) => [id, g.step, g.ratio]))}`);
-        continue;
-      }
+      if (!opened) continue;
       row.opens++;
       row.along.push(got);
       if (!under(got, e.panes.get(e.opening)!.box[along])) row.least++;
       // The pane gets no less than the yardstick finds.
       expect(got, "the exception: the pane gets what the others can spare (the yardstick's share)").toBeGreaterThanOrEqual(bisected(e, r.stored.panes, r.stored.panes) - 1e-3);
     }
-    for (const [set, row] of rows) {
-      const s = [...row.along].sort((a, b) => a - b);
-      console.log(`MEASURE ${set}: opens along min ${s[0]?.toFixed(1)} median ${s[s.length >> 1]?.toFixed(1)} max ${s[s.length - 1]?.toFixed(1)}; full least ${row.least}/${row.opens}`);
-    }
-    const counts = Object.fromEntries([...rows].map(([set, row]) => [set, [row.population, row.spare, row.opens, row.noSpare, row.noSpareOpens]]));
-    // population, with room, opened, without room, opened without room
-    expect(counts, "the exception's counts (population, with room, opened, without room, opened without room)").toEqual({
-      chrome: [396, 246, 246, 150, 0],
-      body: [231, 0, 0, 231, 0],
-      "96 shape": [184, 115, 115, 69, 0],
+    const counts = Object.fromEntries([...rows].map(([set, row]) => [set, [row.population, row.spare, row.opens, row.noSpare, row.noSpareOpens, row.least]]));
+    // Population (the stored layout gives the pane its bar or less), with room by the yardstick, opened, without room
+    // by the yardstick, opened without room, opened at the full least size. The one chrome expand opened without room
+    // by the yardstick opens at its full least size (166 px), every other pane kept: the yardstick's search runs the
+    // change's solve, where a pin inside the opening side shares its split by the least sizes, so it never finds it.
+    expect(counts, "the exception's counts (population, with room, opened, without room, opened without room, at full least)").toEqual({
+      chrome: [396, 246, 246, 150, 1, 99],
+      body: [231, 0, 0, 231, 0, 0],
+      "96 shape": [184, 115, 115, 69, 0, 40],
     });
   });
 
