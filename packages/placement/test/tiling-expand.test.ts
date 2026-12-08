@@ -11,7 +11,7 @@
 import { describe, expect, it } from "vitest";
 import type { Rect, Size } from "../index";
 import { under } from "../src/geometry";
-import { layOutChange, layOutExpand, layoutSplitTree, panesOf, splitNeed, splitTreeOps, type FixedLength, type MinLength, type Split, type SplitFold, type StackedSplit } from "../src/tiling";
+import { layOutChange, layOutExpand, layoutSplitTree, panesOf, splitTreeOps, type FixedLength, type MinLength, type Split, type SplitFold, type StackedSplit } from "../src/tiling";
 import { randomTree, seeded } from "./tiling-fixture";
 
 type K = number;
@@ -688,16 +688,16 @@ describe("Who gains in the exception: the opener's ancestor sides along its fold
         const s = stored.get(k)!;
         return { width: Math.min(b.width, s.width), height: Math.min(b.height, s.height) };
       };
-      const atOwed = (side: Node): boolean => {
-        if ("pane" in side) return r.host.fixed(side, axis)?.keep === true || laid.get(side.pane)![d] <= owedOf(side.pane)[d] + EPS;
-        const need = splitNeed(side, axis, {
-          gap: e.gap,
-          handle: e.handle,
-          fixed: r.host.fixed,
-          floor: (c: Node, ax: Axis): MinLength => ("pane" in c ? { min: owedOf(c.pane)[dim(ax)], net: r.host.floor(c, ax).net } : { min: 0, net: r.host.floor(c, ax).net }),
-        });
-        return extentOf(laid, side, d) <= need + EPS;
+      /** A side's need along the fold with every pane at what it is owed (a kept pane at its length): written apart. */
+      const owedNeed = (n: Node): number => {
+        if ("pane" in n) {
+          const f = r.host.fixed(n, axis);
+          return f?.keep ? f.length : owedOf(n.pane)[d];
+        }
+        if (n.axis === axis) return owedNeed(n.a) + (n.gap ?? e.gap) + e.handle + owedNeed(n.b);
+        return Math.max(owedNeed(n.a), owedNeed(n.b));
       };
+      const atOwed = (side: Node): boolean => extentOf(laid, side, d) <= owedNeed(side) + EPS;
       // The side judged grows at a split along the fold whose ratio is read: there its sibling gave, by the solve.
       for (let i = 1; i < line.length; i++) {
         if (!(gainOf(nodeAt(e.tree, line.slice(0, i))) > EPS)) continue;
