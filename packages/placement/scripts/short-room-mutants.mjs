@@ -18,7 +18,8 @@ const layout = "src/tiling/layout.ts";
 const change = "src/tiling/change.ts";
 
 const PINNED = "const pinned = !!ctx.options.min && [tree.a, tree.b].some((c) => usable(ctx.needs.fixed(c, axis)?.length));";
-const CLAMP = 'sides(Math.max(room - nB, Math.min(nA, E * unit(ratio) - g / 2)), "squeezed", divider);';
+const CLAMP = 'sides(E * r - g / 2, "squeezed", divider);';
+const REPORT = "return d.a === E * r - g / 2 ? { ...d, ratio: r } : d;";
 
 const MUTANTS = [
   {
@@ -45,7 +46,7 @@ const MUTANTS = [
   {
     n: 4,
     what: "the divider stores the ratio it was given, not the one it draws",
-    patches: [[decision, CLAMP, `({ ...${CLAMP.slice(0, -1)}, ratio: unit(ratio) });`]],
+    patches: [[decision, REPORT, "return { ...d, ratio: unit(ratio) };"]],
     by: [SHORT, /the divider writes the ratio it draws/],
   },
   {
@@ -110,8 +111,8 @@ const MUTANTS = [
   },
   {
     n: 14,
-    what: "a short room reports its ratio through px even where the clamp is not active",
-    patches: [[decision, "return d.a === E * unit(ratio) - g / 2 ? { ...d, ratio: unit(ratio) } : d;", "return d;"]],
+    what: "a short room reports its ratio through px, not the ratio it clamped",
+    patches: [[decision, REPORT, "return d;"]],
     by: [SHORT, /repairing a repaired tree changes nothing, to the bit/],
   },
 ];

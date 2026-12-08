@@ -140,12 +140,14 @@ export function decideSplit(extent: number, gutter: number, ratio: number | unde
     return { a: la, b: Math.max(0, room - la), ratio: at(la), step, divider };
   };
   /**
-   * A short room: the ratio decides between what each side's need leaves the other. Where the clamp is not active,
-   * the ratio in effect is the ratio given, to the bit, so a ratio stored from it reads back the same.
+   * A short room: the ratio decides between what each side's need leaves the other, `clamp(E·r − g/2, room − nB, nA)`.
+   * The clamp is taken on the ratio, as a split a ratio decides takes it, so the ratio in effect read back is a fixed
+   * point to the bit: the ratio given where the clamp is not active, else the bound.
    */
   const short = (nA: number, nB: number, divider: boolean): SplitDecision => {
-    const d = sides(Math.max(room - nB, Math.min(nA, E * unit(ratio) - g / 2)), "squeezed", divider);
-    return d.a === E * unit(ratio) - g / 2 ? { ...d, ratio: unit(ratio) } : d;
+    const r = Math.max(at(room - nB), Math.min(at(nA), unit(ratio)));
+    const d = sides(E * r - g / 2, "squeezed", divider);
+    return d.a === E * r - g / 2 ? { ...d, ratio: r } : d;
   };
   if (lead) {
     const first = lead === fa;
