@@ -42,6 +42,9 @@ const PX_EPS = 1e-6;
 
 const dimensionOf = (axis: Axis): "width" | "height" => (axis === "x" ? "width" : "height");
 
+/** The entry a solve and write runs for, named in its errors. */
+type Entry = "layOutChange" | "layOutExpand";
+
 /**
  * `tree`, a changed tree, laid out so that what can fit does, and judged.
  *
@@ -108,7 +111,7 @@ export function layOutChange<T, K>(tree: T, before: ReadonlyMap<K, Rect>, option
   const plainShort = shortOf(split, plain);
   if (!plainShort) return { ...plain, tree, short: null };
 
-  const solved = solveAndWrite(tree, split, plain, plainRooms, options, owed);
+  const solved = solveAndWrite(tree, split, plain, plainRooms, options, owed, "layOutChange");
   return { ...solved.laid, tree: solved.tree, short: shortOf(solved.split, solved.laid) };
 }
 
@@ -189,7 +192,7 @@ export function layOutExpand<T, K>(tree: T, collapsed: ReadonlyMap<K, TilingColl
     return now ? { width: Math.min(asks.width, Math.max(0, now.width)), height: Math.min(asks.height, Math.max(0, now.height)) } : asks;
   };
   const yields = (child: Split<K>): boolean => panesOf(child).some((pane) => opening.has(pane));
-  const solved = solveAndWrite(tree, split, plain, plainRooms, options, owed, yields);
+  const solved = solveAndWrite(tree, split, plain, plainRooms, options, owed, "layOutExpand", yields);
   // All or nothing: one opening pane left at what it holds collapsed refuses the whole expand.
   for (const pane of opening) {
     if (!held(pane, solved.laid.panes.get(pane))) continue;
@@ -213,6 +216,7 @@ function solveAndWrite<T, K>(
   plainRooms: ReadonlySet<Split<K>>,
   options: TilingChangeOptions<T, K>,
   owed: (pane: K) => Size,
+  entry: Entry,
   yields?: (child: Split<K>) => boolean,
 ): { readonly laid: SplitLayout<K>; readonly tree: T; readonly split: Split<K> | null } {
   const { ops, area } = options;
@@ -238,14 +242,14 @@ function solveAndWrite<T, K>(
     if (!(Math.abs(storedRatio(node) - ratio) <= RATIO_EPS)) writes.set(node, ratio);
   }
   if (writes.size === 0) {
-    checkWrite(split, split, plainRooms, writes, solved, plain, solve);
+    checkWrite(entry, split, split, plainRooms, writes, solved, plain, solve);
     return { laid: plain, tree, split };
   }
   const written = ops.ratios(tree, writes);
   const writtenSplit = ops.split(written);
   const rooms = new Set<Split<K>>();
   const laid = layoutSplitTreeRatios(writtenSplit, area, options, new Map(), rooms);
-  checkWrite(split, writtenSplit, rooms, writes, solved, laid, solve);
+  checkWrite(entry, split, writtenSplit, rooms, writes, solved, laid, solve);
   return { laid, tree: written, split: writtenSplit };
 }
 
@@ -259,9 +263,10 @@ const storedRatio = <K>(node: Split<K>): number => {
  * The write's check: the next layout of the written tree (`laid`, with the splits it decided in a short room, `rooms`)
  * is the solve's. Every split it reads a ratio from in a short room carries the ratio the solve drew there (written, or
  * stored already), and every pane lies where the solve laid it. Anything else is a fault of this module, and throws: a
- * change never commits a tree whose next layout is not the one it judged.
+ * change never commits a tree whose next layout is not the one it judged. The error names the calling entry.
  */
 function checkWrite<K>(
+  entry: Entry,
   split: Split<K> | null,
   writtenSplit: Split<K> | null,
   rooms: ReadonlySet<Split<K>>,
@@ -276,14 +281,14 @@ function checkWrite<K>(
     if (!rooms.has(twin)) continue;
     const carried = writes.get(node) ?? storedRatio(node);
     const ratio = solved.get(node);
-    if (ratio === undefined || !(Math.abs(carried - ratio) <= RATIO_EPS)) throw new Error("layOutChange: the next layout reads a ratio in a short room that is not the solve's");
+    if (ratio === undefined || !(Math.abs(carried - ratio) <= RATIO_EPS)) throw new Error(`${entry}: the next layout reads a ratio in a short room that is not the solve's`);
   }
   let off = laid.panes.size === solve.panes.size ? 0 : Infinity;
   for (const [pane, r] of solve.panes) {
     const q = laid.panes.get(pane);
     off = q ? Math.max(off, Math.abs(q.x - r.x), Math.abs(q.y - r.y), Math.abs(q.width - r.width), Math.abs(q.height - r.height)) : Infinity;
   }
-  if (!(off <= PX_EPS)) throw new Error("layOutChange: the next layout of the written tree is not the solve's");
+  if (!(off <= PX_EPS)) throw new Error(`${entry}: the next layout of the written tree is not the solve's`);
 }
 
 /** Each split of `a` mapped to the split at its place in `b`, a tree of the same shape (ratios aside). */

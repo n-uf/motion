@@ -81,8 +81,8 @@ const MUTANTS = [
     patches: [
       [
         change,
-        "const solved = solveAndWrite(tree, split, plain, plainRooms, options, owed);",
-        "const solved = solveAndWrite(tree, split, plain, plainRooms, options, (pane) => (first.includes(pane) ? owed(pane) : { width: 0, height: 0 }));",
+        'const solved = solveAndWrite(tree, split, plain, plainRooms, options, owed, "layOutChange");',
+        'const solved = solveAndWrite(tree, split, plain, plainRooms, options, (pane) => (first.includes(pane) ? owed(pane) : { width: 0, height: 0 }), "layOutChange");',
       ],
     ],
     by: [LEAST, /what can fit, does/],
