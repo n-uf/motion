@@ -144,7 +144,7 @@ export const aimNeeds = <K>(options: AimedSplitOptions<K>): Needs<K> | null =>
  * opening line, the ratio of the nearest-first model: `AimedSplitOptions`); else null. `stored`: the split's side
  * lengths in the stored layout; without them the line's side gets its need and no more. @internal
  */
-export function aimedRatio<K>(
+function aimedRatio<K>(
   aim: Needs<K> | null,
   d: SplitDecision,
   tree: Branch<K>,

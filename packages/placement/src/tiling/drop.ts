@@ -6,7 +6,7 @@ import { under, type Rect, type Size } from "../geometry";
 import type { Side } from "../side";
 import { leastSize, refuseFold, type LeastSize, type SplitOptions } from "./layout";
 
-export { leastOf, type LeastSize } from "./layout";
+export { type LeastSize } from "./layout";
 
 /** The layout options a drop is judged under, and `min`: each pane's least size (`LeastSize`). */
 export interface DropOptions<K> extends SplitOptions<K> {
