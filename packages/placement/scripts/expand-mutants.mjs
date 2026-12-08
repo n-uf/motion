@@ -1,0 +1,51 @@
+/**
+ * An expand (src/tiling/change.ts `layOutExpand`, the order of claims in src/tiling/layout.ts) and its red controls:
+ * "An expand draws the layout as stored" and its exception. Each mutant breaks one part of the rule, and a named
+ * assertion has to fail on it. Run with the repository's mutant runner (scripts/mutants.mjs):
+ *
+ *   node scripts/expand-mutants.mjs            every mutant (in the package's folder)
+ *   node scripts/expand-mutants.mjs 2          these
+ *   node scripts/expand-mutants.mjs control    none: the tests as they are, all green
+ */
+import { startVitest } from "vitest/node";
+import { runMutants } from "../../../scripts/mutants.mjs";
+
+const EXPAND = "test/tiling-expand.test.ts";
+const change = "src/tiling/change.ts";
+const layout = "src/tiling/layout.ts";
+
+const MUTANTS = [
+  {
+    n: 1,
+    what: "the expand owes the opening pane its least size (every expand solved, the stored layout not drawn)",
+    patches: [[change, "if (plain.panes.has(pane) && held(pane, plain.panes.get(pane))) opening.add(pane);", "if (plain.panes.has(pane)) opening.add(pane);"]],
+    by: [EXPAND, /collapse, resize, expand equals the resize alone/],
+  },
+  {
+    n: 2,
+    what: "an expand writes a ratio (the ratios the stored layout draws in a short room, written back)",
+    patches: [
+      [
+        change,
+        "if (opening.size === 0) return { ...plain, tree, short: shortOf(plain), refused: null };",
+        "if (opening.size === 0) return { ...plain, tree: plainRooms.size > 0 ? ops.ratios(tree, new Map([...plainRooms].map((n) => [n, 0.5]))) : tree, short: shortOf(plain), refused: null };",
+      ],
+    ],
+    by: [EXPAND, /an expand writes no ratio outside the exception/],
+  },
+  {
+    n: 3,
+    what: "the opening pane claims first (the other side yields in a short room)",
+    patches: [[layout, "return decideSplit(extent, gutter, ya ? 0 : 1, a, b).ratio;", "return decideSplit(extent, gutter, ya ? 1 : 0, a, b).ratio;"]],
+    by: [EXPAND, /the exception: every other pane keeps what it is owed/],
+  },
+  {
+    n: 4,
+    what: "the opening side asks only its needs, not its least sizes (a pin inside it shares them in proportion)",
+    patches: [[layout, "need: least && yields?.(child) ? Math.max(need, least(child)) : need,", "need,"]],
+    by: [EXPAND, /a fixed case|the exception's counts/],
+  },
+];
+
+// The file runs whole for every mutant (no `property`): each names the assertion that has to fail, wherever it sits.
+await runMutants({ startVitest, packagePath: "packages/placement", mutants: MUTANTS });

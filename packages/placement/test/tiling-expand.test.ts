@@ -216,7 +216,9 @@ describe("An expand draws the layout as stored", () => {
       expect(r.result.refused, "collapse, resize, expand equals the resize alone: nothing refused").toBeNull();
       same++;
     }
-    expect({ same, exceptions }, "MEASURE resize").toEqual({});
+    // Found: 2,294 expands drawn as stored, 232 in the exception (floors about half).
+    expect(same, "expands drawn as stored").toBeGreaterThan(1100);
+    expect(exceptions, "expands in the exception").toBeGreaterThan(110);
   });
 
   it("a must-not: an expand writes no pin, and no ratio outside the exception; only the opening pane is reported", () => {
@@ -232,7 +234,9 @@ describe("An expand draws the layout as stored", () => {
         outside++;
       } else if (r.result.tree !== r.tree) written++;
     }
-    expect({ outside, written }, "MEASURE must-not").toEqual({});
+    // Found: 7,081 expands outside the exception, none written; 362 exceptions that write (every one opened).
+    expect(outside, "expands outside the exception").toBeGreaterThan(3500);
+    expect(written, "exceptions that write").toBeGreaterThan(180);
   });
 
   it("a pane left under its least size is reported in short, the pane drawn as stored", () => {
@@ -246,7 +250,8 @@ describe("An expand draws the layout as stored", () => {
       expect(r.result.short !== null, "a pane left under its least size is reported in short").toBe(isShort);
       if (isShort) reported++;
     }
-    expect({ reported }, "MEASURE short").toEqual({});
+    // Found: 2,910 of 7,081 expands drawn as stored leave the pane under its least size, each reported.
+    expect(reported, "expands that leave the pane under its least size").toBeGreaterThan(1400);
   });
 });
 
