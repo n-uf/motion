@@ -25,6 +25,7 @@ const places = "src/guide-places.ts";
 const U = "test/guide-places.test.ts";
 const HATCH = 'return rest.startsWith("hatch/") ? withoutPieces(name.replace(/:(before|after)$/, "")) : name;';
 const PIECES = "s.replace(/(?:~[cl]?\\d+|#\\d+)+$/, \"\")";
+const NOT_HELD = "const notHeld = (m: DockLaneMark): boolean => !holds || !holds.includes(placeOf(m.id, m.lane));";
 const CROSSES =' && c.height > EPS : c.x < r.x + r.width - EPS && r.x < c.x + c.width - EPS && c.width > EPS;';
 
 const MUTANTS = [
@@ -69,6 +70,18 @@ const MUTANTS = [
     what: "a refused stretch's piece (#1) is part of its place's name",
     patches: [[places, PIECES, 's.replace(/(?:~[cl]?\\d+)+$/, "")']],
     by: [U, /^#1: /, /less every piece suffix/],
+  },
+  {
+    n: 8,
+    what: "the held place matched by its lane alone: every mark of the held lane leaves",
+    patches: [[drag, NOT_HELD, "const notHeld = (_m: DockLaneMark): boolean => !holds;"]],
+    by: [P, /^only the pointer's place leaves: another mark is dropped/, /5\. only the pointer's place leaves \(Outline/],
+  },
+  {
+    n: 9,
+    what: "the held place matched by the item before it alone: a neighbouring place that shares it leaves too",
+    patches: [[drag, NOT_HELD, 'const notHeld = (m: DockLaneMark): boolean => !holds || !holds.some((k) => k.split("|")[0] === placeOf(m.id, m.lane).split("|")[0]);']],
+    by: [P, /^only the pointer's place leaves: another mark is dropped/, /5\. only the pointer's place leaves \(Outline/],
   },
 ];
 

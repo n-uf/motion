@@ -18,13 +18,17 @@
  * 4. **The pointer's place is its landing.** The place the pointer holds (a spot other than home) is drawn as the
  *    landing, so it has no guide, in Outline too, where the window is drawn at rest and the landing lies in another
  *    layout: its guide would be drawn twice, there and as the landing.
+ * 5. **Only the pointer's place leaves.** During a drag the guides are the marks less the held place's own: the held
+ *    lane's guides are the ones it draws with the held place's rule aside (the lane named by home, whose marks all
+ *    stay), less exactly the marks of the place the pointer holds; no other lane loses a place. (Where a lane's one place
+ *    is the held one, an empty bar's free stretch, it draws no guide: `guides-empty-bar.test.ts`.)
  *
- * The toolbar windows (bars and toolbar rails, from the guide-continuity corpus) run only clauses 2 and 4: a toolbar's
+ * The toolbar windows (bars and toolbar rails, from the guide-continuity corpus) run only clauses 2, 4 and 5: a toolbar's
  * spots slide along a free stretch and its home is a stretch, so clauses 1 and 3 are read over panel drags only.
  */
 import { describe, expect, it } from "vitest";
 import type { Rect } from "@n-uf/placement";
-import { dockDrag, solve, type DockDrag, type DockLaneOptions, type DockState } from "../src";
+import { dockDrag, solve, type DockDrag, type DockGuideRef, type DockLaneOptions, type DockState } from "../src";
 import { WINDOW_A, WINDOW_B, winState } from "../src/testing/windows";
 import { FLUSH, INSET, kitState } from "./kit-window";
 import { modelOver } from "./landing-model";
@@ -120,6 +124,9 @@ interface Result {
   home: string[];
   heldFrames: number;
   held: string[];
+  /** Clause 5: frames whose held lane lost a mark by the held place's rule, and its failures. */
+  leftFrames: number;
+  left: string[];
 }
 
 export function sweep(w: Win, room: "model" | "rest", r: Result): void {
@@ -153,6 +160,22 @@ export function sweep(w: Win, room: "model" | "rest", r: Result): void {
       if (f.held?.kind === "spot" && !(home && f.held.spot === home.spot)) {
         r.heldFrames++;
         if (seen.has(spotPlace(f.held.spot, f.held.lane))) r.held.push(`${at}: the pointer's place ${f.held.spot} is drawn as a guide too`);
+        // Only the pointer's place leaves: the same frame with the held lane named by home (whose marks all stay) is
+        // the guides with the held place's rule aside; the held lane's guides are those less exactly its marks.
+        if (home) {
+          const heldSpot = f.held.spot;
+          const lane = f.held.lane;
+          const heldPlace = spotPlace(heldSpot, lane);
+          const named: DockGuideRef[] = f.named.map((g) => (g.lane === lane && g.held?.kind === "spot" && g.held.spot === heldSpot ? { ...g, held: { kind: "spot", spot: home.spot, point: { x, y } } } : g));
+          const aside = drag.guides({ held: f.held, room: room === "rest" ? false : f.room, guides: named });
+          const want = aside.filter((g) => g.lane === lane && markPlace(g.id, g.lane) !== heldPlace).map((g) => g.id);
+          const got = gs.filter((g) => g.lane === lane).map((g) => g.id);
+          if (aside.some((g) => g.lane === lane && markPlace(g.id, g.lane) === heldPlace)) r.leftFrames++;
+          if (JSON.stringify(got) !== JSON.stringify(want)) r.left.push(`${at}, held ${heldSpot}: ${lane} draws ${JSON.stringify(got)}, its marks less the held place's are ${JSON.stringify(want)}`);
+          const placesOf = (ms: readonly { id: string; lane: string }[]) => new Set(ms.filter((g) => g.lane !== lane).map((g) => markPlace(g.id, g.lane)));
+          const others = placesOf(gs);
+          for (const p of placesOf(aside)) if (!others.has(p)) r.left.push(`${at}, held ${heldSpot}: another lane's place ${p} is dropped`);
+        }
       }
       // (With the room open and the pointer in home, the held panel is drawn over it: nothing is drawn there.)
       const holdsHome = !!home && f.held?.kind === "spot" && f.held.spot === home.spot && room === "model" && f.room;
@@ -167,7 +190,7 @@ const results = new Map<string, Result>();
 export function resultOf(room: "model" | "rest"): Result {
   let r = results.get(room);
   if (!r) {
-    r = { windows: 0, frames: 0, homeFrames: 0, guides: 0, places: [], one: [], home: [], heldFrames: 0, held: [] };
+    r = { windows: 0, frames: 0, homeFrames: 0, guides: 0, places: [], one: [], home: [], heldFrames: 0, held: [], leftFrames: 0, left: [] };
     for (const w of windows()) {
       r.windows++;
       sweep(w, room, r);
@@ -199,5 +222,10 @@ describe.each([
     const r = resultOf(room);
     expect(r.held.slice(0, 8), "pointer's place: it has a guide as well as its landing").toEqual([]);
     expect(r.heldFrames, "pointer's place: frames that hold a place").toBeGreaterThan(1000);
+  });
+  it(`5. only the pointer's place leaves (${what})`, () => {
+    const r = resultOf(room);
+    expect(r.left.slice(0, 8), "only the pointer's place leaves: another mark is dropped").toEqual([]);
+    if (room === "rest") expect(r.leftFrames, "only the pointer's place leaves: frames where it left").toBeGreaterThan(100);
   });
 });
