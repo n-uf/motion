@@ -27,6 +27,7 @@ import {
   type TilingHeld,
   type TilingRefusal,
 } from "../src/tiling";
+import { laySplitTree } from "../src/tiling/layout";
 import { randomTree, seeded } from "./tiling-fixture";
 
 type K = number;
@@ -177,26 +178,27 @@ function withIds(split: Split<K>): Split<K> {
 
 /**
  * The layout the rules commit for `changed` (no fold), rebuilt here from `layoutSplitTree` alone, apart from
- * `layOutChange`: the ordinary layout where it gives every pane what it is owed; else the ratios of a solve on the
- * owed floors written into every split no fixed length decides, and the result laid out with the ordinary floors.
+ * `layOutChange`: the ordinary layout where it gives every pane what it is owed; else the solve (each split classed by
+ * the host's options, the ratio aimed at the owed floors where that class reads one), its ratio written into every
+ * split whose ratio it read and the tree does not store, and the result laid out with the host's options.
  */
 function committedApart(s: Scene, changed: Tree, owed: (k: K) => Size): { layout: ReadonlyMap<K, Rect>; split: Split<K> } {
+  const host = { ...plainOptions(s), ...(s.options.min ? { min: s.options.min } : {}) };
   const ided = withIds(changed.split!);
-  const plain = layoutSplitTree(ided, s.options.area, plainOptions(s));
+  const plain = layoutSplitTree(ided, s.options.area, host);
   if (shortIn(plain.panes, owed, []).length === 0) return { layout: plain.panes, split: ided };
-  const solved = layoutSplitTree(ided, s.options.area, { ...plainOptions(s), floor: owedFloorOf(s, owed) });
-  const fixedOn = (n: Split<K>, axis: "x" | "y"): boolean => s.options.fixed?.(n, axis) !== undefined;
+  const ratios = new Map<Split<K>, number>();
+  const read = new Set<Split<K>>();
+  laySplitTree(ided, s.options.area, { ...host, aim: { floor: owedFloorOf(s, owed), read } }, ratios);
+  const stored = (r: number | undefined): number => (r === undefined || !Number.isFinite(r) ? 0.5 : Math.min(1, Math.max(0, r)));
   const write = (n: Split<K>): Split<K> => {
     if ("pane" in n) return n;
-    const axes: ("x" | "y")[] = n.axis ? [n.axis] : ["x", "y"];
-    const led = !axes.some((axis) => fixedOn(n.a, axis) || fixedOn(n.b, axis));
-    const was = plain.splits.get(n.id!)?.ratio;
-    const now = solved.splits.get(n.id!)?.ratio;
-    const ratio = led && now !== undefined && !(was !== undefined && Math.abs(was - now) <= 1e-9) ? now : n.ratio;
+    const now = ratios.get(n);
+    const ratio = read.has(n) && now !== undefined && !(Math.abs(stored(n.ratio) - now) <= 1e-9) ? now : n.ratio;
     return { ...n, ...(ratio === undefined ? {} : { ratio }), a: write(n.a), b: write(n.b) };
   };
   const written = write(ided);
-  return { layout: layoutSplitTree(written, s.options.area, plainOptions(s)).panes, split: written };
+  return { layout: layoutSplitTree(written, s.options.area, host).panes, split: written };
 }
 
 describe("A drop breaks no pane", () => {

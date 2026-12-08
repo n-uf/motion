@@ -15,7 +15,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Rect, Size } from "../index";
-import { decideSplit, layOutChange, layoutSplitTree, panesOf, splitTreeOps, type FixedLength, type MinLength, type Split, type SplitSide, type StackedSplit } from "../src/tiling";
+import { decideSplit, layOutChange, layoutSplitTree, panesOf, splitTreeOps, type FixedLength, type MinLength, type Split, type SplitSide, type SplitStep, type StackedSplit } from "../src/tiling";
 import { laySplitTree } from "../src/tiling/layout";
 import { laySplitTree as laySplitTree261215 } from "./legacy/tiling-layout-26.12.15";
 import { randomTree, seeded } from "./tiling-fixture";
@@ -23,6 +23,7 @@ import { randomTree, seeded } from "./tiling-fixture";
 type K = number;
 type Axis = "x" | "y";
 type Node = Split<K>;
+type Branch = Exclude<Node, { readonly pane: K }>;
 const dim = (axis: Axis): "width" | "height" => (axis === "x" ? "width" : "height");
 const lengthOf = (r: Rect, axis: Axis): number => (axis === "x" ? r.width : r.height);
 
@@ -58,8 +59,8 @@ function scene(rnd: () => number): { tree: Node; panes: Map<K, Pane> } {
 
 const CHROME: MinLength = { min: 28, net: false };
 
-/** The host's options under chrome floors (every pane's floor its 28 px title bar, no net). */
-function chrome(panes: ReadonlyMap<K, Pane>, withMin = true) {
+/** The host's options under chrome floors (every pane's floor its 28 px title bar, no net), without `min`. */
+function chromeNoMin(panes: ReadonlyMap<K, Pane>) {
   return {
     gap: 4,
     handle: 2,
@@ -68,8 +69,12 @@ function chrome(panes: ReadonlyMap<K, Pane>, withMin = true) {
       const p = "pane" in child ? panes.get(child.pane)?.pin : undefined;
       return p && p.axis === axis ? { length: p.length, keep: p.keep } : undefined;
     },
-    ...(withMin ? { min: (pane: K): Size => panes.get(pane)!.box } : {}),
   };
+}
+
+/** The host's options under chrome floors, with each pane's least size its box (`min`). */
+function chrome(panes: ReadonlyMap<K, Pane>) {
+  return { ...chromeNoMin(panes), min: (pane: K): Size => panes.get(pane)!.box };
 }
 
 /** A node's least size along `axis`, written apart from the library: its pane's box (a pin cuts it, a kept length is it), its sides'. */
@@ -258,7 +263,6 @@ describe("An expand keeps the pin", () => {
         const then = collapsed.get(k)!;
         if (r.width >= Math.min(box.width, then.width) - 1e-6 && r.height >= Math.min(box.height, then.height) - 1e-6) continue;
         shortAfter++;
-        const was = home.get(k)!;
         const where = `pane ${k} of ${JSON.stringify(tree)} in ${area.width}x${area.height}, opening ${opening}; panes ${JSON.stringify([...panes])}; home ${JSON.stringify([...home])}; collapsed ${JSON.stringify([...collapsed])}; after ${JSON.stringify([...result.panes])}`;
         const underAtHome = (pane: K): boolean => {
           const h = home.get(pane)!;
@@ -359,7 +363,7 @@ const pinnedBy = (options: ReturnType<typeof body>) => (node: Node): boolean =>
   !("pane" in node) && !!node.axis && [node.a, node.b].some((c) => (options.fixed(c, node.axis!)?.length ?? 0) > 0);
 
 /** The splits of two trees of one shape, side by side. */
-function pairsOf(a: Node, b: Node, out: [Node, Node][] = []): [Node, Node][] {
+function pairsOf(a: Node, b: Node, out: [Branch, Branch][] = []): [Branch, Branch][] {
   if ("pane" in a || "pane" in b) return out;
   out.push([a, b]);
   pairsOf(a.a, b.a, out);
@@ -653,7 +657,7 @@ describe("Without min, nothing moves outside a short room", () => {
       const { tree, panes } = scene(rnd);
       const body = rnd() < 0.5;
       const options = {
-        ...chrome(panes, false),
+        ...chromeNoMin(panes),
         ...(body ? { floor: (c: Node, axis: Axis): MinLength => ("pane" in c ? { min: panes.get(c.pane)!.box[dim(axis)], net: true } : { min: 0, net: false }) } : {}),
       };
       const area = { x: 0, y: 0, width: 60 + rnd() * 1200, height: 60 + rnd() * 900 };
