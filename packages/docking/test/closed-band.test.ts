@@ -27,6 +27,8 @@
  *    the band covers its whole box.
  * 5. **The inner margin, fast:** 2, 6, 8.5 and 10.5 px inside the band's inner side, a release at 8 or 120 px a frame
  *    opens no new column (it joins or floats; a slow one there can still open one: pending, below).
+ * 6. **Another lane's points:** where another lane's hit area (a rail's, a rail drop strip's) holds a probe point of
+ *    the band, that lane keeps its drop, and a release there opens no new column at any of the three paces.
  * **Pending** (an expected failure, `it.fails`): on the outer strip a release joins the column at every pace. A fast
  * one floats there today; it joins once a column that draws nothing gets no new-column line beside it. And, for the same
  * later change, 2, 6, 8.5 and 10.5 px inside the band's inner side a release joins the column at every pace (today a release there
@@ -191,7 +193,12 @@ describe("a closed column's band joins it at every pace", () => {
         ] as const)
           for (const p of points) {
             if (ownedElsewhere(p)) {
-              count("band points another lane owns (skipped)");
+              // 6. The other lane keeps its drop; whatever it takes, it opens no new column.
+              count("band points another lane owns");
+              PACES.forEach((pace) => {
+                const c = releaseAt(d, approachStart(s.side, box, p), p, pace);
+                if (kind(c, s.edges) === "new column") failed("6", `${w.name} | ${s.side} at ${p.x.toFixed(1)},${p.y.toFixed(1)} at ${pace} px/frame: ${c}`);
+              });
               continue;
             }
             count(`${part} band points`);
@@ -226,6 +233,7 @@ describe("a closed column's band joins it at every pace", () => {
     expect(counts["band points just past the held lane's reach (12.5 px)"] ?? 0, "band points at 12.5 px").toBeGreaterThan(10);
     expect(counts["inner band points on a drawn rail"] ?? 0, "inner band points on a drawn rail").toBeGreaterThan(0);
     expect(counts["inner margin band points on a drawn rail"] ?? 0, "inner margin band points on a drawn rail").toBeGreaterThan(0);
+    expect(counts["band points another lane owns"] ?? 0, "band points another lane owns").toBeGreaterThan(100);
     expect(counts["inner band points where the band covers the line's box"] ?? 0, "band points where the band covers the line's box").toBeGreaterThan(0);
   });
   it.each([
@@ -233,6 +241,7 @@ describe("a closed column's band joins it at every pace", () => {
     ["3", "within 8 px of a closed column's band's outer side, a release joins it or floats at 2, 8 and 120 px a frame, never a new column"],
     ["4", "the side's one line is never hit over a closed column's band"],
     ["5", "2, 6, 8.5 and 10.5 px inside a closed column's band's inner side, a release at 8 and 120 px a frame opens no new column"],
+    ["6", "where another lane's hit area holds a point of a closed column's band, a release there opens no new column at 2, 8 and 120 px a frame"],
   ])("clause %s: %s", (clause, what) => {
     expect((fail[clause] ?? []).slice(0, 20), `clause ${clause}: ${what}: ${(fail[clause] ?? []).length} failures`).toEqual([]);
   });
