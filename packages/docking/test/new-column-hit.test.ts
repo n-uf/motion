@@ -468,6 +468,7 @@ for (const w of hitWindows()) {
     }
     count("probes");
     if (b.entered) count("probes where a lane was entered");
+    if (allowed) count("probes with pending past the corner hold");
     if (b.lanes !== p.lanes) {
       // The lanes changed: by kind, what was entered before and what is entered now; the last frame (after the slow
       // rest) never names a pending lane while a release there lands nowhere.
@@ -479,10 +480,8 @@ for (const w of hitWindows()) {
     }
     count("probes with 26.12.13's lanes");
     if (b.frames === p.frames) continue;
-    if (allowed && b.bare === p.bare) {
-      count("probes with pending past the corner hold");
-      continue;
-    }
+    // The allowance: 26.12.13's frames with the pending lane left out (the lanes are as they were, so nothing else differs).
+    if (allowed && b.bare === p.bare) continue;
     if (passes(log) >= 0) count("probes that differ past a listed seam point");
     else failed("refused", `${w.name} | ${p.name}: frames differ (lanes ${p.lanes}; entered ${b.entered} -> ${p.entered})`);
   }
