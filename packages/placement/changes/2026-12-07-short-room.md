@@ -5,7 +5,7 @@
   sweeps at 560×420 (measured at the time of the change), 73 of 150 layouts have a short room and all of them move. Outside a short room, a caller that
   passes no `min` gets the same layout as before, to the pixel. `SplitStep` `"squeezed"` keeps its name and now
   means a short room.
-- **Changed (breaking): a pin gives way to its sibling's least size.** With `min(pane)` in the split options, a
+- **Changed (breaking): a pin gives way to its sibling's least size.** With `min(pane, tree)` in the split options, a
   pinned side is cut only as far as the other side's least size, after both needs. The claims on a split's room are
   read in one order: the needs, then the least sizes (a pinned side's least size is capped at its pin), then the pin,
   then the ratio. Where both least sizes don't fit, the room above the needs is shared in proportion to what each
