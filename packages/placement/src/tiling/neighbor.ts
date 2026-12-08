@@ -14,8 +14,8 @@ export type Direction = "left" | "right" | "up" | "down";
  *
  * The host chooses which rects to pass. One option: lay the tree out in a unit square (`{ x: 0, y: 0, width: 1,
  * height: 1 }`) with no `floor`, `fixed` or `fixedAcross`, and no gap, so the choice follows the tree's shape and its
- * ratios. px floors cannot fit a unit square: every split would be squeezed by its floors, and a px fixed length would
- * take the whole room. The rects of the real layout work too.
+ * ratios. px floors cannot fit a unit square: every split is then a short room, laid out by its ratio as without them,
+ * and a px fixed length would take the whole room. The rects of the real layout work too.
  */
 export function neighbor<K>(rects: ReadonlyMap<K, Rect>, from: K, direction: Direction): K | null {
   const origin = rects.get(from);

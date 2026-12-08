@@ -26,7 +26,10 @@ const PIECES = "  return pieces.length === 0 ? [drawn] : pieces;";
 const NO_RAIL = "  const pieces = (railDrawn(rail) ? rects.flatMap((h) => subtract(h, rail.rect)) : rects).filter((p) => p.width > EPS && p.height > EPS);";
 const SETTLE = "settle(l, seen, state, dragged, built, options.emptyLanes, laneRectOver(byLane.get(l.id)!, seen, marking).rect)";
 const ZONES = "? lineZone(list!, seen, l.rect) : [];";
-const CUT_ONLY = "  const laneList = settled.map((l) => (halves.has(l.id) ? lessZones(l, zones) : l));";
+const OTHERS = "          const others = regions.lanes.filter((l) => l.id !== held.id && inLane(l, p) && !(far && overRefusedStretch(l, p)));";
+const ENTER_OVER_REFUSED = "            if ((gate(l) || overRefused(l)) && (!entered || deep > depthIn(entered, p, regions.stage))) entered = l;";
+// The lane list as cut by the lines' zones (`lessClosedBands` then takes the side's one line off a closed band).
+const CUT_ONLY = "    settled.map((l) => (halves.has(l.id) ? lessZones(l, zones) : l)),";
 const CUT = "ps.flatMap((p) => subtract(p, z))";
 const KEPT = "  return pieces.length === 0 ? lane : { ...lane, hits: pieces };";
 const KEY_LINE = "  if (!line) return id;";
@@ -87,7 +90,7 @@ const MUTANTS = [
   { n: 9, what: "Keyed by the counted ring", patches: [[lanes, KEY_LINE, "  return id;"]], by: [T, /^every line is its own lane: /, /clause identity:/] },
   { n: 10, what: "Keyed by the column alone, without its side", patches: [[lanes, KEY, "  return line.column === null ? `column:${line.side}:$` : `column:${line.side}:${line.column}`;"]], by: [T, /^every line is its own lane: /, /clause identity:/] },
   { n: 11, what: "One shared fallback key for a line with no column beside it", patches: [[lanes, KEY, '  return line.column === null ? "column:$" : `column:${line.side}:${line.column}${line.of === "inner" ? ":inner" : ""}`;']], by: [T, /^every line is its own lane: /, /clause identity:/] },
-  { n: 12, what: "The column's lane left over the line's zone", patches: [[lanes, CUT_ONLY, "  const laneList = settled;"]], by: [T, /^one lane in a line's zone, the column's on its gaps: /, /clause 3:/] },
+  { n: 12, what: "The column's lane left over the line's zone", patches: [[lanes, CUT_ONLY, "    settled,"]], by: [T, /^one lane in a line's zone, the column's on its gaps: /, /clause 3:/] },
   {
     n: 13,
     what: "The column cut by a place targets() does not offer as the line: where its box lands",
@@ -102,7 +105,7 @@ const MUTANTS = [
       [
         lanes,
         CUT_ONLY,
-        '  const laneList = settled.map((l) => (halves.has(l.id) ? lessZones(l, zones) : byLane.get(l.id)?.[0]?.target.place.kind !== "column" ? lessZones(l, zones.map((z) => ({ x: z.x - 24, y: z.y - 24, width: z.width + 48, height: z.height + 48 }))) : l));',
+        '    settled.map((l) => (halves.has(l.id) ? lessZones(l, zones) : byLane.get(l.id)?.[0]?.target.place.kind !== "column" ? lessZones(l, zones.map((z) => ({ x: z.x - 24, y: z.y - 24, width: z.width + 48, height: z.height + 48 }))) : l)),',
       ],
     ],
     by: [T, /^only a column's lane is cut: /, /clause 4:/],
@@ -142,6 +145,26 @@ const MUTANTS = [
     what: "The gate kept shut over a lane's own items: a slow rest there strands",
     // (A path out of the package: the landing model the docking property loads.)
     patches: [[`../motion/${landing}`, GATE, GATE.replace("        (pathIn", `        ![...regions.blocked, ...regions.refused].some((b) => strictlyIn(b, p) && ${RECT_WITHIN}) && ((pathIn`).replace("&& settled);", "&& settled));")]],
+    by: [T, /^over a refused place, /, /clause refused:/],
+    bail: 0,
+  },
+  {
+    n: 25,
+    what: "Pending beyond the corner hold, with no held lane at all: a lane over a refused place is no longer entered at once, only pending",
+    // (A path out of the package, as mutant 24: the landing model the docking property loads.) The allowance "pending past
+    // the corner hold" covers only a last frame that keeps the held lane with no spot, past `exit + path`; this pending
+    // (no lane held) lies outside it, so the probes' frames must differ from 26.12.13's and the property go red. (A
+    // variant that made a touching lane pending near the held lane, its spot kept, survived: no probe reaches that.)
+    patches: [[`../motion/${landing}`, ENTER_OVER_REFUSED, "            if (gate(l) && (!entered || deep > depthIn(entered, p, regions.stage))) entered = l;"]],
+    by: [T, /^over a refused place, /, /clause refused:/],
+    bail: 0,
+  },
+  {
+    n: 26,
+    what: "Pending past the corner hold late: no pending lane for the first 24 ms after a move there, while the held lane keeps no spot",
+    // The allowance holds on every still frame (the same held lane, the same pending lane), not only the last: a pending
+    // that comes after the first still frames differs from 26.12.13's frames in more than the pending lane's name.
+    patches: [[`../motion/${landing}`, OTHERS, "          const others = regions.lanes.filter((l) => l.id !== held.id && inLane(l, p) && !(far && overRefusedStretch(l, p)) && !(far && moved && t - moved.t < 24));"]],
     by: [T, /^over a refused place, /, /clause refused:/],
     bail: 0,
   },

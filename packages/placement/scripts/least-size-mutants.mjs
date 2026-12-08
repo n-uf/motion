@@ -11,8 +11,11 @@ import { startVitest } from "vitest/node";
 import { runMutants } from "../../../scripts/mutants.mjs";
 
 const LEAST = "test/tiling-least-size.test.ts";
+const PLACE = "test/tiling-least-place.test.ts";
 const change = "src/tiling/change.ts";
+const layout = "src/tiling/layout.ts";
 const drag = "src/tiling/drag.ts";
+const drop = "src/tiling/drop.ts";
 
 const MUTANTS = [
   // A drop breaks no pane.
@@ -25,13 +28,19 @@ const MUTANTS = [
   {
     n: 2,
     what: "read one number for every pane (the subject's least size)",
-    patches: [[change, "const least = leastOf(options.min, pane);", "const least = leastOf(options.min, judged.first?.[0] ?? pane);"]],
+    patches: [
+      [
+        change,
+        "const least = split ? leastOf(options.min, pane, split) : { width: 0, height: 0 };",
+        "const least = split ? leastOf(options.min, judged.first?.[0] ?? pane, split) : { width: 0, height: 0 };",
+      ],
+    ],
     by: [LEAST, /a drop breaks no pane/],
   },
   {
     n: 3,
     what: "read the box in one dimension only",
-    patches: [[change, "if (r.height < o.height - EPS) return", "if (false && r.height < o.height - EPS) return"]],
+    patches: [[change, "if (under(r.height, o.height)) return", "if (false && under(r.height, o.height)) return"]],
     by: [LEAST, /a drop breaks no pane: refused only where what is owed does not fit, and accepted with no pane under it/],
   },
   {
@@ -57,8 +66,9 @@ const MUTANTS = [
   {
     n: 7,
     what: "give way only among a split's direct children",
-    patches: [[change, "if (ratioLed(node) && !(was", 'if (ratioLed(node) && !("pane" in node) && "pane" in node.a && "pane" in node.b && !(was']],
-    by: [LEAST, /what can fit, does: room is found/],
+    patches: [[layout, 'if (!aim || (d.step !== "ratio" && d.step !== "squeezed")) return null;', 'if (!aim || (d.step !== "ratio" && d.step !== "squeezed") || !("pane" in tree.a && "pane" in tree.b)) return null;']],
+    // The write's check catches it first: a nested split left unaimed is read in a short room at a ratio not written.
+    by: [LEAST, /what can fit, does: room is found|layOutChange: the next layout/],
   },
   {
     n: 8,
@@ -69,13 +79,19 @@ const MUTANTS = [
   {
     n: 9,
     what: "raise every pane to its least size in the solve (a pane squeezed by hand jumps)",
-    patches: [[change, 'if ("pane" in child) return { min: owed(child.pane)[dimensionOf(axis)],', 'if ("pane" in child) return { min: leastOf(options.min, child.pane)[dimensionOf(axis)],']],
+    patches: [[change, 'if ("pane" in child) return { min: owed(child.pane)[dimensionOf(axis)],', 'if ("pane" in child) return { min: leastOf(options.min, child.pane, split!)[dimensionOf(axis)],']],
     by: [LEAST, /what can fit, does: room is found/],
   },
   {
     n: 10,
     what: "take room from a pane already at what it is owed",
-    patches: [[change, 'if ("pane" in child) return { min: owed(child.pane)[dimensionOf(axis)],', 'if ("pane" in child) return { min: first.includes(child.pane) ? owed(child.pane)[dimensionOf(axis)] : 0,']],
+    patches: [
+      [
+        change,
+        'const solved = solveAndWrite(tree, split, plain, plainRooms, options, owed, "layOutChange");',
+        'const solved = solveAndWrite(tree, split, plain, plainRooms, options, (pane) => (first.includes(pane) ? owed(pane) : { width: 0, height: 0 }), "layOutChange");',
+      ],
+    ],
     by: [LEAST, /what can fit, does/],
   },
   {
@@ -87,7 +103,7 @@ const MUTANTS = [
   {
     n: 12,
     what: "judge one layout and commit another (the tree without the ratios that gave way)",
-    patches: [[change, "return { ...laid, tree: written, short:", "return { ...laid, tree, short:"]],
+    patches: [[change, "return { laid, tree: written, split: writtenSplit };", "return { laid, tree, split: writtenSplit };"]],
     by: [LEAST, /what can fit, does: drawn as judged/],
   },
   {
@@ -97,7 +113,7 @@ const MUTANTS = [
       [
         drag,
         "const changedTree = normalize(changed);",
-        'const changedTree = normalize(changed); if (held.kind === "beside") { const r = base.layout.get(held.at); const t = options.min(held.at); const s = options.min(subjectKey); const h = held.side === "left" || held.side === "right"; if (r && (h ? r.width < t.width + s.width : r.height < t.height + s.height)) return refused(held, { code: "fit", pane: held.at, dimension: h ? "width" : "height", needs: h ? t.width + s.width : t.height + s.height, gets: h ? r.width : r.height }); }',
+        'const changedTree = normalize(changed); if (held.kind === "beside") { const r = base.layout.get(held.at); const t = options.min(held.at, ops.split(changedTree)); const s = options.min(subjectKey, ops.split(changedTree)); const h = held.side === "left" || held.side === "right"; if (r && (h ? r.width < t.width + s.width : r.height < t.height + s.height)) return refused(held, { code: "fit", pane: held.at, dimension: h ? "width" : "height", needs: h ? t.width + s.width : t.height + s.height, gets: h ? r.width : r.height }); }',
       ],
     ],
     by: [LEAST, /what can fit, does: a strip in a nested group takes a drop beside it/],
@@ -106,15 +122,48 @@ const MUTANTS = [
   {
     n: 15,
     what: "a second copy of the least size with a different fallback (a value that is not finite kept, not read as 0)",
-    patches: [[change, "const least = leastOf(options.min, pane);", "const raw = options.min(pane); const least = { width: raw.width > 0 ? raw.width : 0, height: raw.height > 0 ? raw.height : 0 };"]],
+    patches: [
+      [
+        change,
+        "const least = split ? leastOf(options.min, pane, split) : { width: 0, height: 0 };",
+        "const raw = options.min(pane, split); const least = { width: raw.width > 0 ? raw.width : 0, height: raw.height > 0 ? raw.height : 0 };",
+      ],
+    ],
     by: [LEAST, /one least size: the drag reads the one function/],
   },
   // The result holds still.
   {
     n: 13,
     what: "commit the owed layout's sizes where the ordinary layout would raise a pane",
-    patches: [[change, "const laid = layoutSplitTreeRatios(writtenSplit, area, options, new Map());", "const laid = layoutSplitTreeRatios(writtenSplit, area, { ...options, floor }, new Map());"]],
-    by: [LEAST, /the result holds still/],
+    patches: [[change, "const laid = layoutSplitTreeRatios(writtenSplit, area, options, new Map(), rooms);", "const laid = layoutSplitTreeRatios(writtenSplit, area, { ...options, floor }, new Map(), rooms);"]],
+    // The write's check throws on it before the result is held still.
+    by: [LEAST, /the result holds still|layOutChange: the next layout/],
+  },
+  // One comparison.
+  {
+    n: 16,
+    what: "the drop's fit reads a different comparison from `short`",
+    patches: [[drop, "if (under(r.width, s.width)) return s.width;", "if (r.width < s.width) return s.width;"]],
+    by: [LEAST, /a pane is under a size in one way only: the drop's fit/],
+  },
+  // A least size by place: `min` is asked for the tree being laid out.
+  {
+    n: 17,
+    what: "min read from the before tree (the drag's lift tree, not the changed one)",
+    patches: [
+      [
+        drag,
+        "{ ...withOrder(options, candidateOrder), ops, area, min: options.min }",
+        "{ ...withOrder(options, candidateOrder), ops, area, min: (pane: K) => options.min(pane, ops.split(tree)!) }",
+      ],
+    ],
+    by: [PLACE, /a least size by place: (pane \d+ keeps what it is owed|the refusal names)/],
+  },
+  {
+    n: 18,
+    what: "a fold asks min afresh in each layout it makes (not once per tree)",
+    patches: [["src/tiling/fold-plan.ts", "const options: AimedSplitOptions<K> = given.min ? { ...given, min: askOnce(given.min) } : given;", "const options: AimedSplitOptions<K> = given;"]],
+    by: [PLACE, /once per tree under a fold: pane \d+ asked once/],
   },
 ];
 

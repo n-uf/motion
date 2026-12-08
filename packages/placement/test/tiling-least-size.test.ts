@@ -27,6 +27,8 @@ import {
   type TilingHeld,
   type TilingRefusal,
 } from "../src/tiling";
+import { under } from "../src/geometry";
+import { laySplitTree } from "../src/tiling/layout";
 import { randomTree, seeded } from "./tiling-fixture";
 
 type K = number;
@@ -152,8 +154,8 @@ function shortIn(layout: ReadonlyMap<K, Rect>, owed: (k: K) => Size, order: read
     const r = layout.get(k);
     if (!r) continue;
     const o = owed(k);
-    if (r.width < o.width - EPS) out.push([k, "width"]);
-    else if (r.height < o.height - EPS) out.push([k, "height"]);
+    if (under(r.width, o.width)) out.push([k, "width"]);
+    else if (under(r.height, o.height)) out.push([k, "height"]);
   }
   return out;
 }
@@ -177,26 +179,27 @@ function withIds(split: Split<K>): Split<K> {
 
 /**
  * The layout the rules commit for `changed` (no fold), rebuilt here from `layoutSplitTree` alone, apart from
- * `layOutChange`: the ordinary layout where it gives every pane what it is owed; else the ratios of a solve on the
- * owed floors written into every split no fixed length decides, and the result laid out with the ordinary floors.
+ * `layOutChange`: the ordinary layout where it gives every pane what it is owed; else the solve (each split classed by
+ * the host's options, the ratio aimed at the owed floors where that class reads one), its ratio written into every
+ * split whose ratio it read and the tree does not store, and the result laid out with the host's options.
  */
 function committedApart(s: Scene, changed: Tree, owed: (k: K) => Size): { layout: ReadonlyMap<K, Rect>; split: Split<K> } {
+  const host = { ...plainOptions(s), min: s.options.min };
   const ided = withIds(changed.split!);
-  const plain = layoutSplitTree(ided, s.options.area, plainOptions(s));
+  const plain = layoutSplitTree(ided, s.options.area, host);
   if (shortIn(plain.panes, owed, []).length === 0) return { layout: plain.panes, split: ided };
-  const solved = layoutSplitTree(ided, s.options.area, { ...plainOptions(s), floor: owedFloorOf(s, owed) });
-  const fixedOn = (n: Split<K>, axis: "x" | "y"): boolean => s.options.fixed?.(n, axis) !== undefined;
+  const ratios = new Map<Split<K>, number>();
+  const read = new Set<Split<K>>();
+  laySplitTree(ided, s.options.area, { ...host, aim: { floor: owedFloorOf(s, owed), read } }, ratios);
+  const stored = (r: number | undefined): number => (r === undefined || !Number.isFinite(r) ? 0.5 : Math.min(1, Math.max(0, r)));
   const write = (n: Split<K>): Split<K> => {
     if ("pane" in n) return n;
-    const axes: ("x" | "y")[] = n.axis ? [n.axis] : ["x", "y"];
-    const led = !axes.some((axis) => fixedOn(n.a, axis) || fixedOn(n.b, axis));
-    const was = plain.splits.get(n.id!)?.ratio;
-    const now = solved.splits.get(n.id!)?.ratio;
-    const ratio = led && now !== undefined && !(was !== undefined && Math.abs(was - now) <= 1e-9) ? now : n.ratio;
+    const now = ratios.get(n);
+    const ratio = read.has(n) && now !== undefined && !(Math.abs(stored(n.ratio) - now) <= 1e-9) ? now : n.ratio;
     return { ...n, ...(ratio === undefined ? {} : { ratio }), a: write(n.a), b: write(n.b) };
   };
   const written = write(ided);
-  return { layout: layoutSplitTree(written, s.options.area, plainOptions(s)).panes, split: written };
+  return { layout: layoutSplitTree(written, s.options.area, host).panes, split: written };
 }
 
 describe("A drop breaks no pane", () => {
@@ -235,7 +238,7 @@ describe("A drop breaks no pane", () => {
         const before = c.now(r.pane);
         const least = s.box.get(r.pane)![r.dimension];
         // Never for a pane the change does not make worse: smaller than it was, and under its least size.
-        expect(r.gets < least - EPS && (before === undefined || r.gets < before[r.dimension] - EPS), "a drop breaks no pane: never for a pane it does not make worse").toBe(true);
+        expect(under(r.gets, least) && (before === undefined || under(r.gets, before[r.dimension])),"a drop breaks no pane: never for a pane it does not make worse").toBe(true);
         expect(r.needs, "a drop breaks no pane: needs is what the pane is owed").toBeCloseTo(c.owed(r.pane)[r.dimension], 9);
         // The layout the change makes, rebuilt here from `layoutSplitTree` alone (not `layOutChange`): the first pane
         // short of what it is owed, in order, and its size there.
@@ -277,19 +280,23 @@ describe("A drop breaks no pane", () => {
     expect(compared).toBeGreaterThan(1000);
   });
 
-  it("the short room: places where the owed solve spares every pane and the ordinary layout squeezes one again, counted by kind", () => {
-    // Under body floors in a window too small for the boxes, the ordinary layout of the written tree raises panes
-    // toward their boxes and squeezes the one the owed solve spared, so the place is refused. Counted by kind and
-    // pinned, so a change to this behaviour shows here.
+  it("the short room: no place is refused where the owed solve spares every pane, counted by kind", () => {
+    // Under body floors in a window too small for the boxes, a split in a short room reads its ratio, so the ratios a
+    // change writes draw the owed solve: no place the solve spares is refused. Counted by kind and pinned (26.12.15:
+    // 178 / 382 / 144), so a change to this behaviour shows here; the refusals counted beside it keep it from passing
+    // on an empty sweep.
     const count: Record<Kind, number> = { swap: 0, beside: 0, join: 0 };
+    let refused = 0;
     for (const s of scenes(7317, 90, { regimes: ["body"] })) {
       for (const c of casesOf(s)) {
         if (!c.a.refusal) continue;
+        refused++;
         const solved = layoutSplitTree(c.changed.split, s.options.area, { ...plainOptions(s), floor: owedFloorOf(s, c.owed) });
         if (shortIn(solved.panes, c.owed, []).length === 0) count[c.kind]++;
       }
     }
-    expect(count, "a drop breaks no pane: the short room, counted by kind").toEqual({ swap: 178, beside: 382, join: 144 });
+    expect(refused, "the sweep refuses places").toBeGreaterThan(100);
+    expect(count, "a drop breaks no pane: the short room, counted by kind").toEqual({ swap: 0, beside: 0, join: 0 });
   });
 });
 
@@ -492,5 +499,30 @@ describe("The case that raised it: a thin band", () => {
     expect(figures.after({ kind: "swap", at: BAND }).refusal, "the band case: a pane swaps onto the band's place").toBeNull();
     const editor = tilingDrag(tree, { kind: "pane", pane: EDITOR }, options);
     expect(editor.after({ kind: "beside", at: BAND, side: "right" }).refusal, "the band case: beside the band, across its height").toEqual({ code: "fit", pane: EDITOR, dimension: "height", needs: 96, gets: 62 });
+  });
+});
+
+describe("One comparison", () => {
+  // Two panes 200.5 px wide side by side, each needing a little more than that: refused from just past the
+  // tolerance (1e-6 px) up, by every reader alike; 0.2 px over is a real difference, never rounding.
+  it("a pane is under a size in one way only: a drop's fit, the short report and the laws' tests read the same comparison", () => {
+    const area = { x: 0, y: 0, width: 401, height: 100 };
+    const tree: Tree = { split: { id: "s", axis: "x", ratio: 0.5, a: { pane: 0 }, b: { pane: 1 } } };
+    let refused = 0;
+    let taken = 0;
+    for (const over of [0, 2e-7, 5e-7, 9e-7, 1.1e-6, 2e-6, 0.2, 1]) {
+      const needs = 200.5 + over;
+      const min = (): Size => ({ width: needs, height: 10 });
+      const laid = layoutSplitTree(tree.split, area, { gap: 0, handle: 0 });
+      const gets = laid.panes.get(0)!.width;
+      const isUnder = under(gets, needs);
+      const change = layOutChange(tree, new Map(), { ops, area, min, gap: 0, handle: 0 });
+      expect(change.short !== null, `a pane is under a size in one way only: the short report at ${over} px over`).toBe(isUnder);
+      const verdict = dropFits(laid.panes, 0, 1, area, { min, side: "left" });
+      expect(!verdict.ok, `a pane is under a size in one way only: the drop's fit at ${over} px over`).toBe(isUnder);
+      if (isUnder) refused++;
+      else taken++;
+    }
+    expect([refused, taken], "a pane is under a size in one way only: refused from past the tolerance up").toEqual([4, 4]);
   });
 });

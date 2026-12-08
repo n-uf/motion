@@ -35,14 +35,15 @@ describe("minimum floors", () => {
     expect(high.get("b")!.width).toBeCloseTo(100, 9);
   });
 
-  it("floors that cannot both fit are squeezed in proportion: equal floors halve the room", () => {
+  it("floors that cannot both fit (a short room): the ratio decides between what each floor leaves the other", () => {
+    // Floors of 60 in 90 px: each side between 30 and 60; ratio 0.9 puts the first at 85, held at 60.
     const l = layoutSplit(pair({ ratio: 0.9 }), { x: 0, y: 0, width: 100, height: 50 }, { gap: 10, floor: () => ({ min: 60, net: false }) });
-    expect([l.get("a")!.width, l.get("b")!.x]).toEqual([45, 55]);
-    // With the net on, a floor of 60 in 90: no room for both, the same halves.
-    expect(layoutSplit(pair({ ratio: 0.2 }), { x: 0, y: 0, width: 100, height: 50 }, { gap: 10, floor: () => ({ min: 60 }) }).get("a")!.width).toBe(45);
-    // Unequal floors share the room by their floors, whatever the ratio.
+    expect([l.get("a")!.width, l.get("b")!.x]).toEqual([60, 70]);
+    // With the net on, the same: ratio 0.2 puts the first at 15, held at 30.
+    expect(layoutSplit(pair({ ratio: 0.2 }), { x: 0, y: 0, width: 100, height: 50 }, { gap: 10, floor: () => ({ min: 60 }) }).get("a")!.width).toBe(30);
+    // Unequal floors: the ratio's 85 lies between 90 − 40 and 180.
     const unequal = layoutSplit(pair({ ratio: 0.9 }), { x: 0, y: 0, width: 100, height: 50 }, { gap: 10, floor: (c) => ({ min: "pane" in c && c.pane === "a" ? 180 : 40, net: false }) });
-    expect(unequal.get("a")!.width).toBeCloseTo((90 * 180) / 220, 9);
+    expect(unequal.get("a")!.width).toBeCloseTo(85, 9);
   });
 
   it("a split shorter than its gutter lays both sides at no size, the second at its end", () => {
@@ -174,9 +175,9 @@ describe("fixed lengths across a split", () => {
 
 /**
  * The ratio step and the squeeze, written out again from the rule, apart from the layout's code: the net raises each
- * need to 5 % of the extent less half the gutter; needs that fit clamp the ratio so each side lands at its need; needs
- * that don't share the room in proportion; an extent under the gutter gives both sides 0. Returns the first side's
- * length and the ratio in effect.
+ * need to 5 % of the extent less half the gutter; needs that fit clamp the ratio so each side lands at its need; in a
+ * short room (needs that don't fit) the ratio still decides, between what each need leaves the other; an extent under
+ * the gutter gives both sides 0. Returns the first side's length and the ratio in effect.
  */
 function ruled(ratio: number | undefined, extent: number, gutter: number, needA: number, needB: number, net: boolean): { a: number; ratio: number } {
   if (extent < gutter) return { a: 0, ratio: 0.5 };
@@ -185,7 +186,7 @@ function ruled(ratio: number | undefined, extent: number, gutter: number, needA:
   const [nA, nB] = [Math.max(needA, raise), Math.max(needB, raise)];
   const room = extent - gutter;
   if (nA + nB > room + 1e-9 * extent) {
-    const a = (room * nA) / (nA + nB);
+    const a = Math.min(room, Math.max(0, room - nB, Math.min(nA, extent * r0 - gutter / 2)));
     return { a, ratio: (a + gutter / 2) / extent };
   }
   const r = Math.min(Math.max(r0, (nA + gutter / 2) / extent), Math.max((nA + gutter / 2) / extent, 1 - (nB + gutter / 2) / extent));
@@ -193,7 +194,7 @@ function ruled(ratio: number | undefined, extent: number, gutter: number, needA:
 }
 
 describe("floors and fixed lengths, seeded sweeps", () => {
-  it("every split lands each side at its need, its ratio clamped between them, or squeezed in proportion: against the rule written apart", () => {
+  it("every split lands each side at its need, its ratio clamped between them, or in a short room between what each need leaves: against the rule written apart", () => {
     const rnd = seeded(71);
     let squeezed = 0;
     for (let i = 0; i < 300; i++) {

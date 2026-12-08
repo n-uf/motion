@@ -26,6 +26,7 @@
  */
 import { EPS, area, overlaps, subtract, type Point, type Rect } from "@n-uf/placement";
 import { grabIn } from "./grab";
+import { placeKeys, placeOf } from "./guide-places";
 import type { DockLayout, DockState } from "./model";
 import { baseOf, drawnIn, marksIn, marksLess, rawSpot, spotsIn, type DockLaneOptions, type DockMark, type DockRegions, type DockSpot, type LaneMarks } from "./lanes";
 import type { DockDrop, DropResult } from "./targets/model";
@@ -250,6 +251,10 @@ export function dockDrag(state: DockState, dragged: string, options: DockLaneOpt
   };
   const shownLayout = (frame: Pick<DockGuideFrame, "held" | "room">): DockLayout => screenOf(frame).layout;
 
+  // The item's own place: the first spot `lanes()` marks home (absent for a float).
+  const home = base.lanes.flatMap((l) => l.spots.filter((s) => s.home).map((s) => ({ lane: l.id, spot: s.id })))[0];
+  const ownPlace = home;
+
   const guides = (frame: DockGuideFrame): DockLaneMark[] => {
     if (frame.guides.length === 0) return [];
     const held = after(frame.held);
@@ -265,14 +270,23 @@ export function dockDrag(state: DockState, dragged: string, options: DockLaneOpt
     const drawnThere = (id: string): boolean => drawnIn(screen.layout, id);
     for (const g of frame.guides) {
       const mine = after(g.held);
-      if (mine === held) {
+      // Home is one place whichever way the pointer moves: a lane named with the held item's own place (home) draws its
+      // guide as the screen has it, the pointer's frame or not. The landing the pointer would take there is the held item's
+      // own slot, which that guide is, so it is never cut by it, and the lane is no Near lane.
+      const isHome = !!ownPlace && g.held?.kind === "spot" && g.held.spot === ownPlace.spot;
+      if (mine === held || isHome) {
         // Rule B: a lane the screen doesn't draw (an empty edge with no band there) is drawn in the layout that creates
         // it, its one spot's; every other lane in the screen's layout. A lane of no edge (a new column beside one) marks its
         // spots' landings, each in its own layout: it too is drawn as the layout that creates it, and gives way like one.
         // (A dynamic column the screen deletes, emptied by the lift, has no edge there: not drawn either.)
-        const own = screen.marks.filter((m) => m.lane === g.lane);
+        // The place the pointer holds is drawn as its landing: no guide of its own. Where the window is drawn at rest (the
+        // room is not open: Outline) the landing lies in the held place's layout, which the cut by the landing's rect
+        // below cannot see, so that guide goes by its place. (Home keeps its guide.)
+        const holds = !isHome && screen !== held && g.held?.kind === "spot" ? placeKeys(g.held.spot, g.lane) : null;
+        const notHeld = (m: DockLaneMark): boolean => !holds || !holds.includes(placeOf(m.id, m.lane));
+        const own = screen.marks.filter((m) => m.lane === g.lane && notHeld(m));
         const edgeless = !state.edges.some((e) => e.id === g.lane);
-        const made = edgeless ? own : !drawnThere(g.lane) ? created(g.lane) : null;
+        const made = edgeless ? own : !drawnThere(g.lane) ? created(g.lane)?.filter(notHeld) ?? null : null;
         shown.push(made ? { lane: g.lane, marks: made, created: true } : { lane: g.lane, marks: own });
         continue;
       }
@@ -315,7 +329,5 @@ export function dockDrag(state: DockState, dragged: string, options: DockLaneOpt
     return shown.flatMap((s) => (s === near ? s.marks : marksLess(s.marks, axis(s.lane), cut)));
   };
 
-  // The item's own place: the first spot `lanes()` marks home (absent for a float).
-  const home = base.lanes.flatMap((l) => l.spots.filter((s) => s.home).map((s) => ({ lane: l.id, spot: s.id })))[0];
   return { regions, ...(home ? { home } : {}), after, landingOf, spotsOf, shown: shownLayout, guides };
 }

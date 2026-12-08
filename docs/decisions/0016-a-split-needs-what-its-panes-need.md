@@ -4,7 +4,7 @@
 
 Each split of a split tree is decided from its two sides' **needs**, the least length each lands at: a floor is a
 landed length, a nested split needs its panes, a fixed length is taken as far as its box allows, and a split whose
-needs don't fit is squeezed in proportion. One function, `decideSplit`, makes the decision for the layout and for any
+needs don't fit is squeezed in proportion (replaced: a short room now reads the ratio, see step 5 below). One function, `decideSplit`, makes the decision for the layout and for any
 host that draws or stores a split itself.
 
 ## Context
@@ -28,7 +28,8 @@ to cancel each defect.
 Weighed for a fixed length that doesn't fit beside its sibling: falling back to the ratio (a cliff, and a stale ratio
 takes over), dropping it (state lost to one small window), and giving up only what the sibling needs. Weighed for a
 split that doesn't fit: 0.5 (a cliff), the larger floor first (the other side goes to nothing), and a squeeze in
-proportion to the needs, the shape a stack already has ([0015](0015-a-stack-that-does-not-fit-is-squeezed.md)).
+proportion to the needs, the shape a stack already has ([0015](0015-a-stack-that-does-not-fit-is-squeezed.md))
+(replaced by the short-room rule, see step 5 below).
 
 ## Decision
 
@@ -56,6 +57,9 @@ gives way. `floor` is asked at most once per node, axis and measuring split in a
    `net: false`) raises each need to 5 % of the extent less half the gutter, which is the 0.05..0.95 bound while the
    needs fit; it counts here and in the squeeze only.
 5. **Squeezed:** where the needs and the gutter don't fit, both sides share the room in proportion to their needs.
+   *Replaced by the short-room rule ([placement.md](../placement.md), "One order of claims on a split's room"): a
+   short room is decided by the ratio, clamped so neither side is under what its sibling's need leaves, for every
+   split, a pinned one included.*
 
 Across a split, a fixed length is taken when it is shorter than the cross extent; else the child takes the cross
 extent.
@@ -69,7 +73,9 @@ What follows, the contract hosts rely on:
 - With floors or fixed lengths, every pane lies inside the area at every size, panes under a master split aside.
 - No change of the area by d moves a pane's length by more than d. The layout is a function of the tree and the area.
 - Storing the ratio in effect and laying out again gives the same rects.
-- A squeezed split gives both sides the same share of their needs.
+- A squeezed split gives both sides the same share of their needs. *Replaced by the short-room rule
+  ([placement.md](../placement.md), "One order of claims on a split's room"): each side lies between what its
+  sibling's need leaves and its own need, at the ratio's clamp.*
 
 ## Consequences
 

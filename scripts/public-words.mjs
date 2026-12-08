@@ -45,7 +45,7 @@ export const LOWER = new Set([
 /** The hashes of the names that count only as written (an ordinary word in another case). */
 export const EXACT = new Set(["0905f7f59021c2a85f1c0a50d7c252a3e6c6ee006514f01d7264097f1fd4337a"]);
 /** Process words, which aren't private: plain patterns. */
-const PROCESS = /[Rr]evision \d|\b[Oo]perator\b|\bRev \d/;
+const PROCESS = /[Rr]evision \d|\b[Oo]perator\b|\b[Cc]ouncil\b|\bRev \d/;
 const ALLOWED = [
   // A TextMate scope name in the site's code theme.
   "keyword.operator",

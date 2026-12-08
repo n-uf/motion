@@ -883,6 +883,7 @@ dropOnPane<K>(tree: Split<K> | null, dragged: K, at: K, region: PaneRegion): Spl
 giveWay<K>(panes: K[], layout: (kept: K[]) => ReadonlyMap<K, Rect>, min: (pane: K) => Size, age: (pane: K) => number): { kept: K[]; floats: K[]; }
 grid<K>(panes: K[], area: Rect, options?: TileOptions): Map<K, Rect>
 layOutChange<T, K>(tree: T, before: ReadonlyMap<K, Rect>, options: TilingChangeOptions<T, K>, judged?: TilingChangeJudged<K>): TilingChange<T, K>
+layOutExpand<T, K>(tree: T, collapsed: ReadonlyMap<K, TilingCollapsed>, options: TilingChangeOptions<T, K>): TilingExpand<T, K>
 layoutSplit<K>(tree: Split<K> | null, area: Rect, options?: SplitOptions<K>): Map<K, Rect>
 layoutSplitTree<K>(tree: Split<K> | null, area: Rect, options?: FoldingSplitOptions<K>): SplitLayout<K>
 masterCount(count: number | undefined, n: number): number
@@ -921,13 +922,13 @@ Types:
 
 ```ts
 type Direction = "left" | "right" | "up" | "down"
-interface DropFitsOptions<K = unknown> { min: LeastSize<K>; side: Side; folded?: ReadonlySet<K> }
+interface DropFitsOptions<K = unknown> { min: (pane: K) => Size; side: Side; folded?: ReadonlySet<K> }
 interface DropOptions<K> extends SplitOptions<K> { min: LeastSize<K> }
 interface DropVerdict { ok: boolean; reason?: string }
 interface FixedLength { length: number; keep?: boolean }
 interface FoldingSplitOptions<K> extends SplitOptions<K> { fold?: SplitFold<K> }
 interface MasterOptions { count?: number; side?: Side }
-type LeastSize<K> = (pane: K) => Size
+type LeastSize<K> = (pane: K, tree: Split<K>) => Size
 interface MinLength { min: number; net?: boolean }
 type OrderLayout = <K>(panes: K[], area: Rect, options?: OrderOptions) => Map<K, Rect>
 type OrderOptions = TileOptions & MasterOptions
@@ -954,8 +955,9 @@ interface SplitOptions<K> extends TileOptions {
   fixed?: (child: Split<K>, axis: Axis) => FixedLength | undefined;
   fixedAcross?: (child: Split<K>, axis: Axis) => number | undefined;
   floor?: (child: Split<K>, axis: Axis, split: Split<K>) => MinLength;
+  min?: LeastSize<K>;
 }
-interface SplitSide { need?: number; net?: boolean; fixed?: FixedLength }
+interface SplitSide { need?: number; net?: boolean; fixed?: FixedLength; least?: number }
 type SplitStep = "no-room" | "kept" | "fixed" | "ratio" | "squeezed"
 interface SplitTreeOpsOptions<K> { bar?: number; tab?: (member: K) => number }
 interface StackedSplit<K> { split: Split<K> | null; stacks?: TilingStack<K>[] }
@@ -965,6 +967,7 @@ type TilingBasis = "lift" | "base"
 interface TilingChange<T, K> extends SplitLayout<K> { tree: T; short: TilingFit<K> | null }
 interface TilingChangeJudged<K> { first?: readonly K[]; open?: readonly K[] }
 interface TilingChangeOptions<T, K> extends FoldingSplitOptions<K> { ops: Pick<TilingTree<T, K>, "split" | "ratios">; area: Rect; min: LeastSize<K> }
+interface TilingCollapsed { axis: Axis; length: number }
 interface TilingConformance { ok: boolean; failures: string[]; counts: Readonly<Record<"home-is-lift" | "home-is-the-gap" | "home-… }
 interface TilingDrag<T, K> {
   subject: TilingSubject<K>;
@@ -975,6 +978,7 @@ interface TilingDrag<T, K> {
   hit(basis: TilingBasis, options?: TilingHitOptions<K>): TilingHit<T, K>;
 }
 interface TilingDragOptions<T, K> extends DropOptions<K> { ops: TilingTree<T, K>; area: Rect; still?: (pane: K) => boolean }
+interface TilingExpand<T, K> extends TilingChange<T, K> { refused: TilingFit<K> | null }
 interface TilingFit<K> { code: "fit"; pane: K; dimension: "width" | "height"; needs: number; gets: number }
 type TilingHeld<K> = { kind: "home"; } | { kind: "swap"; at: K; } | { kind: "beside"; at: K; side: Side; } | { kind: "join"; at: K; index?: number; }
 interface TilingHit<T, K> {

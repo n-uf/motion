@@ -525,14 +525,19 @@ function build(state: DockState, dragged: string, options: DockLaneOptions): Bas
   const settled = newColumnsGiveWay(built.map((l) => settle(l, seen, state, dragged, built, options.emptyLanes, laneRectOver(byLane.get(l.id)!, seen, marking).rect)), (l) => l.id, state);
   // A new-column line beside a seen column owns its zone, as a drawn rail owns its rect: a column's lane is not hit
   // inside it. A side's one line cuts nothing: it is hit over its box (`newColumnHit`), and the lane of a column there
-  // that draws nothing keeps its rect whole, so the two lie over that band as in 26.12.13 and a release there commits
-  // what it committed then.
+  // that draws nothing keeps its rect whole; the line is not hit over that column's band (`lessClosedBands`), so a drop
+  // there goes into that column at every pace.
   const zones = settled.flatMap((l) => {
     const list = byLane.get(l.id);
     const place = list?.[0]?.target.place;
     return place?.kind === "column" && columnLineOf(place)?.column !== null ? lineZone(list!, seen, l.rect) : [];
   });
-  const laneList = settled.map((l) => (halves.has(l.id) ? lessZones(l, zones) : l));
+  const laneList = lessClosedBands(
+    settled.map((l) => (halves.has(l.id) ? lessZones(l, zones) : l)),
+    byLane,
+    state,
+    seen,
+  );
   const onLanes = new Set(laneList.map((l) => l.id));
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- guard for a rail entry left undefined in a layout built by JavaScript callers
   const rails = Object.values(seen.rails).flatMap((r) => (r && r.rect.width > EPS && r.rect.height > EPS ? [r.rect] : []));
@@ -584,6 +589,29 @@ function lessZones(lane: DockLane, zones: readonly Rect[]): DockLane {
 }
 
 /**
+ * A side's one line (`column:<side>:$`, no column seen beside it) less the bands of the side's columns that draw
+ * nothing and take the held item (their lanes' rects; a column that refuses it has no lane here): where a side shows
+ * no column but holds one that draws nothing, a drop on its band goes into that column: a release there, more than
+ * 12 px inside the band's inner side (the reach of a held lane, `exit`, at the default margins), opens no new column
+ * when the pointer came from beyond that inner side, rested 320 ms, moved there at 2, 8 or 120 px a frame and rested
+ * 480 ms. Laid over the band as well, the line would take a rest there wherever it is the deeper lane (it reaches
+ * the window's edge where an inset band stops short of it), so a fast approach, which earns no path into either
+ * lane, would open a new column where a slow one joins. The column's lane keeps its rect whole; only where the line
+ * is hit changes, never where it is drawn or its marks. Where nothing of the line is left (the band covers its whole
+ * box), it is kept as it is: the two lanes are one rect there, and the column's lane, the first, takes the tie.
+ */
+function lessClosedBands(lanes: readonly DockLane[], byLane: ReadonlyMap<string, readonly Raw[]>, state: DockState, seen: DockLayout): DockLane[] {
+  return lanes.map((l) => {
+    const place = byLane.get(l.id)?.[0]?.target.place;
+    if (place?.kind !== "column" || columnLineOf(place)?.column !== null) return l;
+    const side = place.side;
+    const bands = lanes.filter((c) => state.edges.some((e) => e.id === c.id && e.side === side && e.column === true && (seen.edges[e.id]?.cross ?? 0) <= EPS)).map((c) => c.rect);
+    const pieces = bands.reduce<Rect[]>((ps, b) => ps.flatMap((p) => subtract(p, b)), [...l.hits]).filter((p) => p.width > EPS && p.height > EPS);
+    return bands.length === 0 || pieces.length === 0 ? l : { ...l, hits: pieces };
+  });
+}
+
+/**
  * A new column's lane: one per line `targets()` offers, keyed by the line its target names (`columnLineOf`), never by a
  * ring counted apart: `column:<side>:<column>` for the line on a seen column's outer side (toward the window's edge),
  * `column:<side>:<column>:inner` for the line on the innermost column's inner side, `column:<side>:$` for a side's one
@@ -599,8 +627,9 @@ function columnLaneId(place: object, id: string): string {
 /**
  * Where a new column's lane is hit. A lane beside a seen column is hit only where `targets()` offers its line
  * (`lineZone`), so that it never takes that column's place. A side's one line, with no column seen beside it
- * (`column:<side>:$`), is hit over its drawn box (`drawn`, its `rect`), less the side's drawn rail: on a side that shows
- * no column there is nothing else to mean. The rail owns its rect either way (a column line's zone starts where the
+ * (`column:<side>:$`), is hit over its drawn box (`drawn`, its `rect`), less the side's drawn rail (and, in `build`, less
+ * the band of a column there that draws nothing and takes the held item: `lessClosedBands`): on a side that shows no column there is nothing
+ * else to mean. The rail owns its rect either way (a column line's zone starts where the
  * rail ends, and the rest of the rail is the rail's, home for a tile of it). The place its box lands on is where it is
  * drawn (`laneRectOver`, from the band: its `rect`, its marks and its stretches); only its `hits` (what a pointer is in)
  * follow this. A new column's lane is one whose spots' drops are a `column` place (`list`: the lane's raw spots);
@@ -1054,10 +1083,15 @@ function settle(lane: DockLane, drawn: DockLayout, state: DockState, dragged: st
   return { ...l, marks };
 }
 
-/** `r`'s pieces along `axis` less `cs`: each one that crosses it (overlaps it across `axis`) takes its span along `axis`. */
+/**
+ * `r`'s pieces along `axis` less `cs`: each one that crosses it (overlaps it across `axis`) takes its span along `axis`.
+ * A line that lies along `axis` (zero thick across it: a column's own line beside a box) takes no room from `r`: it is a
+ * place's edge, not room, and its span along `axis` is the whole lane, which would take the whole of `r`.
+ */
 function piecesLess(r: Rect, axis: Axis, cs: readonly Rect[]): [number, number][] {
   const span = (x: Rect): [number, number] => [lo(x, axis), lo(x, axis) + len(x, axis)];
-  const crosses = (c: Rect): boolean => (axis === "x" ? c.y < r.y + r.height - EPS && r.y < c.y + c.height - EPS : c.x < r.x + r.width - EPS && r.x < c.x + c.width - EPS);
+  const crosses = (c: Rect): boolean =>
+    axis === "x" ? c.y < r.y + r.height - EPS && r.y < c.y + c.height - EPS && c.height > EPS : c.x < r.x + r.width - EPS && r.x < c.x + c.width - EPS && c.width > EPS;
   let ps: [number, number][] = [span(r)];
   for (const c of cs) {
     if (!crosses(c)) continue;

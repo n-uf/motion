@@ -64,15 +64,16 @@ describe("neighbor", () => {
     expect(neighbor(new Map([["only", { x: 0, y: 0, width: 1, height: 1 }]]), "only", "up")).toBeNull();
   });
 
-  it("rects laid out in a unit square with px floors make the choice independent of the ratios", () => {
+  it("rects laid out in a unit square with px floors: a short room, so the ratios still decide the choice", () => {
     const unit: Rect = { x: 0, y: 0, width: 1, height: 1 };
     const column = (ratio: number): Split<string> => ({ a: { pane: "l" }, b: { a: { pane: "t" }, b: { pane: "b" }, axis: "y", ratio }, axis: "x" });
     const answer = (ratio: number, floor: boolean): string | null => neighbor(layoutSplit(column(ratio), unit, floor ? { floor: () => ({ min: 40, net: false }) } : {}), "l", "right");
     // With no floor the column's ratio decides: the pane nearer the left pane's middle is the neighbor.
     expect([answer(0.1, false), answer(0.9, false)]).toEqual(["b", "t"]);
-    // A floor of 40 px cannot fit in a unit square: the two floors cannot both fit, every split goes to 0.5 and the
-    // panes tie on score, so the first in the map's order wins whatever the ratio was.
-    expect([0.1, 0.5, 0.9].map((r) => answer(r, true))).toEqual(["t", "t", "t"]);
+    // A floor of 40 px cannot fit in a unit square: every split is a short room, where the ratio still decides between
+    // what each floor leaves the other (here 0..1), so the answer is the one without floors. At 0.5 the panes tie on
+    // score and the first in the map's order wins.
+    expect([0.1, 0.5, 0.9].map((r) => answer(r, true))).toEqual(["b", "t", "t"]);
   });
 });
 

@@ -51,7 +51,12 @@
  * pointer are the ones 26.12.13 had there, the frame takes what it took in 26.12.13. Where the lanes changed (fewer
  * now), the frame is counted by kind: what was entered before and what is entered now. On the last frame of
  * a slow rest, none of them names a pending lane while a release there lands nowhere. The frames before the gate opens
- * are counted: those in probes whose lanes changed, and those equal to 26.12.13's.
+ * are counted: those in probes whose lanes changed, and those equal to 26.12.13's. **One allowance, "pending past the
+ * corner hold"**: a probe whose last frame keeps the held lane (refused, no spot, no landing) and names a pending lane
+ * differs from 26.12.13 in that pending lane only, when the pending lane is another lane the point lies in, its rect
+ * touches the held lane's, the point lies farther than `exit + path` from the held lane's hit area, and the point is
+ * not along one of the pending lane's refused stretches. Such a probe's frames equal 26.12.13's with `pending` left
+ * out, its pending lane is no failure where the lanes changed, and the allowed probes are counted exactly.
  *
  * Reported, not asserted: every point where two or more lanes are still hit, by kind, width and number of windows; the
  * windows where `targets()` picks something other than home inside the held panel's own place.
@@ -63,12 +68,12 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { createLandingModel, type LandingFrame } from "@n-uf/motion/drag";
+import { createLandingModel, LANDING_GATES, LANDING_MARGINS, type LandingFrame } from "@n-uf/motion/drag";
 import { EPS, subtract, type Point, type Rect } from "@n-uf/placement";
 import * as lib from "../src";
 import { railDrawn } from "../src/helpers";
 import { columnLineOf } from "../src/targets/virtual";
-import { dragOf, fmt, hitIn, inside, isNewColumn, linesOf, marksOf, nameOf, offers, pickerOf, probesOf, seamWalksOf, unruns, walksOf } from "./new-column-hit-measure";
+import { dragOf, fmt, hitIn, hitsOf, inside, isNewColumn, linesOf, marksOf, nameOf, offers, pickerOf, probesOf, seamWalksOf, STILL, unruns, walksOf } from "./new-column-hit-measure";
 import { hitWindows } from "./new-column-hit-windows";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -78,7 +83,7 @@ type Base = {
   readonly lines: Record<string, { band: string; lane: string; spot: string; rect: string }>;
   readonly walks: Record<string, { shown: string; commit: string }>;
   readonly seams: Record<string, string>;
-  readonly probes: Record<string, { lanes: string; frames: string; entered: boolean }>;
+  readonly probes: Record<string, { lanes: string; frames: string; bare: string; entered: boolean }>;
 };
 const BASE = (JSON.parse(readFileSync(join(here, "fixtures", "new-column-hit-base.json"), "utf8")) as { windows: Record<string, Base> }).windows;
 
@@ -129,6 +134,21 @@ const parseRect = (s: string): Rect => {
 const gap = (r: Rect, p: Point): number => Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.width), Math.max(r.y - p.y, 0, p.y - r.y - r.height));
 /** The depth gate, px: the seam's near band. */
 const DEPTH = 8;
+/**
+ * Two rects meet: they overlap or touch (within 1 px), corners included. A copy of `touches` in `@n-uf/motion`'s
+ * `src/drag/landing.ts`, which is not exported: if that one changes, change this one with it.
+ */
+const meets = (a: Rect, b: Rect): boolean => a.x <= b.x + b.width + 1 && b.x <= a.x + a.width + 1 && a.y <= b.y + b.height + 1 && b.y <= a.y + a.height + 1;
+/** The corner hold's far side: past this from the held lane's hit area, the landing model's `exit + path` (its defaults, as the probes run it). */
+const PAST_HOLD = LANDING_MARGINS.exit + LANDING_GATES.path;
+/**
+ * `p` lies along one of the lane's refused stretches. A copy of `overRefusedStretch` (with `alongOf`) in `@n-uf/motion`'s
+ * `src/drag/landing.ts`, which is not exported: if that one changes, change this one with it.
+ */
+const overRefusedStretch = (lane: { readonly axis: "x" | "y"; readonly refused: readonly { readonly along: readonly [number, number] }[] }, p: Point): boolean => {
+  const a = lane.axis === "x" ? p.x : p.y;
+  return lane.refused.some((r) => a >= r.along[0] && a <= r.along[1]);
+};
 
 const fail: Record<string, string[]> = {};
 const failed = (clause: string, what: string): void => void (fail[clause] ??= []).push(what);
@@ -139,6 +159,8 @@ const notHome = new Map<string, Set<string>>();
 const otherDiffs = new Map<string, number>();
 const carriedOn: string[] = [];
 const reachBars: number[] = [];
+/** The probes (window and name) the allowance "pending past the corner hold" covers. */
+const allowedNames = new Set<string>();
 
 /** Points over `r`: every `dx` px across x, every `dy` px down y, half a pixel in from the edges. */
 function grid(r: Rect, dx: number, dy: number): Point[] {
@@ -422,8 +444,25 @@ for (const w of hitWindows()) {
   // point); where they changed, counted by kind, and none strands a slow pointer.
   const probeRec = recorder();
   const { blocked, refused } = d.drag.regions;
+  // The allowance "pending past the corner hold": the last frame keeps the held lane with no spot and no landing, and
+  // names a pending lane that is another lane the point lies in, whose rect touches the held lane's, past `exit + path`
+  // from the held lane's hit area, and not along one of the pending lane's own refused stretches. The same holds on
+  // every still frame that has no spot and no landing: the same held lane, the same pending lane, so a pending that
+  // comes late (or goes) is no part of it, whatever the frames' digest without pending says.
+  const pendingPastHold = (log: readonly { p: Point; f: LandingFrame }[]): boolean => {
+    const last = log[log.length - 1];
+    if (!last || last.f.region !== "refused" || !last.f.lane || last.f.spot !== null || last.f.landing !== null || !last.f.pending) return false;
+    const held = lanes.find((l) => l.id === last.f.lane);
+    const q = lanes.find((l) => l.id === last.f.pending);
+    if (!held || !q || q.id === held.id || !hitIn(q, last.p) || !meets(q.rect, held.rect)) return false;
+    if (Math.min(...hitsOf(held).map((r) => gap(r, last.p))) <= PAST_HOLD) return false;
+    if (overRefusedStretch(q, last.p)) return false;
+    // The still frames: the last `STILL` of the log (the probe's slow rest, as `probesOf` plays it).
+    return log.slice(-STILL).every(({ f }) => f.spot !== null || f.landing !== null || (f.region === "refused" && f.lane === held.id && f.pending === q.id));
+  };
   for (const p of probesOf(d, probeRec.create)) {
     const log = probeRec.logs.shift() ?? [];
+    const allowed = pendingPastHold(log);
     // Frames over a refused place, in exactly one lane, that the rule leaves because the place lies within the lane's
     // `rect`; and of those, any that names a pending lane while a release lands nowhere.
     for (const [i, { p: at, f }] of log.entries()) {
@@ -445,17 +484,23 @@ for (const w of hitWindows()) {
     }
     count("probes");
     if (b.entered) count("probes where a lane was entered");
+    if (allowed) {
+      count("probes with pending past the corner hold");
+      allowedNames.add(`${w.name} | ${p.name}`);
+    }
     if (b.lanes !== p.lanes) {
       // The lanes changed: by kind, what was entered before and what is entered now; the last frame (after the slow
       // rest) never names a pending lane while a release there lands nowhere.
       const kind = `probes whose lanes changed (${b.lanes.split("+").length} before, ${p.lanes.split("+").filter(Boolean).length} now), entered ${b.entered} -> ${p.entered}`;
       count(kind);
       const last = log[log.length - 1]?.f;
-      if (last?.pending && !last.landing) failed("refused", `${w.name} | ${p.name}: lanes ${b.lanes} -> ${p.lanes}, pending ${last.pending} with no landing after a slow step`);
+      if (last?.pending && !last.landing && !allowed) failed("refused", `${w.name} | ${p.name}: lanes ${b.lanes} -> ${p.lanes}, pending ${last.pending} with no landing after a slow step`);
       continue;
     }
     count("probes with 26.12.13's lanes");
     if (b.frames === p.frames) continue;
+    // The allowance: 26.12.13's frames with the pending lane left out (the lanes are as they were, so nothing else differs).
+    if (allowed && b.bare === p.bare) continue;
     if (passes(log) >= 0) count("probes that differ past a listed seam point");
     else failed("refused", `${w.name} | ${p.name}: frames differ (lanes ${p.lanes}; entered ${b.entered} -> ${p.entered})`);
   }
@@ -479,9 +524,12 @@ describe("a new column's lane is hit on its line", () => {
     expect(counts["host windows"] ?? 0, "host-shaped windows").toBeGreaterThan(20);
     expect([counts["windows with a drawn rail"] ?? 0, counts["windows with no drawn rail"] ?? 0, counts["lanes on the left"] ?? 0, counts["lanes on the right"] ?? 0].every((n) => n > 20), JSON.stringify(counts)).toBe(true);
     expect(
-      ["clause 1 points", "clause 1 lanes of a side's one line", "reach: walks onto a side's one line", "clause 2 points", "clause 3 points in a line's zone", "clause 3 points on a column's gap", "clause 9 points", "cut lanes", "walks", "seam points farther than depth", "probes with 26.12.13's lanes", "probes where a lane was entered"].every((k) => (counts[k] ?? 0) > 0),
+      ["clause 1 points", "clause 1 lanes of a side's one line", "reach: walks onto a side's one line", "clause 2 points", "clause 3 points in a line's zone", "clause 3 points on a column's gap", "clause 9 points", "cut lanes", "walks", "seam points farther than depth", "probes with 26.12.13's lanes", "probes where a lane was entered", "probes with pending past the corner hold"].every((k) => (counts[k] ?? 0) > 0),
       JSON.stringify(counts),
     ).toBe(true);
+    // Exactly these, so the allowance cannot widen silently: 60 distinct probes, each met twice (the window sweep lists each of them twice).
+    expect(allowedNames.size, "distinct probes (window and name) the allowance covers").toBe(60);
+    expect(counts["probes with pending past the corner hold"], "probes (window and name) the allowance covers").toBe(120);
     expect(counts["cut lanes hit in more than one rect"] ?? 0, "a cut leaves more than one piece somewhere").toBeGreaterThan(0);
     expect(counts["clause 3 points of a line's zone outside its lane's rect"] ?? 0, "zone pieces outside the lane's rect").toBeGreaterThan(0);
     expect([...seamMet].sort(), "every listed seam point is met").toEqual(SEAM_POINTS.map((_, i) => i));

@@ -123,7 +123,9 @@ describe("guides(frame): each lane from the held place it names", () => {
           drawn++;
           for (const m of g) {
             expect(rest.marks.some((r) => r.lane === lane && r.kind === m.kind && m.rect.x >= r.rect.x - 1e-9 && m.rect.x + m.rect.width <= r.rect.x + r.rect.width + 1e-9 && m.rect.y >= r.rect.y - 1e-9 && m.rect.y + m.rect.height <= r.rect.y + r.rect.height + 1e-9)).toBe(true);
-            if (mine.landing && m.kind !== "line") expect(overlap(m.rect, mine.landing)).toBe(false);
+            // (Home's guide is the held item's own slot, which its landing is: drawn whole, never cut by it.)
+            const isHome = held.kind === "spot" && held.spot === d.home?.spot;
+            if (mine.landing && m.kind !== "line" && !isHome) expect(overlap(m.rect, mine.landing)).toBe(false);
           }
         } else if (mine.layout.edges[lane]) {
           empty++;

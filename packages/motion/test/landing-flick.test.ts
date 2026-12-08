@@ -27,11 +27,13 @@ describe("landing model: a fast flick up a rail from the bar under it", () => {
     return m;
   };
 
-  it("let go at once, it is no entry: the frame is held but refused far above the bar, and the item goes home", () => {
+  it("let go at once, it is no entry: far above the bar the rail is pending (no tag), and the item goes home", () => {
     const m = flick(0);
     expect(m.frame.lane).not.toBe("rail-left");
-    // 288 px above its bar: held, but refused (the host's tag shows), so a release lands nothing and the item goes home.
+    // 288 px above its bar: past the corner hold, the bar holds no spot and the rail is pending (no tag), so a release
+    // lands nothing and the item goes home.
     expect(m.frame.region).toBe("refused");
+    expect(m.frame.pending).toBe("rail-left");
     expect(m.release({ x: 14, y: 301 }, 112)).toBeNull();
   });
 
