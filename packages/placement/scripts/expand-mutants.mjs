@@ -125,6 +125,12 @@ const MUTANTS = [
     patches: [[change, "return now ? { width: Math.min(asks.width, Math.max(0, now.width)), height: Math.min(asks.height, Math.max(0, now.height)) } : asks;", "return asks;"]],
     by: [EXPAND, /an expand moves a pane outside the opener's ancestor sides/],
   },
+  {
+    n: 15,
+    what: "the line takes all a split no ratio decides hands it (no bound with the opener at its least size)",
+    patches: [[layout, "const most = cap ? Math.max(line, cap(ya ? tree.a : tree.b)) : Infinity;", "const most = Infinity;"]],
+    by: [EXPAND, /never ends above its least size/],
+  },
 ];
 
 // The file runs whole for every mutant (no `property`): each names the assertion that has to fail, wherever it sits.

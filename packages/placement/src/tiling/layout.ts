@@ -116,6 +116,8 @@ export function askOnce<K>(min: LeastSize<K>): AskedOnce<K> {
  * So an opening pane ends at its least size, never above it, and a side further out gives only where the nearer ones
  * are at what they are owed. `aim.least`: the line's need of a side where the caller measures it (a fold's kept split,
  * laid out on its own). `aim.stored`: each split's side lengths in the stored layout, by node (`sides` records them).
+ * `aim.cap`: the most a side's line can take with its opening panes at their least sizes (`Needs.capOn`), where the
+ * caller measures it; past it the other side takes the rest, so no opening pane is drawn above its least size.
  *
  * `sides`: where each decided split's side lengths along its axis go, by node, as laid out (a fold's kept split as
  * drawn). @internal
