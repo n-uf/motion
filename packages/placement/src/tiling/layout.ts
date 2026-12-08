@@ -127,6 +127,7 @@ export interface AimedSplitOptions<K> extends SplitOptions<K> {
     readonly yields?: (child: Split<K>, axis: Axis) => boolean;
     readonly least?: (child: Split<K>) => number;
     readonly stored?: ReadonlyMap<Split<K>, readonly [number, number]>;
+    readonly cap?: (child: Split<K>) => number;
   };
   readonly sides?: Map<Split<K>, readonly [number, number]>;
 }
@@ -151,6 +152,7 @@ export function aimedRatio<K>(
   yields?: (child: Split<K>) => boolean,
   least?: (child: Split<K>) => number,
   stored?: readonly [number, number],
+  cap?: (child: Split<K>) => number,
 ): number | null {
   if (!aim || (d.step !== "ratio" && d.step !== "squeezed")) return null;
   // The side holding the opening line asks at least what its line needs (`least`), so a pin decided inside it has the
@@ -168,11 +170,14 @@ export function aimedRatio<K>(
   if (!stored) return decideSplit(extent, gutter, ya ? 0 : 1, a, b).ratio;
   // Nearest first: the other side gives down to what it is owed and never grows past what the stored layout gives it;
   // the line's side takes the rest, so it is raised to what its line needs and never cut. In a short room the other
-  // side keeps what it is owed.
+  // side keeps what it is owed. Only where the room is more than the line can take with its opening panes at their least
+  // sizes (`cap`: a split no ratio decides above handed it more), the other side takes the rest: no opening pane is
+  // drawn above its least size.
   const room = Math.max(0, extent - gutter);
   const line = px((ya ? a : b).need);
   const owed = px((ya ? b : a).need);
-  const other = Math.max(Math.min(stored[ya ? 1 : 0], room - line), Math.min(owed, room));
+  const most = cap ? Math.max(line, cap(ya ? tree.a : tree.b)) : Infinity;
+  const other = Math.max(Math.min(stored[ya ? 1 : 0], room - line), Math.min(owed, room), room - most);
   return ((ya ? room - other : other) + gutter / 2) / extent;
 }
 
@@ -375,6 +380,36 @@ export class Needs<K> {
     return Math.max(across(child.a), across(child.b));
   }
 
+  /**
+   * The most the line of the sides `on` marks can take in `child` (a direct child of `split`, along `axis`) with its
+   * opening panes at their least sizes, as the next layout shares it: a pane, its least size; across a nested split, no
+   * bound (the side beside the line takes any extent); along one, each side's and the gutter: on the line, this bound;
+   * beside it, where the split reads a ratio, what the stored layout gives it (`stored`, by split; no bound unknown),
+   * where a fixed length decides it, its kept length, else the larger of its fixed length and its least size. A side on
+   * the line that is kept, or pinned no longer than its bound, sets no bound: the other side takes the rest.
+   */
+  capOn(child: Split<K>, axis: Axis, split: Split<K>, on: (c: Split<K>) => boolean, stored: (s: Split<K>) => readonly [number, number] | undefined): number {
+    if ("pane" in child) return this.least(child, axis, split);
+    if (child.master || child.axis !== axis) return Infinity;
+    const fixedOf = (s: Split<K>): FixedLength | undefined => {
+      const f = this.fixed(s, axis);
+      return usable(f?.length) ? f : undefined;
+    };
+    const reads = !fixedOf(child.a) && !fixedOf(child.b);
+    const lengths = stored(child);
+    const sideCap = (s: Split<K>, i: 0 | 1): number => {
+      const f = fixedOf(s);
+      if (on(s)) {
+        const c = this.capOn(s, axis, child, on, stored);
+        return f && (f.keep || f.length <= c) ? Infinity : c;
+      }
+      if (reads) return lengths ? lengths[i] : Infinity;
+      if (f) return f.keep ? f.length : Math.max(f.length, this.least(s, axis, child));
+      return this.least(s, axis, child);
+    };
+    return sideCap(child.a, 0) + this.gutter(child) + sideCap(child.b, 1);
+  }
+
   /** The least size of `node` along `axis` from what it holds, measured by `split`: its pane's, or its sides'. */
   private within(node: Split<K>, axis: Axis, split: Split<K>): number {
     if ("pane" in node) return leastOf(this.min!, node.pane, this.tree!)[axis === "x" ? "width" : "height"];
@@ -517,13 +552,15 @@ function lay<K>(tree: Split<K> | null, area: Rect, ctx: Ctx<K>, owned: boolean):
   const yields = yieldsAlong ? (child: Split<K>): boolean => yieldsAlong(child, axis) : undefined;
   const aimSide = (c: Split<K>, ax: Axis, s: Split<K>): number => ctx.aim!.side(c, ax, s);
   const least = ctx.options.aim?.least ?? (yields && ctx.options.min ? (child: Split<K>): number => ctx.needs.leastOn(child, axis, tree, yields, aimSide) : undefined);
+  // The most the opening line can take in a side holding it, its sides at what the stored layout gives them at most.
+  const cap = ctx.options.aim?.cap ?? (yields && ctx.options.min ? (child: Split<K>): number => ctx.needs.capOn(child, axis, tree, yields, (s) => ctx.options.aim?.stored?.get(s)) : undefined);
   // Each side as the decision reads it: its fixed length, and with floors its need and its net (a kept side has none);
-  // with `min`, where a fixed length that is not kept may decide the split, its least size (the side holding an opening
-  // line, what the line needs: no more reaches it than the line needs).
+  // with `min`, where a fixed length that is not kept may decide the split, its least size. A split no ratio decides
+  // is decided as the next layout decides it, so an expand's solve changes nothing there.
   const pinned = !!ctx.options.min && [tree.a, tree.b].some((c) => usable(ctx.needs.fixed(c, axis)?.length));
   const sideOf = (child: Split<K>): SplitSide => {
     const fixed = ctx.needs.fixed(child, axis);
-    const sideLeast = pinned ? { least: least && yields!(child) ? least(child) : ctx.needs.least(child, axis, tree) } : {};
+    const sideLeast = pinned ? { least: ctx.needs.least(child, axis, tree) } : {};
     if (!floor) return { fixed, ...sideLeast };
     const kept = !!fixed?.keep && usable(fixed.length);
     return { fixed, need: ctx.needs.side(child, axis, tree), net: kept || ctx.needs.floor(child, axis, tree).net !== false, ...sideLeast };
@@ -535,7 +572,7 @@ function lay<K>(tree: Split<K> | null, area: Rect, ctx: Ctx<K>, owned: boolean):
   // A split with no room past its gutter draws both sides at 0 whatever its ratio: it reads none. An aim chooses none
   // there and it is no short room, so a change writes no ratio on it: a ratio a person set stays as set.
   const roomless = !(extent - gutter > 0);
-  const aimed = roomless ? null : aimedRatio(ctx.aim, d, tree, axis, extent, gutter, yields, least, ctx.options.aim?.stored?.get(tree));
+  const aimed = roomless ? null : aimedRatio(ctx.aim, d, tree, axis, extent, gutter, yields, least, ctx.options.aim?.stored?.get(tree), cap);
   if (aimed !== null) {
     d = decideSplit(extent, gutter, aimed, a, b);
     ctx.options.aim!.read.add(tree);
