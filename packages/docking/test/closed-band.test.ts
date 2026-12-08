@@ -26,13 +26,13 @@
  * 4. **The rule as stated:** the side's one line is never hit over such a band (its `hits` meet no band), except where
  *    the band covers its whole box.
  * 5. **The inner margin, fast:** 2, 6, 8.5 and 10.5 px inside the band's inner side, a release at 8 or 120 px a frame
- *    opens no new column (it joins or floats; a slow one there can still open one: pending, below).
+ *    opens no new column (a slow one there may not join yet: pending, below).
  * 6. **Another lane's points:** where another lane's hit area (a rail's, a rail drop strip's) holds a probe point of
  *    the band, that lane keeps its drop, and a release there opens no new column at any of the three paces.
  * **Pending** (an expected failure, `it.fails`): on the outer strip a release joins the column at every pace. A fast
  * one floats there today; it joins once a column that draws nothing gets no new-column line beside it. And, for the same
- * later change, 2, 6, 8.5 and 10.5 px inside the band's inner side a release joins the column at every pace (today a release there
- * may float, or after a slow approach that held the side's line, open a new column).
+ * later change, 2, 6, 8.5 and 10.5 px inside the band's inner side a release joins the column at every pace (today one
+ * there may not join).
  *
  * The approach (`releaseAfter`): from the press point at 8 px a frame (16 ms) to 40 px outside the side's box, a rest
  * of 320 ms there, then at the pace to the point, a rest of 480 ms, the release.
@@ -253,7 +253,7 @@ describe("a closed column's band joins it at every pace", () => {
   });
   // Pending, the same later change: within the held lane's reach of the band's inner side (2, 6, 8.5 and 10.5 px in),
   // where the side's one line's hit area begins, a slow pointer that held the line keeps it, and a release that only
-  // rests there floats; so a release there may open a new column or float today. It joins once the line is gone.
+  // rests there floats; so a release there may not join today. It joins once the line is gone.
   it.fails("pending, until a column that draws nothing gets no new-column line beside it: 2, 6, 8.5 and 10.5 px inside a closed column's band's inner side, a release joins it at every pace", () => {
     expect(fail["pending inner"] ?? [], `pending: ${(fail["pending inner"] ?? []).length} releases by the band's inner side do not join`).toEqual([]);
   });

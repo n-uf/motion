@@ -6,11 +6,10 @@
   the band's inner side (the reach of a held lane, `exit`, at the default margins), opens no new column when the
   pointer came from beyond that inner side, rested 320 ms, moved there at 2, 8 or 120 px a frame and rested 480 ms. At
   8 and 120 px a frame, no probe of the property on the band opened a new column. Within 12 px of the inner side, a
-  release at 2 px a frame can still open a new column (a pending check at 2, 6, 8.5 and 10.5 px in). Within 8 px of
-  the band's outer side, where that side is not the window's edge, a release can float there (the landing model's
-  depth margin). The column's
-  lane, its marks and the line's drawn box are unchanged. In the strip between the band and the window's edge (an
-  inset), the line is now the only lane hit, so a release there after 2 px a frame now opens a new column, as one
-  after 8 or 120 px a frame already did. A slow rest on the rail place over a closed column's band, or a slow pass
+  release at 2 px a frame may not join yet (a pending check at 2, 6, 8.5 and 10.5 px in). Within 8 px of the band's
+  outer side, where that side is not the window's edge, a release can float there (the landing model's depth margin).
+  The column's lane, its marks and the line's drawn box are unchanged. In the strip between the band and the window's
+  edge (an inset), the line is now the only lane hit, so a release there after 2 px a frame now opens a new column, as
+  one after 8 or 120 px a frame already did. A slow rest on the rail place over a closed column's band, or a slow pass
   across it, now lands in that column, where 26.12.13 landed the side's new-column lane. Where the band covers the
   line's whole box, the line keeps its box and the column wins the tie, as before.
