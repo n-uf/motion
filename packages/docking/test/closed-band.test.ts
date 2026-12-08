@@ -1,7 +1,8 @@
 /**
  * The property "A closed column's band never opens a new column": on a side whose only column draws nothing (its
- * panels all closed, or folded into its rail with none drawn), a release on that column's band never opens a new
- * column, however the pointer came: the side's one line (`column:<side>:$`) is not hit over the band. The docs: "Where
+ * panels all closed, or folded into its rail with none drawn), a release on that column's band opens no new column
+ * after the one approach every probe here uses (`releaseAfter`, below), at 2, 8 and 120 px a frame: the side's one
+ * line (`column:<side>:$`) is not hit over the band. The docs: "Where
  * a side shows no column but holds one that draws nothing, a drop on its band goes into that column." Laid over the
  * band, the line won a fast rest wherever it was the deeper lane (it reaches the window's edge where an inset band
  * stops short of it), and a fast drag opened a new column where a slow one joined.
