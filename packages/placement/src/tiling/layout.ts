@@ -511,13 +511,16 @@ function lay<K>(tree: Split<K> | null, area: Rect, ctx: Ctx<K>, owned: boolean):
   const yields = yieldsAlong ? (child: Split<K>): boolean => yieldsAlong(child, axis) : undefined;
   const aimSide = (c: Split<K>, ax: Axis, s: Split<K>): number => ctx.aim!.side(c, ax, s);
   const least = ctx.options.aim?.least ?? (yields && ctx.options.min ? (child: Split<K>): number => ctx.needs.leastOn(child, axis, tree, yields, aimSide) : undefined);
-  const aimed = aimedRatio(ctx.aim, d, tree, axis, extent, gutter, yields, least);
+  // A split with no room past its gutter draws both sides at 0 whatever its ratio: it reads none. An aim chooses none
+  // there and it is no short room, so a change writes no ratio on it: a ratio a person set stays as set.
+  const roomless = !(extent - gutter > 0);
+  const aimed = roomless ? null : aimedRatio(ctx.aim, d, tree, axis, extent, gutter, yields, least);
   if (aimed !== null) {
     d = decideSplit(extent, gutter, aimed, a, b);
     ctx.options.aim!.read.add(tree);
   }
   ctx.ratios?.set(tree, d.ratio);
-  if (d.step === "squeezed") ctx.short?.add(tree);
+  if (d.step === "squeezed" && !roomless) ctx.short?.add(tree);
   // The second side starts after the first and the gutter; under the gap rule, half a gutter past the ratio's middle.
   const startB = d.step === "no-room" ? origin + Math.max(0, extent) : d.step === "ratio" ? origin + extent * d.ratio + gutter / 2 : origin + d.a + gutter;
   // The geometry is built only for a named split and only when the caller asked for it (`layoutSplitTree`).

@@ -115,6 +115,12 @@ const MUTANTS = [
     patches: [[decision, REPORT, "return d;"]],
     by: [SHORT, /repairing a repaired tree changes nothing, to the bit/],
   },
+  {
+    n: 15,
+    what: "a split with no room past its gutter is read as a short room (a change overwrites the ratio a person set)",
+    patches: [[layout, "const roomless = !(extent - gutter > 0);", "const roomless = false;"]],
+    by: ["test/tiling-change-zero-extent.test.ts", /keeps the ratio set by hand/],
+  },
 ];
 
 // The file runs whole for every mutant (no `property`): each names the assertion that has to fail, wherever it sits.
