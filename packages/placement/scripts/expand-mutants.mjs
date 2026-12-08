@@ -13,6 +13,7 @@ import { runMutants } from "../../../scripts/mutants.mjs";
 const EXPAND = "test/tiling-expand.test.ts";
 const change = "src/tiling/change.ts";
 const layout = "src/tiling/layout.ts";
+const fold = "src/tiling/fold-plan.ts";
 
 const MUTANTS = [
   {
@@ -56,6 +57,12 @@ const MUTANTS = [
       ],
     ],
     by: [EXPAND, /all or nothing/],
+  },
+  {
+    n: 8,
+    what: "under a fold, a kept split's solve drops the order of claims (no side yields)",
+    patches: [[fold, "...(yields ? { yields: (child: Split<0 | 1>): boolean => yields(second(child) ? node.b : node.a) } : {}),", ""]],
+    by: [EXPAND, /under a fold/],
   },
 ];
 

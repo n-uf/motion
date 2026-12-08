@@ -11,7 +11,7 @@
 import { describe, expect, it } from "vitest";
 import type { Rect, Size } from "../index";
 import { under } from "../src/geometry";
-import { layOutChange, layOutExpand, layoutSplitTree, panesOf, splitTreeOps, type FixedLength, type MinLength, type Split, type StackedSplit } from "../src/tiling";
+import { layOutChange, layOutExpand, layoutSplitTree, panesOf, splitTreeOps, type FixedLength, type MinLength, type Split, type SplitFold, type StackedSplit } from "../src/tiling";
 import { randomTree, seeded } from "./tiling-fixture";
 
 type K = number;
@@ -342,6 +342,37 @@ describe("The exception: the stored layout gives the pane no more than it holds 
     expect(r.result.panes.get(0)!.height, "the pane opens at its least size").toBeCloseTo(96, 9);
     expect(r.result.panes.get(1)!.height, "its sibling keeps its least size").toBeCloseTo(40, 9);
     expect(r.result.panes.get(2)!.height, "the other pane keeps the rest, more than it is owed").toBeCloseTo(264, 9);
+  });
+});
+
+/** The fixed case above (pane 0 stored at its bar, least 96, a 200 px pin), with or without a fold. */
+function fixedCase(fold?: SplitFold<K>) {
+  const panes = new Map<K, Pane>([
+    [0, { box: { width: 40, height: 96 }, pin: { axis: "y", length: 200, keep: false } }],
+    [1, { box: { width: 40, height: 40 } }],
+    [2, { box: { width: 40, height: 60 } }],
+  ]);
+  const tree: Node = { id: "root", axis: "y", ratio: 0.1, a: { id: "top", axis: "y", ratio: 0.5, a: { pane: 0 }, b: { pane: 1 } }, b: { pane: 2 } };
+  const area = { x: 0, y: 0, width: 200, height: 400 };
+  const host = { ...opts(panes, "chrome", 0, 0), ...(fold ? { fold } : {}) };
+  const stored = layoutSplitTree(tree, area, host);
+  const expand = (length: number) => layOutExpand<StackedSplit<K>, K>({ split: tree }, new Map([[0, { axis: "y" as const, length }]]), { ...host, ops, area });
+  return { tree, area, host, stored, expand };
+}
+
+describe("An expand under a fold", () => {
+  it("under a fold, the fixed case opens the pane at its least size through the fold's kept splits, and the next layout is the expand's", () => {
+    // Fold floors at the bar: nothing folds, and every split is a kept split the fold lays out on its own.
+    const c = fixedCase({ floor: () => BAR, spine: 14, order: [0, 1, 2] });
+    expect(c.stored.folds, "under a fold: nothing folds").toEqual([]);
+    expect(c.stored.panes.get(0)!.height, "under a fold: stored at its bar").toBeCloseTo(BAR, 9);
+    const r = c.expand(c.stored.panes.get(0)!.height);
+    expect(r.refused, "under a fold: it opens").toBeNull();
+    expect(r.folds, "under a fold: nothing folds after the expand").toEqual([]);
+    expect(r.panes.get(0)!.height, "under a fold: the pane opens at its least size").toBeCloseTo(96, 9);
+    expect(r.panes.get(1)!.height, "under a fold: its sibling keeps its least size").toBeCloseTo(40, 9);
+    expect(r.panes.get(2)!.height, "under a fold: the other pane keeps the rest").toBeCloseTo(264, 9);
+    expect(apart(layoutSplitTree(r.tree.split, c.area, c.host).panes, r.panes), "under a fold: the next layout of the returned tree is the expand's").toBeLessThanOrEqual(1e-6);
   });
 });
 
