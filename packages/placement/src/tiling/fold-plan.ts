@@ -265,6 +265,8 @@ export function foldLayout<K>(
                 ? {
                     least: (child: Split<0 | 1>): number =>
                       leastNeeds.leastOn(second(child) ? node.b : node.a, axis, node, (c) => yields(c, axis), (c, ax, s) => aim!.side(c, ax, s)),
+                    cap: (child: Split<0 | 1>): number =>
+                      leastNeeds.capOn(second(child) ? node.b : node.a, axis, node, (c) => yields(c, axis), (s) => options.aim?.stored?.get(s)),
                   }
                 : {}),
               ...(options.aim?.stored?.has(node) ? { stored: new Map([[one, options.aim.stored.get(node)!]]) } : {}),
