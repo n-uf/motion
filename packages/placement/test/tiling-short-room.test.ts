@@ -311,6 +311,42 @@ describe("A short room reads the ratio", () => {
     expect(checked).toBeGreaterThan(5000);
   });
 
+  /**
+   * A repair: every split whose layout reads its ratio stores the ratio in effect. Repairing a repaired tree changes
+   * nothing, to the bit: where a short room's clamp is not active, the ratio in effect is the ratio stored, with no
+   * round trip through px (6 panes at 320x240 once took 0.5 to 0.5000000000000001).
+   */
+  it("over seeded trees: repairing a repaired tree changes nothing, to the bit", () => {
+    const rnd = seeded(13787);
+    let stored = 0;
+    let rooms = 0;
+    for (let i = 0; i < 2000; i++) {
+      const { tree, panes } = scene(rnd);
+      const area = { x: 0, y: 0, width: 120 + rnd() * 700, height: 100 + rnd() * 500 };
+      const options = rnd() < 0.5 ? chrome(panes) : body(panes);
+      const repair = (split: Node): Node => {
+        const steps = stepsOf(split, area, options);
+        const go = (n: Node): Node => {
+          if ("pane" in n) return n;
+          const laid = steps.get(n);
+          return { ...n, ...(laid && readsRatio(laid.step) ? { ratio: laid.ratio } : {}), a: go(n.a), b: go(n.b) };
+        };
+        return go(split);
+      };
+      const once = repair(tree);
+      const twice = repair(once);
+      const steps = stepsOf(once, area, options);
+      for (const [a, b] of pairsOf(once, twice)) {
+        if (a.ratio === undefined) continue;
+        stored++;
+        if (steps.get(a)?.step === "squeezed") rooms++;
+        expect(Object.is(b.ratio, a.ratio), `repairing a repaired tree changes nothing, to the bit: ${a.ratio} then ${b.ratio} (${JSON.stringify(tree)} in ${area.width}x${area.height})`).toBe(true);
+      }
+    }
+    expect(stored, "ratios stored by a repair").toBeGreaterThan(2000);
+    expect(rooms, "of those, in a short room").toBeGreaterThan(200);
+  });
+
   it("the divider writes the ratio it draws: dragged past the clamp, stored, and dragged back, the panes move at once", () => {
     const E = 206;
     const g = 6;

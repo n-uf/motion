@@ -108,6 +108,12 @@ const MUTANTS = [
     patches: [[layout, 'if (!aim || (d.step !== "ratio" && d.step !== "squeezed")) return null;', 'if (!aim || (d.step !== "ratio" && d.step !== "squeezed" && d.step !== "kept")) return null;']],
     by: [SHORT, /no change writes the ratio of a split whose side is collapsed/],
   },
+  {
+    n: 14,
+    what: "a short room reports its ratio through px even where the clamp is not active",
+    patches: [[decision, "return d.a === E * unit(ratio) - g / 2 ? { ...d, ratio: unit(ratio) } : d;", "return d;"]],
+    by: [SHORT, /repairing a repaired tree changes nothing, to the bit/],
+  },
 ];
 
 // The file runs whole for every mutant (no `property`): each names the assertion that has to fail, wherever it sits.
