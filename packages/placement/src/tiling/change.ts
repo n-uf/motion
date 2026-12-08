@@ -128,8 +128,8 @@ export interface TilingExpand<T, K> extends TilingChange<T, K> {
  *
  * 1. The layout as stored, with the panes open: `tree` laid out with the options as they are. It takes nothing from
  *    another pane and writes nothing; `tree` comes back as it came.
- * 2. The exception: where that layout gives an opening pane no more than it holds collapsed (in neither dimension more,
- *    to the layout's tolerance), the expand opens it at its least size as far as other panes can spare, by the solve
+ * 2. The exception: where that layout gives an opening pane no more than it holds collapsed along its fold (the
+ *    dimension in which it holds less than its least size; the one comparison, `under`), the expand opens it at its least size as far as other panes can spare, by the solve
  *    of a change (`layOutChange`, step 2) in one order of claims. Each other pane is owed its least size, or what the
  *    stored layout gives it where that is less, and claims first; the opening pane's least size claims what is left.
  *    The change writes the ratios that do so, only where the next layout reads a ratio, and the next layout is the
@@ -162,10 +162,15 @@ export function layOutExpand<T, K>(tree: T, collapsed: ReadonlyMap<K, Size>, opt
     }
     return null;
   };
-  /** Whether `r` gives an opening pane no more than it holds collapsed, in either dimension (more: it is under `r`). */
+  /**
+   * Whether `r` gives an opening pane no more than it holds collapsed: along its fold, the dimension in which it holds
+   * less than its least size (more: what it holds is under `r`). A pane that holds its least size both ways is open.
+   */
   const held = (pane: K, r: Rect | undefined): boolean => {
     const c = collapsed.get(pane)!;
-    return !r || (!under(c.width, r.width) && !under(c.height, r.height));
+    const asks = leastOf(options.min, pane);
+    const folded = (["width", "height"] as const).filter((d) => under(c[d], asks[d]));
+    return folded.length > 0 && (!r || folded.some((d) => !under(c[d], r[d])));
   };
 
   const opening = new Set<K>();
@@ -183,7 +188,11 @@ export function layOutExpand<T, K>(tree: T, collapsed: ReadonlyMap<K, Size>, opt
   const solved = solveAndWrite(tree, split, plain, plainRooms, options, owed, yields);
   for (const pane of opening) {
     if (!held(pane, solved.laid.panes.get(pane))) continue;
-    const refused: TilingFit<K> = fitOf(pane, plain.panes.get(pane)) ?? { code: "fit", pane, dimension: "height", needs: 0, gets: 0 };
+    // Refused along its fold: what its least size asks there, and what the stored layout gives it.
+    const asks = leastOf(options.min, pane);
+    const c = collapsed.get(pane)!;
+    const dimension = under(c.width, asks.width) ? "width" : "height";
+    const refused: TilingFit<K> = { code: "fit", pane, dimension, needs: asks[dimension], gets: plain.panes.get(pane)![dimension] };
     return { ...plain, tree, short: refused, refused };
   }
   return { ...solved.laid, tree: solved.tree, short: shortOf(solved.laid), refused: null };
