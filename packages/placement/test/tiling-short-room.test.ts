@@ -345,6 +345,22 @@ describe("A short room reads the ratio", () => {
     }
     expect(stored, "ratios stored by a repair").toBeGreaterThan(2000);
     expect(rooms, "of those, in a short room").toBeGreaterThan(200);
+    // At the source: in a short room whose clamp is not active, the ratio in effect is the ratio given, to the bit.
+    let inactive = 0;
+    for (let i = 0; i < 5000; i++) {
+      const g = rnd() * 10;
+      const E = g + 20 + rnd() * 600;
+      const room = E - g;
+      const needA = rnd() * room;
+      const needB = room - needA + 1 + rnd() * 100;
+      const ratio = rnd();
+      const a = E * ratio - g / 2;
+      if (!(a > room - needB + 1e-6 && a < needA - 1e-6)) continue;
+      inactive++;
+      const d = decideSplit(E, g, ratio, { need: needA, net: false }, { need: needB, net: false });
+      expect(Object.is(d.ratio, ratio), `repairing a repaired tree changes nothing, to the bit: a short room reports ${d.ratio} for ${ratio}`).toBe(true);
+    }
+    expect(inactive, "short rooms whose clamp is not active").toBeGreaterThan(500);
   });
 
   it("the divider writes the ratio it draws: dragged past the clamp, stored, and dragged back, the panes move at once", () => {
