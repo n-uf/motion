@@ -267,13 +267,18 @@ export function foldLayout<K>(
                       leastNeeds.leastOn(second(child) ? node.b : node.a, axis, node, (c) => yields(c, axis), (c, ax, s) => aim!.side(c, ax, s)),
                   }
                 : {}),
+              ...(options.aim?.stored?.has(node) ? { stored: new Map([[one, options.aim.stored.get(node)!]]) } : {}),
             },
           }
         : {}),
     });
     if (read.size > 0) options.aim!.read.add(node);
     const empty = (): Rect => ({ x: rect.x, y: rect.y, width: 0, height: 0 });
-    return { geometry: laid.splits.get("s")!, a: laid.panes.get(0) ?? empty(), b: laid.panes.get(1) ?? empty() };
+    const laidA = laid.panes.get(0) ?? empty();
+    const laidB = laid.panes.get(1) ?? empty();
+    // The kept split's side lengths as drawn (`AimedSplitOptions.sides`), over the layout without the fold's.
+    options.sides?.set(node, [lengthOf(laidA, axis), lengthOf(laidB, axis)]);
+    return { geometry: laid.splits.get("s")!, a: laidA, b: laidB };
   };
 
   /** The count rule on `split`, at the lengths counted for it (`rect`'s width and height), its rails and its bound across. */

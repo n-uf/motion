@@ -162,7 +162,9 @@ export function layOutExpand<T, K>(tree: T, collapsed: ReadonlyMap<K, TilingColl
   const { ops, area } = options;
   const split = ops.split(tree);
   const plainRooms = new Set<Split<K>>();
-  const plain = layoutSplitTreeRatios(split, area, options, new Map(), plainRooms);
+  /** Each split's side lengths in the stored layout: what the nearest-first solve never cuts or grows past. */
+  const storedSides = new Map<Split<K>, readonly [number, number]>();
+  const plain = layoutSplitTreeRatios(split, area, { ...options, sides: storedSides }, new Map(), plainRooms);
   if (!(area.width > 0 && area.height > 0)) return { ...plain, tree, short: null, refused: null };
 
   /** A pane's least size in `laid`, the tree being laid out (`LeastSize`). */
@@ -206,7 +208,7 @@ export function layOutExpand<T, K>(tree: T, collapsed: ReadonlyMap<K, TilingColl
   };
   // A side yields on a split along an opening pane's fold; across its fold the pane claims nothing (the ruling).
   const yields = (child: Split<K>, axis: Axis): boolean => panesOf(child).some((pane) => opening.has(pane) && collapsed.get(pane)!.axis === axis);
-  const solved = solveAndWrite(tree, split, plain, plainRooms, options, owed, "layOutExpand", yields);
+  const solved = solveAndWrite(tree, split, plain, plainRooms, options, owed, "layOutExpand", yields, storedSides);
   // Every other pane keeps what it is owed, min(least, stored), or nothing of the expand is applied.
   const othersKept = [...solved.laid.panes].every(([pane, r]) => {
     if (opening.has(pane)) return true;
@@ -226,8 +228,9 @@ export function layOutExpand<T, K>(tree: T, collapsed: ReadonlyMap<K, TilingColl
 
 /**
  * The solve of a change and its write, shared by `layOutChange` and `layOutExpand`: the host's options aimed at each
- * pane's owed length (`AimedSplitOptions`, a new object per call; `yields`, an expand's order of claims), the ratios
- * the next layout reads written into the tree, and the check that the next layout is the solve's.
+ * pane's owed length (`AimedSplitOptions`, a new object per call; `yields` and `stored`, an expand's opening line and
+ * the stored layout's side lengths, for its nearest-first solve), the ratios the next layout reads written into the
+ * tree, and the check that the next layout is the solve's.
  */
 function solveAndWrite<T, K>(
   tree: T,
@@ -238,6 +241,7 @@ function solveAndWrite<T, K>(
   owed: (pane: K) => Size,
   entry: Entry,
   yields?: (child: Split<K>, axis: Axis) => boolean,
+  stored?: ReadonlyMap<Split<K>, readonly [number, number]>,
 ): { readonly laid: SplitLayout<K>; readonly tree: T; readonly split: Split<K> | null } {
   const { ops, area } = options;
   const hostFloor = options.floor;
@@ -250,7 +254,7 @@ function solveAndWrite<T, K>(
   };
   const solved = new Map<Split<K>, number>();
   const read = new Set<Split<K>>();
-  const aimed: FoldingSplitOptions<K> & AimedSplitOptions<K> = { ...options, aim: { floor, read, ...(yields ? { yields } : {}) } };
+  const aimed: FoldingSplitOptions<K> & AimedSplitOptions<K> = { ...options, aim: { floor, read, ...(yields ? { yields } : {}), ...(stored ? { stored } : {}) } };
   const solve = layoutSplitTreeRatios(split, area, aimed, solved);
 
   // A change writes the ratio its solve drew on every split the returned tree's next layout reads a ratio from in a
