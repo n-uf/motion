@@ -112,6 +112,12 @@ export function layOutChange<T, K>(tree: T, before: ReadonlyMap<K, Rect>, option
   return { ...solved.laid, tree: solved.tree, short: shortOf(solved.split, solved.laid) };
 }
 
+/** What an opening pane holds collapsed: the axis it is folded along, and its length there (its bar), px. */
+export interface TilingCollapsed {
+  readonly axis: Axis;
+  readonly length: number;
+}
+
 /** An expand laid out (`layOutExpand`): a change's result, and the opening pane the expand cannot open, if any. */
 export interface TilingExpand<T, K> extends TilingChange<T, K> {
   /**
@@ -124,13 +130,14 @@ export interface TilingExpand<T, K> extends TilingChange<T, K> {
 
 /**
  * `tree`, with the panes in `collapsed` open, laid out as an expand of them: `collapsed` holds each opening pane and
- * what it holds collapsed, a `Size` (no other pane is read from it). See docs/placement.md, *An expand*.
+ * what it holds collapsed (`TilingCollapsed`: the axis it is folded along and its length there). No other pane's
+ * layout before the expand is read. See docs/placement.md, *An expand*.
  *
  * 1. The layout as stored, with the panes open: `tree` laid out with the options as they are. It takes nothing from
  *    another pane and writes nothing; `tree` comes back as it came.
- * 2. The exception: where that layout gives an opening pane no more than it holds collapsed along its fold (the
- *    dimension in which it holds less than its least size; the one comparison, `under`), the expand opens it at its least size as far as other panes can spare, by the solve
- *    of a change (`layOutChange`, step 2) in one order of claims. Each other pane is owed its least size, or what the
+ * 2. The exception: where that layout gives an opening pane no more than it holds collapsed along its fold (the one
+ *    comparison, `under`), the expand opens it at its least size as far as other panes can spare, by the solve of a
+ *    change (`layOutChange`, step 2) in one order of claims. Each other pane is owed its least size, or what the
  *    stored layout gives it where that is less, and claims first; the opening pane's least size claims what is left.
  *    The change writes the ratios that do so, only where the next layout reads a ratio, and the next layout is the
  *    solve's. Where that still gives the pane no more than it holds collapsed, the expand is `refused`.
@@ -139,7 +146,7 @@ export interface TilingExpand<T, K> extends TilingChange<T, K> {
  * pane is reported); `refused` names the pane the expand is refused for. Both null where `area` has no width or no
  * height. `options` is never changed.
  */
-export function layOutExpand<T, K>(tree: T, collapsed: ReadonlyMap<K, Size>, options: TilingChangeOptions<T, K>): TilingExpand<T, K> {
+export function layOutExpand<T, K>(tree: T, collapsed: ReadonlyMap<K, TilingCollapsed>, options: TilingChangeOptions<T, K>): TilingExpand<T, K> {
   const { ops, area } = options;
   const split = ops.split(tree);
   const plainRooms = new Set<Split<K>>();
@@ -162,15 +169,10 @@ export function layOutExpand<T, K>(tree: T, collapsed: ReadonlyMap<K, Size>, opt
     }
     return null;
   };
-  /**
-   * Whether `r` gives an opening pane no more than it holds collapsed: along its fold, the dimension in which it holds
-   * less than its least size (more: what it holds is under `r`). A pane that holds its least size both ways is open.
-   */
+  /** Whether `r` gives an opening pane no more than it holds collapsed along its fold (more: what it holds is under). */
   const held = (pane: K, r: Rect | undefined): boolean => {
     const c = collapsed.get(pane)!;
-    const asks = leastOf(options.min, pane);
-    const folded = (["width", "height"] as const).filter((d) => under(c[d], asks[d]));
-    return folded.length > 0 && (!r || folded.some((d) => !under(c[d], r[d])));
+    return !r || !under(c.length, r[dimensionOf(c.axis)]);
   };
 
   const opening = new Set<K>();
@@ -189,10 +191,8 @@ export function layOutExpand<T, K>(tree: T, collapsed: ReadonlyMap<K, Size>, opt
   for (const pane of opening) {
     if (!held(pane, solved.laid.panes.get(pane))) continue;
     // Refused along its fold: what its least size asks there, and what the stored layout gives it.
-    const asks = leastOf(options.min, pane);
-    const c = collapsed.get(pane)!;
-    const dimension = under(c.width, asks.width) ? "width" : "height";
-    const refused: TilingFit<K> = { code: "fit", pane, dimension, needs: asks[dimension], gets: plain.panes.get(pane)![dimension] };
+    const dimension = dimensionOf(collapsed.get(pane)!.axis);
+    const refused: TilingFit<K> = { code: "fit", pane, dimension, needs: leastOf(options.min, pane)[dimension], gets: plain.panes.get(pane)![dimension] };
     return { ...plain, tree, short: refused, refused };
   }
   return { ...solved.laid, tree: solved.tree, short: shortOf(solved.laid), refused: null };

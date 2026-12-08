@@ -138,11 +138,11 @@ function run(e: Expand) {
   const tree: StackedSplit<K> = { split: e.tree };
   const stored = layoutSplitTree(e.tree, e.area, host);
   const collapsed = layoutSplitTree(e.tree, e.area, opts(shut(e.panes, e.opening), e.floors, e.gap, e.handle));
-  const holds = collapsed.panes.get(e.opening)!;
-  const result = layOutExpand(tree, new Map([[e.opening, { width: holds.width, height: holds.height }]]), { ...host, ops, area: e.area });
+  const axis = e.panes.get(e.opening)!.pin!.axis;
+  const holds = collapsed.panes.get(e.opening)![dim(axis)];
+  const result = layOutExpand(tree, new Map([[e.opening, { axis, length: holds }]]), { ...host, ops, area: e.area });
   const next = layoutSplitTree(result.tree.split, e.area, host);
-  const gives = stored.panes.get(e.opening)!;
-  const exception = !under(holds.width, gives.width) && !under(holds.height, gives.height);
+  const exception = !under(holds, stored.panes.get(e.opening)![dim(axis)]);
   return { host, tree, stored, holds, result, next, exception };
 }
 
