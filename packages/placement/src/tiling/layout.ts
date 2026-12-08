@@ -86,8 +86,9 @@ export type LeastSize<K> = (pane: K) => Size;
  *
  * `aim.yields` (an expand's order of claims, `layOutExpand`): a side that claims last. A yielding side's aim is at
  * least its least size as the layout reads it (with `min`), so a pin inside it has the room its least sizes claim.
- * Where the aim's needs don't fit a split's room and exactly one side yields, the other side's need is claimed first
- * and the yielding side takes what is left (the ratio at that bound), whatever the stored ratio. @internal
+ * Where exactly one side of a split yields, the other side's need is claimed first, whatever the stored ratio: the
+ * yielding side gets its aim and no more where the room holds both, else what is left (the ratio at that bound). So
+ * an opening pane is capped at its least size; a pin inside it is not honoured above it. @internal
  */
 export interface AimedSplitOptions<K> extends SplitOptions<K> {
   readonly aim?: {
@@ -103,8 +104,8 @@ export const aimNeeds = <K>(options: AimedSplitOptions<K>): Needs<K> | null =>
 
 /**
  * Where an aim applies to a split decided at `d` (its class reads the ratio): the ratio the aim chooses, by
- * `decideSplit` on the sides' needs under the aim's floors at the stored ratio (where the aim's needs don't fit and
- * one side yields, at the ratio that gives the other side its need first); else null. @internal
+ * `decideSplit` on the sides' needs under the aim's floors at the stored ratio (where exactly one side yields, at the
+ * ratio that gives the other side its need first and the yielding side no more than its aim); else null. @internal
  */
 export function aimedRatio<K>(
   aim: Needs<K> | null,
@@ -126,10 +127,11 @@ export function aimedRatio<K>(
   const a = side(tree.a);
   const b = side(tree.b);
   const at = decideSplit(extent, gutter, tree.ratio, a, b);
-  if (at.step !== "squeezed" || !yields) return at.ratio;
+  if (!yields) return at.ratio;
   const ya = yields(tree.a);
   if (ya === yields(tree.b)) return at.ratio;
-  // The yielding side claims last: at ratio 0 (or 1), a short room gives the other side its need, this side the rest.
+  // The yielding side claims last and is capped at its aim: at ratio 0 (or 1), a room that holds both gives it its
+  // need and no more, a short room gives the other side its need and this side the rest.
   return decideSplit(extent, gutter, ya ? 0 : 1, a, b).ratio;
 }
 
