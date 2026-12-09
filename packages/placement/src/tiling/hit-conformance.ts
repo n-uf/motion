@@ -44,11 +44,22 @@ export const TILING_HIT_PROPERTIES = [
   "shown-equals-landed",
   /**
    * Among panes with the subject's bounds across its run, a side takes an insert exactly when that insert gives a new
-   * arrangement, neither the lift's nor the swap's; a pane with other bounds across (a fixed length) keeps its sides. A
-   * second copy judges it from the lift tree and the lift rects only, never the basis, and both bases are checked
-   * against it, so a pane has the same sides on both.
+   * arrangement, neither the lift's nor the swap's; a pane with other bounds across (a fixed length) keeps its sides.
+   * Where a side takes none, no insert of that side is offered: the facing side's band reads home
+   * (`neighbor-facing-band`), the far side's strip the swap. A second copy judges it from the lift tree and the lift
+   * rects only, never the basis, and both bases are checked against it, so a pane has the same sides on both.
    */
   "new-arrangement-sides",
+  /**
+   * For every lift and every run neighbor of the subject whose facing side gives the lift back: every point of its
+   * facing band (the facing end of its swap rectangle, as deep as the pane's edge band there and never more than a
+   * quarter of the pane along the run; off parts and rails) reads home, the same place as the lift rect (a hold at home
+   * stays the very same hold there), and a release there commits the lift tree; every other point of its swap rectangle
+   * reads the swap (nothing where the swap is refused); and home reaches no deeper than a quarter of the pane along the
+   * run, so the swap keeps the rest. Floors (`facingBands`): neighbors along each axis, on each side of the subject,
+   * short ones and tab groups.
+   */
+  "neighbor-facing-band",
   /** Every zone of every pane is convex: the midpoint of two points in one zone is in it too. */
   "zones-convex",
   /**
@@ -93,7 +104,23 @@ export interface TilingHitConformance {
     /** Of `insertsMoveOthers`, the ones whose landing does not contain the pointer. */
     readonly insertsMoveOthersBeside: number;
   };
+  /**
+   * The run neighbors `neighbor-facing-band` checked a point of the facing band on, per lift and basis: a test's floors.
+   * Along each axis of the run (`x`, `y`), before and after the subject in it, short ones (at most 64 px along the
+   * run, little more than a title bar) and tab groups.
+   */
+  readonly facingBands: {
+    readonly x: number;
+    readonly y: number;
+    readonly before: number;
+    readonly after: number;
+    readonly short: number;
+    readonly group: number;
+  };
 }
+
+/** A short run neighbor for `facingBands.short`: at most this many px along the run, little more than a title bar. */
+const SHORT_NEIGHBOR = 64;
 
 /** A small seeded generator (the library has no `Math.random`). */
 function seeded(seed: number): () => number {
@@ -127,6 +154,7 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
   const { ops, area } = options;
   const { counts, failures, checkFor } = propertyTally(TILING_HIT_PROPERTIES, limit);
   const reported = { swapsBeside: 0, insertsMoveOthers: 0, insertsMoveOthersBeside: 0 };
+  const facingBands = { x: 0, y: 0, before: 0, after: 0, short: 0, group: 0 };
   const edge = hitOptions.edge ?? TILING_HIT_DEFAULTS.edge;
   const travel = hitOptions.travel ?? TILING_HIT_DEFAULTS.travel;
   const cap = hitOptions.cap ?? TILING_HIT_DEFAULTS.cap;
@@ -184,7 +212,7 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
     }
     n++;
   }
-  return { ok: failures.length === 0 && Object.values(counts).every((c) => c.failed === 0), failures, counts, reported };
+  return { ok: failures.length === 0 && Object.values(counts).every((c) => c.failed === 0), failures, counts, reported, facingBands };
 
   function runOne(drag: TilingDrag<T, K>, subject: TilingSubject<K>, basis: TilingBasis, check: (p: TilingHitProperty, ok: boolean, why: () => string) => void, rnd: () => number): void {
     const hit = drag.hit(basis, hitOptions);
@@ -498,6 +526,69 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
         } else {
           check("new-arrangement-sides", !isSide, () => `${String(pn.at)} offers its ${side} insert, which gives the ${flatOf(changed(want)) === liftFlat ? "lift's" : "swap's"} arrangement`);
         }
+      }
+    }
+    // ---- neighbor-facing-band: on a run neighbor whose facing side gives the lift back, the band at that end of its swap
+    // rectangle is home (one place with the lift rect: a hold at home stays that very hold, and a release changes
+    // nothing), the rest of the rectangle is the swap, and home reaches no deeper than a quarter along the run.
+    for (const pn of panes) {
+      if (!pn.facing || !home) continue;
+      const r = pn.rect;
+      const alongY = pn.facing === "top" || pn.facing === "bottom";
+      const along = alongY ? r.height : r.width;
+      const partRects = (ops.parts?.(laid.tree, pn.pane, r) ?? []).map((q) => q.rect);
+      const free = (p: Point): boolean => !partRects.some((q) => inside(q, p)) && railOf(p) === null;
+      const name = `${String(pn.at)}'s ${pn.facing} band`;
+      // Distance from the facing edge along the run, and the point at that depth and a share across the swap.
+      const c = centerOf(r, pn.sides);
+      const pointAt = (depth: number, across: number): Point => {
+        const x = c.l + (c.r - c.l) * across;
+        const y = c.t + (c.b - c.t) * across;
+        if (pn.facing === "top") return { x, y: r.y + depth };
+        if (pn.facing === "bottom") return { x, y: r.y + r.height - depth };
+        if (pn.facing === "left") return { x: r.x + depth, y };
+        return { x: r.x + r.width - depth, y };
+      };
+      const fromHome: TilingHold = { place: "home", from: { x: home.x + home.width / 2, y: home.y + home.height / 2 } };
+      let banded = 0;
+      const depth = pn.band ? (alongY ? pn.band.height : pn.band.width) : 0;
+      for (const f of [0.1, 0.5, 0.9]) {
+        for (const a of [0.1, 0.5, 0.9]) {
+          const p = pointAt(depth * f, a);
+          if (!pn.band || !free(p)) continue;
+          banded++;
+          const kept = hit.hold(fromHome, p);
+          const r0 = fresh(p);
+          check(
+            "neighbor-facing-band",
+            hit.placeAt(p) === "home" && JSON.stringify(kept) === JSON.stringify(fromHome) && r0.held?.kind === "home" && hit.release(r0).tree === drag.lift.tree,
+            () => `${name} at ${p.x.toFixed(1)},${p.y.toFixed(1)}: reads ${hit.placeAt(p)}, a hold at home goes to ${JSON.stringify(kept)}, a release commits ${show(hit.release(r0).held)}`,
+          );
+        }
+      }
+      // The rest of the swap rectangle: just past the band, at its middle and at its far end.
+      const swap: TilingHeld<K> = { kind: "swap", at: pn.at };
+      const want = show(live(swap) ? (givesLift(swap) ? HOME : swap) : null);
+      const farEnd = alongY ? c.b - c.t : c.r - c.l;
+      for (const d of [depth + 1, along / 2, farEnd - 1]) {
+        for (const a of [0.1, 0.5, 0.9]) {
+          const p = pointAt(d, a);
+          if (!free(p) || inside(home, p) || (pn.band && inside(pn.band, p))) continue;
+          check("neighbor-facing-band", show(placeAt(p)) === want, () => `${String(pn.at)}'s swap rectangle at ${p.x.toFixed(1)},${p.y.toFixed(1)} (${d.toFixed(1)} px from its ${pn.facing} edge) reads ${show(placeAt(p))}, not ${want}`);
+        }
+      }
+      // Home reaches no deeper than a quarter along the run: probed every half pixel down the swap's middle line.
+      let deepest = 0;
+      for (let d = 0.25; d < along; d += 0.5) {
+        const p = pointAt(d, 0.5);
+        if (free(p) && !inside(home, p) && hit.placeAt(p) === "home") deepest = d;
+      }
+      check("neighbor-facing-band", deepest <= along * 0.25 + 0.5, () => `${name}: home reaches ${deepest.toFixed(1)} px into ${String(pn.at)}, more than a quarter of its ${along.toFixed(1)} px along the run`);
+      if (banded > 0) {
+        facingBands[alongY ? "y" : "x"]++;
+        facingBands[pn.facing === "bottom" || pn.facing === "right" ? "before" : "after"]++;
+        if (along <= SHORT_NEIGHBOR) facingBands.short++;
+        if (stackOf(laid.tree, pn.pane)) facingBands.group++;
       }
     }
     // ---- zones-convex: two points in one zone of a pane (off parts and home) have their midpoint in it too.
