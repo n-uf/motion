@@ -279,13 +279,6 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
         return !across;
       });
     };
-    const panes: { pane: K; at: K; rect: Rect; sides: Side[] }[] = [];
-    for (const [pane, rect] of laid.layout) {
-      if (basis === "lift" && home && pane === subjectDrawn) continue;
-      const at = atOf(pane);
-      if (at === null || options.still?.(at)) continue;
-      panes.push({ pane, at, rect, sides: sidesOf(at) });
-    }
     /** The center rectangle, by its formula: the share of each axis (clamped), the floor, the device-pixel grid; a side gone toward a pane's edge reaches it. */
     const centerOf = (r: Rect, sides: readonly Side[] = ["top", "right", "bottom", "left"]) => {
       const clamp = (v: number): number => Math.min(0.95, Math.max(0.05, v));
@@ -338,6 +331,40 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
       if (region === "left") return { x: r.x, y: r.y, width: c.cl - r.x, height: r.height };
       return { x: c.cr, y: r.y, width: r.x + r.width - c.cr, height: r.height };
     };
+    /**
+     * A run neighbor's home band, by the ruling: the end of the center (which reaches the pane's edge on the gone
+     * `facing` side) on that side, as deep as the band that side would have had, never more than a quarter of the pane
+     * along the run (the copy's own literal); null when it has no depth.
+     */
+    const bandOf = (r: Rect, sides: readonly Side[], facing: Side): Rect | null => {
+      const c = centerOf(r, sides);
+      const along = facing === "top" || facing === "bottom" ? r.height : r.width;
+      const edgeBand = facing === "top" ? c.ct - r.y : facing === "bottom" ? r.y + r.height - c.cb : facing === "left" ? c.cl - r.x : r.x + r.width - c.cr;
+      const d = Math.min(edgeBand, 0.25 * along);
+      if (!(d > 0) || c.r <= c.l || c.b <= c.t) return null;
+      if (facing === "top") return { x: c.l, y: r.y, width: c.r - c.l, height: d };
+      if (facing === "bottom") return { x: c.l, y: r.y + r.height - d, width: c.r - c.l, height: d };
+      if (facing === "left") return { x: r.x, y: c.t, width: d, height: c.b - c.t };
+      return { x: r.x + r.width - d, y: c.t, width: d, height: c.b - c.t };
+    };
+    interface PaneRow {
+      readonly pane: K;
+      readonly at: K;
+      readonly rect: Rect;
+      readonly sides: Side[];
+      /** The gone side whose insert gives the lift back (the side facing the subject), and its home band; else null. */
+      readonly facing: Side | null;
+      readonly band: Rect | null;
+    }
+    const panes: PaneRow[] = [];
+    for (const [pane, rect] of laid.layout) {
+      if (basis === "lift" && home && pane === subjectDrawn) continue;
+      const at = atOf(pane);
+      if (at === null || options.still?.(at)) continue;
+      const sides = sidesOf(at);
+      const facing = (["top", "right", "bottom", "left"] as Side[]).find((s) => !sides.includes(s) && flatOf(changed({ kind: "beside", at, side: s })) === liftFlat) ?? null;
+      panes.push({ pane, at, rect, sides, facing, band: facing ? bandOf(rect, sides, facing) : null });
+    }
     const live = (h: TilingHeld<K>): boolean => h.kind === "home" || drag.after(h).refusal === null;
     // A subject folded at the lift opens on any drop: no place gives the lift back.
     const carriedIn = drag.lift.spines.has(subjectDrawn);
@@ -378,6 +405,8 @@ export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDr
         if (live(held)) return { raw: held, refused: null, box: part.rect, pane, tie: false };
         refused ??= held;
       }
+      // A run neighbor's home band is home (under a part, the part's).
+      if (pane.band && inside(pane.band, p)) return { raw: HOME, refused: null, box: pane.band, pane, tie: false };
       const region = regionOf(pane.rect, p, pane.sides);
       if (region === null) return { raw: null, refused: null, box: null, pane, tie: true };
       const held: TilingHeld<K> = region === "center" ? { kind: "swap", at: pane.at } : { kind: "beside", at: pane.at, side: region };
