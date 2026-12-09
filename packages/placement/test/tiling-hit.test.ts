@@ -349,6 +349,52 @@ describe("tilingHitConformance: every property", () => {
     expect(r.ok).toBe(true);
   });
 
+  /** Run neighbors little more than a title bar (40 to 64 px along the run), above, below, left and right; and tab groups. */
+  const shortNeighbors: StackedSplit<string>[] = [
+    { split: { axis: "y", ratio: 0.91, a: { pane: "s" }, b: { pane: "n" } } },
+    { split: { axis: "y", ratio: 0.09, a: { pane: "n" }, b: { pane: "s" } } },
+    { split: { axis: "x", ratio: 0.93, a: { pane: "s" }, b: { pane: "n" } } },
+    { split: { axis: "x", ratio: 0.07, a: { pane: "n" }, b: { pane: "s" } } },
+    { split: { axis: "y", ratio: 0.2, a: { pane: "a" }, b: { axis: "y", ratio: 0.88, a: { pane: "s" }, b: { pane: "n" } } } },
+    { split: { axis: "y", ratio: 0.91, a: { pane: "s" }, b: { pane: "n" } }, stacks: [{ id: "g", members: ["n", "n2"], active: "n" }] },
+    { split: { axis: "y", ratio: 0.5, a: { pane: "n" }, b: { pane: "s" } }, stacks: [{ id: "g", members: ["n", "n2"], active: "n" }] },
+    { split: { axis: "x", ratio: 0.5, a: { pane: "s" }, b: { pane: "n" } }, stacks: [{ id: "g", members: ["n2", "n", "n3"], active: "n" }] },
+  ];
+
+  it("a run neighbor's facing band reads home, one place with the lift rect; the rest of its swap rectangle is the swap", () => {
+    const r = tilingHitConformance([three, stacked, ...runs, ...shortNeighbors, ...trees(11, 12, false), ...trees(23, 10, true)], opts());
+    const c = r.counts["neighbor-facing-band"];
+    expect(c.failed, "neighbor-facing-band: points failed").toBe(0);
+    expect(r.failures, "every property: no failure").toEqual([]);
+    // 3371 points at the time of writing.
+    expect(c.checked, "neighbor-facing-band: points checked").toBeGreaterThan(3000);
+    // Floors: run neighbors whose band was checked (per lift and basis), along each axis, on each side of the subject,
+    // short ones and groups. At the time of writing: x 86, y 128, before 113, after 101, short 10, group 22.
+    const f = r.facingBands;
+    expect(f.x, "facing band floor: along x").toBeGreaterThanOrEqual(60);
+    expect(f.y, "facing band floor: along y").toBeGreaterThanOrEqual(90);
+    expect(f.before, "facing band floor: before the subject").toBeGreaterThanOrEqual(80);
+    expect(f.after, "facing band floor: after the subject").toBeGreaterThanOrEqual(70);
+    expect(f.short, "facing band floor: short neighbors").toBeGreaterThanOrEqual(8);
+    expect(f.group, "facing band floor: tab-group neighbors").toBeGreaterThanOrEqual(16);
+    expect(r.ok).toBe(true);
+  });
+
+  it("the facing band, by hand: the pane below a 70 px pane in a column reads home at its bottom band and swaps above it", () => {
+    // A tall pane over a short one, the short one dragged: the tall one's bottom band faces it.
+    const t: StackedSplit<string> = { split: { axis: "y", ratio: 0.86, a: { pane: "chart" }, b: { pane: "next" } } };
+    const d = tilingDrag(t, pane("next"), opts());
+    const hit = d.hit("lift");
+    const C = d.lift.layout.get("chart")!;
+    const x = C.x + C.width / 2;
+    for (const up of [3, 6, 14, 30]) expect(show(hit.heldOf(hit.placeAt({ x, y: C.y + C.height - up })!)), `facing band: ${up} px above the bottom`).toBe("home");
+    expect(show(hit.heldOf(hit.placeAt({ x, y: C.y + C.height * 0.74 })!)), "facing band: past a quarter, the swap").toBe("swap chart");
+    // From the lift rect into the band, the hold is the same: never taken anew.
+    const fromHome = { place: "home", from: { x: d.home!.x + 10, y: d.home!.y + 10 } };
+    expect(hit.hold(fromHome, { x, y: C.y + C.height - 14 }), "facing band: one place with the lift rect").toBe(fromHome);
+    expect(hit.release(at(hit, { x, y: C.y + C.height - 14 })).tree, "facing band: a release changes nothing").toBe(t);
+  });
+
   it('start: a hit made with start: "home" reads from home; with no home, or without it, from nothing held, as before', () => {
     // A hit made with `start: "home"` reads from home: its first read equals the pure read from home at every point.
     // With no home it equals a hit made without the option. A hit made without it reads from nothing held, as before.
