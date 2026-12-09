@@ -305,9 +305,9 @@ export const PRESETS: readonly Preset[] = [
   },
   {
     id: "indicator-straight-down",
-    title: "Indicator: a straight drag onto the run neighbor below reads its bar, then swap over its whole height",
+    title: "Indicator: a straight drag onto the run neighbor below reads its bar, its facing band (home), then swap down to its bottom",
     expected:
-      "Indicator. Lift 01 and move straight down over 02 (next to 01 in their column) in 2 px steps: home, then 02's bar (a join), then the swap down to 02's bottom, each once; every pane stays at its lift rect, and every mark lies inside 02 as drawn.",
+      "Indicator. Lift 01 and move straight down over 02 (next to 01 in their column) in 2 px steps: home, then 02's bar (a join), then home again over 02's band facing 01, then the swap down to 02's bottom; every pane stays at its lift rect, and every mark lies inside 02 as drawn.",
     setup: lifted("three", paneA, undefined, "indicator"),
     check: (h) => {
       const f = new Findings();
@@ -322,7 +322,7 @@ export const PRESETS: readonly Preset[] = [
         if (m) f.that(m.rect.y >= b.y - 0.5 && m.rect.y + m.rect.height <= b.y + b.height + 0.5, `a mark outside 02 at y ${y}: ${show(m.rect)}`);
         for (const [k, r] of drawn(h)) f.near(`pane ${k} at y ${y}`, r, d.drag.lift.layout.get(k));
       }
-      f.that(JSON.stringify(seen) === JSON.stringify(["home", "join", "swap"]), `read ${seen.join(" > ")}`);
+      f.that(JSON.stringify(seen) === JSON.stringify(["home", "join", "home", "swap"]), `read ${seen.join(" > ")}`);
       f.said.push(seen.join(" > "));
       return f.verdict();
     },
