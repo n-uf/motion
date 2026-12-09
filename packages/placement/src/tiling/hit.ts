@@ -8,12 +8,17 @@
  *   slot, not a still pane), its places the five regions of `paneRegion` (the center swaps, a side goes beside); one
  *   target per part the adapter declares on that pane (`TilingTree.parts`: a title bar, a tab strip), its place a join,
  *   a slot under the pointer giving the index; and home, the subject's lift rect, which wins over everything beneath it.
- *   A side exists only for a new arrangement: on a run neighbor of the subject (next to it as a whole child of one run
- *   on the lift tree, with the same bounds across), a side whose insert gives the lift's arrangement or the swap's is
- *   gone and its strip belongs to the center; the swap then spans `neighborSwap` (0.56) across the run. The run-neighbor
- *   rule removes sides first; home then takes what remains that gives the lift back.
+ *   A side takes an insert only for a new arrangement: on a run neighbor of the subject (next to it as a whole child of
+ *   one run on the lift tree, with the same bounds across), two sides give none: the side facing the subject, whose
+ *   insert gives back the lift, and the far side, whose insert repeats the swap. The far side's strip belongs to the
+ *   swap. The facing side's strip is home: one place with the lift rect, a release there changes nothing, and no mark is
+ *   drawn (the pane's own place). So the neighbor is a strip, a swap rectangle with a home band at its facing end, and a
+ *   strip; the swap spans `neighborSwap` (0.56) across the run, and the home band is the pane's edge band on that side,
+ *   never more than a quarter of the pane along the run. A tab group next to the subject reads home on the side facing
+ *   it and keeps its other regions. Every other pane keeps its five regions.
  * - **Places**: a place exists when `after(place).refusal` is null. A refused zone holds nothing and falls to the target
- *   beneath it (a refused part to the pane's body), never sideways. A place whose `after` equals the lift is home.
+ *   beneath it (a refused part to the pane's body), never sideways. A place whose `after` equals the lift is home; the
+ *   run-neighbor rule gives the far side to the swap.
  * - **One hold rule, two measures**: the held place keeps its zone until the pointer is `edge` px past the edge of that
  *   zone's visible part (the part no zone above it covers: home, a part over a body, a slot over its part; home wins over
  *   what lies beneath it), home included; inside one pane, not over home, it also keeps until the pointer is `travel` px
@@ -49,7 +54,7 @@ import { contains, type Point, type Rect } from "../geometry";
 import type { Axis, Side } from "../side";
 import type { Target } from "../target";
 import { railAt, type RailOffset } from "./painted";
-import { paneRegion, paneRegionShapes, type PaneRegion, type PaneRegionOptions } from "./regions";
+import { paneCenter, paneRegion, paneRegionShapes, type PaneCenter, type PaneRegion, type PaneRegionOptions } from "./regions";
 import { panesOf, type Split } from "./split";
 import type { TilingAfter, TilingHeld, TilingLaidOut, TilingTree } from "./tree";
 
@@ -277,10 +282,30 @@ interface PaneHit<K> {
   readonly regions: Readonly<Partial<Record<PaneRegion, Place<K>>>>;
   /** The region options of its map: the sides that exist, and a run neighbor's swap share across the run. */
   readonly options: PaneRegionOptions;
+  /** A run neighbor's home band: the facing end of its swap rectangle, a zone of home; null on every other pane. */
+  readonly band: Rect | null;
 }
 
 const HOME: TilingHeld<never> = { kind: "home" };
 const SIDES: readonly Side[] = ["top", "right", "bottom", "left"];
+/** The most a run neighbor's home band takes of the pane along the run: the swap keeps the rest. */
+const HOME_BAND_MAX = 0.25;
+
+/**
+ * A run neighbor's home band: the end of its center rectangle `center` (which reaches the pane's edge on the gone
+ * `side`) on that side, as deep as the pane's edge band there (`c`, the band the five regions give that side), and
+ * never more than `HOME_BAND_MAX` of the pane along the run. Null when it has no depth.
+ */
+function homeBandOf(pane: Rect, c: PaneCenter, center: Rect, side: Side): Rect | null {
+  const along = side === "top" || side === "bottom" ? pane.height : pane.width;
+  const edgeBand = side === "top" ? c.top : side === "bottom" ? c.height - c.bottom : side === "left" ? c.left : c.width - c.right;
+  const depth = Math.min(edgeBand, HOME_BAND_MAX * along);
+  if (!(depth > 0) || center.width <= 0 || center.height <= 0) return null;
+  if (side === "top") return { x: center.x, y: pane.y, width: center.width, height: depth };
+  if (side === "bottom") return { x: center.x, y: pane.y + pane.height - depth, width: center.width, height: depth };
+  if (side === "left") return { x: pane.x, y: center.y, width: depth, height: center.height };
+  return { x: pane.x + pane.width - depth, y: center.y, width: depth, height: center.height };
+}
 
 const inside = (r: Rect, p: Point): boolean => contains(r, p, 0);
 const rectPoly = (r: Rect): Point[] => [
@@ -492,10 +517,11 @@ export function createTilingHit<T, K>(ctx: TilingHitContext<T, K>, basis: Tiling
   /**
    * The sides gone on each run neighbor of the subject, judged once on the lift tree: a pane next to the subject as a
    * whole child of one run, with the same bounds across the run (its rect, ±0.5 px). A side there is gone when its
-   * insert gives the lift's arrangement (the side facing the subject) or the swap's (the far side, when the swap
-   * trades the two whole occupants). Only when the release leaves a slot: a torn tab has no run neighbor.
+   * insert gives the lift's arrangement (the side facing the subject, `facing`: its band is home) or the swap's (the far
+   * side, when the swap trades the two whole occupants). Only when the release leaves a slot: a torn tab has no run
+   * neighbor.
    */
-  const goneSides = new Map<K, { readonly axis: Axis; readonly sides: readonly Side[] }>();
+  const goneSides = new Map<K, { readonly axis: Axis; readonly sides: readonly Side[]; readonly facing: Side | null }>();
   const liftSplit = ops.split(lift.tree);
   if (home && liftSplit) {
     const find = (node: Split<K>): { axis: Axis; run: Split<K>[]; i: number } | null => {
@@ -524,11 +550,10 @@ export function createTilingHit<T, K>(ctx: TilingHitContext<T, K>, basis: Tiling
         const same = (a: number, b: number): boolean => Math.abs(a - b) <= 0.5;
         if (!r || (axis === "y" ? !same(r.x, home.x) || !same(r.width, home.width) : !same(r.y, home.y) || !same(r.height, home.height))) continue;
         const swap = arrangementOf(ctx.changeOf({ kind: "swap", at: e.pane }));
-        const sides = ([facing, far] as const).filter((side) => {
-          const a = arrangementOf(ctx.changeOf({ kind: "beside", at: e.pane, side }));
-          return a === liftArrangement || a === swap;
-        });
-        if (sides.length) goneSides.set(e.pane, { axis, sides });
+        const gives = new Map(([facing, far] as const).map((side) => [side, arrangementOf(ctx.changeOf({ kind: "beside", at: e.pane, side }))]));
+        const sides = ([facing, far] as const).filter((side) => gives.get(side) === liftArrangement || gives.get(side) === swap);
+        // The facing side whose insert gives the lift back: its band is home.
+        if (sides.length) goneSides.set(e.pane, { axis, sides, facing: gives.get(facing) === liftArrangement ? facing : null });
       }
     }
   }
@@ -545,12 +570,15 @@ export function createTilingHit<T, K>(ctx: TilingHitContext<T, K>, basis: Tiling
     const body: TilingHitTarget<K> = { id: `pane:${key(pane)}`, priority: 2, hit: { ...rect }, pane, at };
     const parts: PartHit<K>[] = [];
     const regions: Partial<Record<PaneRegion, Place<K>>> = {};
-    // A run neighbor: its gone sides give their strips to the center, and the swap spans the neighbor share across the run.
+    // A run neighbor: its gone sides give their strips to the center, and the swap spans the neighbor share across the
+    // run; the center's end on the facing side is the home band.
     const gone = goneSides.get(lift.layout.has(pane) ? pane : at);
     const paneOptions: PaneRegionOptions = gone
       ? { ...regionOptions, sides: SIDES.filter((s) => !gone.sides.includes(s)), ...(gone.axis === "y" ? { centerX: neighborSwap } : { centerY: neighborSwap }) }
       : regionOptions;
-    const ph: PaneHit<K> = { body, parts, regions, options: paneOptions };
+    const shapes = paneRegionShapes(rect, paneOptions);
+    const band = gone?.facing ? homeBandOf(rect, paneCenter(rect, paneOptions), boxOf(shapes.center), gone.facing) : null;
+    const ph: PaneHit<K> = { body, parts, regions, options: paneOptions, band };
     const members = stackOf(laid.tree, pane)?.members ?? [pane];
     const indexOf = (i: number): number | undefined => (i < members.length ? members.slice(0, i).filter((m) => !ctx.inSubject(m)).length : undefined);
     const seen = new Set<string>();
@@ -574,17 +602,19 @@ export function createTilingHit<T, K>(ctx: TilingHitContext<T, K>, basis: Tiling
       });
       parts.push({ target, place: whole, slots });
     }
-    const shapes = paneRegionShapes(rect, paneOptions);
-    const above = (): readonly Rect[] => [
-      ...(home ? [home] : []),
-      ...parts.flatMap((p) => (live(p.place) ? [p.target.hit] : p.slots.filter((s) => live(s.place)).map((s) => s.rect))),
-    ];
+    const partsAbove = (): readonly Rect[] => parts.flatMap((p) => (live(p.place) ? [p.target.hit] : p.slots.filter((s) => live(s.place)).map((s) => s.rect)));
+    const above = (): readonly Rect[] => [...(home ? [home] : []), ...partsAbove()];
     for (const region of ["center", ...SIDES] as const) {
       if (region !== "center" && paneOptions.sides && !paneOptions.sides.includes(region)) continue;
       const held: TilingHeld<K> = region === "center" ? { kind: "swap", at } : { kind: "beside", at, side: region };
       const id = region === "center" ? `swap:${k}` : `beside:${region}:${k}`;
-      regions[region] = placeFor(id, held, ph, body.id, { poly: shapes[region], box: boxOf(shapes[region]), cuts: above });
+      // The home band lies over the swap's facing end: the swap shows only past it.
+      const cuts = region === "center" && band ? (): readonly Rect[] => [...above(), band] : above;
+      regions[region] = placeFor(id, held, ph, body.id, { poly: shapes[region], box: boxOf(shapes[region]), cuts });
     }
+    // The home band is home itself: a zone of the one home place, beside the lift rect, so the hold never starts anew
+    // between them. A part over it shows above it.
+    if (band) homePlace.pieces.push({ poly: rectPoly(band), box: band, cuts: partsAbove });
     targets.push(body);
     panes.push(ph);
   }
@@ -609,6 +639,7 @@ export function createTilingHit<T, K>(ctx: TilingHitContext<T, K>, basis: Tiling
       if (live(part.place)) return { place: part.place, refused: null };
       refused ??= part.place;
     }
+    if (pane.band && inside(pane.band, p)) return { place: homePlace, refused: null };
     const place = pane.regions[paneRegion(pane.body.hit, p, null, pane.options)]!;
     return live(place) ? { place, refused: null } : { place: null, refused: refused ?? place };
   };
