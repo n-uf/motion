@@ -70,7 +70,7 @@ describe("hit on the lift (marks over the lift layout)", () => {
   const hit = d.hit("lift");
   const B = d.lift.layout.get("b")!;
 
-  it("a straight drag down from home over its run neighbor below: home, its title bar, then swap over its whole height", () => {
+  it("a straight drag down from home over its run neighbor below: home, its title bar, its facing band (home), then swap down to its bottom", () => {
     const seen: string[] = [];
     for (let y = 100; y <= 495; y += 2) {
       const r = at(hit, { x: B.x + B.width / 2, y });
@@ -78,7 +78,7 @@ describe("hit on the lift (marks over the lift layout)", () => {
       if (seen[seen.length - 1] !== s) seen.push(s);
       if (r.mark) expect(r.mark.rect.y >= B.y - 1e-6 && r.mark.rect.y + r.mark.rect.height <= B.y + B.height + 1e-6).toBe(true);
     }
-    expect(seen).toEqual(["home", "join b", "swap b"]);
+    expect(seen).toEqual(["home", "join b", "home", "swap b"]);
   });
 
   it("across the neighbor its side bands stay sides: a sweep from left to right reads left, swap, right", () => {
@@ -166,11 +166,12 @@ describe("run neighbors swap along their run; other panes keep their sides", () 
     expect(placeAt(dr.hit("lift"), topOf(N))).toBe("beside n top");
   });
 
-  it("a stack as the neighbor loses only the side facing the subject: its far side puts the subject beyond the stack", () => {
+  it("a stack as the neighbor reads home on the side facing the subject: its far side puts the subject beyond the stack", () => {
     const t: StackedSplit<string> = { split: { axis: "y", ratio: 0.5, a: { pane: "a" }, b: { pane: "b" } }, stacks: [{ id: "g", members: ["b", "x"], active: "b" }] };
     const d = tilingDrag(t, pane("a"), opts());
     const B = d.lift.layout.get("b")!;
-    expect(placeAt(d.hit("lift"), topOf(B))).toBe("swap b");
+    expect(placeAt(d.hit("lift"), topOf(B))).toBe("home");
+    expect(placeAt(d.hit("lift"), { x: B.x + B.width / 2, y: B.y + B.height * 0.4 })).toBe("swap b");
     expect(placeAt(d.hit("lift"), bottomOf(B))).toBe("beside b bottom");
   });
 
@@ -288,18 +289,20 @@ describe("tilingHitConformance: every property", () => {
     { split: { axis: "x", ratio: 0.4, a: { pane: "a" }, b: { axis: "x", ratio: 0.5, a: { pane: "s" }, b: { pane: "b" } } } },
   ];
 
-  it("s in the middle of a run has two run neighbors; in a row the neighbor's left and right bands are the swap", () => {
+  it("s in the middle of a run has two run neighbors; each reads home on its band facing s and swap at its far end", () => {
     const dc = tilingDrag(runs[7]!, pane("s"), opts());
     const column = dc.hit("lift");
     const placeAt = (hit: typeof column, p: Point): string => show(hit.heldOf(hit.placeAt(p)!));
     for (const k of ["a", "b"]) {
       const r = dc.lift.layout.get(k)!;
-      expect(placeAt(column, { x: r.x + r.width / 2, y: k === "a" ? r.y + r.height - 3 : r.y + 30 })).toBe(`swap ${k}`);
+      const [facing, far] = k === "a" ? [r.y + r.height - 3, r.y + 30] : [r.y + 30, r.y + r.height - 3];
+      expect(placeAt(column, { x: r.x + r.width / 2, y: facing })).toBe("home");
+      expect(placeAt(column, { x: r.x + r.width / 2, y: far })).toBe(`swap ${k}`);
     }
     const dr = tilingDrag(runs[8]!, pane("s"), opts());
     const row = dr.hit("lift");
     const B = dr.lift.layout.get("b")!;
-    expect(placeAt(row, { x: B.x + 3, y: B.y + B.height / 2 })).toBe("swap b");
+    expect(placeAt(row, { x: B.x + 3, y: B.y + B.height / 2 })).toBe("home");
     expect(placeAt(row, { x: B.x + B.width - 3, y: B.y + B.height / 2 })).toBe("swap b");
     expect(placeAt(row, { x: B.x + B.width / 2, y: B.y + B.height - 3 })).toBe("beside b bottom");
   });
