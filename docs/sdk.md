@@ -1000,6 +1000,7 @@ interface TilingHitConformance {
   failures: string[];
   counts: Readonly<Record<"fixed-map" | "zone-rule" | "stillness" | "…;
   reported: { swapsBeside: number; insertsMoveOthers: number; insertsMo…;
+  facingBands: { x: number; y: number; before: number; after: number; s…;
 }
 interface TilingHitFrame<T> { shown: T | null }
 interface TilingHitIntent<K> { tuning: { aimSpeed: number; dwell: number; switchHold: number; room…; placeOf: (target: TilingHitTarget<K>, point: Point, previous: string… }

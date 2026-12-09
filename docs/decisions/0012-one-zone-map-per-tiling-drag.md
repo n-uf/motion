@@ -62,7 +62,8 @@ alone.
   "above it" and "below it" are real results there (the subject leaves its row), and it keeps five regions. Moving the
   divider by a few px does not change this, because the tree decides it, not the rects.
 - A strip is as large as a normal side band, so a side insert is as easy to hit on a neighbor as on any other pane. The
-  cost is that the swap starts at the neighbor's edge, with no neutral band between home and the swap, and a pane
+  cost is that the swap reaches the neighbor's far edge, with only the home band (see the amendment) between it and
+  home, and a pane
   grabbed by its title bar away from the middle goes into a strip, not the swap. If the swap feels too short, the cure
   is the one number, the share (`neighborSwap`, which a host can set).
 - A swap trades the two slots, so "half each, beside the neighbor along the run" is no longer offered through that
@@ -92,6 +93,27 @@ alone.
 - **Plain siblings in the tree:** the subject's sibling is a sub-split in a nested column (S over A over B), so nobody
   would qualify.
 
+## Amended: the facing band reads home
+
+A host reported that a drop on the edge a pane shares with its run neighbor swapped the two, where the pane was
+already in place. The rule's own sentence, "a place whose result equals the lift is home", says the facing side is
+home; only the order of two rules (the run-neighbor rule removed sides first, home took what remained) gave it to the
+swap. The rule now reads:
+
+- Two sides of a run neighbor take no insert: the side facing the subject (its insert gives back the lift) and the far
+  side (its insert repeats the swap). The far side's strip belongs to the swap. The facing side's strip is home: one
+  place with the lift rect, never a second place (a second place would start the hold afresh at the shared edge), a
+  release there changes nothing, and no mark is drawn.
+- The neighbor is a strip, a swap rectangle with a home band at its facing end, and a strip. The strips keep their full
+  length. The home band is the pane's edge band on that side, never more than a quarter of the pane along the run, so
+  the swap keeps at least three quarters. A tab group next to the subject reads home on its facing side and keeps its
+  other regions.
+- So a pane nudged a few pixels past the edge it shares with its neighbor no longer swaps the two; the swap is still
+  everywhere on the neighbor but the band nearest the dragged pane. No option: it replaces the earlier rule for every
+  host. Guarded by the property `neighbor-facing-band` and its red controls
+  (`packages/placement/scripts/neighbor-facing-band-mutants.mjs`).
+
 ## Date
 
 2026-11-22 (the zone map and the hold rule) and 2026-11-23 (the run neighbor), on `live/motion`, not yet released.
+Amended 2026-12-08 (the facing band reads home).
