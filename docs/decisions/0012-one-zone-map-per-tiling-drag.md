@@ -62,9 +62,9 @@ alone.
   "above it" and "below it" are real results there (the subject leaves its row), and it keeps five regions. Moving the
   divider by a few px does not change this, because the tree decides it, not the rects.
 - A strip is as large as a normal side band, so a side insert is as easy to hit on a neighbor as on any other pane. The
-  cost is that the swap reaches the neighbor's far edge, with only the home band (see the amendment) between it and
-  home, and a pane
-  grabbed by its title bar away from the middle goes into a strip, not the swap. If the swap feels too short, the cure
+  cost is that the swap is narrower across the run than a whole pane, so a pane grabbed by its title bar away from the
+  middle goes into a strip, not the swap. (As first built, the swap also ran right up to home with no neutral band
+  between them; the amendment below gives that edge to home.) If the swap feels too short, the cure
   is the one number, the share (`neighborSwap`, which a host can set).
 - A swap trades the two slots, so "half each, beside the neighbor along the run" is no longer offered through that
   neighbor. When a swap is refused for size, the neighbor's middle offers nothing; if it is the last pane of its run,
