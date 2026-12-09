@@ -56,7 +56,7 @@ export const TILING_HIT_PROPERTIES = [
    * quarter of the pane along the run; off parts and rails) reads home, the same place as the lift rect (a hold at home
    * stays the very same hold there), and a release there commits the lift tree; every other point of its swap rectangle
    * reads the swap (nothing where the swap is refused); and home reaches no deeper than a quarter of the pane along the
-   * run, so the swap keeps the rest. Floors (`facingBands`): neighbors along each axis, on each side of the subject,
+   * run, so the swap keeps the rest. The library's own tests keep floors on it: neighbors along each axis, on each side of the subject,
    * short ones and tab groups.
    */
   "neighbor-facing-band",
@@ -104,19 +104,20 @@ export interface TilingHitConformance {
     /** Of `insertsMoveOthers`, the ones whose landing does not contain the pointer. */
     readonly insertsMoveOthersBeside: number;
   };
-  /**
-   * The run neighbors `neighbor-facing-band` checked a point of the facing band on, per lift and basis: a test's floors.
-   * Along each axis of the run (`x`, `y`), before and after the subject in it, short ones (at most 64 px along the
-   * run, little more than a title bar) and tab groups.
-   */
-  readonly facingBands: {
-    readonly x: number;
-    readonly y: number;
-    readonly before: number;
-    readonly after: number;
-    readonly short: number;
-    readonly group: number;
-  };
+}
+
+/**
+ * The run neighbors `neighbor-facing-band` checked a point of the facing band on, per lift and basis: the library's
+ * own test floors. Along each axis of the run (`x`, `y`), before and after the subject in it, short ones (at most 64 px
+ * along the run, little more than a title bar) and tab groups. @internal
+ */
+export interface TilingHitFacingBands {
+  readonly x: number;
+  readonly y: number;
+  readonly before: number;
+  readonly after: number;
+  readonly short: number;
+  readonly group: number;
 }
 
 /** A short run neighbor for `facingBands.short`: at most this many px along the run, little more than a title bar. */
@@ -151,6 +152,17 @@ function inQuad(q: readonly Point[], p: Point): boolean {
  * walks and sweeps. Gives the first `limit` failures (default 20) in words.
  */
 export function tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDragOptions<T, K>, hitOptions: TilingHitOptions<K> = {}, limit = 20): TilingHitConformance {
+  const { ok, failures, counts, reported } = tilingHitConformanceRun(trees, options, hitOptions, limit);
+  return { ok, failures, counts, reported };
+}
+
+/** `tilingHitConformance`, and the run neighbors its facing-band property checked (the library's test floors). @internal */
+export function tilingHitConformanceRun<T, K>(
+  trees: Iterable<T>,
+  options: TilingDragOptions<T, K>,
+  hitOptions: TilingHitOptions<K> = {},
+  limit = 20,
+): TilingHitConformance & { readonly facingBands: TilingHitFacingBands } {
   const { ops, area } = options;
   const { counts, failures, checkFor } = propertyTally(TILING_HIT_PROPERTIES, limit);
   const reported = { swapsBeside: 0, insertsMoveOthers: 0, insertsMoveOthersBeside: 0 };

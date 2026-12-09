@@ -16,6 +16,7 @@ import {
   type TilingHitTarget,
   type TilingSubject,
 } from "../src/tiling";
+import { tilingHitConformanceRun } from "../src/tiling/hit-conformance";
 import { hitStartCheck, randomTree, seeded, uniform } from "./tiling-fixture";
 
 const ops = splitTreeOps<string>({ bar: 26 });
@@ -362,7 +363,7 @@ describe("tilingHitConformance: every property", () => {
   ];
 
   it("a run neighbor's facing band reads home, one place with the lift rect; the rest of its swap rectangle is the swap", () => {
-    const r = tilingHitConformance([three, stacked, ...runs, ...shortNeighbors, ...trees(11, 12, false), ...trees(23, 10, true)], opts());
+    const r = tilingHitConformanceRun([three, stacked, ...runs, ...shortNeighbors, ...trees(11, 12, false), ...trees(23, 10, true)], opts());
     const c = r.counts["neighbor-facing-band"];
     expect(c.failed, "neighbor-facing-band: points failed").toBe(0);
     expect(r.failures, "every property: no failure").toEqual([]);

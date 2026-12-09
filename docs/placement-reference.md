@@ -823,13 +823,10 @@ hit, with its one hold, and the first call's options stand. The design page has 
   the hit it came from, so the hold starts afresh.
 - **Conformance.** `tilingHitConformance(trees, options, hitOptions?, limit?)` runs the properties of
   `TILING_HIT_PROPERTIES` on every subject of each tree (`tilingSubjects`) and both bases, over seeded points, walks and
-  sweeps, and gives `{ ok, failures, counts, reported, facingBands }`: the first `limit` failures (default 20) in words,
-  per property how many checks ran and failed, `reported`, the rows counted and not failed, all on the base
-  (`swapsBeside`, a swap whose landing lies beside the pointer; `insertsMoveOthers`, an insert or join that moves other
-  panes; and `insertsMoveOthersBeside`, those of them whose landing does not contain the pointer), and `facingBands`,
-  the run neighbors whose facing band `neighbor-facing-band` checked, per lift and basis (`x`, `y`: the run's axis;
-  `before`, `after`: the neighbor's side of the subject; `short`: at most 64 px along the run; `group`: a tab group),
-  for a test's floors. Under a fold it adds
+  sweeps, and gives `{ ok, failures, counts, reported }`: the first `limit` failures (default 20) in words, per property
+  how many checks ran and failed, and `reported`, the rows counted and not failed, all on the base (`swapsBeside`, a
+  swap whose landing lies beside the pointer; `insertsMoveOthers`, an insert or join that moves other panes; and
+  `insertsMoveOthersBeside`, those of them whose landing does not contain the pointer). Under a fold it adds
   `spine-no-place` (per hold and the frame drawn for it) and `named-case-refused`, and skips a subject the lift does
   not draw.
 - **Over a fold.** A painted strip is read as painted and moves nothing. The frame on screen is the lift on the lift
