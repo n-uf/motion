@@ -759,7 +759,7 @@ hit, with its one hold, and the first call's options stand. The design page has 
   live zone at a point) reads no rail: a rail takes no place only through the frame drawn for the hold: the basis's
   layout for `placeAt` (whose strips `foldedAt` names), and the frame drawn for `state` for `hold`.
 - **Targets.** `home` (priority 1, the subject's lift rect); `pane:<key>` (priority 2, a pane's rect: its five regions,
-  with the sides a run neighbor keeps); `part:<pane key>:<part key>` (priority 1, an adapter's part, a join, a slot giving
+  with the sides a run neighbor keeps, and its home band a zone of home); `part:<pane key>:<part key>` (priority 1, an adapter's part, a join, a slot giving
   the index). Each has `pane` and `at`, and `part` or `home` where it is one. A still pane has no target; on the lift
   the subject's own slot has none either. `options.key(pane)` gives the key in an id (default `String`; keys must be
   unique across panes).
@@ -811,17 +811,25 @@ hit, with its one hold, and the first call's options stand. The design page has 
 - **The run neighbor.** Judged once on the lift tree when the release leaves a slot. The pane's bounds across the run
   are the subject's within 0.5 px. The sides gone are those whose insert gives the lift's arrangement or the swap's.
   The pane's regions are then taken with `sides` the rest, and `centerX` (a run along y) or `centerY` (along x) set to
-  `neighborSwap`, 0.56. A target that is a stack's drawn member counts as the pane it stands for. The rule removes sides
-  first; home then takes what remains that gives the lift back. A run neighbor is found on the tree, not by
+  `neighborSwap`, 0.56. A target that is a stack's drawn member counts as the pane it stands for. The far side's strip
+  belongs to the swap. The facing side (the gone side whose insert gives the lift's arrangement) is home over a band at
+  that end of the center rectangle, its full width across the run: as deep as the pane's edge band there (the
+  distance from that edge to the center the five regions would have, with the hit's `regions`) and at most a quarter
+  of the pane along the run (the pane as the basis draws it). The band is a zone of home itself, beside the lift rect:
+  the place at a point in it is `"home"`, and a hold at home stays the same hold there. A part over it wins, and the
+  swap's visible part is the center less the band. A run neighbor is found on the tree, not by
   `neighbor(rects, from, direction)` (the nearest pane by rects).
 - **A rebuild.** A changed tree or area under a drag takes a new drag and a new hit; a `TilingHold` names places of
   the hit it came from, so the hold starts afresh.
 - **Conformance.** `tilingHitConformance(trees, options, hitOptions?, limit?)` runs the properties of
   `TILING_HIT_PROPERTIES` on every subject of each tree (`tilingSubjects`) and both bases, over seeded points, walks and
-  sweeps, and gives `{ ok, failures, counts, reported }`: the first `limit` failures (default 20) in words, per property
-  how many checks ran and failed, and `reported`, the rows counted and not failed, all on the base (`swapsBeside`, a
-  swap whose landing lies beside the pointer; `insertsMoveOthers`, an insert or join that moves other panes; and
-  `insertsMoveOthersBeside`, those of them whose landing does not contain the pointer). Under a fold it adds
+  sweeps, and gives `{ ok, failures, counts, reported, facingBands }`: the first `limit` failures (default 20) in words,
+  per property how many checks ran and failed, `reported`, the rows counted and not failed, all on the base
+  (`swapsBeside`, a swap whose landing lies beside the pointer; `insertsMoveOthers`, an insert or join that moves other
+  panes; and `insertsMoveOthersBeside`, those of them whose landing does not contain the pointer), and `facingBands`,
+  the run neighbors whose facing band `neighbor-facing-band` checked, per lift and basis (`x`, `y`: the run's axis;
+  `before`, `after`: the neighbor's side of the subject; `short`: at most 64 px along the run; `group`: a tab group),
+  for a test's floors. Under a fold it adds
   `spine-no-place` (per hold and the frame drawn for it) and `named-case-refused`, and skips a subject the lift does
   not draw.
 - **Over a fold.** A painted strip is read as painted and moves nothing. The frame on screen is the lift on the lift
