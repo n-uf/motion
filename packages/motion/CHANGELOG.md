@@ -5,6 +5,10 @@ within the month), the same scheme as `@n-uf/hypr-tiling`.
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.17
+
+No changes in `@n-uf/motion`. Released in step with `@n-uf/placement` and `@n-uf/docking`, which share the version.
+
 ## 26.12.16
 
 - `./drag`, **a fling up a rail no longer shows "Can't go here" past 52 px** (behavior change). An item flung up an

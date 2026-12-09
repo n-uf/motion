@@ -7,6 +7,10 @@ package, the docking model shipped as `@n-uf/placement/scene` and `/scene/cases`
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.17
+
+No changes in `@n-uf/docking`. Released in step with `@n-uf/motion` and `@n-uf/placement`, which share the version.
+
 ## 26.12.16
 
 - **Fixed: a release on a closed column's band could open a new column** (26.12.15). Where a side shows no column but
