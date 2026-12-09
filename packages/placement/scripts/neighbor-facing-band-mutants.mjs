@@ -56,6 +56,12 @@ const MUTANTS = [
     ],
     by: [HIT, PROPERTY, TEST],
   },
+  {
+    n: 4,
+    what: "facing band: the band is always a quarter of the pane, deeper than its edge band where that is less (a pane of 40 to 48 px)",
+    patches: [[hit, "const depth = Math.min(edgeBand, HOME_BAND_MAX * along);", "const depth = HOME_BAND_MAX * along;"]],
+    by: [HIT, PROPERTY, TEST],
+  },
 ];
 
 await runMutants({ startVitest, packagePath: "packages/placement", mutants: MUTANTS });
