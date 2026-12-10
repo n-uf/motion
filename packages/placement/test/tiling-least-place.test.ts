@@ -132,9 +132,9 @@ describe("A least size that depends on place", () => {
           if (a.refusal && a.refusal.code !== "fit") continue;
           const sub = { kind: "pane", pane: subject } as const;
           if (held.kind !== "swap" && held.kind !== "beside" && held.kind !== "join") continue;
-          const changedTree = ops.normalize!(
-            held.kind === "swap" ? ops.swap(s.tree, sub, held.at) : held.kind === "beside" ? ops.beside(drag.base.tree, sub, held.at, held.side, { kind: "half" }) : ops.join!(drag.base.tree, sub, held.at),
-          );
+          const raw =
+            held.kind === "swap" ? ops.swap(s.tree, sub, held.at) : held.kind === "beside" ? ops.beside(drag.base.tree, sub, held.at, held.side, { kind: "half" }) : ops.join!(drag.base.tree, sub, held.at);
+          const changedTree = ops.normalize!(raw!);
           const changed = changedTree.split!;
           const join = held.kind === "join";
           if (join) joins.judged++;

@@ -238,6 +238,7 @@ describe("tilingDrag: refusals", () => {
       ...ops,
       beside: (t, s, at, side, size) => {
         const placed = ops.beside(t, s, at, side, size);
+        if (!placed) return null;
         const thin = (n: StackedSplit<string>["split"]): StackedSplit<string>["split"] =>
           !n || "pane" in n ? n : n.ratio === 0.5 && "pane" in n.b && n.b.pane === "a" ? { ...n, ratio: 0.95 } : { ...n, a: thin(n.a)!, b: thin(n.b)! };
         return { ...placed, split: thin(placed.split) };
@@ -331,6 +332,7 @@ describe("tilingConformance", () => {
       ...ops,
       swap: (t, s, at) => {
         const swapped = ops.swap(t, s, at);
+        if (!swapped) return null;
         return s.kind === "pane" && ops.stackOf!(t, at) ? { split: swapped.split } : swapped;
       },
     };

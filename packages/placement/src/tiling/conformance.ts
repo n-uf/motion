@@ -24,6 +24,8 @@ export const TILING_PROPERTIES = [
   "one-layout",
   /** Under a fold, every pane the base folds is refused `folded` for every kind of place (a swap with the stack a tab is torn from stays `self`). */
   "folded-refused",
+  /** A place withheld by the adapter (`ops.swap`, `ops.beside` or `ops.join` returning null) is refused `withheld` with the lift tree and nothing moved, opened or closed; an accepted or `fit`-refused place comes from a non-null `ops.*` result. */
+  "withheld-refused",
   /**
    * A swap puts the partner in the subject's lift rect and the subject in the partner's, and the others keep theirs.
    * Not checked under per-child layout callbacks (`fixed`, `fixedAcross`, `floor`), which may move the ratios, nor
@@ -245,6 +247,12 @@ export function tilingConformance<T, K>(trees: Iterable<T>, options: TilingDragO
           check("folded-refused", code === "folded" || (own && code === "self"), () => `${show(h)}: the base folds ${String(at)}, refused ${code ?? "nothing"}`);
         }
       }
+      const rawChange = (h: Exclude<TilingHeld<K>, { kind: "home" }>): T | null =>
+        h.kind === "swap"
+          ? ops.swap(tree, subject, h.at)
+          : h.kind === "beside"
+            ? ops.beside(ops.release(tree, subject), subject, h.at, h.side, { kind: "half" })
+            : ops.join!(ops.release(tree, subject), subject, h.at, h.index);
       for (const h of held) {
         const a = drag.after(h);
         check("nothing-changes", drag.after(h) === a, () => `${show(h)}: after() gave a new object for the same place`);
@@ -259,7 +267,22 @@ export function tilingConformance<T, K>(trees: Iterable<T>, options: TilingDragO
         );
         if (a.refusal) {
           check("one-layout", a.tree === tree && a.landing === null && a.moved.length === 0, () => `${show(h)}: refused (${a.refusal!.code}) but not the lift`);
+          if (h.kind !== "home" && a.refusal.code === "withheld") {
+            const raw = rawChange(h);
+            check(
+              "withheld-refused",
+              a.tree === tree && a.landing === null && a.moved.length === 0 && a.opened.length === 0 && a.closed.length === 0 && raw === null,
+              () => `${show(h)}: refused withheld, but ${raw !== null ? "the adapter returned a tree" : "not the lift with nothing moved, opened or closed"}`,
+            );
+          } else if (h.kind !== "home" && a.refusal.code === "fit") {
+            const raw = rawChange(h);
+            check("withheld-refused", raw !== null, () => `${show(h)}: refused fit, but the adapter returned null (withheld)`);
+          }
           continue;
+        }
+        const raw = h.kind === "home" ? null : rawChange(h);
+        if (h.kind !== "home") {
+          check("withheld-refused", raw !== null, () => `${show(h)}: accepted, but the adapter returned null (withheld)`);
         }
         const own = drawnAs(a.tree, key);
         const again = lay(a.tree, a.order);
@@ -274,7 +297,7 @@ export function tilingConformance<T, K>(trees: Iterable<T>, options: TilingDragO
         // ratios themselves: the exchange is then what those callbacks make of it, and is not checked. Under a fold a
         // swap can change which pane comes first, and so which side of a fold shows: not checked either.
         // A swap where a pane gave way writes ratios: the exchange is then the give-way's, and is not checked.
-        const gaveWay = h.kind === "swap" && !sameData(a.tree, norm(ops.swap(tree, subject, h.at)));
+        const gaveWay = h.kind === "swap" && raw !== null && !sameData(a.tree, norm(raw));
         if (h.kind === "swap" && !callbacks && !options.fold && !gaveWay) {
           const partner = drawnAs(a.tree, h.at);
           const exchanged = near(a.layout.get(partner), subjectLift) && near(a.layout.get(own), liftOf(h.at));
@@ -305,9 +328,7 @@ export function tilingConformance<T, K>(trees: Iterable<T>, options: TilingDragO
           }
         }
         if (h.kind === "beside" || h.kind === "join") {
-          const released = ops.release(tree, subject);
-          const changed = h.kind === "beside" ? ops.beside(released, subject, h.at, h.side, { kind: "half" }) : ops.join!(released, subject, h.at, h.index);
-          check("release-first", sameData(a.tree, withRatiosOf(norm(changed), a.tree)), () => `${show(h)}: after().tree is not normalize(change(release(tree))), its ratios aside`);
+          check("release-first", raw !== null && sameData(a.tree, withRatiosOf(norm(raw), a.tree)), () => `${show(h)}: after().tree is not normalize(change(release(tree))), its ratios aside`);
         }
         if (subject.kind === "stack" && h.kind !== "home") {
           const ms = subject.stack.members;
