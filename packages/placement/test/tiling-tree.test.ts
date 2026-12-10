@@ -47,7 +47,7 @@ describe("split ids and layoutSplitTree", () => {
   it("reports each split that has an id: its box, axis, ratio, the strip between its two sides, the step that decided it and its needs", () => {
     const { panes, splits } = layoutSplitTree(tree, AREA, { gap: 6, handle: 4 });
     expect([...splits.keys()]).toEqual(["root", "side"]);
-    expect(splits.get("root")).toEqual({ rect: AREA, axis: "x", ratio: 0.3, divider: { x: 295, y: 0, width: 10, height: 600 }, step: "ratio", needs: null });
+    expect(splits.get("root")).toEqual({ rect: AREA, axis: "x", ratio: 0.3, divider: { x: 295, y: 0, width: 10, height: 600 }, step: "ratio", needs: null, caps: null });
     // With floors, the needs this split read of its two sides.
     expect(layoutSplitTree(tree, AREA, { gap: 6, handle: 4, floor: () => ({ min: 30 }) }).splits.get("root")!.needs).toEqual([30, 30]);
     const side = splits.get("side")!;

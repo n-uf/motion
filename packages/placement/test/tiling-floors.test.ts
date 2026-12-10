@@ -135,7 +135,7 @@ describe("fixed lengths along a split", () => {
 
   it("reports the boundary as a ratio, the middle of the gutter over the extent, and no divider", () => {
     const { splits } = layoutSplitTree(pair({ ratio: 0.3 }), AREA, { gap: 6, handle: 4, fixed: fixedBy({ a: { length: 200 } }) });
-    expect(splits.get("s")).toEqual({ rect: AREA, axis: "x", ratio: 0.205, divider: null, step: "fixed", needs: null });
+    expect(splits.get("s")).toEqual({ rect: AREA, axis: "x", ratio: 0.205, divider: null, step: "fixed", needs: null, caps: null });
     const keep = layoutSplitTree(pair(), AREA, { gap: 10, fixed: fixedBy({ a: { length: 200, keep: true }, b: { length: 300, keep: true } }) }).splits.get("s")!;
     expect([keep.ratio, keep.divider, keep.step]).toEqual([0.205, null, "kept"]);
     // A length that did not apply leaves the ratio's divider.

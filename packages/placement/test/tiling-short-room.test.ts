@@ -673,7 +673,8 @@ describe("Without min, nothing moves outside a short room", () => {
       }
       const then = laySplitTree261215(tree, area, options);
       expect(now.panes, "without min: byte-equal outside a short room").toEqual(then.panes);
-      expect(now.splits, "without min: byte-equal outside a short room").toEqual(then.splits);
+      expect(new Map([...now.splits].map(([id, { caps, ...rest }]) => [id, rest])), "without min: byte-equal outside a short room").toEqual(then.splits);
+      for (const g of now.splits.values()) expect(g.caps, "without max: caps is null").toBeNull();
       compared++;
     }
     expect(compared, "layouts with no short room").toBeGreaterThan(1000);
