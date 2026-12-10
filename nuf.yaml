@@ -17,3 +17,21 @@ checks:
     # The motion and placement packages' tests. Docking's own tests (about 11 minutes, plus the sweep, on a 4-core runner) do not fit
     # the 20-minute job limit of a 2-core machine, so they stay with the repository's own CI.
     - { name: test, run: [sh, -c, "pnpm --filter @n-uf/motion test && pnpm --filter @n-uf/placement test"], timeout: 13m, proving: true }
+  check-quick:
+    - tools
+    - install
+    - { name: check-quick, run: [sh, -c, "unset LIVE_LIBS && pnpm check:quick"], timeout: 13m, proving: true }
+  mutants:
+    - tools
+    - install
+    - name: mutants
+      run: [sh, -c, 'set -eu; unset LIVE_LIBS; for f in packages/motion/scripts/*-mutants.mjs packages/placement/scripts/*-mutants.mjs; do echo "=== $f ==="; (cd "$(dirname "$f")/.." && node "scripts/$(basename "$f")"); done']
+      timeout: 13m
+      proving: true
+  mutants-docking:
+    - tools
+    - install
+    - name: mutants-docking
+      run: [sh, -c, 'set -eu; unset LIVE_LIBS; for f in packages/docking/scripts/*-mutants.mjs; do echo "=== $f ==="; (cd packages/docking && node "scripts/$(basename "$f")"); done']
+      timeout: 13m
+      proving: true
