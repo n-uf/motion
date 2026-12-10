@@ -475,7 +475,8 @@ function seededChanges(seed: number, trees: number, visit: (c: SeededChange) => 
         if (pane === at) continue;
         const subject = { kind: "pane", pane } as const;
         for (const side of [null, "left", "right", "top", "bottom"] as const) {
-          const changed = ops.normalize!(side ? ops.beside(ops.release({ split: tree }, subject), subject, at, side, { kind: "half" }) : ops.swap({ split: tree }, subject, at));
+          const raw = side ? ops.beside(ops.release({ split: tree }, subject), subject, at, side, { kind: "half" }) : ops.swap({ split: tree }, subject, at);
+          const changed = ops.normalize!(raw!);
           const split = ops.split(changed)!;
           let result: SeededChange["result"] = null;
           let thrown: unknown;
@@ -596,7 +597,7 @@ describe("A change writes what its solve decided and the next layout will read",
       collapsed.set(shut, { box: { ...panes.get(shut)!.box, [dim(pin.axis)]: 28 }, pin: { axis: pin.axis, length: 28, keep: true } });
       const cramped = { x: 0, y: 0, width: 160 + rnd() * 400, height: 120 + rnd() * 300 };
       const before = layoutSplitTree(tree, cramped, chrome(collapsed)).panes;
-      const swapped = ops.swap({ split: tree }, { kind: "pane", pane: others[0]! }, others[1]!);
+      const swapped = ops.swap({ split: tree }, { kind: "pane", pane: others[0]! }, others[1]!)!;
       // Home: the changed tree with the pane open, where everything fits; its pin decides it where drawn at the pin.
       const home = layoutSplitTree(ops.split(swapped), roomy, chrome(panes)).panes.get(shut)!;
       const atPin = Math.abs(lengthOf(home, pin.axis) - pin.length) <= 1e-6;

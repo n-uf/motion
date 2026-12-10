@@ -82,6 +82,12 @@ export const TILING_HIT_PROPERTIES = [
    * every place on it is refused `folded`: the pointer over it holds nothing and names the refused place.
    */
   "named-case-refused",
+  /**
+   * For every zone withheld by the adapter (`drag.after(held).refusal?.code === "withheld"`): at uncovered sample points
+   * with `{ shown: null }`, `placeAt` and `hold(null, p)` are null, `read` reports `{ held: null, refused: held, mark:
+   * null }`, `drawn` is `base` on the base basis and `lift` on the lift basis, and `release` commits the lift tree.
+   */
+  "withheld-refused",
 ] as const;
 
 export type TilingHitProperty = (typeof TILING_HIT_PROPERTIES)[number];
@@ -282,9 +288,20 @@ export function tilingHitConformanceRun<T, K>(
       return s ? items(s, null).join(";") : "";
     };
     const liftFlat = flatOf(ops.normalize ? ops.normalize(drag.lift.tree) : drag.lift.tree);
-    const changed = (h: { kind: "swap"; at: K } | { kind: "beside"; at: K; side: Side }): T => {
+    const refusalBefore = (h: { kind: "swap"; at: K } | { kind: "beside"; at: K; side: Side }): boolean => {
+      if (inSubject(h.at)) return true;
+      if (h.kind === "swap") {
+        const own = stackOf(drag.lift.tree, subjectKey);
+        if (own && stackOf(drag.lift.tree, h.at)?.id === own.id) return true;
+      }
+      if (!drag.base.layout.has(h.at)) return true;
+      if (options.still?.(h.at)) return true;
+      return false;
+    };
+    const changed = (h: { kind: "swap"; at: K } | { kind: "beside"; at: K; side: Side }): T | null => {
+      if (refusalBefore(h)) return null;
       const t = h.kind === "swap" ? ops.swap(drag.lift.tree, subject, h.at) : ops.beside(ops.release(drag.lift.tree, subject), subject, h.at, h.side, { kind: "half" });
-      return ops.normalize ? ops.normalize(t) : t;
+      return t === null ? null : ops.normalize ? ops.normalize(t) : t;
     };
     const masterIn = (n: Split<K> | null): boolean => !!n && !("pane" in n) && (!!n.master || masterIn(n.a) || masterIn(n.b));
     const hasMaster = masterIn(ops.split(drag.lift.tree));
@@ -308,12 +325,15 @@ export function tilingHitConformanceRun<T, K>(
      * asks this of every pane; the drag's own rule judges only a whole child of a run next to the subject.
      */
     const sidesOf = (at: K): Side[] => {
-      const swap = flatOf(changed({ kind: "swap", at }));
+      const swapTree = changed({ kind: "swap", at });
+      const swap = swapTree === null ? null : flatOf(swapTree);
       const r = drag.lift.layout.get(at);
       const same = (a: number, b: number): boolean => Math.abs(a - b) <= 0.5;
       return (["top", "right", "bottom", "left"] as Side[]).filter((side) => {
-        const f = flatOf(changed({ kind: "beside", at, side }));
-        if (f !== liftFlat && f !== swap) return true;
+        const sideTree = changed({ kind: "beside", at, side });
+        if (sideTree === null) return true;
+        const f = flatOf(sideTree);
+        if (f !== liftFlat && (swap === null || f !== swap)) return true;
         if (!home || !r || meetInMaster(subjectDrawn, at)) return true;
         const across = side === "top" || side === "bottom" ? same(r.x, home.x) && same(r.width, home.width) : same(r.y, home.y) && same(r.height, home.height);
         return !across;
@@ -402,7 +422,12 @@ export function tilingHitConformanceRun<T, K>(
       const at = atOf(pane);
       if (at === null || options.still?.(at)) continue;
       const sides = sidesOf(at);
-      const facing = (["top", "right", "bottom", "left"] as Side[]).find((s) => !sides.includes(s) && flatOf(changed({ kind: "beside", at, side: s })) === liftFlat) ?? null;
+      const facing =
+        (["top", "right", "bottom", "left"] as Side[]).find((s) => {
+          if (sides.includes(s)) return false;
+          const t = changed({ kind: "beside", at, side: s });
+          return t !== null && flatOf(t) === liftFlat;
+        }) ?? null;
       panes.push({ pane, at, rect, sides, facing, band: facing ? bandOf(rect, sides, facing) : null });
     }
     const live = (h: TilingHeld<K>): boolean => h.kind === "home" || drag.after(h).refusal === null;
@@ -536,7 +561,8 @@ export function tilingHitConformanceRun<T, K>(
           // A side kept by the bounds clause whose insert gives the lift's arrangement reads as home.
           if (live(want) && regionOf(r, p, pn.sides) === side) check("new-arrangement-sides", isSide || (givesLift(want) && got?.kind === "home"), () => `${String(pn.at)} reads ${show(got)} at its ${side} edge, a new arrangement`);
         } else {
-          check("new-arrangement-sides", !isSide, () => `${String(pn.at)} offers its ${side} insert, which gives the ${flatOf(changed(want)) === liftFlat ? "lift's" : "swap's"} arrangement`);
+          const t = changed(want);
+          check("new-arrangement-sides", !isSide, () => `${String(pn.at)} offers its ${side} insert, which gives the ${t !== null && flatOf(t) === liftFlat ? "lift's" : "swap's"} arrangement`);
         }
       }
     }
@@ -844,6 +870,95 @@ export function tilingHitConformanceRun<T, K>(
           target?.at === at && codes.every((code) => code === "folded") && hit.placeAt(c) === null && read.held === null && read.refused !== null,
           () => `${String(pane)}, open at the lift and folded in the base as ${String(at)}: target ${target ? String(target.at) : "none"}, refusals ${codes.join(",")}, place ${hit.placeAt(c)}, refused ${show(read.refused)}`,
         );
+      }
+    }
+
+    // ---- withheld-refused: for every zone whose `drag.after(held).refusal?.code === "withheld"`, at uncovered sample
+    // points with `{ shown: null }`: `placeAt` and `hold(null, p)` are null, `read` reports `{ held: null, refused:
+    // held, mark: null }`, `drawn` is `base` on `"base"` / `lift` on `"lift"`, `release` commits the lift tree, and a
+    // hold on home does not stick over withheld zones far from home.
+    const nearRect = (r: Rect, p: Point, pad: number): boolean => p.x >= r.x - pad && p.x <= r.x + r.width + pad && p.y >= r.y - pad && p.y <= r.y + r.height + pad;
+    const homeSources: Rect[] = [];
+    if (home) homeSources.push(home);
+    for (const pn of panes) {
+      if (pn.band) homeSources.push(pn.band);
+      const members = stackOf(laid.tree, pn.pane)?.members ?? [pn.pane];
+      const hasLiveLiftPlace =
+        (live({ kind: "swap", at: pn.at }) && givesLift({ kind: "swap", at: pn.at })) ||
+        pn.sides.some((side) => live({ kind: "beside", at: pn.at, side }) && givesLift({ kind: "beside", at: pn.at, side })) ||
+        (ops.parts?.(laid.tree, pn.pane, pn.rect) ?? []).some((part) => {
+          if (live({ kind: "join", at: pn.at }) && givesLift({ kind: "join", at: pn.at })) return true;
+          return (part.slots ?? []).some((_, i) => {
+            const index = i < members.length ? members.slice(0, i).filter((m) => !inSubject(m)).length : undefined;
+            const h: TilingHeld<K> = index === undefined ? { kind: "join", at: pn.at } : { kind: "join", at: pn.at, index };
+            return live(h) && givesLift(h);
+          });
+        });
+      if (hasLiveLiftPlace) homeSources.push(pn.rect);
+    }
+    const nearHomeSource = (p: Point): boolean =>
+      drag.lift.folds.some((f, i) => f.railOf === i && inside(f.rail, p)) || homeSources.some((r) => nearRect(r, p, edge + 1));
+    const withheldProbes: Point[] = [...samples];
+    for (const pn of panes) {
+      const r = pn.rect;
+      if (drag.after({ kind: "swap", at: pn.at }).refusal?.code === "withheld") {
+        const box = regionBox(r, "center", pn.sides);
+        withheldProbes.push({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+        if (pn.band && pn.facing) {
+          const b = pn.band;
+          if (pn.facing === "top") withheldProbes.push({ x: box.x + box.width / 2, y: (b.y + b.height + box.y + box.height) / 2 });
+          else if (pn.facing === "bottom") withheldProbes.push({ x: box.x + box.width / 2, y: (box.y + b.y) / 2 });
+          else if (pn.facing === "left") withheldProbes.push({ x: (b.x + b.width + box.x + box.width) / 2, y: box.y + box.height / 2 });
+          else withheldProbes.push({ x: (box.x + b.x) / 2, y: box.y + box.height / 2 });
+        }
+      }
+      for (const side of pn.sides) {
+        if (drag.after({ kind: "beside", at: pn.at, side }).refusal?.code !== "withheld") continue;
+        const box = regionBox(r, side, pn.sides);
+        withheldProbes.push({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+        if (r.width >= 4 && r.height >= 4) {
+          withheldProbes.push(
+            side === "top"
+              ? { x: r.x + r.width / 2, y: r.y + 1 }
+              : side === "bottom"
+                ? { x: r.x + r.width / 2, y: r.y + r.height - 1 }
+                : side === "left"
+                  ? { x: r.x + 1, y: r.y + r.height / 2 }
+                  : { x: r.x + r.width - 1, y: r.y + r.height / 2 },
+          );
+        }
+      }
+      for (const part of ops.parts?.(laid.tree, pn.pane, r) ?? []) {
+        withheldProbes.push({ x: part.rect.x + part.rect.width / 2, y: part.rect.y + part.rect.height / 2 });
+        for (const s of part.slots ?? []) withheldProbes.push({ x: s.x + s.width / 2, y: s.y + s.height / 2 });
+      }
+    }
+    const wantDrawn = basis === "base" ? drag.base : drag.lift;
+    for (const p of withheldProbes) {
+      const e = expectAt(p);
+      if (e.tie || e.raw !== null || !e.refused || drag.after(e.refused).refusal?.code !== "withheld") continue;
+      frame(FAR);
+      const read = hit.read({ shown: null }, p);
+      const place = hit.placeAt(p);
+      const held0 = hit.hold(null, p);
+      const drawn = hit.drawn(read);
+      const released = hit.release(read);
+      check(
+        "withheld-refused",
+        place === null &&
+          held0 === null &&
+          read.held === null &&
+          show(read.refused) === show(e.refused) &&
+          read.mark === null &&
+          drawn === wantDrawn &&
+          released.tree === drag.lift.tree,
+        () =>
+          `over withheld ${show(e.refused)} at ${p.x.toFixed(1)},${p.y.toFixed(1)}: placeAt=${String(place)}, hold=${holdName(held0)}, held=${show(read.held)}, refused=${show(read.refused)}, mark=${read.mark ? read.mark.kind : "null"}, drawn=${drawn === wantDrawn ? "ok" : "wrong"}, release=${released.tree === drag.lift.tree ? "lift" : "other"}`,
+      );
+      if (home !== null && !nearHomeSource(p)) {
+        const fromHome: TilingHold = { place: "home", from: { x: home.x + home.width / 2, y: home.y + home.height / 2 } };
+        const heldFromHome = hit.hold(fromHome, p);
+        check("withheld-refused", heldFromHome === null, () => `over withheld ${show(e.refused)} at ${p.x.toFixed(1)},${p.y.toFixed(1)} (far from home): hold(home, p) kept ${holdName(heldFromHome)}`);
       }
     }
 

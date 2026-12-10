@@ -344,9 +344,11 @@ describe("tilingHitConformance: every property", () => {
   it("hold on the reference adapter, panes and stacks, both bases", () => {
     const r = tilingHitConformance([three, stacked, ...runs, ...trees(11, 12, false), ...trees(23, 10, true)], opts());
     expect(r.failures).toEqual([]);
-    // `spine-no-place` and `named-case-refused` check only under a fold (test/tiling-fold-hit.test.ts runs them).
-    const foldOnly = new Set(["spine-no-place", "named-case-refused"]);
-    for (const [p, c] of Object.entries(r.counts)) if (!foldOnly.has(p)) expect(c.checked, p).toBeGreaterThan(0);
+    // `spine-no-place` and `named-case-refused` check only under a fold (test/tiling-fold-hit.test.ts runs them);
+    // `withheld-refused` checks only when the adapter withholds a place (test/tiling-withheld.test.ts runs it).
+    const conditional = new Set(["spine-no-place", "named-case-refused", "withheld-refused"]);
+    for (const [p, c] of Object.entries(r.counts)) if (!conditional.has(p)) expect(c.checked, p).toBeGreaterThan(0);
+    expect(r.counts["withheld-refused"].checked, "nothing withheld on splitTreeOps").toBe(0);
     expect(r.ok).toBe(true);
   });
 
