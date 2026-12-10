@@ -252,7 +252,7 @@ const MUTANTS = [
     n: 36,
     what: "a kept split drawn on the count's pair, not its sides' chosen needs",
     patches: [
-      [plan, "const laid = layOutKept(node, rect, chosenNeed(decided.a, axis, node), chosenNeed(decided.b, axis, node));", "const laid = layOutKept(node, rect, decided.pair.a, decided.pair.b);"],
+      [plan, "const laid = layOutKept(node, rect, chosenNeed(decided.a, axis, node), chosenNeed(decided.b, axis, node), caps, true);", "const laid = layOutKept(node, rect, decided.pair.a, decided.pair.b, caps, true);"],
     ],
     by: [LAYOUT, /needs are the chosen pair/],
   },
@@ -265,7 +265,7 @@ const MUTANTS = [
   {
     n: 38,
     what: "a fold's chosen need from its open side only",
-    patches: [[plan, 'for (const side of ["a", "b"] as const) {', "for (const side of [decided.open] as const) {"]],
+    patches: [[plan, 'for (const side of ["a", "b"] as const) {\n        const { layout, decided: open } = decided.sides[side];\n        need =', 'for (const side of [decided.open] as const) {\n        const { layout, decided: open } = decided.sides[side];\n        need =']],
     by: [LAYOUTS, /plain: differences/],
   },
   {

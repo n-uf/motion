@@ -27,7 +27,7 @@ const MUTANTS = [
     what: "a split a ratio decides reads the least size as its need (a divider can no longer take a pane past its box)",
     patches: [
       [layout, PINNED, "const pinned = !!ctx.options.min;"],
-      [decision, "const nA = Math.max(needA, net);", "const nA = Math.max(needA, net, px(a.least));"],
+      [decision, "const nA = Math.max(needA, Math.min(rawNet, effCapA));", "const nA = Math.max(needA, Math.min(rawNet, effCapA), px(a.least));"],
     ],
     by: [SHORT, /a split a ratio decides reads no least size/],
   },
@@ -112,7 +112,14 @@ const MUTANTS = [
   {
     n: 13,
     what: "the aim also chooses the ratio of a split a kept length decides",
-    patches: [[layout, 'if (!aim || (d.step !== "ratio" && d.step !== "squeezed")) return null;', 'if (!aim || (d.step !== "ratio" && d.step !== "squeezed" && d.step !== "kept")) return null;']],
+    patches: [
+      [layout, 'if (!aim || (d.step !== "ratio" && d.step !== "squeezed")) return null;', 'if (!aim || (d.step !== "ratio" && d.step !== "squeezed" && d.step !== "kept")) return null;'],
+      [
+        layout,
+        'if (d.step === "squeezed" || !(Math.abs(d.ratio - before.ratio) <= 1e-9)) ctx.options.aim!.read.add(tree);',
+        'if (d.step === "squeezed" || d.step === "kept" || !(Math.abs(d.ratio - before.ratio) <= 1e-9)) ctx.options.aim!.read.add(tree);',
+      ],
+    ],
     by: [SHORT, /no change writes the ratio of a split whose side is collapsed/],
   },
   {
