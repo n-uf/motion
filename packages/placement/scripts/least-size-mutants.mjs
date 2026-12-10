@@ -162,7 +162,13 @@ const MUTANTS = [
   {
     n: 18,
     what: "a fold asks min afresh in each layout it makes (not once per tree)",
-    patches: [["src/tiling/fold-plan.ts", "const options: AimedSplitOptions<K> = given.min ? { ...given, min: askOnce(given.min) } : given;", "const options: AimedSplitOptions<K> = given;"]],
+    patches: [
+      [
+        "src/tiling/fold-plan.ts",
+        "      ? { ...given, ...(given.min ? { min: askOnce(given.min) } : {}), ...(given.max ? { max: askOnceMax(given.max) } : {}) }",
+        "      ? { ...given, ...(given.max ? { max: askOnceMax(given.max) } : {}) }",
+      ],
+    ],
     by: [PLACE, /once per tree under a fold: pane \d+ asked once/],
   },
 ];
