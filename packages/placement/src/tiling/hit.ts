@@ -247,8 +247,8 @@ export interface TilingHitContext<T, K> {
   readonly after: (held: TilingHeld<K>) => TilingAfter<T, K>;
   /** A tree laid out on the drag's stage. */
   readonly lay: (tree: T) => TilingLaidOut<T, K>;
-  /** The tree a swap or a side makes, whatever room it has (normalized). */
-  readonly changeOf: (held: { kind: "swap"; at: K } | { kind: "beside"; at: K; side: Side }) => T;
+  /** The tree a swap or a side makes, whatever room it has (normalized), or null when refused before layout or withheld. */
+  readonly changeOf: (held: { kind: "swap"; at: K } | { kind: "beside"; at: K; side: Side }) => T | null;
   /** The host's offset of each rail of the frame drawn (`TilingDragOptions.railOffset`). */
   readonly railOffset?: RailOffset<K>;
 }
@@ -549,9 +549,18 @@ export function createTilingHit<T, K>(ctx: TilingHitContext<T, K>, basis: Tiling
         const r = lift.layout.get(e.pane);
         const same = (a: number, b: number): boolean => Math.abs(a - b) <= 0.5;
         if (!r || (axis === "y" ? !same(r.x, home.x) || !same(r.width, home.width) : !same(r.y, home.y) || !same(r.height, home.height))) continue;
-        const swap = arrangementOf(ctx.changeOf({ kind: "swap", at: e.pane }));
-        const gives = new Map(([facing, far] as const).map((side) => [side, arrangementOf(ctx.changeOf({ kind: "beside", at: e.pane, side }))]));
-        const sides = ([facing, far] as const).filter((side) => gives.get(side) === liftArrangement || gives.get(side) === swap);
+        const swapTree = ctx.changeOf({ kind: "swap", at: e.pane });
+        const swap = swapTree === null ? null : arrangementOf(swapTree);
+        const gives = new Map<Side, string | null>(
+          ([facing, far] as const).map((side) => {
+            const sideTree = ctx.changeOf({ kind: "beside", at: e.pane, side });
+            return [side, sideTree === null ? null : arrangementOf(sideTree)];
+          }),
+        );
+        const sides = ([facing, far] as const).filter((side) => {
+          const arr = gives.get(side);
+          return arr !== null && (arr === liftArrangement || (swap !== null && arr === swap));
+        });
         // The facing side whose insert gives the lift back: its band is home.
         if (sides.length) goneSides.set(e.pane, { axis, sides, facing: gives.get(facing) === liftArrangement ? facing : null });
       }
