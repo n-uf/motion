@@ -929,6 +929,7 @@ interface FixedLength { length: number; keep?: boolean }
 interface FoldingSplitOptions<K> extends SplitOptions<K> { fold?: SplitFold<K> }
 interface MasterOptions { count?: number; side?: Side }
 type LeastSize<K> = (pane: K, tree: Split<K>) => Size
+type MaxSize<K> = (pane: K, tree: Split<K>) => Partial<Size> | undefined
 interface MinLength { min: number; net?: boolean }
 type OrderLayout = <K>(panes: K[], area: Rect, options?: OrderOptions) => Map<K, Rect>
 type OrderOptions = TileOptions & MasterOptions
@@ -949,15 +950,16 @@ interface SplitFold<K> {
   weight?: (pane: K) => 0 | 1;
 }
 interface SplitFoldGeometry<K> { id: string | undefined; axis: Axis; open: "a" | "b"; edge: Side; rect: Rect; openRect: Rect; spine: Rect; rail: Rect; railOf: number; parent: number | null; panes: readonly K[]; target: K | null }
-interface SplitGeometry { rect: Rect; axis: "x" | "y"; ratio: number; divider: Rect | null; step: SplitStep; needs: readonly [number, number] | null }
+interface SplitGeometry { rect: Rect; axis: "x" | "y"; ratio: number; divider: Rect | null; step: SplitStep; needs: readonly [number, number] | null; caps: readonly [number, number] | null }
 interface SplitLayout<K> { panes: Map<K, Rect>; splits: Map<string, SplitGeometry>; spines: Map<K, Rect>; folds: readonly SplitFoldGeometry<K>[] }
 interface SplitOptions<K> extends TileOptions {
   fixed?: (child: Split<K>, axis: Axis) => FixedLength | undefined;
   fixedAcross?: (child: Split<K>, axis: Axis) => number | undefined;
   floor?: (child: Split<K>, axis: Axis, split: Split<K>) => MinLength;
   min?: LeastSize<K>;
+  max?: MaxSize<K>;
 }
-interface SplitSide { need?: number; net?: boolean; fixed?: FixedLength; least?: number }
+interface SplitSide { need?: number; net?: boolean; fixed?: FixedLength; least?: number; max?: number }
 type SplitStep = "no-room" | "kept" | "fixed" | "ratio" | "squeezed"
 interface SplitTreeOpsOptions<K> { bar?: number; tab?: (member: K) => number }
 interface StackedSplit<K> { split: Split<K> | null; stacks?: TilingStack<K>[] }
