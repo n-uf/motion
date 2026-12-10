@@ -1014,7 +1014,7 @@ type TilingMark<K> = { kind: "beside"; at: K; side: Side; rect: Rect; } | { kind
 interface TilingMove<K> { pane: K; from: Rect; to: Rect }
 interface TilingPart { key: string; rect: Rect; slots?: Rect[] }
 type TilingProperty = (typeof TILING_PROPERTIES)[number]
-type TilingRefusal<K> = { code: "self" | "still" | "missing" | "folded" | "join"; } | TilingFit<K>
+type TilingRefusal<K> = { code: "self" | "still" | "missing" | "folded" | "join" | "withheld"; } | TilingFit<K>
 type TilingSize = { kind: "half"; }
 interface TilingStack<K> { id: string; members: K[]; active: K }
 type TilingSubject<K> = { kind: "pane"; pane: K; } | { kind: "stack"; stack: TilingStack<K>; }
@@ -1022,9 +1022,9 @@ interface TilingTree<T, K> {
   split(tree: T): Split<K> | null;
   stackOf?(tree: T, pane: K): TilingStack<K> | null;
   release(tree: T, subject: TilingSubject<K>): T;
-  beside(released: T, subject: TilingSubject<K>, at: K, side: Side, size: TilingSize): T;
-  swap(tree: T, subject: TilingSubject<K>, at: K): T;
-  join?(released: T, subject: TilingSubject<K>, at: K, index?: number): T;
+  beside(released: T, subject: TilingSubject<K>, at: K, side: Side, size: TilingSize): T | null;
+  swap(tree: T, subject: TilingSubject<K>, at: K): T | null;
+  join?(released: T, subject: TilingSubject<K>, at: K, index?: number): T | null;
   ratios(tree: T, ratios: ReadonlyMap<Split<K>, number>): T;
   normalize?(tree: T): T;
   parts?(tree: T, pane: K, rect: Rect): TilingPart[];

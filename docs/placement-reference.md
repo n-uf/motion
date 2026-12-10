@@ -663,7 +663,9 @@ the hold), is `drag.hit(basis)`, described after the layout half below.
 - **The adapter.** The host keeps its own tree type `T` and gives a `TilingTree<T, K>`: `split(tree)` (the tree as a
   `Split` of the drawn panes, a stack standing in it as its active member), `stackOf(tree, pane)` (optional), and the
   changes `release`, `beside`, `swap`, `join` (optional; without it every join is refused `join`) and `normalize`
-  (optional). Each is pure and returns a new tree, or the same one when nothing changes. `splitTreeOps<K>()` is the
+  (optional). Each is pure and returns a new tree, the same one when nothing changes, or `null` from `beside`, `swap` or
+  `join` to withhold that place as refused `withheld` (pure and room-free: never depends on `area`, `min`, layout rects,
+  pointer state or time; `release` always returns `T`). `splitTreeOps<K>()` is the
   reference adapter over `StackedSplit<K>` (`{ split, stacks? }`): a pane swap trades keys wherever each pane is, a join
   makes `at` a stack (`stack:<at>`) when it is alone, and `normalize` turns a stack of one into its pane.
 - **Which tree each change takes.** `beside(released, …)` and `join(released, …)` take `release(tree, subject)`: the
@@ -701,7 +703,10 @@ the hold), is `drag.hit(basis)`, described after the layout half below.
   null; `after({ kind: "beside", at: 0, side: "right" })` is accepted, its `order` `[2, 0, 1]`, its `opened` `[2]`.
 - **Refusals.** `self`, `still`, `missing` (`at` is not in the base's tree), `folded` (under a fold, `at` is in the
   base's tree and folded there: refused for every kind of place, also a pane the lift draws open, which keeps its
-  target on the lift basis with every place refused), `join` and `fit` (`{ pane, dimension, needs, gets }`: in the
+  target on the lift basis with every place refused), `join`, `withheld` (the adapter returned `null` from `swap`,
+  `beside` or `join` to withhold that place: evaluated strictly after `self`, `folded`, `missing`, `still` and `join`
+  and before `normalize` and `fit`; `{ kind: "home" }` is never withheld, and `options.still` still excludes whole panes
+  silently from `hit.targets` while `withheld` keeps the zone on the map so hovering reports `read.refused`), and `fit` (`{ pane, dimension, needs, gets }`: in the
   layout a side, a swap or a join makes, after the panes around gave way (`layOutChange`), a pane drawn open is under
   what it is owed, its least size or its size at the lift where that is smaller; the subject is named first, then
   `at`, then the tree's order; under a fold the subject must also be drawn open, and `at` may fold, then it is not
@@ -723,7 +728,9 @@ the hold), is `drag.hit(basis)`, described after the layout half below.
   subject is in every tree exactly once (out of the base, and every `after` holds the base's keys and the subject's,
   none twice, which catches an adapter whose `release` leaves the subject in); `beside` and `join` commit
   `normalize(change(release(tree)))`; a whole stack stays together; `normalize` is idempotent on every `after`; and the
-  drag never changes its tree. It returns `{ ok, failures, counts }`. Under a fold it lays each tree out with the
+  drag never changes its tree. It also checks `withheld-refused` (a place withheld by `null` from `ops.swap`,
+  `ops.beside` or `ops.join` is refused `withheld` with the lift tree and nothing moved, opened or closed, and an
+  accepted or `fit`-refused place comes from a non-null result). It returns `{ ok, failures, counts }`. Under a fold it lays each tree out with the
   drag's orders, adds `folded-refused` (every pane the base folds is refused `folded` for every kind of place), expects
   no home for a subject on a spine, skips `swap-exchanges` (a swap can change which side of a fold shows) and skips a
   subject the lift does not draw.
@@ -809,7 +816,10 @@ hit, with its one hold, and the first call's options stand. The design page has 
   `min(travel, cap × height)` around `from`. A place whose release has the lift's arrangement is home, and home's zones
   are all of theirs.
 - **The run neighbor.** Judged once on the lift tree when the release leaves a slot. The pane's bounds across the run
-  are the subject's within 0.5 px. The sides gone are those whose insert gives the lift's arrangement or the swap's.
+  are the subject's within 0.5 px. The sides gone are those whose insert gives the lift's arrangement or the swap's; a
+  change refused before layout or withheld (`null`) gives no arrangement, so a withheld swap keeps the home band and
+  leaves the far side live, a withheld facing side stays as a refused side strip with no home band, and a withheld far
+  side stays as a refused side strip instead of merging into the swap.
   The pane's regions are then taken with `sides` the rest, and `centerX` (a run along y) or `centerY` (along x) set to
   `neighborSwap`, 0.56. A target that is a stack's drawn member counts as the pane it stands for. The far side's strip
   belongs to the swap. The facing side (the gone side whose insert gives the lift's arrangement) is home over a band at
@@ -828,7 +838,9 @@ hit, with its one hold, and the first call's options stand. The design page has 
   swap whose landing lies beside the pointer; `insertsMoveOthers`, an insert or join that moves other panes; and
   `insertsMoveOthersBeside`, those of them whose landing does not contain the pointer). Under a fold it adds
   `spine-no-place` (per hold and the frame drawn for it) and `named-case-refused`, and skips a subject the lift does
-  not draw.
+  not draw. When an adapter withholds places, `withheld-refused` verifies at uncovered sample points with nothing held
+  that `placeAt` and `hold(null, p)` are null, `read` names `{ held: null, refused: held, mark: null }`, `drawn` is rest
+  (`base` on `"base"`, `lift` on `"lift"`) and `release` commits the lift tree.
 - **Over a fold.** A painted strip is read as painted and moves nothing. The frame on screen is the lift on the lift
   basis; on the base basis the base with nothing held, the lift at home, `after(held)` for a place.
   `TilingDragOptions.railOffset` is the host's rail offset, asked at every read with the folds of that frame (the index
