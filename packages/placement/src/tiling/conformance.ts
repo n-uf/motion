@@ -28,9 +28,9 @@ export const TILING_PROPERTIES = [
   "withheld-refused",
   /**
    * A swap puts the partner in the subject's lift rect and the subject in the partner's, and the others keep theirs.
-   * Not checked under per-child layout callbacks (`fixed`, `fixedAcross`, `floor`), which may move the ratios, nor
-   * under a fold (a swap can change which pane comes first, and so which side of a fold shows), nor where a pane gave
-   * way (the swap's tree has ratios written).
+   * Not checked under per-child layout callbacks (`fixed`, `fixedAcross`, `floor`, `max`), which may move the ratios,
+   * nor under a fold (a swap can change which pane comes first, and so which side of a fold shows), nor where a pane
+   * gave way (the swap's tree has ratios written).
    */
   "swap-exchanges",
   /** A swap puts the partner in the subject's old slot of the split (as it is drawn there) and the subject in the partner's. Checked under every option, the per-child callbacks included. */
@@ -180,7 +180,7 @@ export function tilingConformance<T, K>(trees: Iterable<T>, options: TilingDragO
   const norm = (t: T): T => (ops.normalize ? ops.normalize(t) : t);
   const lay = (t: T, order: readonly K[]) => layoutSplitTree(ops.split(t), area, withOrder(options, order));
   const drawnAs = (t: T, k: K): K => ops.stackOf?.(t, k)?.active ?? k;
-  const callbacks = !!(options.fixed || options.fixedAcross || options.floor);
+  const callbacks = !!(options.fixed || options.fixedAcross || options.floor || options.max);
   /**
    * `t` with the ratios of `like`'s splits written in (`ops.ratios`), node for node where the two splits have the same
    * shape: the tree a change commits when only its ratios gave way. `t` itself where the shapes differ.
@@ -293,7 +293,7 @@ export function tilingConformance<T, K>(trees: Iterable<T>, options: TilingDragO
           sameData(a.layout, again.panes) && sameData(a.spines, again.spines) && sameData(a.folds, again.folds) && lands,
           () => `${show(h)}: the layout or the landing is not after().tree's, laid out with after().order`,
         );
-        // Per-child layout callbacks (floors, fixed lengths) read which pane is where, so a swap may move the split
+        // Per-child layout callbacks (floors, fixed lengths, max caps) read which pane is where, so a swap may move the split
         // ratios themselves: the exchange is then what those callbacks make of it, and is not checked. Under a fold a
         // swap can change which pane comes first, and so which side of a fold shows: not checked either.
         // A swap where a pane gave way writes ratios: the exchange is then the give-way's, and is not checked.

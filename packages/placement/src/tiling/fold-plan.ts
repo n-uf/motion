@@ -18,8 +18,9 @@ import type { Rect, Size } from "../geometry";
 import type { Axis, Side } from "../side";
 import type { SplitFold, SplitFoldGeometry } from "./fold";
 import { countRule, FoldSteps, leastKeeping, type FoldKept, type FoldStep } from "./fold-steps";
-import { aimNeeds, askOnce, laySplitTree, Needs, type AimedSplitOptions, type FixedLength, type MinLength, type SplitGeometry, type SplitLayout } from "./layout";
+import { aimNeeds, askOnce, askOnceMax, laySplitTree, leastOf, Needs, type AimedSplitOptions, type FixedLength, type MinLength, type SplitGeometry, type SplitLayout } from "./layout";
 import { panesOf, type Split } from "./split";
+import { capPx } from "./split-decision";
 
 type Branch<K> = Exclude<Split<K>, { readonly pane: K }>;
 
@@ -179,8 +180,11 @@ export function foldLayout<K>(
   ratios: Map<Split<K>, number> | null = null,
   short: Set<Split<K>> | null = null,
 ): SplitLayout<K> {
-  // `min` asked each pane once per tree for the whole fold, across every layout it makes (`LeastSize`).
-  const options: AimedSplitOptions<K> = given.min ? { ...given, min: askOnce(given.min) } : given;
+  // `min` and `max` asked each pane once per tree for the whole fold, across every layout it makes.
+  const options: AimedSplitOptions<K> =
+    given.min || given.max
+      ? { ...given, ...(given.min ? { min: askOnce(given.min) } : {}), ...(given.max ? { max: askOnceMax(given.max) } : {}) }
+      : given;
   const plainRatios = new Map<Split<K>, number>();
   const plainShort = new Set<Split<K>>();
   const base = laySplitTree(tree, area, options, plainRatios, plainShort);
@@ -191,7 +195,7 @@ export function foldLayout<K>(
   /** The least sizes of the tree's sides, where the host gives `min`. */
   const leastNeeds = options.min ? new Needs(options, px(options.gap), px(options.handle), tree) : null;
   /** A change's solve (`AimedSplitOptions`): the needs under the aim's floors, on the whole tree. */
-  const aim = aimNeeds(options);
+  const aim = aimNeeds(options, tree);
   const yields = options.aim?.yields;
   const steps = new FoldSteps(tree, options, fold);
   const order = fold.order;
@@ -219,9 +223,17 @@ export function foldLayout<K>(
 
   /**
    * A kept split laid out in `rect` from its ratio, on the needs `a` and `b`, each side's net and fixed length as the
-   * layout reads them, and each child's length across: the split layout's own arithmetic for one split.
+   * layout reads them, each child's length across, and (when drawing with `options.max`) each side's chosen upper cap:
+   * the split layout's own arithmetic for one split.
    */
-  const layOutKept = (node: Branch<K>, rect: Rect, a: number, b: number): { geometry: SplitGeometry; a: Rect; b: Rect } => {
+  const layOutKept = (
+    node: Branch<K>,
+    rect: Rect,
+    a: number,
+    b: number,
+    caps?: readonly [number, number],
+    drawing = false,
+  ): { geometry: SplitGeometry; a: Rect; b: Rect } => {
     const axis = node.axis!;
     const sideOf = (child: Split<K>): { fixed: FixedLength | undefined; net: boolean } => {
       const fixed = options.fixed?.(child, axis);
@@ -239,13 +251,21 @@ export function foldLayout<K>(
     };
     const second = (child: Split<0 | 1>): boolean => "pane" in child && child.pane === 1;
     // With `min`, each side's least size as the layout reads it, for a split a fixed length decides.
-    const least = leastNeeds
-      ? (pane: 0 | 1): Size => {
-          const length = leastNeeds.least(pane === 1 ? node.b : node.a, axis, node);
-          return { width: length, height: length };
-        }
-      : undefined;
-    // A change's solve: the aim on the split's own sides, measured in the whole tree.
+    const least =
+      leastNeeds && (usable(sides.a.fixed?.length) || usable(sides.b.fixed?.length))
+        ? (pane: 0 | 1): Size => {
+            const length = leastNeeds.least(pane === 1 ? node.b : node.a, axis, node);
+            return { width: length, height: length };
+          }
+        : undefined;
+    const maxOpt =
+      caps !== undefined
+        ? (pane: 0 | 1): Partial<Size> => {
+            const c = pane === 1 ? caps[1] : caps[0];
+            return axis === "x" ? { width: c } : { height: c };
+          }
+        : undefined;
+    // A change's solve: the aim on the split's own sides, measured in the whole tree (only on the drawn pass).
     const aimOf = (side: Split<K>): MinLength => ({ min: aim!.side(side, axis, node), net: aim!.floor(side, axis, node).net !== false });
     const read = new Set<Split<0 | 1>>();
     const laid = laySplitTree(one, rect, {
@@ -254,8 +274,9 @@ export function foldLayout<K>(
       floor: (child): MinLength => (second(child) ? { min: b, net: sides.b.net } : { min: a, net: sides.a.net }),
       fixed: (child) => (second(child) ? sides.b.fixed : sides.a.fixed),
       ...(least ? { min: least } : {}),
+      ...(maxOpt ? { max: maxOpt } : {}),
       fixedAcross: (child) => options.fixedAcross?.(second(child) ? node.b : node.a, axis),
-      ...(aim
+      ...(drawing && aim
         ? {
             aim: {
               floor: (child: Split<0 | 1>): MinLength => aimOf(second(child) ? node.b : node.a),
@@ -274,13 +295,16 @@ export function foldLayout<K>(
           }
         : {}),
     });
-    if (read.size > 0) options.aim!.read.add(node);
+    if (drawing && read.size > 0) options.aim!.read.add(node);
     const empty = (): Rect => ({ x: rect.x, y: rect.y, width: 0, height: 0 });
     const laidA = laid.panes.get(0) ?? empty();
     const laidB = laid.panes.get(1) ?? empty();
     // The kept split's side lengths as drawn (`AimedSplitOptions.sides`), over the layout without the fold's.
-    options.sides?.set(node, [lengthOf(laidA, axis), lengthOf(laidB, axis)]);
-    return { geometry: laid.splits.get("s")!, a: laidA, b: laidB };
+    if (drawing) options.sides?.set(node, [lengthOf(laidA, axis), lengthOf(laidB, axis)]);
+    const rawGeo = laid.splits.get("s")!;
+    const geometry: SplitGeometry =
+      caps !== undefined ? { ...rawGeo, caps: caps[0] < Infinity || caps[1] < Infinity ? caps : null } : rawGeo;
+    return { geometry, a: laidA, b: laidB };
   };
 
   /** The count rule on `split`, at the lengths counted for it (`rect`'s width and height), its rails and its bound across. */
@@ -420,7 +444,56 @@ export function foldLayout<K>(
     return need;
   };
 
-  /** Draws `decided` in `rect`: a kept split from its ratio on the chosen needs of its sides. */
+  const chosenCaps = new WeakMap<Decided<K>, Map<Split<K> | null, Partial<Record<Axis, number>>>>();
+
+  /**
+   * The upper cap along `axis` of a direct child of a kept split `parent`, honoring pinned lengths (`fixed`).
+   * A kept child reports `fixed.length`; a non-kept pinned child reports `max(fixed.length, chosenNeed)`.
+   */
+  const sideCapOf = (child: Decided<K>, axis: Axis, parent: Branch<K>): number => {
+    const f = options.fixed?.(child.node, axis);
+    if (f?.keep && usable(f.length)) return f.length;
+    if (usable(f?.length)) return Math.max(f.length, chosenNeed(child, axis, parent));
+    return chosenCap(child, axis, parent);
+  };
+
+  /**
+   * The upper cap along `axis` of the forms `decided` chose, measured by `boundary` (the nearest split along it):
+   * a pane its cap raised to at least its least size and fold floor (a master split: Infinity); a kept split its
+   * sides' chosen caps plus its gutter along, the larger of them across; a fold the larger over its two sides each
+   * as the open one, plus what its spine takes along, so `fold.order` moves nothing outside it.
+   */
+  const chosenCap = (decided: Decided<K>, axis: Axis, boundary: Split<K> | null): number => {
+    if (decided.kind === "pane") {
+      const node = decided.node;
+      if (!("pane" in node)) return Infinity;
+      const dim = axis === "x" ? "width" : "height";
+      let cap = capPx(options.max!(node.pane, tree)?.[dim]);
+      if (options.min) cap = Math.max(cap, leastOf(options.min, node.pane, tree)[dim]);
+      return Math.max(cap, steps.floor(node, axis, boundary));
+    }
+    let byBoundary = chosenCaps.get(decided);
+    const known = byBoundary?.get(boundary)?.[axis];
+    if (known !== undefined) return known;
+    const node = decided.node;
+    const alongIt = node.axis === axis;
+    let cap = 0;
+    if (decided.kind === "kept") {
+      cap = alongIt
+        ? sideCapOf(decided.a, axis, node) + steps.gutter(node) + sideCapOf(decided.b, axis, node)
+        : Math.max(chosenCap(decided.a, axis, boundary), chosenCap(decided.b, axis, boundary));
+    } else {
+      for (const side of ["a", "b"] as const) {
+        const { layout, decided: open } = decided.sides[side];
+        cap = Math.max(cap, alongIt ? chosenCap(open, axis, node) + layout.taken : chosenCap(open, axis, boundary));
+      }
+    }
+    if (byBoundary === undefined) chosenCaps.set(decided, (byBoundary = new Map<Split<K> | null, Partial<Record<Axis, number>>>()));
+    byBoundary.set(boundary, { ...byBoundary.get(boundary), [axis]: cap });
+    return cap;
+  };
+
+  /** Draws `decided` in `rect`: a kept split from its ratio on the chosen needs and caps of its sides. */
   const draw = (decided: Decided<K>, rect: Rect, enclosing: readonly number[], rails: OpenRails): void => {
     if (decided.kind === "fold") {
       drawFold(decided, rect, enclosing, rails);
@@ -440,7 +513,8 @@ export function foldLayout<K>(
     }
     const node = decided.node;
     const axis = node.axis!;
-    const laid = layOutKept(node, rect, chosenNeed(decided.a, axis, node), chosenNeed(decided.b, axis, node));
+    const caps: readonly [number, number] | undefined = options.max ? [sideCapOf(decided.a, axis, node), sideCapOf(decided.b, axis, node)] : undefined;
+    const laid = layOutKept(node, rect, chosenNeed(decided.a, axis, node), chosenNeed(decided.b, axis, node), caps, true);
     if (node.id !== undefined) splits.set(node.id, laid.geometry);
     drawnRatios.set(node, laid.geometry.ratio);
     if (laid.geometry.step === "squeezed") drawnShort.add(node);
@@ -526,11 +600,11 @@ export function foldLayout<K>(
   drawn.forEach((each, i) => each.panes.filter((pane) => weight(pane) > 0).forEach((pane, n) => spines.set(pane, paneParts[i]![n]!)));
 
   if (drawn.length === 0 && !drawnAt.moved) {
-    // Nothing folds or moves: the layout without the fold, with the needs the fold chose.
+    // Nothing folds or moves: the layout without the fold, with the needs and caps the fold chose.
     const out = new Map<string, SplitGeometry>();
     for (const [id, geometry] of base.splits) {
       const mine = splits.get(id);
-      out.set(id, mine === undefined ? geometry : { ...geometry, needs: mine.needs });
+      out.set(id, mine === undefined ? geometry : { ...geometry, needs: mine.needs, caps: mine.caps });
     }
     if (ratios) for (const [node, ratio] of plainRatios) ratios.set(node, ratio);
     if (short) for (const node of plainShort) short.add(node);

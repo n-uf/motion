@@ -7,7 +7,7 @@ import type { Axis } from "../side";
 import type { SplitFoldGeometry } from "./fold";
 import { masterCount, masterRatio, masterStack, type MasterOptions, type TileOptions } from "./order";
 import { panesOf, type Split } from "./split";
-import { decideSplit, ratioFitExtent, type FixedLength, type SplitDecision, type SplitSide, type SplitStep } from "./split-decision";
+import { capPx, decideSplit, ratioFitExtent, type FixedLength, type SplitDecision, type SplitSide, type SplitStep } from "./split-decision";
 
 export type { FixedLength } from "./split-decision";
 
@@ -60,15 +60,29 @@ export interface SplitOptions<K> extends TileOptions {
   readonly fixedAcross?: (child: Split<K>, axis: Axis) => number | undefined;
   readonly floor?: (child: Split<K>, axis: Axis, split: Split<K>) => MinLength;
   /**
-   * Each pane's least size (`LeastSize`), read only where a fixed length that is not kept decides a split: the length
-   * is honoured only after its sibling has its least size (`SplitSide.least`). A side's least size along its split is
-   * its pane's (capped at the pane's own fixed length that is not kept), its kept length, or for a nested split its
-   * sides' along it and the gutter, the largest of theirs across it; a master split and a split with no axis have
-   * none beyond their need. Never under a side's need. Left out, no least size is known: a fixed length is held
-   * between the needs alone. A split a ratio decides never reads it.
+   * Each pane's least size (`LeastSize`), read where a fixed length that is not kept decides a split (the length is
+   * honoured only after its sibling has its least size, `SplitSide.least`) and as a lower bound on `max`. A side's
+   * least size along its split is its pane's (capped at the pane's own fixed length that is not kept), its kept
+   * length, or for a nested split its sides' along it and the gutter, the largest of theirs across it; a master split
+   * and a split with no axis have none beyond their need. Never under a side's need. Left out, no least size is known:
+   * a fixed length is held between the needs alone.
    */
   readonly min?: LeastSize<K>;
+  /**
+   * Each pane's upper cap (`MaxSize`), asked once per pane per laid-out tree.
+   * Propagates through nested splits (sum + gutter along the axis; `Math.max` across the axis),
+   * never overrides `min`, floors or pins, and routes surplus to uncapped siblings.
+   */
+  readonly max?: MaxSize<K>;
 }
+
+/**
+ * A pane's maximum size along splits: optional width and height caps, px.
+ * Asked for the tree being laid out (`tree`), each pane once per tree within one call.
+ * Per dimension, a finite number above 0 is a cap; `undefined`, `0`, negative numbers, `NaN`, and `±Infinity`
+ * mean uncapped (`Infinity`).
+ */
+export type MaxSize<K> = (pane: K, tree: Split<K>) => Partial<Size> | undefined;
 
 /**
  * A pane's least size: the width and height, px, under which the pane does not work. The host's fact about each pane
@@ -98,6 +112,24 @@ export function askOnce<K>(min: LeastSize<K>): AskedOnce<K> {
     return size;
   };
   return Object.assign(once, { [ONCE]: true as const });
+}
+
+/** A `MaxSize` asked once per pane and tree: each tree's answers kept while the tree lives. @internal */
+export type AskedOnceMax<K> = MaxSize<K> & { readonly [ONCE_MAX]: true };
+
+const ONCE_MAX: unique symbol = Symbol("asked once max");
+
+/** `max`, asked each pane once per tree (a `max` already asked once is returned as it is). @internal */
+export function askOnceMax<K>(max: MaxSize<K>): AskedOnceMax<K> {
+  if ((max as Partial<AskedOnceMax<K>>)[ONCE_MAX]) return max as AskedOnceMax<K>;
+  const asked = new WeakMap<Split<K>, Map<K, Partial<Size> | undefined>>();
+  const once = (pane: K, tree: Split<K>): Partial<Size> | undefined => {
+    let byPane = asked.get(tree);
+    if (!byPane) asked.set(tree, (byPane = new Map<K, Partial<Size> | undefined>()));
+    if (!byPane.has(pane)) byPane.set(pane, max(pane, tree));
+    return byPane.get(pane);
+  };
+  return Object.assign(once, { [ONCE_MAX]: true as const });
 }
 
 /**
@@ -135,8 +167,8 @@ export interface AimedSplitOptions<K> extends SplitOptions<K> {
 }
 
 /** The needs under an aim's floors, for one layout, or null with no aim. @internal */
-export const aimNeeds = <K>(options: AimedSplitOptions<K>): Needs<K> | null =>
-  options.aim ? new Needs({ ...options, floor: options.aim.floor, min: undefined }, px(options.gap), px(options.handle), null) : null;
+export const aimNeeds = <K>(options: AimedSplitOptions<K>, tree: Split<K> | null = null): Needs<K> | null =>
+  options.aim ? new Needs({ ...options, floor: options.aim.floor }, px(options.gap), px(options.handle), tree) : null;
 
 /**
  * Where an aim applies to a split decided at `d` (its class reads the ratio): the ratio the aim chooses, by
@@ -155,16 +187,21 @@ function aimedRatio<K>(
   least?: (child: Split<K>) => number,
   stored?: readonly [number, number],
   cap?: (child: Split<K>) => number,
+  max?: readonly [number, number] | null,
 ): number | null {
   if (!aim || (d.step !== "ratio" && d.step !== "squeezed")) return null;
   // The side holding the opening line asks at least what its line needs (`least`), so a pin decided inside it has the
   // room its least sizes claim before the pin.
-  const side = (child: Split<K>): SplitSide => {
+  const side = (child: Split<K>, i: 0 | 1): SplitSide => {
     const need = aim.side(child, axis, tree);
-    return { need: least && yields?.(child) ? Math.max(need, least(child)) : need, net: aim.floor(child, axis, tree).net !== false };
+    return {
+      need: least && yields?.(child) ? Math.max(need, least(child)) : need,
+      net: aim.floor(child, axis, tree).net !== false,
+      ...(max ? { max: max[i] } : {}),
+    };
   };
-  const a = side(tree.a);
-  const b = side(tree.b);
+  const a = side(tree.a, 0);
+  const b = side(tree.b, 1);
   const at = decideSplit(extent, gutter, tree.ratio, a, b);
   if (!yields) return at.ratio;
   const ya = yields(tree.a);
@@ -212,6 +249,12 @@ export interface SplitGeometry {
    * split's need): what a host passes to `decideSplit` for this split. Null without `floor`, and for a master split.
    */
   readonly needs: readonly [number, number] | null;
+  /**
+   * The two sides' upper caps as this split read them (`Infinity` for an uncapped side): what a host passes as
+   * `SplitSide.max` to `decideSplit` for this split. Null whenever both sides are uncapped, without `options.max`, and
+   * for a master or unaxised split.
+   */
+  readonly caps: readonly [number, number] | null;
 }
 
 /**
@@ -277,10 +320,12 @@ export class Needs<K> {
   private readonly fixeds = new Map<Split<K>, Map<string, FixedLength | undefined>>();
   private readonly found = new Map<Split<K>, Map<string, number>>();
   private readonly leasts = new Map<Split<K>, Map<string, number>>();
+  private readonly caps = new Map<Split<K>, Map<string, number>>();
   private readonly ids = new Map<Split<K>, number>();
-  /** The tree being laid out, which `min` is asked for; null for none. */
+  /** The tree being laid out, which `min` and `max` are asked for; null for none. */
   private readonly tree: Split<K> | null;
   private readonly min: LeastSize<K> | undefined;
+  private readonly max: MaxSize<K> | undefined;
 
   constructor(options: SplitOptions<K>, gap: number, handle: number, tree: Split<K> | null) {
     this.options = options;
@@ -288,6 +333,7 @@ export class Needs<K> {
     this.handle = handle;
     this.tree = tree;
     this.min = options.min ? askOnce(options.min) : undefined;
+    this.max = options.max ? askOnceMax(options.max) : undefined;
   }
 
   /** The key of an axis and a measuring split. */
@@ -423,15 +469,54 @@ export class Needs<K> {
   }
 
   /**
+   * The upper cap of `child`, a direct child of `split`, which runs along `axis` (`SplitOptions.max`): a kept child
+   * reports its `fixed.length`; a non-kept pinned child reports `max(fixed.length, ownNeed)`; a leaf reports its cap
+   * raised to at least its least size (`min`) and own floor (`floor`); a nested split along `axis` sums its sides and
+   * gutter; a nested split across `axis` takes `Math.max` of its sides; a master or unaxised split reports `Infinity`.
+   */
+  cap(child: Split<K>, axis: Axis, split: Split<K>): number {
+    if (!this.max) return Infinity;
+    const m = slot(this.caps, child);
+    const k = this.key(axis, split);
+    const known = m.get(k);
+    if (known !== undefined) return known;
+    const f = this.fixed(child, axis);
+    let c: number;
+    if (f?.keep && usable(f.length)) c = f.length;
+    else if (usable(f?.length)) c = Math.max(f.length, this.options.floor ? this.side(child, axis, split) : 0);
+    else c = this.capWithin(child, axis, split);
+    m.set(k, c);
+    return c;
+  }
+
+  /** The upper cap of `node` along `axis` from what it holds, measured by `split`. */
+  private capWithin(node: Split<K>, axis: Axis, split: Split<K> | null): number {
+    const ownNeed = this.options.floor && split !== null ? this.of(node, axis, split) : 0;
+    if ("pane" in node) {
+      const dim = axis === "x" ? "width" : "height";
+      let c = this.max && this.tree ? capPx(this.max(node.pane, this.tree)?.[dim]) : Infinity;
+      if (this.min && this.tree) c = Math.max(c, leastOf(this.min, node.pane, this.tree)[dim]);
+      return Math.max(c, ownNeed);
+    }
+    if (node.master || node.axis === undefined) return Infinity;
+    if (node.axis === axis) {
+      return Math.max(ownNeed, this.cap(node.a, axis, node) + this.gutter(node) + this.cap(node.b, axis, node));
+    }
+    return Math.max(ownNeed, this.capWithin(node.a, axis, split), this.capWithin(node.b, axis, split));
+  }
+
+  /**
    * The need of `split` along its own axis: both sides' needs and its gutter; where a ratio decides it (no usable fixed
-   * length on either side) and its net is on, the least extent at which the net's 5 % fits as well.
+   * length on either side) and its net is on, the least extent at which the net's 5 % (bounded by caps) fits as well.
    */
   private along(split: Branch<K>, axis: Axis): number {
     const a = this.side(split.a, axis, split);
     const b = this.side(split.b, axis, split);
     const led = [split.a, split.b].some((c) => usable(this.fixed(c, axis)?.length));
     const net = !led && this.floor(split.a, axis, split).net !== false && this.floor(split.b, axis, split).net !== false;
-    return ratioFitExtent(a, b, this.gutter(split), net);
+    const capA = this.max ? this.cap(split.a, axis, split) : Infinity;
+    const capB = this.max ? this.cap(split.b, axis, split) : Infinity;
+    return ratioFitExtent(a, b, this.gutter(split), net, capA, capB);
   }
 }
 
@@ -491,7 +576,7 @@ export function laySplitTree<K>(
   const splits = new Map<string, SplitGeometry>();
   const gap = px(options.gap);
   const handle = px(options.handle);
-  const ctx: Ctx<K> = { options, gap, handle, panes: new Map(), splits, ratios, short, needs: new Needs(options, gap, handle, whole), aim: aimNeeds(options) };
+  const ctx: Ctx<K> = { options, gap, handle, panes: new Map(), splits, ratios, short, needs: new Needs(options, gap, handle, whole), aim: aimNeeds(options, whole) };
   lay(tree, area, ctx, false);
   return { panes: ctx.panes, splits };
 }
@@ -518,7 +603,7 @@ function layMaster<K>(tree: Extract<Split<K>, { a: unknown }>, master: MasterOpt
   const room = Math.max(0, (x ? area.width : area.height) - gap);
   const first = side === "left" || side === "top" ? room * ratio : room * (1 - ratio);
   const mid = (x ? area.x : area.y) + first + gap / 2;
-  ctx.splits.set(tree.id, { rect: owned ? area : { ...area }, axis: x ? "x" : "y", ratio, divider: stacked ? strip(area, x, mid, gap) : null, step: "ratio", needs: null });
+  ctx.splits.set(tree.id, { rect: owned ? area : { ...area }, axis: x ? "x" : "y", ratio, divider: stacked ? strip(area, x, mid, gap) : null, step: "ratio", needs: null, caps: null });
 }
 
 /**
@@ -560,24 +645,30 @@ function lay<K>(tree: Split<K> | null, area: Rect, ctx: Ctx<K>, owned: boolean):
   // with `min`, where a fixed length that is not kept may decide the split, its least size. A split no ratio decides
   // is decided as the next layout decides it, so an expand's solve changes nothing there.
   const pinned = !!ctx.options.min && [tree.a, tree.b].some((c) => usable(ctx.needs.fixed(c, axis)?.length));
+  const hasMax = !!ctx.options.max && tree.axis !== undefined;
   const sideOf = (child: Split<K>): SplitSide => {
     const fixed = ctx.needs.fixed(child, axis);
     const sideLeast = pinned ? { least: ctx.needs.least(child, axis, tree) } : {};
-    if (!floor) return { fixed, ...sideLeast };
+    const sideMax = hasMax ? { max: ctx.needs.cap(child, axis, tree) } : {};
+    if (!floor) return { fixed, ...sideLeast, ...sideMax };
     const kept = !!fixed?.keep && usable(fixed.length);
-    return { fixed, need: ctx.needs.side(child, axis, tree), net: kept || ctx.needs.floor(child, axis, tree).net !== false, ...sideLeast };
+    return { fixed, need: ctx.needs.side(child, axis, tree), net: kept || ctx.needs.floor(child, axis, tree).net !== false, ...sideLeast, ...sideMax };
   };
   const a = sideOf(tree.a);
   const b = sideOf(tree.b);
+  const sideCaps: readonly [number, number] | null = hasMax ? [a.max!, b.max!] : null;
   let d = decideSplit(extent, gutter, tree.ratio, a, b);
   // A change's solve: where the class reads the ratio, the ratio the aim chooses, drawn as this class draws it.
   // A split with no room past its gutter draws both sides at 0 whatever its ratio: it reads none. An aim chooses none
   // there and it is no short room, so a change writes no ratio on it: a ratio a person set stays as set.
   const roomless = !(extent - gutter > 0);
-  const aimed = roomless ? null : aimedRatio(ctx.aim, d, tree, axis, extent, gutter, yields, least, ctx.options.aim?.stored?.get(tree), cap);
+  const aimed = roomless ? null : aimedRatio(ctx.aim, d, tree, axis, extent, gutter, yields, least, ctx.options.aim?.stored?.get(tree), cap, sideCaps);
   if (aimed !== null) {
+    const before = d;
     d = decideSplit(extent, gutter, aimed, a, b);
-    ctx.options.aim!.read.add(tree);
+    // No-ratchet guard: only record a write when host decideSplit actually changes (or in a short room, where checkWrite
+    // requires every squeezed split to carry the solve's ratio), so unrelated changes never overwrite unaffected capped splits.
+    if (d.step === "squeezed" || !(Math.abs(d.ratio - before.ratio) <= 1e-9)) ctx.options.aim!.read.add(tree);
   }
   ctx.options.sides?.set(tree, [d.a, d.b]);
   ctx.ratios?.set(tree, d.ratio);
@@ -588,7 +679,8 @@ function lay<K>(tree: Split<K> | null, area: Rect, ctx: Ctx<K>, owned: boolean):
   if (tree.id !== undefined && ctx.splits !== null) {
     const divider = d.divider ? strip(area, x, origin + extent * d.ratio, gutter) : null;
     const needs: readonly [number, number] | null = floor ? [a.need!, b.need!] : null;
-    ctx.splits.set(tree.id, { rect: owned ? area : { ...area }, axis, ratio: d.ratio, divider, step: d.step, needs });
+    const caps: readonly [number, number] | null = sideCaps !== null && (sideCaps[0] < Infinity || sideCaps[1] < Infinity) ? sideCaps : null;
+    ctx.splits.set(tree.id, { rect: owned ? area : { ...area }, axis, ratio: d.ratio, divider, step: d.step, needs, caps });
   }
   const lengthA = d.a;
   const lengthB = d.b;
