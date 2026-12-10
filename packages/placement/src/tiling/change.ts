@@ -4,7 +4,7 @@
  */
 import { under, type Rect, type Size } from "../geometry";
 import type { Axis } from "../side";
-import { askOnce, leastOf, type AimedSplitOptions, type LeastSize, type MinLength, type SplitLayout } from "./layout";
+import { askOnce, askOnceMax, leastOf, type AimedSplitOptions, type LeastSize, type MinLength, type SplitLayout } from "./layout";
 import { panesOf, type Split } from "./split";
 import { layoutSplitTreeRatios, type FoldingSplitOptions } from "./tree-layout";
 import type { TilingFit, TilingTree } from "./tree";
@@ -42,8 +42,12 @@ const PX_EPS = 1e-6;
 
 const dimensionOf = (axis: Axis): "width" | "height" => (axis === "x" ? "width" : "height");
 
-/** The options with `min` asked each pane once per tree for the whole call (`LeastSize`): a new object. */
-const askedOnce = <T, K>(options: TilingChangeOptions<T, K>): TilingChangeOptions<T, K> => ({ ...options, min: askOnce(options.min) });
+/** The options with `min` (and `max`, if set) asked each pane once per tree for the whole call: a new object. */
+const askedOnce = <T, K>(options: TilingChangeOptions<T, K>): TilingChangeOptions<T, K> => ({
+  ...options,
+  min: askOnce(options.min),
+  ...(options.max ? { max: askOnceMax(options.max) } : {}),
+});
 
 /** The entry a solve and write runs for, named in its errors. */
 type Entry = "layOutChange" | "layOutExpand";

@@ -31,7 +31,7 @@ export { columns, grid, masterCount, masterRatio, masterStack, type MasterOption
 export { dropOnPane, panesOf, removePane, splitFromOrder, splitPane, swapPanes, type Split } from "./split";
 export { dropFits, type DropFitsOptions, type DropOptions, type DropVerdict, type LeastSize } from "./drop";
 export { layOutChange, layOutExpand, type TilingChange, type TilingChangeJudged, type TilingChangeOptions, type TilingCollapsed, type TilingExpand } from "./change";
-export { layoutSplit, splitNeed, type FixedLength, type MinLength, type SplitGeometry, type SplitLayout, type SplitOptions } from "./layout";
+export { layoutSplit, splitNeed, type FixedLength, type MaxSize, type MinLength, type SplitGeometry, type SplitLayout, type SplitOptions } from "./layout";
 export { layoutSplitTree, type FoldingSplitOptions } from "./tree-layout";
 export type { SplitFold, SplitFoldGeometry } from "./fold";
 export { paintedSpines, type FoldedLayout, type RailOffset } from "./painted";
