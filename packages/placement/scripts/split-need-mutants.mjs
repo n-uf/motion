@@ -22,7 +22,7 @@ const MUTANTS = [
   {
     n: 1,
     what: "a floor does not land: the bound is the need over the room",
-    patches: [[decision, "const lo = (nA + g / 2) / E;", "const lo = nA / (E - g);"]],
+    patches: [[decision, "const lo = (loLen + g / 2) / E;", "const lo = loLen / (E - g);"]],
     by: [NEED, /first side at its floor/],
   },
   {
@@ -82,13 +82,13 @@ const MUTANTS = [
   {
     n: 10,
     what: "the net is ignored",
-    patches: [[decision, "const net = a.net !== false && b.net !== false ? Math.max(0, NET_SHARE * E - g / 2) : 0;", "const net = 0;"]],
+    patches: [[decision, "const rawNet = floors && a.net !== false && b.net !== false ? Math.max(0, NET_SHARE * E - g / 2) : 0;", "const rawNet = 0;"]],
     by: [DECIDE, /raised to 0.05/],
   },
   {
     n: 11,
     what: "the need reads the layout's gap, not the split's own",
-    patches: [[layout, "return ratioFitExtent(a, b, this.gutter(split), net);", "return ratioFitExtent(a, b, this.gap + this.handle, net);"]],
+    patches: [[layout, "return ratioFitExtent(a, b, this.gutter(split), net, capA, capB);", "return ratioFitExtent(a, b, this.gap + this.handle, net, capA, capB);"]],
     by: [NEED, /100 \+ 11 \+ \(40 \+ 3 \+ 40\)/],
   },
   {
