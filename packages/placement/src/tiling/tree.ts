@@ -44,7 +44,9 @@ export interface TilingPart {
 
 /**
  * The host's tree, as a drag reads and changes it. Every function is pure: it never changes the tree it is given, and
- * returns a new tree (or the same one when nothing changes).
+ * returns a new tree (the same one when nothing changes, or `null` from `beside`, `swap` or `join` to withhold that
+ * place as refused `"withheld"`). Returning `null` must be pure and room-free: depend only on the tree, subject and
+ * target arguments, never on area, minimum sizes, layout rects, pointer state or time.
  *
  * Which tree each change takes, and why:
  * - `beside` and `join` take the **released** tree (`release`'s result): the subject leaves its old place first, so the
@@ -60,10 +62,11 @@ export interface TilingTree<T, K> {
   stackOf?(tree: T, pane: K): TilingStack<K> | null;
   /** `tree` without the subject: a pane leaves its place (or its stack), a stack leaves with every member. */
   release(tree: T, subject: TilingSubject<K>): T;
-  /** The released tree with the subject placed on `side` of the drawn pane `at`, sized by `size`. */
-  beside(released: T, subject: TilingSubject<K>, at: K, side: Side, size: TilingSize): T;
+  /** The released tree with the subject placed on `side` of the drawn pane `at`, sized by `size`, or `null` to withhold this place (`"withheld"`). */
+  beside(released: T, subject: TilingSubject<K>, at: K, side: Side, size: TilingSize): T | null;
   /**
-   * `tree` (the subject still in it) with the subject and the drawn pane `at` in each other's place.
+   * `tree` (the subject still in it) with the subject and the drawn pane `at` in each other's place, or `null` to
+   * withhold this place (`"withheld"`).
    * - A pane subject and `at` each take the other's slot, in the split or in a stack. The swap moves `at` alone, never
    *   the stack it stands for: when `at` is a stack's drawn member, the subject takes its place in that stack (drawn,
    *   as `at` was) and the stack's other members stay; `at` goes to the subject's old slot (alone, or in the subject's
@@ -71,9 +74,9 @@ export interface TilingTree<T, K> {
    * - A whole stack subject trades its drawn slot in the split with `at`'s; when `at` is a stack's drawn member, the
    *   two stacks trade places, each whole.
    */
-  swap(tree: T, subject: TilingSubject<K>, at: K): T;
-  /** The released tree with the subject joined to the drawn pane `at`'s stack (made one when `at` is alone), at `index` (default: last). Leave it out when the tree has no stacks: every join is refused `"join"`. */
-  join?(released: T, subject: TilingSubject<K>, at: K, index?: number): T;
+  swap(tree: T, subject: TilingSubject<K>, at: K): T | null;
+  /** The released tree with the subject joined to the drawn pane `at`'s stack (made one when `at` is alone), at `index` (default: last), or `null` to withhold this place (`"withheld"`). Leave it out when the tree has no stacks: every join is refused `"join"`. */
+  join?(released: T, subject: TilingSubject<K>, at: K, index?: number): T | null;
   /** Commit-time reconciliation: part of every `after` but home's, so what a frame draws is what a release stores. Default: none. */
   normalize?(tree: T): T;
   /**
@@ -106,10 +109,13 @@ export type TilingHeld<K> =
  * - `missing`: `at` is not a pane drawn in the base, nor one the base folds;
  * - `folded`: under a fold, `at` is a pane the base folds (a spine's, or one that shows nothing);
  * - `join`: the adapter has no `join`;
+ * - `withheld`: the adapter returned `null` from `swap`, `beside` or `join` to withhold this place (keeping its zone on
+ *   the hit map so hovering reports `read.refused`); evaluated strictly after `self`, `folded`, `missing`, `still` and
+ *   `join`, and before `normalize` and `fit`;
  * - `fit`: the change would leave a pane smaller than what it is owed (`TilingFit`). The one verdict on room: there
  *   is no room rule on the target's rect, as the other panes give way first (`layOutChange`).
  */
-export type TilingRefusal<K> = { readonly code: "self" | "still" | "missing" | "folded" | "join" } | TilingFit<K>;
+export type TilingRefusal<K> = { readonly code: "self" | "still" | "missing" | "folded" | "join" | "withheld" } | TilingFit<K>;
 
 /**
  * A pane a change leaves smaller than what it is owed, in the layout drawn after the change: its least size (the

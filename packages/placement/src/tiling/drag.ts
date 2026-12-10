@@ -105,9 +105,10 @@ const openFirst = <T, K>(laid: TilingLaidOut<T, K>): K[] => keyed([laid.order.fi
  * - **`after(held).tree`** is what a release commits: `normalize(change)`, where the change is `beside` or `join` on
  *   the released tree, or `swap` on the lift tree (see `TilingTree` for why). Home's is the lift tree, never normalized.
  * - **`layout`** is that tree laid out, so a frame that draws it draws exactly what the release stores.
- * - **Refusals** are judged on the base (whether `at` is drawn open there) and on the change's own layout (`fit`),
- *   never on another tree. There is no room rule on `at`'s rect: the change is laid out by `layOutChange`, the other
- *   panes giving way, and refused `fit` only where it leaves a pane under what it is owed (`TilingFit`).
+ * - **Refusals** are judged on the base (whether `at` is drawn open there), on the adapter (`join` when absent, or
+ *   `withheld` when `swap`, `beside` or `join` returns `null`), and on the change's own layout (`fit`), never on another
+ *   tree. There is no room rule on `at`'s rect: the change is laid out by `layOutChange`, the other panes giving way,
+ *   and refused `fit` only where it leaves a pane under what it is owed (`TilingFit`).
  * - **The committed tree** is the change with the ratios that gave way written in (`TilingTree.ratios`), so a frame
  *   that draws `layout` draws exactly what was judged.
  * - **Under a fold** (`options.fold`) every layout is folded with its own order: the lift with the host's, the base
@@ -205,6 +206,7 @@ export function tilingDrag<T, K>(tree: T, subject: TilingSubject<K>, given: Tili
         : held.kind === "beside"
           ? ops.beside(base.tree, subject, held.at, held.side, { kind: "half" })
           : ops.join!(base.tree, subject, held.at, held.index);
+    if (changed === null) return refused(held, { code: "withheld" });
     const changedTree = normalize(changed);
     const own = drawnAs(changedTree, subjectKey);
     const partner = drawnAs(changedTree, held.at);
@@ -237,9 +239,12 @@ export function tilingDrag<T, K>(tree: T, subject: TilingSubject<K>, given: Tili
     return a;
   };
 
-  /** The tree a change makes, whatever room it has: `normalize(swap(tree))`, or `normalize(beside(release(tree)))`. */
-  const changeOf = (held: { kind: "swap"; at: K } | { kind: "beside"; at: K; side: Side }): T =>
-    normalize(held.kind === "swap" ? ops.swap(tree, subject, held.at) : ops.beside(base.tree, subject, held.at, held.side, { kind: "half" }));
+  /** The tree a change makes, whatever room it has (`null` when refused before layout or withheld): `normalize(swap(tree))`, or `normalize(beside(release(tree)))`. */
+  const changeOf = (held: { kind: "swap"; at: K } | { kind: "beside"; at: K; side: Side }): T | null => {
+    if (refusalBefore(held) !== null) return null;
+    const changed = held.kind === "swap" ? ops.swap(tree, subject, held.at) : ops.beside(base.tree, subject, held.at, held.side, { kind: "half" });
+    return changed === null ? null : normalize(changed);
+  };
   // One hit per basis, remembered like `after`: the first call's options stand, and a host that asks again gets the
   // same hit (and its hold).
   const hits = new Map<TilingBasis, TilingHit<T, K>>();
