@@ -590,8 +590,13 @@ layout when panes only reorder, and the split tree when a drop splits a pane on 
   now. The size stored is the one seen at the press, and it is drawn again when the room allows. The same holds for a
   pane dropped with its pin and for a saved layout when it loads.
   `fixedAcross(child, axis)` gives a length across the split, taken when shorter than the cross extent (a longer one
-  takes the cross extent). `decideSplit` is one split's decision, for a host that draws or stores a split itself; its
-  sides' needs are `SplitGeometry.needs`. A negative or non-finite `gap` or `handle` is
+  takes the cross extent). `max(pane, tree)` (`MaxSize`) gives optional per-pane upper caps `{ width?, height? }`
+  applied on ratio-decided splits after floors, `min`, and pins (absent, non-positive, or non-finite values read as
+  uncapped `Infinity`; nested splits aggregate by sum plus gutter along the axis and `Math.max` across it; where both
+  sides are capped with surplus `effCapA + effCapB < room`, Step 4 clamps the ratio to `[effCapA, room − effCapB]` with
+  zero holes). `decideSplit` is one split's decision, for a host that draws or stores a split itself; its
+  sides' needs are `SplitGeometry.needs` and its sides' caps are `SplitGeometry.caps` (`null` whenever both sides are
+  uncapped, without `max`, or on master/unaxised splits). A negative or non-finite `gap` or `handle` is
   0, and the area is taken as given, so pass one with no negative side. A repeated split `id` keeps the split laid out
   last. Inside a master split a drop's side is one more slot next to `at` in the flat list. A split with
   `master: { count?, side? }` lays its panes out flat through `masterStack` by its ratio and its gap; the splits under
@@ -609,7 +614,8 @@ layout when panes only reorder, and the split tree when a drop splits a pane on 
   out so that what can fit does. Each pane is owed its least size, or in a dimension its size in `before` where that
   is smaller. Where the ordinary layout gives every pane drawn open what it is owed, that layout is the result and
   `tree` comes back as it is. Else the tree is solved with the owed sizes as floors, the ratios of the splits a ratio
-  decides that gave way are written with `ops.ratios`, and the written tree is laid out with the ordinary floors: the
+  decides that gave way are written with `ops.ratios` (skipping splits whose host `decideSplit` already matches the
+  aimed ratio, so unaffected capped splits never ratchet), and the written tree is laid out with the ordinary floors: the
   result. `short` is the first pane left under what it is owed (`{ code: "fit", pane, dimension, needs, gets }`),
   `first` before the rest of the tree's order, or null; a pane in `open` that the result folds is short with `gets` 0.
   A fixed length is kept: a pinned pane does not give way. Laying the committed tree out again changes nothing.
