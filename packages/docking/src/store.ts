@@ -49,7 +49,7 @@
  */
 import { EPS, rect, type Size } from "@n-uf/placement";
 import { clampFloat, closeRings, drawnFloatSize, prune, setSide, withFloatSizes } from "./changes";
-import { axisOf, columnFromTemplate, declaresFloatSizes, floatOrientOf, isSince } from "./helpers";
+import { axisOf, columnFromTemplate, declaresFloatSizes, floatOrientOf, isSideColumn, isSince, sideBarFromTemplate } from "./helpers";
 import { checkEdgeIds, isReservedEdgeId } from "./targets/ids";
 import { FLOAT_ANCHORS, RAIL_MODES, SIDES, type DockEdge, type FloatAnchor, type FloatAnchorAt, type Orient, type RailMode, type DockState, type DockFloat, type DockItem, type Side } from "./model";
 
@@ -61,6 +61,8 @@ export interface StoredDockStateEdge {
   readonly size?: number;
   /** A dynamic column: read back from `base.columns[side]` even when `base` doesn't have it. */
   readonly column?: true;
+  /** A dynamic side toolbar bar: read back from `base.sideBars[side]` even when `base` doesn't have it. */
+  readonly sideBar?: true;
 }
 
 export interface StoredDockStateFloat {
@@ -195,7 +197,14 @@ export function storeDockState(state: DockState): StoredDockState {
   const modes = railModesOf(state.railModes);
   return {
     v: 1,
-    edges: state.edges.map((e) => ({ id: e.id, side: e.side, ring: e.ring, items: [...e.items], ...(isNum(e.size) ? { size: e.size } : {}), ...(e.column === true ? { column: true as const } : {}) })),
+    edges: state.edges.map((e) => ({
+      id: e.id,
+      side: e.side,
+      ring: e.ring,
+      items: [...e.items],
+      ...(isNum(e.size) ? { size: e.size } : {}),
+      ...(e.column === true ? { column: true as const } : e.sideBar === true ? { sideBar: true as const } : {}),
+    })),
     floats: state.floats
       .filter((f) => isNum(f.rect.x) && isNum(f.rect.y) && isSize(f.rect.width) && isSize(f.rect.height))
       .map((f) => {
@@ -313,13 +322,22 @@ function read(data: unknown, base: DockState): DockStateRead {
   const sizes = new Map<string, number | undefined>();
   const made: DockEdge[] = [];
   const rings = new Map<string, number>();
+  const storedRings = new Map<string, number>();
+  const storedIndex = new Map<string, number>();
   const moves = new Map<string, Side>();
   const anchorMoves = new Map<string, Side>();
   const anchorSizes = new Map<string, number>();
   if (data.edges !== undefined && !Array.isArray(data.edges)) drop("edges");
-  for (const e of Array.isArray(data.edges) ? (data.edges as unknown[]) : []) {
+  const rawEdges = Array.isArray(data.edges) ? (data.edges as unknown[]) : [];
+  for (let rawIdx = 0; rawIdx < rawEdges.length; rawIdx++) {
+    const e = rawEdges[rawIdx];
     if (!isObject(e) || typeof e.id !== "string") {
       drop("an edge with no id");
+      continue;
+    }
+    if (e.sideBar !== undefined && e.sideBar !== true && e.sideBar !== false) drop(`edge:${e.id}:sideBar`);
+    if (e.column === true && e.sideBar === true) {
+      drop(`edge:${e.id}`);
       continue;
     }
     let edge = base.edges.find((x) => x.id === e.id) ?? made.find((x) => x.id === e.id);
@@ -328,7 +346,7 @@ function read(data: unknown, base: DockState): DockStateRead {
     // takes that size; the anchor stays in it. An anchor's edge takes nothing (`accepts: []`); a fixed item of an edge
     // that takes items (a title in its title bar) listed elsewhere is dropped, as before.
     const listed = Array.isArray(e.items) ? (e.items as unknown[]) : [];
-    const anchorEdges = base.edges.filter((b) => b.column !== true && b.accepts.length === 0 && b.id !== edge?.id && b.items.some((id) => isFixed(id) && listed.includes(id)));
+    const anchorEdges = base.edges.filter((b) => b.column !== true && b.sideBar !== true && b.accepts.length === 0 && b.id !== edge?.id && b.items.some((id) => isFixed(id) && listed.includes(id)));
     for (const b of anchorEdges) {
       const side = SIDES.includes(e.side as Side) ? (e.side as Side) : edge?.side;
       if (side && side !== b.side && axisOf(side) === axisOf(b.side)) anchorMoves.set(b.id, side);
@@ -336,22 +354,35 @@ function read(data: unknown, base: DockState): DockStateRead {
     }
     const describesAnchor = anchorEdges.length > 0;
     if (!edge && describesAnchor) continue;
-    // A stored column under a virtual edge's id (`column:<side>`, `rail:<side>`) is dropped, never made.
+    // A stored dynamic side bar colliding with a static edge in `base` is dropped cleanly.
+    if (edge && e.sideBar === true && edge.sideBar !== true) {
+      drop(`edge:${e.id}`);
+      continue;
+    }
+    // A stored column under a virtual edge's id (`column:<side>`, `rail:<side>`, `sideBar:<side>`) is dropped, never made.
     if (!edge && e.column === true && (e.side === "left" || e.side === "right") && base.columns?.[e.side] && !isReservedEdgeId(e.id)) {
       // A column the user made: from its side's template.
       edge = columnFromTemplate(base.columns[e.side]!, e.id, e.side, isNum(e.ring) ? e.ring : Infinity, []);
+      made.push(edge);
+    }
+    if (!edge && e.sideBar === true && (e.side === "left" || e.side === "right") && base.sideBars?.[e.side] && !isReservedEdgeId(e.id)) {
+      edge = sideBarFromTemplate(base.sideBars[e.side]!, e.id, e.side, isNum(e.ring) ? e.ring : Infinity, []);
       made.push(edge);
     }
     if (!edge || order.has(edge.id)) {
       drop(`edge:${e.id}`);
       continue;
     }
-    if (edge.column === true && isNum(e.ring)) rings.set(edge.id, e.ring);
+    if ((edge.column === true || edge.sideBar === true) && isNum(e.ring)) rings.set(edge.id, e.ring);
+    if (isNum(e.ring) && e.ring >= 0) {
+      storedRings.set(edge.id, e.ring);
+      storedIndex.set(edge.id, rawIdx);
+    }
     // `hidden` and `showIn` are the host's view state, from `base`: a stored one is ignored.
     if (e.hidden !== undefined) drop(`edge:${edge.id}:hidden`);
     if (e.showIn !== undefined) drop(`edge:${edge.id}:showIn`);
     if (e.side !== undefined && !SIDES.includes(e.side as Side)) drop(`edge:${e.id}:side`);
-    else if (!describesAnchor && edge.column !== true && typeof e.side === "string" && e.side !== edge.side && axisOf(e.side as Side) === axisOf(edge.side)) moves.set(edge.id, e.side as Side);
+    else if (!describesAnchor && edge.column !== true && edge.sideBar !== true && typeof e.side === "string" && e.side !== edge.side && axisOf(e.side as Side) === axisOf(edge.side)) moves.set(edge.id, e.side as Side);
     const ids: string[] = [];
     for (const id of Array.isArray(e.items) ? (e.items as unknown[]) : []) {
       if (!known(id) || placed.has(id)) drop(`edge:${edge.id}:${String(id)}`);
@@ -406,9 +437,29 @@ function read(data: unknown, base: DockState): DockStateRead {
     floats.push({ id, rect: clampFloat(r, base.stage, drawn), ...(o ? { orient: o } : {}), ...(a ? { anchor: a } : {}), ...(since !== undefined ? { since } : {}), ...(stays ? { stays: true as const } : {}) });
   }
 
+  // On any left/right side carrying a dynamic side bar, preserve stored interleaving for static side columns staying on
+  // their `base` side (clamped so static-to-static `base` order never changes).
+  const allEdges = [...base.edges, ...made];
+  for (const side of ["left", "right"] as const) {
+    if (!allEdges.some((e) => e.side === side && e.sideBar === true)) continue;
+    const statics = base.edges
+      .filter((e) => e.side === side && e.column !== true && e.sideBar !== true && !moves.has(e.id))
+      .sort((a, b) => a.ring - b.ring || base.edges.indexOf(a) - base.edges.indexOf(b));
+    let minRing = -Infinity;
+    for (const s of statics) {
+      if (!isSideColumn(base, s)) {
+        minRing = Math.max(minRing, s.ring);
+        continue;
+      }
+      const want = storedRings.get(s.id) ?? s.ring;
+      const clamped = Math.max(minRing, want);
+      rings.set(s.id, clamped);
+      minRing = clamped;
+    }
+  }
   // Each base edge: its stored order exactly (fixed items where the store put them), its base items the store placed
   // nowhere before a stored trailing run of fixed items, and fixed items the store lacks at their base places.
-  const edges: DockEdge[] = [...base.edges, ...made].map((edge) => {
+  const edges: DockEdge[] = allEdges.map((edge) => {
     const stored = order.get(edge.id) ?? [];
     const rest = edge.items.filter((id) => !isFixed(id) && !placed.has(id));
     for (const id of rest) placed.add(id);
@@ -420,6 +471,29 @@ function read(data: unknown, base: DockState): DockStateRead {
     const { size: _s, ...plain } = edge;
     return { ...plain, ring: rings.get(edge.id) ?? edge.ring, items: items1, ...(size !== undefined ? { size } : {}) };
   });
+  // Break ring ties on left/right using stored array index when interleaving dynamic edges with static side columns
+  // (never reversing two static edges' `base` order).
+  for (const side of ["left", "right"] as const) {
+    if (!edges.some((e) => e.side === side && e.sideBar === true)) continue;
+    const idx = edges.map((e, i) => ({ e, i })).filter((x) => x.e.side === side);
+    const isDyn = (e: DockEdge): boolean => e.column === true || e.sideBar === true;
+    idx.sort((a, b) => {
+      if (a.e.ring !== b.e.ring) return a.e.ring - b.e.ring;
+      if (isDyn(a.e) || isDyn(b.e)) {
+        const ia = storedIndex.get(a.e.id);
+        const ib = storedIndex.get(b.e.id);
+        // Static non-column outer chrome stays ahead of dynamic edges on ring 0 ties.
+        const aOuterStatic = !isDyn(a.e) && !isSideColumn(base, a.e);
+        const bOuterStatic = !isDyn(b.e) && !isSideColumn(base, b.e);
+        if (aOuterStatic !== bOuterStatic) return aOuterStatic ? -1 : 1;
+        if (ia !== undefined && ib !== undefined && ia !== ib) return ia - ib;
+      }
+      return a.i - b.i;
+    });
+    idx.forEach((x, ring) => {
+      if (x.e.ring !== ring) edges[x.i] = { ...x.e, ring };
+    });
+  }
   // Base floats the store placed nowhere keep their base place.
   for (const f of base.floats) if (!placed.has(f.id)) floats.push(f);
   // A stored old single `floatSize` is the size for the orient its float is in (the item's own where it floats nowhere),

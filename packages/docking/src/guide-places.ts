@@ -16,7 +16,10 @@ export function placeOf(id: string, lane: string): string {
   return rest.startsWith("hatch/") ? withoutPieces(name.replace(/:(before|after)$/, "")) : name;
 }
 
-/** The names a spot's place goes by in marks: a lone emptied column's `^|$`; else its id less lane, zone and a sliding spot's `@slide`, or whole (a new column's, a rail's). */
+/** The names a spot's place goes by in marks: a lone emptied column's `^|$`; else its id less lane, zone and a sliding/pitched suffix, or whole (a new column's, a side-bar boundary's, a rail's). */
 export function placeKeys(spot: string, lane: string): string[] {
-  return spot === `${lane}/start` ? ["^|$"] : [spot.slice(lane.length + 1).replace(/^(start|end)\//, "").replace(/@slide$/, ""), spot];
+  if (spot === `${lane}/start`) return ["^|$"];
+  const stripped = spot.replace(/@(?:slide|\d+)$/, "");
+  const local = spot.slice(lane.length + 1).replace(/^(start|end)\//, "").replace(/@(?:slide|\d+)$/, "");
+  return stripped === spot ? [local, spot] : [local, stripped, spot];
 }

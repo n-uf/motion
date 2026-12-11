@@ -149,7 +149,7 @@ export function tileEdge(c: Ctx, spec: EdgeSpec, { cuts, bodies }: Room, lost: s
   const data = EDGE_KINDS[spec.kind];
   const v = spec.vertical;
   // A panel column takes a panel by halves; a bar or a toolbar rail by its landings (`aimCut`).
-  const halves = !spec.edge || cutsByHalves(spec.edge);
+  const halves = !spec.edge || cutsByHalves(c.state, spec.edge);
   const own: Span | null = spec.own ? (v ? [spec.own.y, spec.own.y + spec.own.height] : [spec.own.x, spec.own.x + spec.own.width]) : null;
   const { band, keepAt, tile, split } = tilerOf(spec);
   // A zone's refusal keeps its slot's geometry, but never past the edge's ends (no `endReach`) nor past the stage.

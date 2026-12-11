@@ -253,9 +253,15 @@ export interface DockEdge {
    * A dynamic column (left and right only): made by a drop on a column line, deleted when it holds no item, folded whole
    * into its side's rail by give-way (`DockState.contentMin`) or when every member is folded by hand. Its `accepts`,
    * `cross`, `gap`, `pad`, `menu`, `zoneAccepts` and `hitBand` come from `DockState.columns[side]` when the changes make it;
-   * with no `hitBand` of its own it reads the template's.
+   * with no `hitBand` of its own it reads the template's. Mutually exclusive with `sideBar`.
    */
   readonly column?: boolean;
+  /**
+   * A dynamic side toolbar bar (left and right only): made by a drop on a vertical side-bar boundary from
+   * `DockState.sideBars[side]`, deleted when it holds no item (`prune`). Never folds into the side's rail, never counts
+   * against `sideColumnCap`, and counts as chrome under `contentMin.chromeWidth`. Mutually exclusive with `column`.
+   */
+  readonly sideBar?: boolean;
   /**
    * An anchor edge (a left or right edge that takes nothing, holding a fixed item such as a thumbnail strip) lies outside
    * `DockState.inset` and the gutter: at the window's side, the inset after it, toward the content. A full top or bottom bar
@@ -321,6 +327,31 @@ export interface ColumnTemplate {
    * {@link DEFAULT_HIT_BAND}.
    */
   readonly hitBand?: number | "middle";
+}
+
+/** What a side's dynamic vertical toolbar bars are made from (`DockState.sideBars`). */
+export interface SideBarTemplate {
+  readonly accepts: readonly Kind[];
+  readonly cross: CrossLimits;
+  /** Icons-only vertical bar (`DockEdge.compact`). */
+  readonly compact?: boolean;
+  readonly gap?: number;
+  readonly pad?: { readonly start?: number; readonly end?: number };
+  readonly menu?: { readonly main: number };
+  /** The kinds each zone takes in bars made from it (`DockEdge.zoneAccepts`). */
+  readonly zoneAccepts?: ZoneAccepts;
+  /** The zones bars made from it have (`DockEdge.zones`). */
+  readonly zones?: readonly Zone[];
+  /** How a gap's hit runs over items of bars made from it (`DockEdge.hitBand`). */
+  readonly hitBand?: number | "middle";
+  /** Default give-way priority of items in bars made from it (`DockEdge.priority`). */
+  readonly priority?: number;
+  /**
+   * When `true`, a dynamic side bar placed outermost on its side (no non-outside-bar edge at a smaller ring) lies
+   * outside `DockState.inset` (full height between outside bars, no trailing gutter). Seam and inner dynamic side bars
+   * always lie inside the inset at the columns' height with `gutter`. Default `false`.
+   */
+  readonly outsideInset?: boolean;
 }
 
 /** Per zone, the kinds it takes. */
@@ -483,6 +514,8 @@ export interface DockState {
   readonly blocked?: readonly Rect[];
   /** Per side (left, right): what a new column is made from. A side without one gets no new columns. */
   readonly columns?: Partial<Record<"left" | "right", ColumnTemplate>>;
+  /** Per side (left, right): what a dynamic vertical toolbar bar is made from. A side without one gets no dynamic side bars. */
+  readonly sideBars?: Partial<Record<"left" | "right", SideBarTemplate>>;
   /** Per side (left, right): its rail. A side without one keeps folded columns as columns. */
   readonly rails?: Partial<Record<"left" | "right", RailSpec>>;
   /**

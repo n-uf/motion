@@ -27,6 +27,7 @@
 import { EPS, area, overlaps, subtract, type Point, type Rect } from "@n-uf/placement";
 import { grabIn } from "./grab";
 import { placeKeys, placeOf } from "./guide-places";
+import { isSideBar } from "./helpers";
 import type { DockLayout, DockState } from "./model";
 import { baseOf, drawnIn, marksIn, marksLess, rawSpot, spotsIn, type DockLaneOptions, type DockMark, type DockRegions, type DockSpot, type LaneMarks } from "./lanes";
 import type { DockDrop, DropResult } from "./targets/model";
@@ -191,7 +192,7 @@ export function dockDrag(state: DockState, dragged: string, options: DockLaneOpt
     const it = result.layout.items[dragged];
     const landing = it && !it.inMenu && (spot ? !it.floating : it.floating) ? it.rect : null;
     const spots = spot ? spotsIn(base, spot.lane, result.layout, dragged) : null;
-    const out: DockAfter = { ...result, landing, grab: result.grab ?? grabHere(result.layout), marks: flat(marksIn(base, state, dragged, result.layout, spot ? (spot.slide ? "slide" : "spot") : false, options.emptyLanes)), ...(spots ? { spots } : {}) };
+    const out: DockAfter = { ...result, landing, grab: result.grab ?? grabHere(result.layout), marks: flat(marksIn(base, state, dragged, result.layout, spot ? (spot.slide ? "slide" : "spot") : false, options.emptyLanes, spot?.lane)), ...(spots ? { spots } : {}) };
     byResult.set(result, out);
     return out;
   };
@@ -285,8 +286,15 @@ export function dockDrag(state: DockState, dragged: string, options: DockLaneOpt
         const holds = !isHome && screen !== held && g.held?.kind === "spot" ? placeKeys(g.held.spot, g.lane) : null;
         const notHeld = (m: DockLaneMark): boolean => !holds || !holds.includes(placeOf(m.id, m.lane));
         const own = screen.marks.filter((m) => m.lane === g.lane && notHeld(m));
-        const edgeless = !state.edges.some((e) => e.id === g.lane);
-        const made = edgeless ? own : !drawnThere(g.lane) ? created(g.lane)?.filter(notHeld) ?? null : null;
+        const isVirtualSideBar = g.lane.startsWith("sideBar:");
+        const heldEdgeId = screen.layout.items[dragged]?.edge;
+        const seenEdgeId = base.seen.items[dragged]?.edge;
+        const heldSideBarDrawn =
+          isVirtualSideBar &&
+          ((mine === held && frame.room && heldEdgeId !== undefined && drawnThere(heldEdgeId)) ||
+            (isHome && screen === rest && seenEdgeId !== undefined && drawnThere(seenEdgeId)));
+        const edgeless = !heldSideBarDrawn && !state.edges.some((e) => e.id === g.lane);
+        const made = edgeless ? own : !heldSideBarDrawn && !drawnThere(g.lane) ? created(g.lane)?.filter(notHeld) ?? null : null;
         shown.push(made ? { lane: g.lane, marks: made, created: true } : { lane: g.lane, marks: own });
         continue;
       }
@@ -307,8 +315,8 @@ export function dockDrag(state: DockState, dragged: string, options: DockLaneOpt
     // it), a side rail's segments (its folded columns' tabs), or the held landing. Between two such lanes the bar keeps
     // the corner (the bars first, each cut by the ones before). It is trimmed by the screen's anchored keep-clear rects first.
     const drawnStays = [
-      ...state.edges
-        .filter((e) => (e.side === "top" || e.side === "bottom" || !!e.compact) && (screen.layout.edges[e.id]?.cross ?? 0) > EPS)
+      ...screen.state.edges
+        .filter((e) => (e.side === "top" || e.side === "bottom" || !!e.compact || isSideBar(screen.state, e)) && (screen.layout.edges[e.id]?.cross ?? 0) > EPS)
         .map((e) => screen.layout.edges[e.id]!.rect),
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- guard for a rail entry left undefined in a layout built by JavaScript callers
       ...Object.values(screen.layout.rails).flatMap((r) => r?.segments.filter((g) => g.id !== dragged).map((g) => g.rect) ?? []),

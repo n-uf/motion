@@ -78,7 +78,7 @@ import { EPS, PLANE, area, clamp, contains, overlaps, rect, type Point, type Rec
 import type { Target } from "@n-uf/placement";
 import { floatAt, markUsed, prune } from "./changes";
 import { aimOnce, grabKey, grabOf, grabResolver, readerOf, sizeOf, type DockGrab } from "./grab";
-import { axisOf, keepClearFor, floatOrientOf, floatSizeOf, heldRect, inHiddenEdge, namesZone, viewOf, withHiddenOf, zoneOf, zoneTakes } from "./helpers";
+import { axisOf, edgeTakes, keepClearFor, floatOrientOf, floatSizeOf, heldRect, inHiddenEdge, namesZone, viewOf, withHiddenOf, zoneOf, zoneTakes } from "./helpers";
 import { EDGE_ROOM_HOLD, type DockEdge, type Orient, type DockState, type DockLayout, type DockItemLayout, type Zone } from "./model";
 import { solve } from "./solve";
 import { anchorTargets } from "./targets/anchor";
@@ -93,7 +93,7 @@ import { homeRectOf, ownership } from "./targets/ownership";
 import { clipTiles, tileEdge } from "./targets/tiles";
 import { withRailStrips } from "./targets/rail-strip";
 import { withMinHit } from "./targets/min-hit";
-import { columnLines, ownColumnRun, railStops } from "./targets/virtual";
+import { columnLines, ownColumnRun, railStops, sideBarLines } from "./targets/virtual";
 
 export { reservedRect, zoneExtents } from "./targets/edges";
 export { parseTargetId, placeTargetId, targetId, virtualEdgeId, type TargetIdParts } from "./targets/ids";
@@ -109,13 +109,17 @@ function specsOf(c: Ctx, kind: string): EdgeSpec[] {
   const specs: (EdgeSpec | null)[] = state.edges.map((edge) => edgeSpec(c, edge));
   for (const side of ["left", "right"] as const) {
     const template = state.columns?.[side];
-    if (!template || !zoneTakes(template, "start", kind)) continue;
-    const rail = state.rails?.[side]?.accepts.includes(kind) ? railStops(c, side) : null;
-    // The rail stop keeps its place at the side's boundary only when one of its slots lands (home's counts).
-    specs.push(...columnLines(c, side, !!rail?.slots.some((s) => s.ok)));
-    specs.push(rail);
-    // A tile of the rail held keeps its place among its own column's tiles: that column's run, tiled before the stops.
-    if (rail) specs.push(ownColumnRun(c, side, rail));
+    const rail = template && zoneTakes(template, "start", kind) && state.rails?.[side]?.accepts.includes(kind) ? railStops(c, side) : null;
+    const railLands = !!rail?.slots.some((s) => s.ok);
+    if (template && zoneTakes(template, "start", kind)) {
+      // The rail stop keeps its place at the side's boundary only when one of its slots lands (home's counts).
+      specs.push(...columnLines(c, side, railLands));
+      specs.push(rail);
+      // A tile of the rail held keeps its place among its own column's tiles: that column's run, tiled before the stops.
+      if (rail) specs.push(ownColumnRun(c, side, rail));
+    }
+    const barTemplate = state.sideBars?.[side];
+    if (barTemplate && edgeTakes(barTemplate, kind)) specs.push(...sideBarLines(c, side, railLands));
   }
   return specs.filter((s): s is EdgeSpec => s !== null);
 }
@@ -212,7 +216,7 @@ const thicknessChanges = (now: DockLayout, after: DockLayout): boolean => {
 };
 
 /** The edge kinds that run along a side (rails, new-column lines): against the window's edge, their room waits less (`roomHold`). */
-const WINDOW_EDGE_KINDS: ReadonlySet<EdgeKind> = new Set<EdgeKind>(["rail", "railStop", "sideBar", "columnLine"]);
+const WINDOW_EDGE_KINDS: ReadonlySet<EdgeKind> = new Set<EdgeKind>(["rail", "railStop", "sideBar", "columnLine", "sideBarLine"]);
 
 /** Whether any of `pieces` reaches the stage's left or right edge. */
 const touchesSide = (stage: Rect, pieces: readonly Rect[]): boolean => pieces.some((r) => r.x <= stage.x + EPS || r.x + r.width >= stage.x + stage.width - EPS);
@@ -334,9 +338,14 @@ function generateAll(state: DockState, dragged: string, options: DockDropOptions
         const held = a.grab ? { grab: a.grab } : {};
         // Nothing committed: the state as it was, the same object.
         if (a.state === shown) return { state, layout: showsIn ? solveLanded(state, dragged, prev) : a.layout, ...held };
-        // Only a drop that names a zone (a gap in a zone of an edge offering a choice, `namesZone`) sets the item's zone;
-        // every other move keeps its own.
-        const on = t.place.kind === "gap" ? shown.edges.find((e) => t.place.kind === "gap" && e.id === t.place.edge) : undefined;
+        // Only a drop that names a zone (a gap in a zone, or a sideBar place with a zone, of an edge/template offering
+        // a choice, `namesZone`) sets the item's zone; every other move keeps its own.
+        const on =
+          t.place.kind === "gap"
+            ? shown.edges.find((e) => t.place.kind === "gap" && e.id === t.place.edge)
+            : t.place.kind === "sideBar" && t.place.zone !== undefined
+              ? shown.sideBars?.[t.place.side]
+              : undefined;
         const named = !!on && namesZone(on, state.items[dragged]!.kind);
         const back = withHiddenOf(state, a.state, lent, dragged, named, rezoned);
         // A safety net for the stored state: a dynamic column left empty (a hidden one whose last item a drop moved out)
@@ -375,7 +384,7 @@ function generateShown(state: DockState, dragged: string, options: DockDropOptio
   const homeHit = homeRectOf(c, null);
   // (On a bar or a toolbar rail whose landing cuts hand the whole own interval to other places, home's tiles are its
   // slot's stretch: no tile over its own place.)
-  if (ownRect && homeEdge && homeHit && !tiles.some((t) => t.order === 0 || (t.kind === "home" && t.edge === homeEdge.id && !!t.spec?.edge && !cutsByHalves(t.spec.edge))))
+  if (ownRect && homeEdge && homeHit && !tiles.some((t) => t.order === 0 || (t.kind === "home" && t.edge === homeEdge.id && !!t.spec?.edge && !cutsByHalves(state, t.spec.edge))))
     tiles.push({ edge: homeEdge.id, spec: null, edgeKind: edgeKindOf(state, homeEdge), vertical: axisOf(homeEdge.side) === "column", zone: zoneOf(item), order: 0, kind: "home", id: targetId({ kind: "home", item: dragged }), priority: 1, place: { kind: "home" }, hit: homeHit, keep: null });
   // The hits lie on screen: clear of the keep-clear rects of the layout seen now.
   const placed = clipTiles(tiles, own, keepClearFor(state, now, "targets"), lost);
@@ -443,7 +452,7 @@ function generateShown(state: DockState, dragged: string, options: DockDropOptio
   // `home:<id>`, for hosts that read it: over the item's own rect, inside home's tile (all of it when no slot names it).
   // A new column holding the item alone where its own column is (a column line beside it, as the lift counts rings) is
   // the same move as home: its pieces are home's, under home's id, never a target of their own (a sliver beside home).
-  const sameAsHome = targets.filter((t) => t.place.kind === "home" && parseTargetId(t.id)?.kind === "column");
+  const sameAsHome = targets.filter((t) => t.place.kind === "home" && (parseTargetId(t.id)?.kind === "column" || parseTargetId(t.id)?.kind === "sideBar"));
   const homePieces = sameAsHome.flatMap((t) => t.hits ?? [t.hit]);
   if (sameAsHome.length) targets.splice(0, targets.length, ...targets.filter((t) => !sameAsHome.includes(t)));
   // They join home's slot where one is home (a gap of its edge), else `home:<id>`.
@@ -605,7 +614,7 @@ function orderedStops(state: DockState, dragged: string, options: DockDropOption
   const sideOf = (t: DockDrop): string => {
     const p = t.place;
     if (p.kind === "float") return "float";
-    if (p.kind === "column" || p.kind === "rail" || p.kind === "side") return p.side;
+    if (p.kind === "column" || p.kind === "sideBar" || p.kind === "rail" || p.kind === "side") return p.side;
     if (p.kind === "gap") return state.edges.find((e) => e.id === p.edge)?.side ?? "float";
     return "float";
   };

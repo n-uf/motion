@@ -10,7 +10,7 @@
  */
 import { EPS, area, overlaps, rect, subtract, type Rect } from "@n-uf/placement";
 import { formBody, itemSteps, type StackForm } from "@n-uf/placement/stack";
-import { axisOf, formsOf, hitBandOf, railDrawn } from "../helpers";
+import { axisOf, edgeTakes, formsOf, hitBandOf, isSideColumn, railDrawn } from "../helpers";
 import { DEFAULT_HIT_BAND, type DockEdge } from "../model";
 import { pushes, type LayKey } from "../solve";
 import { EDGE_KINDS } from "./kinds";
@@ -28,6 +28,10 @@ interface Owner {
   readonly place: boolean;
   /** An empty rail's or bar's depth past its thin band (`EdgeSpec.thinOwned`): it yields to a drawn edge that takes the item. */
   readonly deep?: true;
+  /** A drawn real edge's `DockEdge` (from `drawnOf`), used so non-accepting columns yield `ownedRectOf` to `sideBarLine`. */
+  readonly drawnEdge?: DockEdge;
+  /** A drawn rail rect (never yields its rect to `sideBarLine`). */
+  readonly rail?: true;
 }
 
 /** What clipping reads of ownership. */
@@ -81,10 +85,13 @@ function ownedRectsOf(s: EdgeSpec, along: readonly Span[]): Rect[] {
  * (past its last stop, the whole rail for a tile of it, whose stops are all home's) is the rail's, never a column line's.
  * Less the run of the held tile's own column (`ownColumnRun`), which is that column's, tiled before the rail's stops.
  */
-function drawnOf(c: Ctx, live: readonly EdgeSpec[]): { spec: EdgeSpec | null; rect: Rect; lay: LayKey }[] {
+function drawnOf(c: Ctx, live: readonly EdgeSpec[]): { spec: EdgeSpec | null; rect: Rect; lay: LayKey; drawnEdge?: DockEdge; rail?: true }[] {
   const edges = Object.entries(c.now.edges)
     .filter(([id, e]) => area(e.rect) > EPS && c.lay.has(id))
-    .map(([id, e]) => ({ spec: live.find((s) => s.edge?.id === id) ?? null, rect: e.rect, lay: c.lay.get(id)! }));
+    .map(([id, e]) => {
+      const drawnEdge = c.state.edges.find((x) => x.id === id);
+      return { spec: live.find((s) => s.edge?.id === id) ?? null, rect: e.rect, lay: c.lay.get(id)!, ...(drawnEdge ? { drawnEdge } : {}) };
+    });
   const rails = (["left", "right"] as const).flatMap((side) => {
     const rail = c.now.rails[side];
     if (!railDrawn(rail) || area(rail.rect) <= EPS) return [];
@@ -92,12 +99,12 @@ function drawnOf(c: Ctx, live: readonly EdgeSpec[]): { spec: EdgeSpec | null; re
     const lay = spec?.lay ?? { phase: EDGE_KINDS.railStop.phase, side, at: -1 };
     const me = c.now.items[c.dragged];
     const run = me?.rail === side ? rail.segments.filter((g) => g.edge === me.edge).map((g) => g.rect) : [];
-    if (run.length === 0) return [{ spec, rect: rail.rect, lay }];
+    if (run.length === 0) return [{ spec, rect: rail.rect, lay, rail: true as const }];
     const top = Math.min(...run.map((r) => r.y));
     const own = rect(rail.rect.x, top, rail.rect.width, Math.max(...run.map((r) => r.y + r.height)) - top);
     // The run is the own column's, as a drawn column is its edge's; the rest of the rail is the rail's.
     const column = live.find((s) => s.kind === "railColumn" && s.edge?.id === me!.edge);
-    return [...subtract(rail.rect, own).map((r) => ({ spec, rect: r, lay })), ...(column ? [{ spec: column, rect: own, lay: column.lay }] : [])];
+    return [...subtract(rail.rect, own).map((r) => ({ spec, rect: r, lay, rail: true as const })), ...(column ? [{ spec: column, rect: own, lay: column.lay, rail: true as const }] : [])];
   });
   return [...edges, ...rails];
 }
@@ -226,11 +233,25 @@ export function ownership(c: Ctx, live: readonly EdgeSpec[], alongOf: (s: EdgeSp
   // from), less their reach over its own span; a virtual edge (a column line) also every other owner's rect outside its
   // own band, where its tile is overreach; an empty rail or bar also, past its thin band, the drawn edges' zones that
   // take the item; and its own reach over another edge's own span.
+  // For a `sideBarLine`, a drawn real edge that refuses `c.kind` (or a tray column's refused panel stretch — its
+  // accepting tray stays protected by its `live` owner) yields `sideBarLine`'s owned band while still clipping its
+  // overreach; drawn rails always own their rect.
+  const yieldsSideBarBand = (o: Owner, s: EdgeSpec): boolean =>
+    s.kind === "sideBarLine" && o.rail !== true && o.drawnEdge !== undefined && (!edgeTakes(o.drawnEdge, c.kind) || isSideColumn(state, o.drawnEdge));
   const taken = new Map<EdgeSpec, readonly Rect[]>(
     live.map((s) => [
       s,
       [
-        ...owners.filter((o) => wins(o, s)).flatMap((o) => (o.deep ? takingRects(s).reduce<Rect[]>((acc, t) => acc.flatMap((r) => subtract(r, t)), [o.rect]) : [o.rect]).flatMap((r) => reachLess(o, r, s))),
+        ...owners
+          .filter((o) => wins(o, s))
+          .flatMap((o) =>
+            (o.deep
+              ? takingRects(s).reduce<Rect[]>((acc, t) => acc.flatMap((r) => subtract(r, t)), [o.rect])
+              : yieldsSideBarBand(o, s)
+                ? subtract(o.rect, ownedRectOf(s))
+                : [o.rect]
+            ).flatMap((r) => reachLess(o, r, s)),
+          ),
         ...(EDGE_KINDS[s.kind].virtual ? owners.filter((o) => o.spec !== s && !wins(o, s)).flatMap((o) => subtract(o.rect, ownedRectOf(s)).flatMap((r) => reachLess(o, r, s))) : []),
         ...(s.thinOwned ? live.filter((d) => d !== s).flatMap((d) => takingRects(d).flatMap((t) => subtract(t, thinRectOf(s)))) : []),
         ...reachYields(s),

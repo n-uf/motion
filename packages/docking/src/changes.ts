@@ -36,8 +36,9 @@
  */
 import { clampInto, type Rect, type Size } from "@n-uf/placement";
 import { fitResize, type ResizeEdges } from "./float-resize";
-import { axesOf, axisOf, capOf, columnFromTemplate, columnRoom, declaresFloatSizes, sideColumnCap, sideColumnCount, floatOrientOf, placingOf, floatShape, floatSizeOf, floatSizesOf, foldedIndex, formsOf, isHandFolded, isSideColumn, isSince, namesZone, railColumnOf, railModeOf, sizedByHand, zoneIn, zoneTakes } from "./helpers";
+import { axesOf, axisOf, capOf, columnFromTemplate, columnRoom, declaresFloatSizes, sideBarFromTemplate, sideColumnCap, sideColumnCount, floatOrientOf, placingOf, floatShape, floatSizeOf, floatSizesOf, foldedIndex, formsOf, isHandFolded, isSideColumn, isSince, namesZone, railColumnOf, railModeOf, sizedByHand, zoneIn, zoneTakes } from "./helpers";
 import { solve } from "./solve";
+import { isReservedEdgeId } from "./targets/ids";
 import { RAIL_MODES, type DockEdge, type FloatAnchorAt, type Orient, type RailMode, type DockState, type DockFloat, type DockItem, type Side, type Zone } from "./model";
 
 /**
@@ -59,6 +60,14 @@ export interface ColumnPlace {
   readonly side: "left" | "right";
   readonly ring: number;
 }
+/** A new dynamic vertical side toolbar bar on `side` at `ring`; `Infinity` is the side's inner end. */
+export interface SideBarPlace {
+  readonly kind: "sideBar";
+  readonly side: "left" | "right";
+  readonly ring: number;
+  readonly zone?: Zone;
+  readonly space?: number;
+}
 /** Docked folded: a new column at `ring` holding the item folded by hand, so it shows in the side's rail. */
 export interface RailPlace {
   readonly kind: "rail";
@@ -74,7 +83,7 @@ export interface FloatPlace {
   /** With `rect` and no anchor: it lies there over what it covers, only kept inside the stage (`DockFloat.stays`). */
   readonly stays?: true;
 }
-export type Place = DockPlace | ColumnPlace | RailPlace | FloatPlace;
+export type Place = DockPlace | ColumnPlace | SideBarPlace | RailPlace | FloatPlace;
 
 const withItem = (state: DockState, item: DockItem): DockState => ({ ...state, items: { ...state.items, [item.id]: item } });
 const itemOf = (state: DockState, id: string): DockItem | undefined => (Object.hasOwn(state.items, id) ? state.items[id] : undefined);
@@ -92,9 +101,9 @@ export function closeRings(edges: readonly DockEdge[], sides: ReadonlySet<string
   return out;
 }
 
-/** Dynamic columns left with no item are deleted, and their sides' rings closed up. */
+/** Dynamic columns and dynamic side bars left with no item are deleted, and their sides' rings closed up. */
 export function prune(state: DockState): DockState {
-  const gone = state.edges.filter((e) => e.column === true && e.items.length === 0);
+  const gone = state.edges.filter((e) => (e.column === true || e.sideBar === true) && e.items.length === 0);
   if (gone.length === 0) return state;
   const sides = new Set(gone.map((e) => e.side));
   return { ...state, edges: closeRings(state.edges.filter((e) => !gone.includes(e)), sides) };
@@ -208,20 +217,75 @@ function newColumn(state: DockState, side: "left" | "right", kind: string, ring:
 }
 
 /**
+ * A new dynamic vertical side bar from the side's template (`DockState.sideBars[side]`), or null when the side has
+ * none or it doesn't take the kind. Its id avoids the state's edges, hidden `others`, and reserved virtual edge ids.
+ */
+function newSideBar(state: DockState, side: "left" | "right", kind: string, ring: number, items: readonly string[], others: readonly DockEdge[]): DockEdge | null {
+  const t = state.sideBars?.[side];
+  if (!t || !t.accepts.includes(kind)) return null;
+  const taken = new Set([...state.edges, ...others].map((e) => e.id));
+  let n = 0;
+  while (taken.has(`${side}-bar-${n}`) || isReservedEdgeId(`${side}-bar-${n}`)) n++;
+  return sideBarFromTemplate(t, `${side}-bar-${n}`, side, ring, items);
+}
+
+/**
  * The rings of a side's edges as they lie, outer first, 0 up with no ties (by ring, then by their order in the state):
- * the numbers column and rail places count in.
+ * the numbers column, side-bar and rail places count in.
  */
 export function sideRings(edges: readonly DockEdge[], side: string): Map<string, number> {
   return new Map(closeRings(edges, new Set([side])).filter((e) => e.side === side).map((e) => [e.id, e.ring]));
 }
 
-/** The first ring a new column may take on `side`: inside every static edge outer to the side's dynamic columns. */
+/** The first ring a new column may take on `side`: inside every static edge outer to the side's dynamic edges. */
 function columnFloor(edges: readonly DockEdge[], side: string): number {
   const mine = edges.filter((e) => e.side === side).sort((a, b) => a.ring - b.ring);
   let n = 0;
-  while (n < mine.length && mine[n]!.column !== true) n++;
-  // With no dynamic column, every static edge on the side is outer to the new one.
+  while (n < mine.length && mine[n]!.column !== true && mine[n]!.sideBar !== true) n++;
+  // With no dynamic edge, every static edge on the side is outer to the new one.
   return n;
+}
+
+/**
+ * The first ring a new dynamic side bar may take on `side`: allows docking outer to static panel columns
+ * (`isSideColumn`) and dynamic edges while staying inner to static anchors and static outer side bars.
+ */
+function sideBarFloor(state: DockState, edges: readonly DockEdge[], side: string): number {
+  const mine = edges.filter((e) => e.side === side).sort((a, b) => a.ring - b.ring);
+  let n = 0;
+  while (n < mine.length && mine[n]!.sideBar !== true && mine[n]!.column !== true && !isSideColumn(state, mine[n]!)) n++;
+  return n;
+}
+
+/**
+ * `state` with a new dynamic vertical side bar holding `id` at `ring` on `side` (already lifted out). Does not check
+ * `sideColumnCap` / `columnRoom`.
+ */
+function insertSideBar(
+  state0: DockState,
+  id: string,
+  side: "left" | "right",
+  ring: number,
+  zone: Zone | undefined,
+  space: number | undefined,
+  others: readonly DockEdge[],
+): DockState | null {
+  const state: DockState = { ...state0, edges: closeRings(state0.edges, new Set([side])) };
+  const item = state.items[id]!;
+  const kind = item.kind;
+  const mine = state.edges.filter((e) => e.side === side);
+  const floor = sideBarFloor(state, state.edges, side);
+  const r = Math.max(floor, Math.min(Number.isNaN(ring) ? Infinity : Math.floor(ring), mine.length === 0 ? 0 : Math.max(...mine.map((e) => e.ring)) + 1));
+  const bar = newSideBar(state, side, kind, r, [id], others);
+  if (!bar) return null;
+  const z = zone ?? zoneIn(bar, item);
+  if (!zoneTakes(bar, z, kind)) return null;
+  const { space: _space, ...unspaced } = item;
+  const { align: _drop, ...rest } = unspaced;
+  const kept = Number.isFinite(space) && space! > 0 ? { space: space! } : {};
+  const moved: DockItem = { ...(zone === undefined || !namesZone(bar, kind) ? unspaced : z === "start" ? rest : { ...rest, align: z }), ...kept };
+  const shifted = state.edges.map((e) => (e.side === side && e.ring >= r ? { ...e, ring: e.ring + 1 } : e));
+  return withItem({ ...state, edges: closeRings([...shifted, bar], new Set([side])) }, moved);
 }
 
 /**
@@ -295,6 +359,10 @@ export function moveAmong(state: DockState, id: string, place: Place, others: re
   if (railColumn) {
     const docked = moveAmong(state, id, { edge: railColumn.id, at: Infinity }, others);
     return docked === state ? state : withItem(docked, { ...docked.items[id]!, from: Math.max(1, item.from ?? 0) });
+  }
+  if (place.kind === "sideBar") {
+    const made = insertSideBar(liftItem(state, id), id, place.side, place.ring, place.zone, place.space, others);
+    return made ?? state;
   }
   if (place.kind === "column" || place.kind === "rail") {
     if (place.kind === "rail" && !state.rails?.[place.side]?.accepts.includes(item.kind)) return state;
@@ -560,10 +628,11 @@ export function homeFor(state: DockState, id: string, start: DockState): Place |
     const k = e.items.indexOf(id);
     if (k < 0) continue;
     const own = itemOf(start, id) ?? itemOf(state, id);
-    // A dynamic column's id is reused once it is pruned: the edge under that id is home only while it still holds one of
-    // the start column's items (the item itself, or another). Static edges match by id.
+    // A dynamic column's or dynamic side bar's id is reused once it is pruned: the edge under that id is home only
+    // while it still holds one of the start edge's items (the item itself, or another). Static edges match by id.
+    const isDynamic = e.column === true || e.sideBar === true;
     const found = state.edges.find((x) => x.id === e.id);
-    const here = found && (e.column !== true || found.items.some((x) => e.items.includes(x))) ? found : undefined;
+    const here = found && (!isDynamic || found.items.some((x) => e.items.includes(x))) ? found : undefined;
     if (here) {
       // The zone it lies in there, by its start `align` (`zoneIn`); the others by where they lie.
       const zone = own ? zoneIn(here, own) : "start";
@@ -571,8 +640,18 @@ export function homeFor(state: DockState, id: string, start: DockState): Place |
       const next = e.items.slice(k + 1).find((x) => now.includes(x));
       return { kind: "gap", edge: e.id, zone, at: next ? now.indexOf(next) : now.length };
     }
-    // Its ring as the start state's side lay (no ties); `insertColumn` keeps it inside the static edges outer to it.
+    // Its ring as the start state's side lay (no ties); `insertColumn` / `insertSideBar` keep it inside outer static edges.
     if (e.column === true && (e.side === "left" || e.side === "right")) return { kind: "column", side: e.side, ring: sideRings(start.edges, e.side).get(e.id) ?? e.ring };
+    if (e.sideBar === true && (e.side === "left" || e.side === "right")) {
+      const zone = own ? zoneIn(e, own) : undefined;
+      return {
+        kind: "sideBar",
+        side: e.side,
+        ring: sideRings(start.edges, e.side).get(e.id) ?? e.ring,
+        ...(zone !== undefined ? { zone } : {}),
+        ...(own?.space !== undefined && own.space > 0 ? { space: own.space } : {}),
+      };
+    }
     return null;
   }
   const f = start.floats.find((x) => x.id === id);

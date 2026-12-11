@@ -22,17 +22,17 @@
  * is `dockDrag`'s (./drag), built on these.
  */
 import { EPS, area, clamp, rect, subtract, type Axis, type Point, type Rect, type Size } from "@n-uf/placement";
-import { liftItem, type DockPlace } from "./changes";
-import { SNAP_DISTANCE, SPOT_PITCH, aimCut, aimSlack, crossFreeCuts, cutsByHalves, len, lo, zoneIn } from "./aim";
+import { liftItem, markUsed, moveAmong, prune, type DockPlace, type SideBarPlace } from "./changes";
+import { SNAP_DISTANCE, SPOT_PITCH, aimCut, aimSlack, crossFreeCuts, cutsByHalves, len, lo, rangeTries, zoneIn } from "./aim";
 import { aimOnce, grabKey, grabOf, grabResolver, readerOf, sizeOf, type DockGrab, type Grab } from "./grab";
 import { givesWay, landsAt, neighbors, onEdge, slideRange, slideRoom, type SlideEdge, type SlideRoom } from "./slide";
-import { axisOf, keepClearFor, floatRegion, railDrawn } from "./helpers";
+import { axisOf, keepClearFor, floatRegion, isSideBar, namesZone, railDrawn, viewOf, withHiddenOf, zoneTakes } from "./helpers";
 import type { DockState, DockLayout, DockItemLayout, DockRailLayout, Zone } from "./model";
 import { solve } from "./solve";
 import { parseTargetId, targetsAndRefusals, withGrab } from "./targets";
-import { landedLayout } from "./targets/edges";
-import { columnLineOf } from "./targets/virtual";
-import { liftIn } from "./targets/filter";
+import { landedLayout, solveLanded } from "./targets/edges";
+import { columnLineOf, sideBarLineOf, vanishedSideBarLine, type SideBarLine } from "./targets/virtual";
+import { liftIn, soundness } from "./targets/filter";
 import type { DropResult, DockRefusal, DockDrop, DockDropOptions } from "./targets/model";
 
 export { SPOT_PITCH };
@@ -247,14 +247,6 @@ const nonNeg = (v: number | undefined): number => (Number.isFinite(v) && v! > 0 
 const sameRect = (a: Rect, b: Rect): boolean => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.width - b.width), Math.abs(a.height - b.height)) < 0.5;
 const ORIGIN = { x: 0, y: 0 };
 
-/**
- * The layout as seen with the held item lifted (its room given back to its stretch, `lift`): what the window showed
- * before this drop, the one layout stretches and `givesWay` compare a drop with.
- */
-function liftedLayout(state: DockState, dragged: string, options: DockLaneOptions): DockLayout {
-  return solve(liftItem(state, dragged), options.previous ? { previous: options.previous } : {});
-}
-
 /** A spot of a lane before its stretch is known. */
 interface Raw {
   readonly lane: string;
@@ -273,6 +265,8 @@ interface Raw {
   readonly slide?: LaneSlide & { readonly first: Rect; readonly last: Rect };
   /** A rail drop strip's spot (`DockState.railDrop`): its lane is the strip at the window's side, nothing more. */
   readonly strip?: true;
+  /** A virtual side-bar boundary lane (`sideBarLine`): its side, adjacent column id (or null), and full bar rect. */
+  readonly sideBar?: { readonly side: "left" | "right"; readonly column: string | null; readonly rect: Rect; readonly gap: number; readonly homeEdge?: string };
 }
 
 /** Where `layout` draws every item other than `dragged`, as a key (rects to the px; an item in a menu as `m`). */
@@ -392,20 +386,47 @@ export interface LaneMarks {
  * `layout` (decision 0002), and the corners settled between the lanes as `layout` draws them. Held on a sliding spot
  * (`"slide"`), the room beside the item is a box from `MIN_BOX`: the item lands anywhere in it, so any room is a place.
  */
-export function marksIn(base: Base, state: DockState, dragged: string, layout: DockLayout, held: false | "spot" | "slide", emptyLanes: EmptyLanes | undefined): LaneMarks[] {
-  const heldEdge = held ? layout.items[dragged] : undefined;
-  const on = heldEdge && !heldEdge.floating && !heldEdge.inMenu ? heldEdge.edge : undefined;
+export function marksIn(
+  base: Base,
+  state: DockState,
+  dragged: string,
+  layout: DockLayout,
+  held: false | "spot" | "slide",
+  emptyLanes: EmptyLanes | undefined,
+  heldLane?: string,
+): LaneMarks[] {
+  const heldItem = held ? layout.items[dragged] : undefined;
+  const on = heldItem && !heldItem.floating && !heldItem.inMenu ? heldItem.edge : undefined;
   const built = base.lanes.flatMap((l) => {
     const raws = base.raws.get(l.id);
-    const again = raws ? laneFrom(l.id, raws, layout, base.seen, dragged, base.refusals, base.halves.has(l.id), base.held, base.marking, l.id === on, l.id === on && held === "slide" ? MIN_BOX : undefined) : null;
-    return again ? [{ lane: again, over: laneRectOver(raws!, layout, base.marking).rect }] : [];
+    if (!raws) return [];
+    const sb = raws[0]?.sideBar;
+    const isHeldSideBar = !!sb && held !== false && l.id === heldLane && on !== undefined && !!layout.edges[on];
+    const showsHeld = l.id === on || isHeldSideBar;
+    const again = laneFrom(
+      l.id,
+      raws,
+      layout,
+      base.seen,
+      dragged,
+      base.refusals,
+      base.halves.has(l.id),
+      base.held,
+      base.marking,
+      showsHeld,
+      showsHeld && held === "slide" ? MIN_BOX : undefined,
+      isHeldSideBar ? on : undefined,
+    );
+    if (!again) return [];
+    const over = isHeldSideBar ? layout.edges[on]!.rect : sb ? sb.rect : laneRectOver(raws, layout, base.marking).rect;
+    return [{ lane: again, over, heldEdge: isHeldSideBar ? on : undefined }];
   });
   const over = built.map(({ lane, over: r }) => ({ ...lane, rect: r, hits: [r] }));
-  const settled = built.map(({ lane, over: r }) => {
-    const s = settle(lane, layout, state, dragged, over, emptyLanes, r);
-    return { lane: s.id, axis: s.axis, marks: s.marks };
+  const settled = built.map(({ lane, over: r, heldEdge }) => {
+    const s = settle(lane, layout, state, dragged, over, emptyLanes, r, heldEdge);
+    return { lane: s.id, axis: s.axis, marks: s.marks, heldEdge };
   });
-  return newColumnsGiveWay(settled, (s) => s.lane, state);
+  return newColumnsGiveWay(settled, (s) => s.heldEdge ?? s.lane, state).map(({ lane, axis, marks }) => ({ lane, axis, marks }));
 }
 
 /**
@@ -448,12 +469,56 @@ function build(state: DockState, dragged: string, options: DockLaneOptions): Bas
     const e = state.edges.find((x) => x.id === id);
     return e && axisOf(e.side) === "column" ? "y" : "x";
   };
+  // The layout as seen with the held item lifted: solved once per lift, read by every stretch and by the marks.
+  const restState = liftItem(state, dragged);
+  const lifted = solve(restState, options.previous ? { previous: options.previous } : {});
+  const prev = options.previous ? { previous: options.previous } : {};
+  const sample = pitch > 0 ? pitch : SPOT_PITCH;
+  const snapDistance = Number.isFinite(options.snapDistance) && options.snapDistance! >= 0 ? options.snapDistance! : SNAP_DISTANCE;
+  const grabs = grabResolver(lift, options.grab);
+  const sound = soundness(state, lifted, dragged);
+  // If the dragged item was the sole item in a dynamic side bar (pruned from `rest`), build its sliding/pitched
+  // boundary lane when `to - from >= STEP` so sliding along its own seam stays live with zero duplicate home lane.
+  const vanishedBar = vanishedSideBarLine(state, restState, seen, dragged);
+  let vanishedSliding = false;
+  if (vanishedBar && own) {
+    const homeTarget = ts.find((t) => t.place.kind === "home");
+    if (homeTarget) {
+      const laneId = sideBarLaneId(vanishedBar.line, `sideBar:${vanishedBar.side}:${vanishedBar.ring}`);
+      const probeResult: DropResult = { state, layout: landedLayout(state, seen, dragged, prev) };
+      const builtBar = buildVirtualSideBarSpots({
+        state,
+        dragged,
+        options,
+        seen,
+        prev,
+        sound,
+        sample,
+        snapDistance,
+        grabs,
+        own,
+        side: vanishedBar.side,
+        ring: vanishedBar.ring,
+        line: vanishedBar.line,
+        laneId,
+        hitRect: vanishedBar.rect,
+        baseTarget: homeTarget,
+        probeResult,
+        isVanishedHome: true,
+      });
+      if (builtBar) {
+        raws.push(...builtBar);
+        vanishedSliding = true;
+      }
+    }
+  }
   // Every place the item lands: the targets and the places no tile reaches (`stops`), which the cuts below may leave
   // no stretch either, as one rule (`aimCut`), but which still lie in the lane and draw their marks.
   for (const t of [...ts, ...places]) {
     if (t.free) continue;
     const p = t.place;
     if (p.kind === "gap" || (p.kind === "home" && ownEdge)) {
+      if (p.kind === "home" && vanishedSliding) continue;
       const edge = p.kind === "gap" ? p.edge : ownEdge!;
       const axis = axisOfEdge(edge);
       const layout = p.kind === "home" ? seen : t.after(ORIGIN).layout;
@@ -463,6 +528,32 @@ function build(state: DockState, dragged: string, options: DockLaneOptions): Bas
       const n = neighbors(layout, edge, dragged, axis);
       const id = n.before === "^" && n.next === "$" ? `${edge}/${zone}` : `${edge}/${zone}/${n.before}|${n.next}`;
       raws.push({ lane: edge, edge, axis, id, ...n, landing, layout, target: t, hit: t.hit, ...(p.kind === "home" ? { home: true as const } : {}) });
+    } else if (p.kind === "sideBar") {
+      const probeResult = t.after(ORIGIN);
+      const line = sideBarLineOf(p) ?? { side: p.side, column: null, of: null };
+      const laneId = sideBarLaneId(line, t.id);
+      const builtBar = buildVirtualSideBarSpots({
+        state,
+        dragged,
+        options,
+        seen,
+        prev,
+        sound,
+        sample,
+        snapDistance,
+        grabs,
+        own,
+        side: p.side,
+        ring: p.ring,
+        line,
+        laneId,
+        hitRect: t.hit,
+        ...(t.hits ? { hitPieces: t.hits } : {}),
+        baseTarget: t,
+        probeResult,
+        isVanishedHome: false,
+      });
+      if (builtBar) raws.push(...builtBar);
     } else if (p.kind === "column" || p.kind === "rail") {
       const layout = t.after(ORIGIN).layout;
       const landing = layout.items[dragged]?.rect;
@@ -474,24 +565,22 @@ function build(state: DockState, dragged: string, options: DockLaneOptions): Bas
       raws.push({ lane, edge: null, axis: "y", id: `${lane}/${p.kind === "rail" ? "end" : "line"}`, before: "^", next: "$", landing, layout, target: t, hit: strip ?? t.hit, ...(strip ? { strip: true as const } : {}) });
     }
   }
-  // The layout as seen with the held item lifted: solved once per lift, read by every stretch and by the marks.
-  const lifted = liftedLayout(state, dragged, options);
   // A bar's free stretches: one sliding spot each, which takes over the docks landing inside it; else spots at `pitch`,
   // each a dock keeping `space` (`DockItem.space`).
   if (options.stretchPositions !== "pitched") {
-    const { spots, absorbed } = slidingSpots(state, dragged, options, seen, lifted, raws, pitch > 0 ? pitch : SPOT_PITCH, grabResolver(lift, options.grab));
+    const { spots, absorbed } = slidingSpots(state, dragged, options, seen, lifted, raws, sample, grabs);
     for (let i = raws.length - 1; i >= 0; i--) if (absorbed.has(raws[i]!)) raws.splice(i, 1);
     raws.push(...spots);
   } else if (pitch > 0) raws.push(...pitchedSpots(state, dragged, options, seen, lifted, raws, pitch));
   // Over a neighbor itself, the item takes its place and the neighbor gives way, in either mode (`takeoverSpots`).
-  raws.push(...takeoverSpots(state, dragged, options, seen, lifted, raws, pitch > 0 ? pitch : SPOT_PITCH));
+  raws.push(...takeoverSpots(state, dragged, options, seen, lifted, raws, sample));
   // Every spot's drop says where it holds the item (`DropResult.grab`): the ones the targets made already do.
   const reads = readerOf(lift, grab, dragged, options);
   raws.forEach((r, i) => (raws[i] = { ...r, target: withGrab(r.target, reads) }));
   const byLane = new Map<string, Raw[]>();
   for (const r of raws) byLane.set(r.lane, [...(byLane.get(r.lane) ?? []), r]);
   // Panel columns take a panel by halves of the panels drawn; bars and toolbar rails by the gap between landings.
-  const halves = new Set(state.edges.filter(cutsByHalves).map((e) => e.id));
+  const halves = new Set(state.edges.filter((e) => cutsByHalves(state, e)).map((e) => e.id));
   // A growing fixed item's drawn length past its natural one (a title filling its bar) is free stretch for the marks, as
   // it is for pitched spots. A movable grower's is not: in the layout a frame draws (its release's commit) it has taken
   // that stretch, so a mark there would lie over it. Its growth is spare room for the drops (the targets count it at its
@@ -522,15 +611,25 @@ function build(state: DockState, dragged: string, options: DockLaneOptions): Bas
   // Each lane's marks as seen: the window as seen is one layout (`marksIn`'s rule over it), the held item drawn nowhere.
   // `dockDrag`'s rest reads these.
   // Marks lie in the lane's rect as drawn (a new column's band, not its hit rect: `newColumnHit`).
-  const settled = newColumnsGiveWay(built.map((l) => settle(l, seen, state, dragged, built, options.emptyLanes, laneRectOver(byLane.get(l.id)!, seen, marking).rect)), (l) => l.id, state);
-  // A new-column line beside a seen column owns its zone, as a drawn rail owns its rect: a column's lane is not hit
-  // inside it. A side's one line cuts nothing: it is hit over its box (`newColumnHit`), and the lane of a column there
-  // that draws nothing keeps its rect whole; the line is not hit over that column's band (`lessClosedBands`), so a drop
-  // there goes into that column at every pace.
+  const settled = newColumnsGiveWay(
+    built.map((l) => {
+      const list = byLane.get(l.id)!;
+      const within = list[0]?.sideBar ? list[0].sideBar.rect : laneRectOver(list, seen, marking).rect;
+      return settle(l, seen, state, dragged, built, options.emptyLanes, within);
+    }),
+    (l) => l.id,
+    state,
+  );
+  // A new-column line or virtual side-bar boundary beside a seen column owns its zone, as a drawn rail owns its rect:
+  // a column's lane is not hit inside it. A side's one line cuts nothing: it is hit over its box (`newColumnHit`), and
+  // the lane of a column there that draws nothing keeps its rect whole; the line is not hit over that column's band
+  // (`lessClosedBands`), so a drop there goes into that column at every pace.
   const zones = settled.flatMap((l) => {
     const list = byLane.get(l.id);
     const place = list?.[0]?.target.place;
-    return place?.kind === "column" && columnLineOf(place)?.column !== null ? lineZone(list!, seen, l.rect) : [];
+    if (place?.kind === "column" && columnLineOf(place)?.column !== null) return lineZone(list!, seen, l.rect);
+    if (list?.[0]?.sideBar && list[0].sideBar.column !== null && !list[0].home) return lineZone(list, seen, l.rect);
+    return [];
   });
   const laneList = lessClosedBands(
     settled.map((l) => (halves.has(l.id) ? lessZones(l, zones) : l)),
@@ -624,34 +723,36 @@ function columnLaneId(place: object, id: string): string {
   return line.column === null ? `column:${line.side}:$` : `column:${line.side}:${line.column}${line.of === "inner" ? ":inner" : ""}`;
 }
 
-/**
- * Where a new column's lane is hit. A lane beside a seen column is hit only where `targets()` offers its line
- * (`lineZone`), so that it never takes that column's place. A side's one line, with no column seen beside it
- * (`column:<side>:$`), is hit over its drawn box (`drawn`, its `rect`), less the side's drawn rail (and, in `build`, less
- * the band of a column there that draws nothing and takes the held item: `lessClosedBands`): on a side that shows no column there is nothing
- * else to mean. The rail owns its rect either way (a column line's zone starts where the
- * rail ends, and the rest of the rail is the rail's, home for a tile of it). The place its box lands on is where it is
- * drawn (`laneRectOver`, from the band: its `rect`, its marks and its stretches); only its `hits` (what a pointer is in)
- * follow this. A new column's lane is one whose spots' drops are a `column` place (`list`: the lane's raw spots);
- * undefined for any other lane.
- */
+/** Ring-independent lane id for a virtual vertical side-bar boundary (`sideBar:<side>:<col>`, `:inner`, or `:$`). */
+function sideBarLaneId(line: SideBarLine | undefined, fallback: string): string {
+  if (!line) return fallback;
+  return line.column === null ? `sideBar:${line.side}:$` : `sideBar:${line.side}:${line.column}${line.of === "inner" ? ":inner" : ""}`;
+}
+
 function newColumnHit(list: readonly Raw[], seen: DockLayout, drawn: Rect): Rect[] | undefined {
-  const place = list[0]?.target.place;
+  const first = list[0];
+  if (first?.sideBar) {
+    if (first.sideBar.homeEdge !== undefined || first.sideBar.column === null) return lessRail([first.sideBar.rect], seen.rails[first.sideBar.side], drawn);
+    return lineZone(list, seen, drawn);
+  }
+  const place = first?.target.place;
   if (place?.kind !== "column") return undefined;
   if (columnLineOf(place)?.column !== null) return lineZone(list, seen, drawn);
   return lessRail([drawn], seen.rails[place.side], drawn);
 }
 
 /**
- * A new column line's zone, where `targets()` offers it: its targets' hits over the layout as seen (every piece), within
- * where the lane is drawn (`drawn`, its `rect`: where none lies there, all of it), less the side's drawn rail. A line
- * beside a seen column is hit there only (`newColumnHit`) and owns it: a column's lane is not hit inside it
- * (`lessZones`).
+ * A new column or virtual side-bar line's zone, where `targets()` offers it: its targets' hits over the layout as seen
+ * (every piece), within where the lane is drawn (`drawn`, its `rect`: where none lies there, all of it), less the
+ * side's drawn rail. A line beside a seen column is hit there only (`newColumnHit`) and owns it: a column's lane is not
+ * hit inside it (`lessZones`).
  */
 function lineZone(list: readonly Raw[], seen: DockLayout, drawn: Rect): Rect[] {
-  const place = list[0]!.target.place as { side: "left" | "right" };
-  const hits = list.flatMap((r) => r.target.hits ?? [r.hit]).map((h) => meet(h, drawn));
-  return lessRail(hits, seen.rails[place.side], drawn);
+  const first = list[0]!;
+  const side = first.sideBar ? first.sideBar.side : (first.target.place as { side: "left" | "right" }).side;
+  const src = first.sideBar ? [first] : list;
+  const hits = src.flatMap((r) => r.target.hits ?? [r.hit]).map((h) => meet(h, drawn));
+  return lessRail(hits, seen.rails[side], drawn);
 }
 
 /** `rects` less the side's `rail` where it is drawn, every piece; where nothing is left, all of `drawn`. */
@@ -661,12 +762,15 @@ function lessRail(rects: readonly Rect[], rail: DockRailLayout | null | undefine
 }
 
 /**
- * Where a new column's lane is drawn: its rect as seen less the side's drawn rail (the largest piece, as a target's `hit`
- * is), never over the rail, though the column's box lands where a lifted tile's rail was. Any other lane: `r`.
+ * Where a new column's or virtual side bar's lane is drawn: its rect as seen less the side's drawn rail (the largest
+ * piece, as a target's `hit` is), never over the rail, though the column's box lands where a lifted tile's rail was.
+ * Any other lane: `r`.
  */
 function clearOfRail(r: Rect, list: readonly Raw[], seen: DockLayout): Rect {
-  const place = list[0]?.target.place;
-  const rail = place?.kind === "column" ? seen.rails[place.side] : undefined;
+  const first = list[0];
+  const place = first?.target.place;
+  const side = first?.sideBar ? first.sideBar.side : place?.kind === "column" ? place.side : undefined;
+  const rail = side ? seen.rails[side] : undefined;
   if (!railDrawn(rail)) return r;
   const pieces = subtract(r, rail.rect);
   return pieces.length === 0 ? r : pieces.reduce((m, p) => (area(p) > area(m) ? p : m));
@@ -690,6 +794,10 @@ function meet(a: Rect, b: Rect): Rect {
  */
 function laneRectOver(list: readonly Raw[], over: DockLayout, marking: Marking): { rect: Rect; band?: Rect } {
   const first = list[0]!;
+  if (first.sideBar) {
+    const hitHull = (first.target.hits ?? [first.hit]).reduce(hull, first.sideBar.rect);
+    return { rect: hitHull, band: first.sideBar.rect };
+  }
   const axis = first.axis;
   const edgeLayout = first.edge ? over.edges[first.edge] : undefined;
   const band = list.map((r) => r.landing).reduce(hull);
@@ -725,7 +833,20 @@ function drawnRect(layout: DockLayout, id: string): Rect | undefined {
  * `showsHeld` (a spot's layout that draws it here), else drawn nowhere; each neighbor's giving way judged in `drawn`.
  * `besideFloor`: the shortest room beside the held item that is a box (a sliding spot's: any).
  */
-function laneFrom(id: string, list: readonly Raw[], drawn: DockLayout, seen: DockLayout, dragged: string, rs: readonly DockRefusal[], halves: boolean, held: Held, marking: Marking, showsHeld = false, besideFloor?: number): DockLane | null {
+function laneFrom(
+  id: string,
+  list: readonly Raw[],
+  drawn: DockLayout,
+  seen: DockLayout,
+  dragged: string,
+  rs: readonly DockRefusal[],
+  halves: boolean,
+  held: Held,
+  marking: Marking,
+  showsHeld = false,
+  besideFloor?: number,
+  heldSideBarEdge?: string,
+): DockLane | null {
   if (list.length === 0) return null;
   const first = list[0]!;
   const axis = first.axis;
@@ -848,15 +969,37 @@ function laneFrom(id: string, list: readonly Raw[], drawn: DockLayout, seen: Doc
     return [lo(r, axis), lo(r, axis) + (n !== undefined && n < len(r, axis) ? n : len(r, axis))];
   };
   // (An edge `drawn` has no trace of, a dynamic column it deletes, marks nothing there: the layout that creates it does.)
-  const marks = first.edge && !drawnEdge ? [] : first.edge
-    ? edgeMarks(id, markRect, axis, marked, refused, itemLen, (pair) => places.has(pair) || pair.split("|").includes(dragged), dragged, {
-        besideMin: besideFloor ?? (halves || marking.pitch <= 0 ? itemLen : marking.pitch),
-        gap: marking.gap(first.edge),
-        landingOf: (pair) => landings.get(pair),
-        // Judged against the layout the marks are drawn in: one layout, the screen's.
-        givesWay: (iid, side, after) => givesWay(drawn.items[iid], after.items[iid], id, side, (r) => extent(iid, r)),
-      })
-    : virtualMarks(id, unique, drawn.items[dragged]);
+  const sideBarCreated = first.sideBar && showsHeld && heldSideBarEdge ? drawn.edges[heldSideBarEdge] : undefined;
+  const marks = first.edge && !drawnEdge
+    ? []
+    : first.edge
+      ? edgeMarks(id, markRect, axis, marked, refused, itemLen, (pair) => places.has(pair) || pair.split("|").includes(dragged), dragged, {
+          besideMin: besideFloor ?? (halves || marking.pitch <= 0 ? itemLen : marking.pitch),
+          gap: marking.gap(first.edge),
+          landingOf: (pair) => landings.get(pair),
+          // Judged against the layout the marks are drawn in: one layout, the screen's.
+          givesWay: (iid, side, after) => givesWay(drawn.items[iid], after.items[iid], id, side, (r) => extent(iid, r)),
+        })
+      : first.sideBar
+        ? sideBarCreated
+          ? edgeMarks(
+              id,
+              sideBarCreated.rect,
+              "y",
+              onEdge(drawn, heldSideBarEdge!, "", "y"),
+              [],
+              itemLen,
+              (pair) => pair.split("|").includes(dragged),
+              dragged,
+              {
+                besideMin: besideFloor ?? (marking.pitch <= 0 ? itemLen : marking.pitch),
+                gap: first.sideBar.gap,
+                landingOf: () => undefined,
+                givesWay: () => null,
+              },
+            )
+          : [{ id: `${id}/box/${id}/line`, kind: "box" as const, rect: first.sideBar.rect }]
+        : virtualMarks(id, unique, drawn.items[dragged]);
   return { id, rect: laneRect, hits: laneHits, axis, spots, refused, marks, ...(list.every((r) => r.strip) ? { owns: true as const } : {}) };
 }
 
@@ -1022,10 +1165,19 @@ function inLane(l: DockLane, r: Rect): DockLane {
  *   pushed aside by a rail that opens): every lane is clipped to its rect over the spot's layout (`laneRectOver` that
  *   layout, `within`); its hit `rect`, for the landing model, stays as seen.
  */
-function settle(lane: DockLane, drawn: DockLayout, state: DockState, dragged: string, all: readonly DockLane[], emptyLanes: "real" | "edge" = "real", within: Rect = lane.rect): DockLane {
+function settle(
+  lane: DockLane,
+  drawn: DockLayout,
+  state: DockState,
+  dragged: string,
+  all: readonly DockLane[],
+  emptyLanes: "real" | "edge" = "real",
+  within: Rect = lane.rect,
+  heldEdge?: string,
+): DockLane {
   const l = inLane(lane, within);
   const edgeOf = (id: string) => state.edges.find((e) => e.id === id);
-  const isDrawn = (id: string): boolean => !!edgeOf(id) && drawnIn(drawn, id);
+  const isDrawn = (id: string): boolean => (id === l.id && heldEdge !== undefined && drawnIn(drawn, heldEdge)) || (!!edgeOf(id) && drawnIn(drawn, id));
   const across = (side: string | undefined): Axis => (side === "top" || side === "bottom" ? "x" : "y");
   const cuts: Rect[] = [];
   if (!isDrawn(l.id)) {
@@ -1040,7 +1192,7 @@ function settle(lane: DockLane, drawn: DockLayout, state: DockState, dragged: st
   // unlike the page or a column's panels).
   const barOrRail = (edge: string | undefined): boolean => {
     const e = edge ? edgeOf(edge) : undefined;
-    return !!e && (e.side === "top" || e.side === "bottom" || !!e.compact);
+    return !!e && (e.side === "top" || e.side === "bottom" || !!e.compact || isSideBar(state, e));
   };
   const stays = empty
     ? Object.entries(drawn.items)
@@ -1065,7 +1217,7 @@ function settle(lane: DockLane, drawn: DockLayout, state: DockState, dragged: st
       if (m.kind !== "box" || !empty || emptyLanes === "real") return void marks.push({ ...m, id, rect: piece });
       // `"edge"`: a thin striped strip (`HATCH_EDGE`) on the lane's window side, its own side where it has one (an edge's,
       // a virtual lane's `<kind>:<side>`), else the side nearer the stage's edge.
-      const side = edgeOf(l.id)?.side ?? (/^(rail|column):/.test(l.id) ? l.id.split(":")[1] : undefined);
+      const side = edgeOf(l.id)?.side ?? (/^(rail|column|sideBar):/.test(l.id) ? l.id.split(":")[1] : undefined);
       const st = state.stage;
       let r: Rect;
       if (l.axis === "y") {
@@ -1215,7 +1367,7 @@ function stretches(state: DockState, dragged: string, options: DockLaneOptions, 
   const base = lifted;
   for (const e of state.edges) {
     const bar = e.side === "top" || e.side === "bottom";
-    if (!bar && !e.compact) continue;
+    if (!bar && !e.compact && !isSideBar(state, e)) continue;
     const axis: Axis = bar ? "x" : "y";
     const mine = raws.filter((r) => r.edge === e.id);
     const drawn = base.edges[e.id] ?? seen.edges[e.id];
@@ -1282,6 +1434,32 @@ function takeoverSpots(state: DockState, dragged: string, options: DockLaneOptio
     };
   });
   return out;
+}
+
+/** Nearest snap point to `x0` within `snapDistance`, else `x0`. */
+function nearestSnap(x0: number, snaps: readonly number[], snapDistance: number): number {
+  let best = x0;
+  let d = Infinity;
+  for (const q of snaps) if (Math.abs(q - x0) <= snapDistance && Math.abs(q - x0) < d) [best, d] = [q, Math.abs(q - x0)];
+  return best;
+}
+
+/** Clamped and snapped sliding start along `[from, to]` (`LaneSlide.step`). */
+function slideStartAt(raw: number, from: number, to: number, snaps: readonly number[], snapDistance: number): number {
+  const c = clamp(raw, from, to);
+  const s = nearestSnap(c, snaps, snapDistance);
+  return snaps.includes(s) ? s : clamp(Math.round(c / STEP) * STEP, from, to);
+}
+
+/** Memoizes `(result, grab)` per quantized sliding start and grab point. */
+function makeGrabMemo(): (r: DropResult, g: Point, pos: number) => DropResult {
+  const aimed = new Map<string, DropResult>();
+  return (r, g, pos) => {
+    const k = `${Math.round(pos * 1000) / 1000} ${g.x} ${g.y}`;
+    let out = aimed.get(k);
+    if (!out || out.state !== r.state) aimed.set(k, (out = { ...r, grab: g }));
+    return out;
+  };
 }
 
 /**
@@ -1377,19 +1555,7 @@ function slidingSpots(state: DockState, dragged: string, options: DockLaneOption
       /** The taken-over dock that commits at `x0`, if `x0` is a snap point of one. */
       const dockAt = (x0: number): Raw | undefined => kept.find((p) => Math.abs(p.at - x0) < 1e-6)?.raw;
       const { at } = range;
-      /** The nearest snap point to `x0` within the snap distance, else `x0`. */
-      const snapped = (x0: number): number => {
-        let best = x0;
-        let d = Infinity;
-        for (const q of snaps) if (Math.abs(q - x0) <= snapDistance && Math.abs(q - x0) < d) [best, d] = [q, Math.abs(q - x0)];
-        return best;
-      };
-      /** The start a pointer holding the item at `raw` lands at: `LaneSlide.step`'s rule, read by the landing model too. */
-      const startAt = (raw: number): number => {
-        const c = clamp(raw, from, to);
-        const s = snapped(c);
-        return snaps.includes(s) ? s : clamp(Math.round(c / STEP) * STEP, from, to);
-      };
+      const startAt = (raw: number): number => slideStartAt(raw, from, to, snaps, snapDistance);
       const results = new Map<string, DropResult>();
       /** What a drop with the item's start at `x0` commits: a taken-over dock's own drop there, else the dock to `x0`. */
       const commitAt = (x0: number): DropResult => {
@@ -1403,7 +1569,7 @@ function slidingSpots(state: DockState, dragged: string, options: DockLaneOption
       };
       // The landing as listed: at the item's own place where it lies here, else the stretch's point nearest it, else
       // its start.
-      const rest = homeRaw ? lo(homeRaw.landing, axis) : ownEdge === e.id && own ? snapped(clamp(lo(own.rect, axis), from, to)) : from;
+      const rest = homeRaw ? lo(homeRaw.landing, axis) : ownEdge === e.id && own ? nearestSnap(clamp(lo(own.rect, axis), from, to), snaps, snapDistance) : from;
       const restResult = commitAt(rest);
       // Its place is the dock at that landing: the item's own (its zone and index) where it rests at home, a taken-over
       // dock's own, else the plain dock there.
@@ -1419,13 +1585,7 @@ function slidingSpots(state: DockState, dragged: string, options: DockLaneOption
       const restLaid: DockItemLayout | undefined = restResult.layout.items[dragged];
       const cross = restLaid?.rect ?? landing;
       const inStretch = axis === "x" ? { width: w, height: cross.height } : { width: cross.width, height: w };
-      const aimed = new Map<string, DropResult>();
-      const withGrab = (r: DropResult, g: Point, x0: number): DropResult => {
-        const k = `${Math.round(x0 * 1000) / 1000} ${g.x} ${g.y}`;
-        let out = aimed.get(k);
-        if (!out || out.state !== r.state) aimed.set(k, (out = { ...r, grab: g }));
-        return out;
-      };
+      const withGrabAt = makeGrabMemo();
       const target: DockDrop = {
         id: `slide:${e.id}:${bId}|${nId}`,
         priority: 2,
@@ -1441,7 +1601,7 @@ function slidingSpots(state: DockState, dragged: string, options: DockLaneOption
             return { x0, r: commitAt(x0) };
           };
           const { result, grab: g } = aimOnce(grabs(grab), "lane", { laid: restLaid, size: inStretch }, aimAt, (a) => a.r.layout.items[dragged], (l) => sizeOf(l.rect));
-          return withGrab(result.r, g, result.x0);
+          return withGrabAt(result.r, g, result.x0);
         },
       };
       const zone = zones[0]!;
@@ -1464,4 +1624,227 @@ function slidingSpots(state: DockState, dragged: string, options: DockLaneOption
     }
   });
   return { spots, absorbed };
+}
+
+/**
+ * Builds sliding, pitched, or single-spot `Raw` entries for a virtual vertical side-bar boundary (`sideBarLine`),
+ * including a vanished sole-item dynamic side bar (where `isVanishedHome` keeps lift `y0` as the `home` snap point
+ * when `to - from >= STEP`, and returns `null` when `to - from < STEP` so `sameAsHome` keeps fixed `home`).
+ */
+function buildVirtualSideBarSpots(args: {
+  readonly state: DockState;
+  readonly dragged: string;
+  readonly options: DockLaneOptions;
+  readonly seen: DockLayout;
+  readonly prev: { readonly previous?: DockLayout };
+  readonly sound: (after: DockLayout) => boolean;
+  readonly sample: number;
+  readonly snapDistance: number;
+  readonly grabs: (grab: DockGrab | undefined) => Grab;
+  readonly own: DockItemLayout | undefined;
+  readonly side: "left" | "right";
+  readonly ring: number;
+  readonly line: SideBarLine;
+  readonly laneId: string;
+  readonly hitRect: Rect;
+  readonly hitPieces?: readonly Rect[];
+  readonly baseTarget: DockDrop;
+  readonly probeResult: DropResult;
+  readonly isVanishedHome: boolean;
+}): Raw[] | null {
+  const { state, dragged, options, seen, prev, sound, sample, snapDistance, grabs, own, side, ring, line, laneId, hitRect, hitPieces, baseTarget, probeResult, isVanishedHome } = args;
+  const template = state.sideBars?.[side];
+  const item = state.items[dragged];
+  const probeMe = probeResult.layout.items[dragged];
+  const probeEdge = probeMe?.edge ? probeResult.layout.edges[probeMe.edge] : undefined;
+  if (!template || !item || !probeMe || !probeEdge || probeEdge.cross <= EPS) return null;
+  const barRect = probeEdge.rect;
+  const h = probeMe.rect.height;
+  const sideBarMeta = { side, column: line.column, rect: barRect, gap: nonNeg(template.gap), ...(isVanishedHome && probeMe.edge ? { homeEdge: probeMe.edge } : {}) };
+  const padStart = nonNeg(template.pad?.start);
+  const padEnd = nonNeg(template.pad?.end);
+  const a = barRect.y + padStart;
+  const b = barRect.y + barRect.height - padEnd;
+  const middle = barRect.y + barRect.height / 2;
+  const zones = (["start", "end"] as const).filter((z) => zoneTakes(template, z, item.kind));
+  const { view: shown, lent, rezoned } = viewOf(state);
+  const hidden = shown === state ? [] : state.edges.filter((e) => e.hidden === true);
+  const showsIn = hidden.some((e) => e.showIn !== undefined);
+
+  const commitSideBar = (place: SideBarPlace): DropResult | null => {
+    let res: DropResult;
+    if (shown === state) {
+      const moved = moveAmong(state, dragged, place, []);
+      if (moved === state) return null;
+      const next = markUsed(moved, dragged);
+      res = { state: next, layout: solveLanded(next, dragged, prev) };
+    } else {
+      const moved = moveAmong(shown, dragged, place, hidden);
+      if (moved === shown) return null;
+      const nextShown = markUsed(moved, dragged);
+      const shownSideBar = shown.sideBars?.[side];
+      const named = place.zone !== undefined && !!shownSideBar && namesZone(shownSideBar, item.kind);
+      const back = withHiddenOf(state, nextShown, lent, dragged, named, rezoned);
+      const restored = showsIn ? prune(back) : back;
+      res = { state: restored, layout: solveLanded(restored, dragged, prev) };
+    }
+    const me = res.layout.items[dragged];
+    const el = me?.edge ? res.layout.edges[me.edge] : undefined;
+    if (!me || me.inMenu || me.floating || !el || el.shrunk || el.cross <= EPS || !sound(res.layout)) return null;
+    return res;
+  };
+
+  const memoLand = new Map<number, { place: SideBarPlace; result: DropResult } | null>();
+  const landAt = (y0: number): { place: SideBarPlace; result: DropResult } | null => {
+    if (memoLand.has(y0)) return memoLand.get(y0)!;
+    const near: "start" | "end" = y0 + h / 2 < middle ? "start" : "end";
+    let found: { place: SideBarPlace; result: DropResult } | null = null;
+    for (const zone of [near, near === "start" ? ("end" as const) : ("start" as const)]) {
+      if (!zones.includes(zone)) continue;
+      const space = zone === "start" ? y0 - a : b - (y0 + h);
+      if (space < -EPS) continue;
+      const place: SideBarPlace = { kind: "sideBar", side, ring, zone, space: Math.max(0, space) };
+      const result = commitSideBar(place);
+      if (result && Math.abs(result.layout.items[dragged]!.rect.y - y0) <= 1) {
+        found = { place, result };
+        break;
+      }
+    }
+    memoLand.set(y0, found);
+    return found;
+  };
+
+  const tries = zones.length > 0 ? rangeTries(a, b, h, sample) : [];
+  const from = tries.find((y0) => !!landAt(y0));
+  const to = from === undefined ? undefined : [...tries].reverse().find((y0) => y0 <= from || !!landAt(y0));
+  // Short-bar fallback: cannot slide when range is under 1 px (`STEP`).
+  if (from === undefined || to === undefined || to - from < STEP) {
+    if (isVanishedHome) return null;
+    return [{ lane: laneId, edge: null, axis: "y", id: `${laneId}/line`, before: "^", next: "$", landing: probeMe.rect, layout: probeResult.layout, target: baseTarget, hit: hitRect, sideBar: sideBarMeta }];
+  }
+
+  const hitsField = hitPieces ? { hits: hitPieces } : {};
+  const homeRes = (): DropResult => ({ state, layout: landedLayout(state, seen, dragged, prev) });
+  // Pitched mode (`stretchPositions === "pitched"`): spots every `pitch` px along `[from, to]`.
+  if (options.stretchPositions === "pitched") {
+    const pitch = options.pitch === undefined ? SPOT_PITCH : options.pitch;
+    const step = pitch > 0 ? pitch : SPOT_PITCH;
+    const out: Raw[] = [];
+    const taken: Rect[] = [];
+    const homeY = isVanishedHome && own ? own.rect.y : undefined;
+    if (homeY !== undefined && own) {
+      const hr = homeRes();
+      taken.push(own.rect);
+      out.push({
+        lane: laneId,
+        edge: null,
+        axis: "y",
+        id: `${laneId}/line@home`,
+        before: "^",
+        next: "$",
+        landing: own.rect,
+        layout: hr.layout,
+        target: { ...baseTarget, hit: hitRect, ...hitsField, after: homeRes },
+        hit: hitRect,
+        home: true,
+        sideBar: sideBarMeta,
+      });
+    }
+    const pushPitched = (y0: number, tag: string): void => {
+      const landed = landAt(y0);
+      if (!landed) return;
+      const r = landed.result.layout.items[dragged]!.rect;
+      if (taken.some((t) => Math.abs(t.y - r.y) < step / 2)) return;
+      taken.push(r);
+      const target: DockDrop = { id: `${baseTarget.id}@${tag}`, priority: 2, hit: hitRect, ...hitsField, slot: r, item: dragged, place: landed.place, after: () => landed.result };
+      out.push({ lane: laneId, edge: null, axis: "y", id: `${laneId}/line@${tag}`, before: "^", next: "$", landing: r, layout: landed.result.layout, target, hit: hitRect, pitched: true, sideBar: sideBarMeta });
+    };
+    pushPitched(from, "0");
+    if (to > from + EPS) pushPitched(to, "end");
+    let k = 1;
+    for (let y0 = from + step; y0 <= to - step + EPS; y0 += step) pushPitched(y0, String(k++));
+    return out;
+  }
+
+  // Free sliding mode (`stretchPositions !== "pitched"`): one `LaneSlide` spot along `y`.
+  const shape = landAt(from)!.result.layout.items[dragged]!.rect;
+  const at = (y0: number): Rect => rect(shape.x, y0, shape.width, h);
+  const points: { at: number; result?: DropResult; home?: true }[] = [];
+  const put = (pos: number, result?: DropResult, isHome?: true): void => {
+    const same = points.find((p) => Math.abs(p.at - pos) < 1e-6);
+    if (!same) points.push({ at: pos, ...(result ? { result } : {}), ...(isHome ? { home: true as const } : {}) });
+    else if (isHome || (result && !same.result)) {
+      if (result) same.result = result;
+      if (isHome) same.home = true;
+    }
+  };
+  put(from);
+  put(to);
+  if (zoneTakes(template, "center", item.kind)) {
+    const centerRes = commitSideBar({ kind: "sideBar", side, ring, zone: "center" });
+    const cy = centerRes?.layout.items[dragged]?.rect.y;
+    if (centerRes && cy !== undefined && cy >= from - 1 && cy <= to + 1) put(clamp(cy, from, to), centerRes);
+  }
+  const homeY = isVanishedHome && own ? clamp(own.rect.y, from, to) : undefined;
+  if (homeY !== undefined) put(homeY, homeRes(), true);
+  const kept = points
+    .filter((p) => homeY === undefined || Math.abs(p.at - homeY) < 1e-6 || Math.abs(p.at - homeY) > 2 * snapDistance)
+    .sort((p, q) => p.at - q.at);
+  const snaps = kept.map((p) => p.at);
+  const snapResultOf = (y0: number): DropResult | undefined => kept.find((p) => Math.abs(p.at - y0) < 1e-6)?.result;
+  const startAt = (raw: number): number => slideStartAt(raw, from, to, snaps, snapDistance);
+  const nearest = (y0: number): { place: SideBarPlace; result: DropResult } => {
+    const order = tries.map((t, i) => ({ t, i })).sort((p, q) => Math.abs(p.t - y0) - Math.abs(q.t - y0) || p.i - q.i);
+    return landAt(order.find(({ t }) => !!landAt(t))!.t)!;
+  };
+  const results = new Map<string, DropResult>();
+  const commitAt = (y0: number): DropResult => {
+    const snapRes = snapResultOf(y0);
+    const k = `${snapRes ? "snap " : ""}${Math.round(y0 * 1000) / 1000}`;
+    const known = results.get(k);
+    if (known) return known;
+    const result = snapRes ?? (landAt(y0) ?? nearest(y0)).result;
+    results.set(k, result);
+    return result;
+  };
+  const restY = homeY ?? from;
+  const restResult = commitAt(restY);
+  const landing = isVanishedHome && own ? own.rect : (restResult.layout.items[dragged]?.rect ?? at(restY));
+  const restLaid = restResult.layout.items[dragged];
+  const inStretch = { width: (restLaid?.rect ?? landing).width, height: h };
+  const withGrabAt = makeGrabMemo();
+  const target: DockDrop = {
+    id: baseTarget.id,
+    priority: isVanishedHome ? 1 : 2,
+    hit: hitRect,
+    ...hitsField,
+    slot: landing,
+    item: dragged,
+    place: isVanishedHome ? { kind: "home" } : baseTarget.place,
+    after: (point: Point, grab?: DockGrab) => {
+      const aimAt = (g: Point): { y0: number; r: DropResult } => {
+        const y0 = startAt(point.y - g.y);
+        return { y0, r: commitAt(y0) };
+      };
+      const { result, grab: g } = aimOnce(grabs(grab), "lane", { laid: restLaid, size: inStretch }, aimAt, (x) => x.r.layout.items[dragged], (l) => sizeOf(l.rect));
+      return withGrabAt(result.r, g, result.y0);
+    },
+  };
+  return [
+    {
+      lane: laneId,
+      edge: null,
+      axis: "y",
+      id: `${laneId}/line@slide`,
+      before: "^",
+      next: "$",
+      landing,
+      layout: restResult.layout,
+      target,
+      hit: hitRect,
+      ...(isVanishedHome ? { home: true as const } : {}),
+      slide: { from, to, snaps, snapDistance, step: STEP, first: at(from), last: at(to) },
+      sideBar: sideBarMeta,
+    },
+  ];
 }

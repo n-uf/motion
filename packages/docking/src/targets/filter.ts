@@ -14,15 +14,15 @@ import { landedLayout, reservedRect, solveLanded } from "./edges";
 import type { Ctx, DropResult, DockDropOptions } from "./model";
 
 /**
- * Where things are, without ages or the ids of dynamic columns: two states with one key place every item alike. An
- * edge's items count by zone (start, center, end), in their order within it: the list's order across zones places
- * nothing.
+ * Where things are, without ages or the ids of dynamic columns and dynamic side bars: two states with one key place
+ * every item alike. An edge's items count by zone (start, center, end), in their order within it: the list's order
+ * across zones places nothing.
  */
 function placeKey(s: DockState, id: string): string {
   const it = Object.hasOwn(s.items, id) ? s.items[id] : undefined;
   const byZone = (items: readonly string[]): string[] => ZONES.flatMap((z) => items.filter((x) => zoneOf(s.items[x]) === z));
   return JSON.stringify({
-    edges: s.edges.map((e) => JSON.stringify([e.side, e.ring, e.column === true ? "" : e.id, byZone(e.items), e.size ?? null])).sort(),
+    edges: s.edges.map((e) => JSON.stringify([e.side, e.ring, e.column === true ? "c" : e.sideBar === true ? "b" : e.id, e.column === true || e.sideBar === true, byZone(e.items), e.size ?? null])).sort(),
     floats: s.floats.map((f) => [f.id, f.rect, f.anchor ?? null, f.orient ?? null]),
     folded: isHandFolded(s, id),
     align: it?.align ?? "start",
@@ -41,7 +41,7 @@ function placeKey(s: DockState, id: string): string {
  * not refused for it. Nor may it lie over chrome or a drawn fixed item's reserved rect. Each edge adds where a drop on
  * it lands (`lands`).
  */
-function soundness(state: DockState, base: DockLayout, dragged: string): (after: DockLayout) => boolean {
+export function soundness(state: DockState, base: DockLayout, dragged: string): (after: DockLayout) => boolean {
   const tooWide = (n: DockLayout["notes"][number]): string | null => ("edge" in n && n.code === "too-wide" ? `${n.edge}:${"id" in n ? n.id : ""}` : null);
   const hadWide = new Set(base.notes.map(tooWide).filter((k): k is string => k !== null));
   const overOf = (l: DockLayout): Map<string, number> => {
