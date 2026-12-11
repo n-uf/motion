@@ -11,6 +11,7 @@ import type { DragFeel, KindFeel } from "./feel";
 import { CODE_PRESETS } from "./code-presets";
 import { KIT_PRESETS } from "./kit-presets";
 import { SIDE_STRIP_PRESETS } from "./side-strip-presets";
+import { SIDE_BAR_BOUNDARIES_PRESETS } from "./side-bar-boundaries-presets";
 import { FIXED_PRESETS } from "./fixed-presets";
 import { KEEP_CLEAR_PRESETS } from "./keep-clear-presets";
 import { GROW_PRESETS } from "./grow-presets";
@@ -1836,6 +1837,7 @@ function MORE_PUBLISHED_PRESETS(): Preset[] {
   ...RAIL_DOCK_PRESETS(),
   ...KIT_PRESETS(),
   ...SIDE_STRIP_PRESETS(),
+  ...SIDE_BAR_BOUNDARIES_PRESETS(),
   ...FIXED_PRESETS(),
   ...KEEP_CLEAR_PRESETS(),
   ...INTENT_PRESETS(),
