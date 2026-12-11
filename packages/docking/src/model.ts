@@ -306,8 +306,8 @@ export interface DockEdge {
    * commits a move of one takes it out, to the drop's place; its home, and any drop of another item, leaves them where
    * they are. A moved item keeps its stored zone, unless the drop names one (a gap). `canFold`, `foldItem` and the hand
    * fold read a lent item along the edge it is drawn in. View state like `hidden`: the store never writes it. Naming the
-   * edge itself, no edge, another hidden edge or a dynamic column (`column: true`: drops make and delete those) is
-   * ignored (`show-in-ignored`). No effect on an edge that isn't hidden.
+   * edge itself, no edge, another hidden edge, a dynamic column (`column: true`), or a dynamic side bar
+   * (`sideBar: true`: drops make and delete those) is ignored (`show-in-ignored`). No effect on an edge that isn't hidden.
    */
   readonly showIn?: string;
 }
@@ -588,8 +588,8 @@ export interface DockState {
    *
    * `chromeWidth` (optional, px, at most `width`): a lower floor for chrome. The side edges that hold toolbars, not
    * panels (compact rails and side toolbar bars, `isSideBar`), may take the content down to it while the columns keep
-   * their width. A compact rail or side toolbar bar counts only where its side has a column template or a declared rail
-   * to tell it from a panel column (`isSideBar`): on a side with neither it is not chrome and gets no floor benefit.
+   * their width. A static compact rail or side toolbar bar counts only where its side has a column template or a declared rail
+   * to tell it from a panel column (`isSideBar`): dynamic `sideBar: true` edges always satisfy `isSideBar`; on a side with neither and no `sideBar: true`, a static bar is not chrome and gets no floor benefit.
    * A floor of 0 or less lets chrome take all the content. The columns only move aside: a toolbar rail added at an edge
    * narrows the content, not the column. Below the floor a
    * column shrinks, then folds, as without it. The columns alone still leave `width`. Chrome within that allowance is

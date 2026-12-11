@@ -19,7 +19,7 @@ export function placeOf(id: string, lane: string): string {
 /** The names a spot's place goes by in marks: a lone emptied column's `^|$`; else its id less lane, zone and a sliding/pitched suffix, or whole (a new column's, a side-bar boundary's, a rail's). */
 export function placeKeys(spot: string, lane: string): string[] {
   if (spot === `${lane}/start`) return ["^|$"];
-  const stripped = spot.replace(/@(?:slide|\d+)$/, "");
-  const local = spot.slice(lane.length + 1).replace(/^(start|end)\//, "").replace(/@(?:slide|\d+)$/, "");
+  const stripped = spot.replace(/@(?:slide|end|home|\d+)$/, "");
+  const local = spot.slice(lane.length + 1).replace(/^(start|end)\//, "").replace(/@(?:slide|end|home|\d+)$/, "");
   return stripped === spot ? [local, spot] : [local, stripped, spot];
 }
