@@ -41,6 +41,12 @@ export const ALLOWED = [
   { line: /P5-neighbour-half-facing-it/, why: "a case id (public data, API); not renamed" },
   // A CSS class name in the footer, not copy.
   { line: /class="foot-licence"/, why: "a CSS class name" },
+  // A real URL on another project's site, cited as a source; its path is spelled that way (the US spelling is a 404).
+  {
+    line: /https:\/\/dockview\.dev\/docs\/overview\/licence\b/,
+    file: /^apps\/web\/src\/data\/docking-compare\.ts$/,
+    why: "a real URL (dockview's licensing page), not copy",
+  },
   // A changelog's migration note names the removed API name it renames, in backticks.
   { line: /`centre` → `center`/, file: /(^|\/)CHANGELOG\.md$/, why: "a migration note quotes the old API name" },
 ];
