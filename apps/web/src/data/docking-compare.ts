@@ -14,7 +14,7 @@ export interface LabRow {
   name: string;
   pkg: string;
   version: string;
-  licence: string;
+  license: string;
   framework: string;
   gzip: number;
   gzipNote?: string;
@@ -24,14 +24,14 @@ export interface LabRow {
 }
 
 export const LAB: LabRow[] = [
-  { name: "Golden Layout", pkg: "golden-layout", version: "2.6.0", licence: "MIT", framework: "None", gzip: 32885, setup: "31 / 35", drawn: "Nothing" },
-  { name: "dockview", pkg: "dockview-core", version: "8.11.1", licence: "MIT", framework: "None (the core)", gzip: 114644,
+  { name: "Golden Layout", pkg: "golden-layout", version: "2.6.0", license: "MIT", framework: "None", gzip: 32885, setup: "31 / 35", drawn: "Nothing" },
+  { name: "dockview", pkg: "dockview-core", version: "8.11.1", license: "MIT", framework: "None (the core)", gzip: 114644,
     gzipNote: "the UMD build, which injects its CSS from the JavaScript; the ESM entry without CSS is 93,224", setup: "17 / 19", drawn: "Nothing" },
-  { name: "FlexLayout", pkg: "flexlayout-react", version: "0.11.2", licence: "MIT", framework: "React", gzip: 124144, noReact: 55069, setup: "28 / 32", drawn: "Nothing" },
-  { name: "rc-dock", pkg: "rc-dock", version: "5.0.0", licence: "Apache-2.0", framework: "React", gzip: 148578, noReact: 79503, setup: "20 / 24", drawn: "Nothing" },
-  { name: "react-mosaic", pkg: "react-mosaic-component", version: "7.2.1", licence: "Apache-2.0", framework: "React", gzip: 118953, noReact: 49878, setup: "25 / 29",
+  { name: "FlexLayout", pkg: "flexlayout-react", version: "0.11.2", license: "MIT", framework: "React", gzip: 124144, noReact: 55069, setup: "28 / 32", drawn: "Nothing" },
+  { name: "rc-dock", pkg: "rc-dock", version: "5.0.0", license: "Apache-2.0", framework: "React", gzip: 148578, noReact: 79503, setup: "20 / 24", drawn: "Nothing" },
+  { name: "react-mosaic", pkg: "react-mosaic-component", version: "7.2.1", license: "Apache-2.0", framework: "React", gzip: 118953, noReact: 49878, setup: "25 / 29",
     drawn: "Nothing (its default toolbar icons are empty boxes without Blueprint's icon CSS)" },
-  { name: "@n-uf/docking", pkg: "@n-uf/docking", version: "26.12.14", licence: "PolyForm Perimeter 1.0.1 (source-available)", framework: "None", gzip: 47914,
+  { name: "@n-uf/docking", pkg: "@n-uf/docking", version: "26.12.14", license: "PolyForm Perimeter 1.0.1 (source-available)", framework: "None", gzip: 47914,
     gzipNote: "includes our own drawing and drag code", setup: "89 / 92",
     drawn: "Everything: panel chrome, the tab strip, the main area, the drop preview and the pointer drag (we did not wire splitters)" },
 ];
@@ -141,7 +141,7 @@ export const SOURCES: SourceGroup[] = [
     { title: "dockview: floating groups", url: "https://dockview.dev/docs/core/groups/floatingGroups" },
     { title: "dockview: popout groups (the /popout.html page)", url: "https://dockview.dev/docs/core/groups/popoutGroups" },
     { title: "dockview: llms.txt", url: "https://dockview.dev/llms.txt" },
-    { title: "dockview/dockview on GitHub (README, licence file, API)", url: "https://github.com/dockview/dockview" },
+    { title: "dockview/dockview on GitHub (README, license file, API)", url: "https://github.com/dockview/dockview" },
     { title: "dockview on npm", url: "https://www.npmjs.com/package/dockview" },
     { title: "dockview-core on npm (its README on the install target)", url: "https://www.npmjs.com/package/dockview-core" },
     { title: "npm weekly downloads of dockview", url: "https://api.npmjs.org/downloads/point/last-week/dockview" },
@@ -163,7 +163,7 @@ export const SOURCES: SourceGroup[] = [
   { name: "react-mosaic", items: [
     { title: "react-mosaic site", url: "https://nomcopter.github.io/react-mosaic/" },
     { title: "react-mosaic: llms-full.txt (searched for floating and popout)", url: "https://nomcopter.github.io/react-mosaic/llms-full.txt" },
-    { title: "nomcopter/react-mosaic on GitHub (README, licence, API)", url: "https://github.com/nomcopter/react-mosaic" },
+    { title: "nomcopter/react-mosaic on GitHub (README, license, API)", url: "https://github.com/nomcopter/react-mosaic" },
     { title: "react-mosaic-component on npm", url: "https://www.npmjs.com/package/react-mosaic-component" },
     { title: "npm weekly downloads of react-mosaic-component", url: "https://api.npmjs.org/downloads/point/last-week/react-mosaic-component" },
   ] },

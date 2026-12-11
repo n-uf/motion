@@ -64,7 +64,7 @@ const maint = Object.fromEntries(MAINTENANCE.map((m) => [m.name, m]));
           <tbody>
             <tr><th scope="row">Latest release</th><td>2.6.0, 2022-09-26</td><td>8.11.1, 2026-12-03</td></tr>
             <tr><th scope="row">npm versions in 2026</th><td>{maint["Golden Layout"]!.in2026}</td><td>{maint["dockview"]!.in2026}</td></tr>
-            <tr><th scope="row">Licence</th><td>MIT</td><td>MIT; a separate commercial edition, dockview-enterprise</td></tr>
+            <tr><th scope="row">License</th><td>MIT</td><td>MIT; a separate commercial edition, dockview-enterprise</td></tr>
             <tr><th scope="row">Weekly downloads</th><td>{maint["Golden Layout"]!.weekly}</td><td>{maint["dockview"]!.weekly}</td></tr>
             <tr><th scope="row">GitHub stars</th><td>{maint["Golden Layout"]!.stars}</td><td>{maint["dockview"]!.stars}</td></tr>
             <tr><th scope="row">Open issues, open pull requests</th><td>{maint["Golden Layout"]!.issues}, {maint["Golden Layout"]!.prs}</td><td>{maint["dockview"]!.issues}, {maint["dockview"]!.prs}</td></tr>
@@ -89,13 +89,13 @@ const maint = Object.fromEntries(MAINTENANCE.map((m) => [m.name, m]));
       <div class="table-scroll tbl" role="region" aria-label="Bundle size and setup per library" tabindex="0">
         <table class="table">
           <caption>JavaScript and CSS gzipped (level 9, in bytes), as built and with a React hello of 69,075 bytes taken off; setup lines of the main file, without and with its imports</caption>
-          <thead><tr><th scope="col">Library</th><th scope="col">Version</th><th scope="col">Licence</th><th scope="col">Framework needed</th><th scope="col">Gzip as built</th><th scope="col">Gzip minus React</th><th scope="col">Setup lines</th><th scope="col">What we drew ourselves</th></tr></thead>
+          <thead><tr><th scope="col">Library</th><th scope="col">Version</th><th scope="col">License</th><th scope="col">Framework needed</th><th scope="col">Gzip as built</th><th scope="col">Gzip minus React</th><th scope="col">Setup lines</th><th scope="col">What we drew ourselves</th></tr></thead>
           <tbody>
             {LAB.map((r) => (
               <tr>
                 <th scope="row">{r.name}{r.pkg !== r.name && <><br /><code>{r.pkg}</code></>}</th>
                 <td>{r.version}</td>
-                <td>{r.licence}</td>
+                <td>{r.license}</td>
                 <td>{r.framework}</td>
                 <td class="num">{fmt(r.gzip)}{r.gzipNote && <small> ({r.gzipNote})</small>}</td>
                 <td class="num">{r.noReact ? fmt(r.noReact) : "no React needed"}</td>
@@ -120,7 +120,7 @@ const maint = Object.fromEntries(MAINTENANCE.map((m) => [m.name, m]));
           </tbody>
         </table>
       </div>
-      <p>The drag column shows each library's own drop behaviour for one release point; it is not a ranking. The touch drags were synthetic events in headless Chrome, not a phone or a tablet, so FlexLayout's result says nothing about its mobile support.</p>
+      <p>The drag column shows each library's own drop behavior for one release point; it is not a ranking. The touch drags were synthetic events in headless Chrome, not a phone or a tablet, so FlexLayout's result says nothing about its mobile support.</p>
 
       <h3>What went wrong along the way</h3>
       <ul class="snags">
@@ -135,7 +135,7 @@ const maint = Object.fromEntries(MAINTENANCE.map((m) => [m.name, m]));
         <li><b>Setup lines.</b> The non-blank, non-comment lines of each page's main file, counted without and with its import lines.</li>
         <li><b>dockview.</b> We measured <code>dockview-core</code>, through its UMD build, because its ESM entry ships no CSS. Its own README says dockview-core is not a supported install target and points to the <code>dockview</code> package, which we did not build.</li>
         <li><b>Floating and popout.</b> Checked from each library's docs only. We did not run them.</li>
-        <li><b>Not verified.</b> Real touch devices, Safari and Firefox, floating and popout behaviour, splitter resizing, other viewport sizes, runtime performance, the <code>dockview</code> package itself, and Brotli sizes.</li>
+        <li><b>Not verified.</b> Real touch devices, Safari and Firefox, floating and popout behavior, splitter resizing, other viewport sizes, runtime performance, the <code>dockview</code> package itself, and Brotli sizes.</li>
         <li><b>Who ran it.</b> n-uf, which makes one of the six libraries. The lab is ours; its settings are listed here and its figures are in the tables above, so you can check them against your own build.</li>
       </ul>
 
