@@ -1116,7 +1116,7 @@ stops(state: DockState, dragged: string, options?: DockDropOptions): DockDrop[]
 storeDockState(state: DockState): StoredDockState
 targetId(parts: TargetIdParts): string
 targets(state: DockState, dragged: string, options?: DockDropOptions): DockDrop[]
-virtualEdgeId(kind: "column" | "rail", side: ColumnSide): string
+virtualEdgeId(kind: "column" | "rail" | "sideBar", side: ColumnSide): string
 zoneIn(edge: DockEdge, item: DockItem): Zone
 zonesTaking(edge: ZoneDecl, kind: Kind): Zone[]
 zoneTakes(edge: ZoneDecl, zone: Zone, kind: Kind): boolean
@@ -1202,6 +1202,7 @@ interface DockEdge {
   moves?: "side";
   foldable?: boolean;
   column?: boolean;
+  sideBar?: boolean;
   outsideInset?: boolean;
   giveWay?: boolean;
   priority?: number;
@@ -1322,6 +1323,7 @@ interface DockState {
   keepClear?: (AnchoredKeepClear | KeepClear)[];
   blocked?: Rect[];
   columns?: Partial<Record<"left" | "right", ColumnTemplate>>;
+  sideBars?: Partial<Record<"left" | "right", SideBarTemplate>>;
   rails?: Partial<Record<"left" | "right", RailSpec>>;
   railModes?: Partial<Record<"left" | "right", RailMode>>;
   railDrop?: Readonly<Partial<Record<string, RailDropPolicy>>>;
@@ -1336,7 +1338,7 @@ interface DockState {
   gutter?: number;
 }
 interface DockStateRead { state: DockState; dropped: string[]; error?: string }
-type DropPlace = { kind: "gap"; edge: string; zone: Zone; at: number; } | ColumnPlace | RailPlace | { kind: "side"; edge: string; side: Side; } | { kind: "float"; } | { kind: "home"; } | { kind: "none"; }
+type DropPlace = { kind: "gap"; edge: string; zone: Zone; at: number; } | ColumnPlace | SideBarPlace | RailPlace | { kind: "side"; edge: string; side: Side; } | { kind: "float"; } | { kind: "home"; } | { kind: "none"; }
 interface DropResult { state: DockState; layout: DockLayout; grab?: Point }
 type EmptyLanes = "real" | "edge"
 type FloatAnchor = "content-top-left" | "content-top" | "content-top-right" | "content-right" | "content-bottom-right" | "content-bottom" | "content-bottom-left" | "content-left"
@@ -1350,7 +1352,7 @@ type Kind = string
 interface LaneRefusal { along: [number, number]; reason: "not-accepted" | "no-room" | "too-thick" | "own-place" }
 interface LaneSlide { from: number; to: number; snaps: number[]; snapDistance: number; step: number }
 type Orient = "column" | "row"
-type Place = DockPlace | ColumnPlace | RailPlace | FloatPlace
+type Place = DockPlace | ColumnPlace | SideBarPlace | RailPlace | FloatPlace
 interface RailDropPolicy { railStripWidth?: number; railVisibility?: RailVisibility; magnet?: number; floatNearEdge?: boolean }
 type RailMode = "titles" | "icons"
 interface RailPlace { kind: "rail"; side: "left" | "right"; ring: number }
@@ -1359,6 +1361,20 @@ type RailVisibility = "whileDragging" | "always" | "never"
 interface ResizeEdges { left?: boolean; right?: boolean; top?: boolean; bottom?: boolean }
 type ResizeLimit = "min" | "max" | "region" | "docked"
 type Side = "top" | "right" | "bottom" | "left"  // from placement
+interface SideBarPlace { kind: "sideBar"; side: "left" | "right"; ring: number; zone?: Zone; space?: number }
+interface SideBarTemplate {
+  accepts: string[];
+  cross: CrossLimits;
+  compact?: boolean;
+  gap?: number;
+  pad?: { start?: number; end?: number; };
+  menu?: { main: number; };
+  zoneAccepts?: Readonly<Partial<Record<Zone, string[]>>>;
+  zones?: Zone[];
+  hitBand?: number | "middle";
+  priority?: number;
+  outsideInset?: boolean;
+}
 interface SolveOptions { previous?: DockLayout; fresh?: string[] }
 interface StoredDockState {
   v: 1;
@@ -1367,7 +1383,7 @@ interface StoredDockState {
   items: Readonly<Record<string, StoredDockStateItem>>;
   railModes?: Readonly<Partial<Record<"left" | "right", RailMode>>>;
 }
-interface StoredDockStateEdge { id: string; side: Side; ring: number; items: string[]; size?: number; column?: true }
+interface StoredDockStateEdge { id: string; side: Side; ring: number; items: string[]; size?: number; column?: true; sideBar?: true }
 interface StoredDockStateFloat { id: string; x: number; y: number; width: number; height: number; orient?: Orient; anchor?: FloatAnchorAt; since?: number; stays?: true }
 interface StoredDockStateItem {
   used: number;
@@ -1383,7 +1399,7 @@ interface StoredDockStateItem {
 type TargetIdParts =
   | { kind: "gap"; edge: string; zone: Zone; at: number; }
   | { kind: "strip"; edge: string; zone: Zone; }
-  | { kind: "column" | "rail"; side: ColumnSide; ring: number; }
+  | { kind: "column" | "rail" | "sideBar"; side: ColumnSide; ring: number; }
   | { kind: "side"; side: Side; }
   | { kind: "home" | "float"; item: string; }
   | { kind: "none"; index: number; }
