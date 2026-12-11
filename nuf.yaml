@@ -86,6 +86,6 @@ checks:
     - tools
     - install
     - name: mutants-docking-5
-      run: [sh, -c, 'set -eu; unset LIVE_LIBS; (cd packages/docking && for s in rail-menu-mutants.mjs; do echo "=== packages/docking/scripts/$s ==="; node "scripts/$s"; done)']
+      run: [sh, -c, 'set -eu; unset LIVE_LIBS; (cd packages/docking && for s in rail-menu-mutants.mjs side-bars-mutants.mjs; do echo "=== packages/docking/scripts/$s ==="; node "scripts/$s"; done)']
       timeout: 16m
       proving: true
