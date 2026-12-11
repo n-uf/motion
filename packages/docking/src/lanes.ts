@@ -611,26 +611,21 @@ function build(state: DockState, dragged: string, options: DockLaneOptions): Bas
   // Each lane's marks as seen: the window as seen is one layout (`marksIn`'s rule over it), the held item drawn nowhere.
   // `dockDrag`'s rest reads these.
   // Marks lie in the lane's rect as drawn (a new column's band, not its hit rect: `newColumnHit`).
-  const settled = newColumnsGiveWay(
-    built.map((l) => {
-      const list = byLane.get(l.id)!;
-      const within = list[0]?.sideBar ? list[0].sideBar.rect : laneRectOver(list, seen, marking).rect;
-      return settle(l, seen, state, dragged, built, options.emptyLanes, within);
-    }),
-    (l) => l.id,
-    state,
-  );
+  const settled = newColumnsGiveWay(built.map((l) => settle(l, seen, state, dragged, built, options.emptyLanes, laneRectOver(byLane.get(l.id)!, seen, marking).rect)), (l) => l.id, state);
   // A new-column line or virtual side-bar boundary beside a seen column owns its zone, as a drawn rail owns its rect:
   // a column's lane is not hit inside it. A side's one line cuts nothing: it is hit over its box (`newColumnHit`), and
   // the lane of a column there that draws nothing keeps its rect whole; the line is not hit over that column's band
   // (`lessClosedBands`), so a drop there goes into that column at every pace.
-  const zones = settled.flatMap((l) => {
+  const colZones = settled.flatMap((l) => {
     const list = byLane.get(l.id);
     const place = list?.[0]?.target.place;
-    if (place?.kind === "column" && columnLineOf(place)?.column !== null) return lineZone(list!, seen, l.rect);
-    if (list?.[0]?.sideBar && list[0].sideBar.column !== null && !list[0].home) return lineZone(list, seen, l.rect);
-    return [];
+    return place?.kind === "column" && columnLineOf(place)?.column !== null ? lineZone(list!, seen, l.rect) : [];
   });
+  const sideBarZones = settled.flatMap((l) => {
+    const list = byLane.get(l.id);
+    return list?.[0]?.sideBar && list[0].sideBar.column !== null && !list[0].home ? sideBarZone(list, seen, l.rect) : [];
+  });
+  const zones = [...colZones, ...sideBarZones];
   const laneList = lessClosedBands(
     settled.map((l) => (halves.has(l.id) ? lessZones(l, zones) : l)),
     byLane,
@@ -733,7 +728,7 @@ function newColumnHit(list: readonly Raw[], seen: DockLayout, drawn: Rect): Rect
   const first = list[0];
   if (first?.sideBar) {
     if (first.sideBar.homeEdge !== undefined || first.sideBar.column === null) return lessRail([first.sideBar.rect], seen.rails[first.sideBar.side], drawn);
-    return lineZone(list, seen, drawn);
+    return sideBarZone(list, seen, drawn);
   }
   const place = first?.target.place;
   if (place?.kind !== "column") return undefined;
@@ -741,18 +736,23 @@ function newColumnHit(list: readonly Raw[], seen: DockLayout, drawn: Rect): Rect
   return lessRail([drawn], seen.rails[place.side], drawn);
 }
 
+/** A virtual side-bar boundary's hit zone over the layout as seen, less the side's drawn rail. */
+function sideBarZone(list: readonly Raw[], seen: DockLayout, drawn: Rect): Rect[] {
+  const first = list[0]!;
+  const hits = (first.target.hits ?? [first.hit]).map((h) => meet(h, drawn));
+  return lessRail(hits, seen.rails[first.sideBar!.side], drawn);
+}
+
 /**
- * A new column or virtual side-bar line's zone, where `targets()` offers it: its targets' hits over the layout as seen
- * (every piece), within where the lane is drawn (`drawn`, its `rect`: where none lies there, all of it), less the
- * side's drawn rail. A line beside a seen column is hit there only (`newColumnHit`) and owns it: a column's lane is not
- * hit inside it (`lessZones`).
+ * A new column line's zone, where `targets()` offers it: its targets' hits over the layout as seen (every piece), within
+ * where the lane is drawn (`drawn`, its `rect`: where none lies there, all of it), less the side's drawn rail. A line
+ * beside a seen column is hit there only (`newColumnHit`) and owns it: a column's lane is not hit inside it
+ * (`lessZones`).
  */
 function lineZone(list: readonly Raw[], seen: DockLayout, drawn: Rect): Rect[] {
-  const first = list[0]!;
-  const side = first.sideBar ? first.sideBar.side : (first.target.place as { side: "left" | "right" }).side;
-  const src = first.sideBar ? [first] : list;
-  const hits = src.flatMap((r) => r.target.hits ?? [r.hit]).map((h) => meet(h, drawn));
-  return lessRail(hits, seen.rails[side], drawn);
+  const place = list[0]!.target.place as { side: "left" | "right" };
+  const hits = list.flatMap((r) => r.target.hits ?? [r.hit]).map((h) => meet(h, drawn));
+  return lessRail(hits, seen.rails[place.side], drawn);
 }
 
 /** `rects` less the side's `rail` where it is drawn, every piece; where nothing is left, all of `drawn`. */

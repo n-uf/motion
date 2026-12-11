@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { area, subtract } from "@n-uf/placement";
-import { SPOT_PITCH, lanes, liftItem, markUsed, moveTo, parseTargetId, refusals, solve, stops, targets, zoneTakes, type DockState, type DockItem, type DockLayout, type DockDrop, type Zone } from "../src";
+import { SPOT_PITCH, isSideBar, lanes, liftItem, markUsed, moveTo, parseTargetId, refusals, solve, stops, targets, zoneTakes, type DockEdge, type DockState, type DockItem, type DockLayout, type DockDrop, type Zone } from "../src";
 import { lostSlots, opensEmpty, targetZones, zoneExtents } from "../src/targets";
 import type { Ownership } from "../src/targets/ownership";
 import { clipTiles } from "../src/targets/tiles";
@@ -16,8 +16,8 @@ import { bar, byId, column, fixedKeepClear, form, group, panel, seeded, windowSt
 
 type R = { x: number; y: number; width: number; height: number };
 const ORIGIN_PT = { x: 0, y: 0 };
-/** A panel column (cut by halves of its panels), not a bar or a toolbar rail (cut by landings). */
-const byHalves = (e: { side: string; compact?: boolean }): boolean => (e.side === "left" || e.side === "right") && !e.compact;
+/** A panel column (cut by halves of its panels), not a bar, toolbar rail, or side toolbar bar (cut by landings). */
+const byHalves = (s: DockState, e: DockEdge): boolean => (e.side === "left" || e.side === "right") && !e.compact && !isSideBar(s, e);
 /** Two rects overlap along an edge's axis by more than half a pixel. */
 const overlapsAlong = (a: R, b: R, vertical: boolean): boolean => (vertical ? a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5 : a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5);
 /** Half-open, so two tiles that meet share no point. */
@@ -103,7 +103,7 @@ export function propertyCheck(seeds: readonly number[], flush = false, middle = 
         const edge = p?.kind === "gap" ? s.edges.find((e) => e.id === p.edge) : undefined;
         const lostStop = stopsNow.find((t) => t.id === x);
         const le = edge && now.edges[edge.id];
-        if (edge && !byHalves(edge) && lostStop?.slot && le) {
+        if (edge && !byHalves(s, edge) && lostStop?.slot && le) {
           const v = edge.side === "left" || edge.side === "right";
           const span = (r: R): [number, number] => (v ? [r.y, r.y + r.height] : [r.x, r.x + r.width]);
           const dAt = (r: R, q: number): number => Math.max(0, span(r)[0] - q, q - span(r)[1]);
@@ -339,7 +339,7 @@ export function propertyCheck(seeds: readonly number[], flush = false, middle = 
             // On a bar or a toolbar rail the pointer takes the nearest landing: beside the own place a gap of its edge
             // is right where its landing is as near the point as the own rect, or overlaps it (the grab cuts there).
             const dAlong = (r: R): number => (vertical ? Math.max(0, r.y - pt.y, pt.y - r.y - r.height) : Math.max(0, r.x - pt.x, pt.x - r.x - r.width));
-            const nearer = !byHalves(ownEdge) && !!picked?.slot && (dAlong(picked.slot) <= dAlong(ownRect) + 1 || overlapsAlong(picked.slot, ownRect, vertical));
+            const nearer = !byHalves(s, ownEdge) && !!picked?.slot && (dAlong(picked.slot) <= dAlong(ownRect) + 1 || overlapsAlong(picked.slot, ownRect, vertical));
             const ownEdgeSlot = picked?.place.kind === "gap" && picked.place.edge === ownEdge.id && !nearer;
             if (!picked || picked.free || ownEdgeSlot) fail("beside-own-not-home", `seed ${seed} drag ${id} at ${pt.x.toFixed(0)},${pt.y.toFixed(0)}: ${picked?.id ?? "nothing"}${rs.some((r) => inTarget(r, pt)) ? " (refused)" : ""}`);
           }
@@ -386,7 +386,7 @@ export function propertyCheck(seeds: readonly number[], flush = false, middle = 
             // The aim: in a panel column the half (leading: before it; trailing: after it). On a bar or a toolbar rail
             // the nearest landing of the two places beside the neighbor, either where they are as near or overlap
             // (the grab decides there: `aimCut`).
-            const halves = (e.side === "left" || e.side === "right") && !e.compact;
+            const halves = byHalves(s, e);
             const landings = (aimedOrder: readonly string[]): R[] =>
               [...(aimedOrder.join() === seenOrder.join() && ownRect ? [ownRect] : []), ...ts.filter((t) => mine(t) && makes(t, aimedOrder, pt)).flatMap((t) => (t.after(pt).layout.items[id] ? [t.after(pt).layout.items[id]!.rect] : []))];
             const p = vertical ? pt.y : pt.x;
@@ -466,7 +466,7 @@ export function propertyCheck(seeds: readonly number[], flush = false, middle = 
             // rect, which holds the point: so the gap's landing holds it too).
             const homeT = all.filter((t) => inTarget(t, pt));
             const dHere = (r: R): number => (vertical ? Math.max(0, r.y - pt.y, pt.y - r.y - r.height) : Math.max(0, r.x - pt.x, pt.x - r.x - r.width));
-            const cutHere = (t: DockDrop): boolean => !byHalves(e) && t.place.kind === "gap" && t.place.edge === e.id && !!t.slot && dHere(t.slot) <= dHere(ownRect) + 0.5;
+            const cutHere = (t: DockDrop): boolean => !byHalves(s, e) && t.place.kind === "gap" && t.place.edge === e.id && !!t.slot && dHere(t.slot) <= dHere(ownRect) + 0.5;
             if (!homeT.length || homeT.some((t) => t.place.kind !== "home" && !cutHere(t)) || hitR.length) fail("own-not-home", `${at}: ${[...homeT.map((t) => t.id), ...hitR.map((x) => x.id)].join(", ") || "nothing"}`);
             continue;
           }
@@ -486,7 +486,7 @@ export function propertyCheck(seeds: readonly number[], flush = false, middle = 
           if (one?.place.kind === "home") continue;
           // On a bar or a toolbar rail the aim order cuts across zones by landings (`aimCut`): a gap of this edge may
           // hold a point of another zone's extent, where `lanes()` (the one answer) docks there in that gap's zone.
-          if (one && !byHalves(e) && one.place.kind === "gap" && laneZoneAt(e.id, pt) === one.place.zone) continue;
+          if (one && !byHalves(s, e) && one.place.kind === "gap" && laneZoneAt(e.id, pt) === one.place.zone) continue;
           const oneZone = one ? edgeZoneOf(s, now, id, one).zone : (mineR[0]?.zone ?? null);
           if (oneZone !== null && zone !== null && oneZone !== zone) fail("other-zone", `${at} (${zone}): ${[...hitT.map((t) => t.id), ...hitR.map((x) => x.id)].join(", ")}`);
         }
