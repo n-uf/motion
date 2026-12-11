@@ -9,12 +9,11 @@
 const RELEASE_DAY = "2026-11-21";
 
 // /docking-layout-libraries/ ("Golden Layout alternatives"): the day it goes live, its datePublished. It is also the
-// page's first dateModified and sitemap lastmod. TODO: set to the go-live day when the hub names it (after 10 Dec 2026,
-// likely 14 to 16 Dec); until then it is the day the page was written, so the built head can be tried. The page is not
-// a draft, so it goes live when the branch merges: set this in the merging commit. /drag-intent/'s new FAQ item ships
+// page's first dateModified and sitemap lastmod. The hub named 11 Dec 2026 (UTC) as the land day; the page is not a
+// draft, so it goes live when its train merges. /drag-intent/'s new FAQ item ships
 // with it and takes the same day. The links to the page from the home, /docking-layouts/ and /docs/docking/ bump
 // nothing: only a link changed there. This is the one place for it (its sources' "read on" date is a separate fact, in src/data/docking-compare.ts).
-const DOCKING_COMPARE_LIVE_DAY = "2026-12-06";
+const DOCKING_COMPARE_LIVE_DAY = "2026-12-11";
 
 /** The day each fixed page that has one went live (datePublished); the others have no date here. */
 export const published = {
