@@ -105,7 +105,7 @@ export const THREADS: Thread[] = [
 ];
 
 /** Where the answers come from. Grouped by project; each is a page read on CHECKED. */
-export interface Source { title: string; url: string }
+interface Source { title: string; url: string }
 export interface SourceGroup { name: string; items: Source[] }
 
 export const SOURCES: SourceGroup[] = [

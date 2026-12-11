@@ -4,8 +4,8 @@
 // the slot). `checked` comes already written out, since the two pages format their dates differently.
 import ExtLink from "./ExtLink.astro";
 
-export interface Source { title: string; url: string; checked: string }
-export interface SourceGroup { name?: string; items: Source[] }
+interface Source { title: string; url: string; checked: string }
+interface SourceGroup { name?: string; items: Source[] }
 
 interface Props { groups: SourceGroup[]; class?: string }
 const { groups, class: cls } = Astro.props;
