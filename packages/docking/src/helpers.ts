@@ -172,7 +172,7 @@ export interface StateView {
   readonly view: DockState;
   /** Each lent item's hidden edge, by item id. */
   readonly lent: ReadonlyMap<string, string>;
-  /** Hidden edges whose `showIn` is ignored: it names the edge itself, no edge, another hidden edge or a dynamic column. */
+  /** Hidden edges whose `showIn` is ignored: it names the edge itself, no edge, another hidden edge, a dynamic column, or a dynamic side bar. */
   readonly ignored: readonly string[];
   /** The items the view shows in a zone other than their own (`zoneIn`): their stored `align` is not where they lie. */
   readonly rezoned: ReadonlySet<string>;
@@ -298,7 +298,7 @@ export function withHiddenOf(state: DockState, shown: DockState, lent: ReadonlyM
   for (const side of new Set(state.edges.filter((e) => e.hidden === true).map((e) => e.side))) {
     const was = state.edges.filter((e) => e.side === side && e.hidden !== true).map((e) => e.id).sort();
     const now = edges.filter((e) => e.side === side && e.hidden !== true);
-    if (now.length === was.length && now.every((e) => was.includes(e.id))) continue;
+    if (now.length === was.length && now.every((e) => was.includes(e.id) && e.ring === ringBefore.get(e.id))) continue;
     const order = [...now].sort((a, b) => a.ring - b.ring || edges.indexOf(a) - edges.indexOf(b));
     for (const h of edges.filter((e) => e.side === side && e.hidden === true).sort((a, b) => a.ring - b.ring)) {
       const k = order.findIndex((e) => e.hidden !== true && (ringBefore.get(e.id) ?? -Infinity) > h.ring);

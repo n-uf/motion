@@ -569,6 +569,12 @@ describe("P-B3: ownership, hand rule (0001), one-layout (0003), marks (0002), so
             } else {
               // Pitched mode: multiple pitched spots along full height, landing near y = 600.
               expect(lane.spots.length).toBeGreaterThan(5);
+              for (const sp of lane.spots) {
+                const pt = { x: lane.hits[0]!.x + lane.hits[0]!.width / 2, y: sp.landing.y + sp.landing.height / 2 };
+                const held = { kind: "spot" as const, spot: sp.id, point: pt };
+                const outlineGuides = drag.guides({ held, room: false, guides: [{ lane: lane.id, held }] });
+                expect(outlineGuides, `${lane.id} pitched outline ${sp.id}`).toEqual([]);
+              }
               const near600 = lane.spots.reduce((best, sp) =>
                 Math.abs(sp.landing.y + sp.landing.height / 2 - 600) < Math.abs(best.landing.y + best.landing.height / 2 - 600) ? sp : best,
               );
@@ -638,6 +644,73 @@ describe("P-B3: ownership, hand rule (0001), one-layout (0003), marks (0002), so
     const shortDrag = dockDrag(shortWin, "g1");
     expect(shortDrag.home?.lane).toBe("left-bar-0");
     expect(shortDrag.regions.lanes.find((l) => l.id === "left-bar-0")?.spots[0]?.slide).toBeUndefined();
+
+    // Pitched mode on solo-bar home: holding @home, @0, and @end in Outline (room: false) drops the held guide via notHeld.
+    const soloPitchedState = makeWindow({
+      height: 800,
+      edges: [
+        { id: "top", side: "top", ring: 0, accepts: ["group"], items: [], cross: { min: 36, max: 44, rail: 36 } },
+        { id: "left-0", side: "left", ring: 0, column: true, accepts: ["panel"], items: ["p0"], cross: { min: 200, max: 240, rail: 32 } },
+        { id: "left-bar-0", side: "left", ring: 1, sideBar: true, accepts: ["group"], items: ["g1"], cross: { min: 40, max: 56, rail: 40 }, pad: { start: 8, end: 8 }, gap: 8 },
+        { id: "left-1", side: "left", ring: 2, column: true, accepts: ["panel"], items: ["p1"], cross: { min: 200, max: 240, rail: 32 } },
+      ],
+      items: { g1: group("g1", 10, { space: 200 }), p0: panel("p0", 1), p1: panel("p1", 2) },
+    });
+    const pitchedDrag = dockDrag(soloPitchedState, "g1", { stretchPositions: "pitched", pitch: 80 });
+    const pitchedSeam = pitchedDrag.regions.lanes.find((l) => l.id === "sideBar:left:left-1")!;
+    expect(pitchedSeam).toBeDefined();
+    for (const tag of ["home", "0", "end"]) {
+      const sp = pitchedSeam.spots.find((x) => x.id.endsWith(`@${tag}`))!;
+      expect(sp, `solo pitched spot @${tag}`).toBeDefined();
+      const held = { kind: "spot" as const, spot: sp.id, point: { x: sp.landing.x + sp.landing.width / 2, y: sp.landing.y + sp.landing.height / 2 } };
+      expect(pitchedDrag.guides({ held, room: false, guides: [{ lane: pitchedSeam.id, held }] }), `solo pitched outline @${tag}`).toEqual([]);
+    }
+
+    // Solo-bar sliding when a hidden: true edge precedes the bar on the same side (both outer and seam cases).
+    const hiddenOuterEdge: DockEdge = { id: "left-hidden", side: "left", ring: 0, hidden: true, accepts: ["group"], items: [], cross: { min: 40, max: 56, rail: 40 } };
+    const hiddenCases: { name: string; edges: DockEdge[]; laneId: string; expectedOrder: readonly string[] }[] = [
+      {
+        name: "outer beside hidden",
+        edges: [
+          hiddenOuterEdge,
+          { id: "left-bar-0", side: "left", ring: 1, sideBar: true, accepts: ["group"], items: ["g1"], cross: { min: 40, max: 56, rail: 40 }, pad: { start: 8, end: 8 }, gap: 8 },
+          { id: "left-0", side: "left", ring: 2, column: true, accepts: ["panel"], items: ["p0"], cross: { min: 200, max: 240, rail: 32 } },
+        ],
+        laneId: "sideBar:left:left-0",
+        expectedOrder: ["left-hidden", "left-bar-0", "left-0"],
+      },
+      {
+        name: "seam beside hidden",
+        edges: [
+          hiddenOuterEdge,
+          { id: "left-0", side: "left", ring: 1, column: true, accepts: ["panel"], items: ["p0"], cross: { min: 200, max: 240, rail: 32 } },
+          { id: "left-bar-0", side: "left", ring: 2, sideBar: true, accepts: ["group"], items: ["g1"], cross: { min: 40, max: 56, rail: 40 }, pad: { start: 8, end: 8 }, gap: 8 },
+          { id: "left-1", side: "left", ring: 3, column: true, accepts: ["panel"], items: ["p1"], cross: { min: 200, max: 240, rail: 32 } },
+        ],
+        laneId: "sideBar:left:left-1",
+        expectedOrder: ["left-hidden", "left-0", "left-bar-0", "left-1"],
+      },
+    ];
+    for (const hc of hiddenCases) {
+      const hs = makeWindow({
+        height: 800,
+        edges: [{ id: "top", side: "top", ring: 0, accepts: ["group"], items: [], cross: { min: 36, max: 44, rail: 36 } }, ...hc.edges],
+        items: { g1: group("g1", 10, { space: 200 }), p0: panel("p0", 1), p1: panel("p1", 2) },
+      });
+      const hPrev = solve(hs);
+      const hDrag = dockDrag(hs, "g1", { previous: hPrev });
+      const hLane = hDrag.regions.lanes.find((l) => l.id === hc.laneId)!;
+      expect(hLane, hc.name).toBeDefined();
+      const hSpot = hLane.spots[0]!;
+      expect(hSpot.home).toBe(true);
+      expect(hSpot.slide).toBeDefined();
+      const moved = hDrag.after({ kind: "spot", spot: hSpot.id, point: { x: hLane.hits[0]!.x + hLane.hits[0]!.width / 2, y: 600 } });
+      expect(moved.landing, hc.name).not.toBeNull();
+      expect(Math.abs(moved.landing!.y + moved.landing!.height / 2 - 600), hc.name).toBeLessThanOrEqual(48);
+      const leftAfter = moved.state.edges.filter((e) => e.side === "left").sort((a, b) => a.ring - b.ring);
+      expect(leftAfter.map((e) => e.id), hc.name).toEqual(hc.expectedOrder);
+      expect(leftAfter.map((e) => e.ring), hc.name).toEqual(hc.expectedOrder.map((_, idx) => idx));
+    }
   });
 
   it("refuses unplaceable side-bar boundaries with too-thick and no-room (>= 25 refusal cases)", () => {

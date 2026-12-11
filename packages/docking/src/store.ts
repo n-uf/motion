@@ -5,7 +5,7 @@
  * ```ts
  * interface StoredDockState {
  *   v: 1;
- *   edges: { id: string; side: Side; ring: number; items: string[]; size?: number; column?: true }[];
+ *   edges: { id: string; side: Side; ring: number; items: string[]; size?: number; column?: true; sideBar?: true }[];
  *   floats: { id: string; x: number; y: number; width: number; height: number; orient?: "row" | "column"; anchor?: FloatAnchor | { at: FloatAnchor; dx?: number; dy?: number }; since?: number; stays?: true }[];
  *   items: Record<string, { used: number; kept?: true; from?: number; closed?: true; align?: "center" | "end"; space?: number; lengths?: { column?: number; row?: number }; floatSizes?: { row?: { width: number; height: number }; column?: { width: number; height: number } } }>;
  *   railModes?: { left?: "titles" | "icons"; right?: "titles" | "icons" };

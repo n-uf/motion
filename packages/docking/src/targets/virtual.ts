@@ -4,7 +4,7 @@
  */
 import { EPS, clamp, rect, type Rect } from "@n-uf/placement";
 import { sideRings } from "../changes";
-import { columnRoom, edgeTakes, formsOf, isHandFolded, isSideBar, isSideColumn, railDrawn, zoneOf } from "../helpers";
+import { columnRoom, edgeTakes, formsOf, isHandFolded, isSideBar, isSideColumn, railDrawn, viewOf, zoneOf } from "../helpers";
 import type { DockEdge, DockLayout, DockState } from "../model";
 import { railColumnSpec, slotAt, thickerThan } from "./edges";
 import { targetId, virtualEdgeId } from "./ids";
@@ -177,10 +177,12 @@ export function vanishedSideBarLine(
   const el = seen.edges[ownEdge.id];
   if (!el || el.cross <= EPS) return null;
   const side = ownEdge.side;
-  const seenRings = sideRings(state.edges, side);
+  const shown = viewOf(state).view;
+  const restShown = rest.edges.filter((e) => e.hidden !== true);
+  const seenRings = sideRings(shown.edges, side);
   const ownRing = seenRings.get(ownEdge.id) ?? ownEdge.ring;
-  const ring = rest.edges.filter((e) => e.side === side && (seenRings.get(e.id) ?? e.ring) < ownRing).length;
-  const cols = openColsOn(state, seen, side, (e) => isSideColumn(state, e));
+  const ring = restShown.filter((e) => e.side === side && (seenRings.get(e.id) ?? e.ring) < ownRing).length;
+  const cols = openColsOn(shown, seen, side, (e) => isSideColumn(shown, e));
   let line: SideBarLine;
   if (cols.length === 0) line = { side, column: null, of: null };
   else if (ownRing < cols[0]!.ring) line = { side, column: cols[0]!.edge.id, of: "outer" };
