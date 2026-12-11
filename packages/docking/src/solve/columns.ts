@@ -8,7 +8,7 @@
  */
 import { EPS, type Rect } from "@n-uf/placement";
 import { formCrossMin, formMenu, formSetsCross, type StackForm } from "@n-uf/placement/stack";
-import { formsOf, isSideBar, startOf } from "../helpers";
+import { formsOf, isOutsideInsetSide, isOutsideSideBar, isSideBar, startOf } from "../helpers";
 import type { DockEdge, DockState, DockNote } from "../model";
 import type { Draft } from "./draft";
 import { solveEdge, type EdgeSolve } from "./edge";
@@ -91,7 +91,7 @@ export function giveWay(d: Draft, cols: readonly Col[], area: Rect, gutter: numb
   const floor = cmin !== undefined && typeof chromeWidth === "number" && Number.isFinite(chromeWidth) ? Math.min(cmin, px(chromeWidth)) : undefined;
   // What chrome takes across (it never gives way, so the same in every weighing), and the part of it within the floor's
   // allowance, which `columnRoom` and `content-narrow` leave out.
-  const chrome = floor === undefined ? 0 : cols.filter((c) => isChrome(state, c) && c.width > 0).reduce((s, c) => s + c.width + (c.edge.outsideInset === true ? 0 : gutter), 0);
+  const chrome = floor === undefined ? 0 : cols.filter((c) => isChrome(state, c) && c.width > 0).reduce((s, c) => s + c.width + (isOutsideSideBar(state, c.edge) ? 0 : gutter), 0);
   if (floor !== undefined) d.chromeAllowance = Math.min(chrome, cmin! - floor);
   // The columns that can give way (an anchor, a side toolbar bar or compact rail, a static edge without `giveWay`, a
   // column folded whole by hand and a column that shows no item can't), the first tier before the last, each in
@@ -115,7 +115,7 @@ export function giveWay(d: Draft, cols: readonly Col[], area: Rect, gutter: numb
     const railSides = (["left", "right"] as const).filter((s) => cols.some((c) => c.side === s && railed(c)));
     let used = 0;
     // An edge outside the inset has no gutter after it (the inset is there).
-    for (const [c, w] of widths) used += w > 0 ? w + (c.edge.outsideInset === true ? 0 : gutter) : 0;
+    for (const [c, w] of widths) used += w > 0 ? w + (isOutsideInsetSide(state, c.edge) ? 0 : gutter) : 0;
     for (const s of railSides) used += railW(s) + gutter;
     // With a chrome floor, the toolbar edges may take the content down to it; the columns alone still leave `cmin`.
     let excess = cmin === undefined ? -Infinity : floor === undefined ? used + cmin - area.width : Math.max(used - chrome + cmin, used + floor) - area.width;
@@ -209,7 +209,7 @@ export function columnRoom(d: Draft, cols: readonly Col[], area: Rect, f: Frame)
   // A side toolbar bar never folds: one that lays out an item takes its width (and the gutter after it, unless it
   // lies outside the inset, which the area already leaves out) from the room a column could have.
   // With a chrome floor, what they take within its allowance doesn't count: a toolbar rail never takes a column's room.
-  const allBars = cols.filter((c) => c.width > 0 && isChrome(state, c)).reduce((s, c) => s + c.width + (c.edge.outsideInset === true ? 0 : f.gutter), 0);
+  const allBars = cols.filter((c) => c.width > 0 && isChrome(state, c)).reduce((s, c) => s + c.width + (isOutsideSideBar(state, c.edge) ? 0 : f.gutter), 0);
   const bars = d.chromeAllowance === undefined ? allBars : allBars - Math.min(allBars, d.chromeAllowance);
   // With `insetWhen: "docked"` and nothing docked now, the column that opens brings the inset with it.
   const width = area.width - bars - (state.insetWhen === "docked" && !f.docked ? px(state.inset?.left) + px(state.inset?.right) : 0);

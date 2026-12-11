@@ -4,8 +4,8 @@
  */
 import { EPS, clamp, rect, type Rect } from "@n-uf/placement";
 import { sideRings } from "../changes";
-import { columnRoom, formsOf, isHandFolded, railDrawn, zoneOf } from "../helpers";
-import type { DockEdge } from "../model";
+import { columnRoom, edgeTakes, formsOf, isHandFolded, isSideBar, isSideColumn, railDrawn, zoneOf } from "../helpers";
+import type { DockEdge, DockLayout, DockState } from "../model";
 import { railColumnSpec, slotAt, thickerThan } from "./edges";
 import { targetId, virtualEdgeId } from "./ids";
 import { EDGE_KINDS, RAIL_EDGE } from "./kinds";
@@ -68,6 +68,130 @@ const LINES = new WeakMap<object, ColumnLine>();
 export const columnLineOf = (place: object): ColumnLine | undefined => LINES.get(place);
 
 /**
+ * Which vertical side-bar boundary line a place is (internal): the stage side, the open column the line lies beside
+ * and which side of it (`outer`, toward the window's edge; `inner`, toward the content), or none (`column: null`), the
+ * sole boundary on a side with no open panel column.
+ */
+export type SideBarLine = ColumnLine;
+
+/** Each virtual side-bar place `sideBarLines` made, with its boundary metadata. */
+const SIDE_BAR_LINES = new WeakMap<object, SideBarLine>();
+
+/** The boundary line a `SideBarPlace` lies on, as `sideBarLines` made it; undefined for a place it did not make. */
+export const sideBarLineOf = (place: object): SideBarLine | undefined => SIDE_BAR_LINES.get(place);
+
+/** Whether any drawn edge on `side` lies outside `x` (closer to the window's edge). */
+function hasDrawnOutside(now: DockLayout, side: "left" | "right", x: number): boolean {
+  return Object.values(now.edges).some((e) => e.side === side && e.rect.width > 0 && e.rect.height > 0 && (side === "left" ? e.rect.x + e.rect.width <= x + EPS : e.rect.x >= x - EPS));
+}
+
+/** Open drawn vertical panel columns on `side` matching `pick`, sorted by ring ascending. */
+function openColsOn(state: DockState, now: DockLayout, side: "left" | "right", pick: (e: DockEdge) => boolean): { edge: DockEdge; r: Rect; ring: number }[] {
+  const seenRings = sideRings(state.edges, side);
+  return state.edges
+    .filter((e) => e.side === side && pick(e))
+    .map((edge) => ({ edge, l: now.edges[edge.id], ring: seenRings.get(edge.id) ?? edge.ring }))
+    .filter((x) => x.l && !x.l.folded && !x.l.rides && x.l.cross > 0)
+    .sort((a, b) => a.ring - b.ring)
+    .map((x) => ({ edge: x.edge, r: x.l!.rect, ring: x.ring }));
+}
+
+/**
+ * Band placement for a virtual side line at `x`: inward from the window edge (or after `RAIL_EDGE` when `railFirst`)
+ * when outermost with no drawn edge outside it, else centered at `x` with owned width `ownedW` and reach `reach`.
+ */
+function virtualLineBand(
+  c: Ctx,
+  side: "left" | "right",
+  x: number,
+  isOuter: boolean,
+  railFirst: boolean,
+  reach: number,
+  ownedW: number,
+  edgePlace: number,
+): { line: number; zone: Span; owned: Span } {
+  const stage = c.state.stage;
+  const dir = side === "left" ? 1 : -1;
+  const atEdge = side === "left" ? x <= stage.x + EPS : x >= stage.x + stage.width - EPS;
+  if (!isOuter || hasDrawnOutside(c.now, side, x) || !(atEdge || railFirst)) {
+    const r = Math.max(reach, ownedW / 2);
+    return { line: x, zone: [x - r, x + r], owned: [x - ownedW / 2, x + ownedW / 2] };
+  }
+  const windowEdge = side === "left" ? stage.x : stage.x + stage.width;
+  const boundary = clamp(x, stage.x, stage.x + stage.width);
+  const band0 = railFirst ? railOuter(c, side) + dir * RAIL_EDGE : boundary;
+  const line = band0 + (dir * edgePlace) / 2;
+  const span2 = (a: number, b: number): Span => [Math.min(a, b), Math.max(a, b)];
+  return { line, zone: span2(railFirst ? band0 : windowEdge, line + dir * reach), owned: span2(band0, band0 + dir * edgePlace) };
+}
+
+/** Shared `EdgeSpec` builder for virtual side lines (`columnLine` and `sideBarLine`). */
+function virtualLineSpec(args: {
+  readonly c: Ctx;
+  readonly side: "left" | "right";
+  readonly kind: "columnLine" | "sideBarLine";
+  readonly edgeKindId: "column" | "sideBar";
+  readonly x: number;
+  readonly at: number;
+  readonly band: { readonly line: number; readonly zone: Span; readonly owned: Span };
+  readonly place: Extract<Slot["place"], { kind: "column" | "sideBar" }>;
+  readonly lands: (r: DropResult) => boolean;
+  readonly tooThick: boolean;
+  readonly span: Rect;
+}): EdgeSpec {
+  const { c, side, kind, edgeKindId, x, at, band, place, lands, tooThick, span } = args;
+  const stage = c.state.stage;
+  return {
+    id: virtualEdgeId(edgeKindId, side),
+    edge: null,
+    kind,
+    lay: { phase: EDGE_KINDS[kind].phase, side, at },
+    vertical: false,
+    zones: [{ zone: "start" as const, a: Math.max(band.zone[0], stage.x), b: Math.min(band.zone[1], stage.x + stage.width) }],
+    slots: [slotAt(c, "start", band.line, targetId(place), place, lands)],
+    refuse: () => (tooThick ? ("too-thick" as const) : ("no-room" as const)),
+    own: null,
+    holds: false,
+    reserved: [],
+    cards: [],
+    across: (): Span => [span.y, span.y + span.height],
+    owned: [span.y, span.y + span.height] as Span,
+    ownedAlong: band.owned,
+    drawn: false,
+    marker: () => rect(clamp(x, stage.x, stage.x + stage.width), span.y, 0, span.height),
+  };
+}
+/**
+ * If `dragged` is the sole item of a dynamic `sideBar: true` edge pruned by `liftItem`, returns its boundary metadata
+ * (ring in `rest`, stable `sideBar:<side>:...` lane id, side, and seen rect); otherwise null.
+ */
+export function vanishedSideBarLine(
+  state: DockState,
+  rest: DockState,
+  seen: DockLayout,
+  dragged: string,
+): { readonly side: "left" | "right"; readonly ring: number; readonly line: SideBarLine; readonly edge: DockEdge; readonly rect: Rect } | null {
+  const ownEdge = state.edges.find((e) => e.items.includes(dragged));
+  if (!ownEdge || ownEdge.sideBar !== true || (ownEdge.side !== "left" && ownEdge.side !== "right")) return null;
+  if (rest.edges.some((e) => e.id === ownEdge.id) || !state.sideBars?.[ownEdge.side]) return null;
+  const el = seen.edges[ownEdge.id];
+  if (!el || el.cross <= EPS) return null;
+  const side = ownEdge.side;
+  const seenRings = sideRings(state.edges, side);
+  const ownRing = seenRings.get(ownEdge.id) ?? ownEdge.ring;
+  const ring = rest.edges.filter((e) => e.side === side && (seenRings.get(e.id) ?? e.ring) < ownRing).length;
+  const cols = openColsOn(state, seen, side, (e) => isSideColumn(state, e));
+  let line: SideBarLine;
+  if (cols.length === 0) line = { side, column: null, of: null };
+  else if (ownRing < cols[0]!.ring) line = { side, column: cols[0]!.edge.id, of: "outer" };
+  else {
+    const seam = cols.find((col, i) => i > 0 && cols[i - 1]!.ring < ownRing && ownRing < col.ring);
+    line = seam ? { side, column: seam.edge.id, of: "outer" } : { side, column: cols[cols.length - 1]!.edge.id, of: "inner" };
+  }
+  return { side, ring, line, edge: ownEdge, rect: el.rect };
+}
+
+/**
  * The side's column lines as an edge (virtual, along x): a slot on each line for a new column there, tiled as every
  * edge is (its kind's `reach` each way at most), down the columns' stretch. The lines lie where the user sees the
  * columns; each counts its ring with the item lifted.
@@ -79,12 +203,7 @@ export function columnLines(c: Ctx, side: "left" | "right", railLands: boolean):
   // an empty column loses) counts whether it holds items or not: empty, or emptied by the lift, it keeps its box and a
   // drop there lands in it, so its place is that column's, not a new column's on the same line.
   if (!columnRoom(c.rest, side)) return [];
-  const cols = state.edges
-    .filter((e) => e.side === side && e.column === true)
-    .map((edge) => ({ edge, l: now.edges[edge.id] }))
-    .filter((x) => x.l && !x.l.folded && !x.l.rides && x.l.cross > 0)
-    .sort((a, b) => a.edge.ring - b.edge.ring)
-    .map((x) => ({ edge: x.edge, r: x.l!.rect }));
+  const cols = openColsOn(state, now, side, (e) => e.column === true);
   const own = Object.values(now.edges).filter((e) => e.side === side && e.rect.height > 0);
   const span = own[0]?.rect ?? now.content;
   // Rings as the side's edges lie (no ties): a static edge outer to the columns keeps its place.
@@ -108,30 +227,9 @@ export function columnLines(c: Ctx, side: "left" | "right", railLands: boolean):
     return !!el && !me.inMenu && !el.folded && !el.rides && r.state !== c.state;
   };
   const { reach, place, edgePlace } = EDGE_KINDS.columnLine;
-  // No column line's zone lies past the stage. The outermost line, with no drawn edge outside it, at the window's edge
-  // (a flush window) or where the rail stop lies (the side's outer boundary): its band can't be centered there, half of
-  // it past the stage or under the rail stop. It is laid inward instead, its zone running from the window's edge (an
-  // inset's strip included): the rail stop keeps `RAIL_EDGE` px at the boundary (where an undrawn rail would land), the
-  // line's band of `edgePlace` px follows it inward, and its tile reaches `reach` px on from the band's middle.
-  const stage = c.state.stage;
-  const dir = side === "left" ? 1 : -1;
-  const outside = (x: number): boolean =>
-    Object.values(now.edges).some((e) => e.side === side && e.rect.width > 0 && e.rect.height > 0 && (side === "left" ? e.rect.x + e.rect.width <= x + EPS : e.rect.x >= x - EPS));
   // The rail stop takes its place only when one of its slots lands (`railLands`): a virtual edge with no landing slot
   // owns nothing, so the line is laid from the window's edge then (a panel that would ride over an open column).
   const railFirst = railLands && !!c.state.rails?.[side]?.accepts.includes(c.kind) && !!now.railPlaces[side] && !railDrawn(now.rails[side]);
-  const placeOf = (l: { x: number }, i: number): { line: number; zone: Span; owned: Span } => {
-    const atEdge = side === "left" ? l.x <= stage.x + EPS : l.x >= stage.x + stage.width - EPS;
-    if (i > 0 || outside(l.x) || !(atEdge || railFirst)) return { line: l.x, zone: [l.x - reach, l.x + reach], owned: [l.x - place / 2, l.x + place / 2] };
-    const windowEdge = side === "left" ? stage.x : stage.x + stage.width;
-    const boundary = clamp(l.x, stage.x, stage.x + stage.width);
-    // With the rail first, its stop holds the outer `RAIL_EDGE` px from the side's outer edge (the window's, an inset's
-    // strip included): the line's zone and band start where the stop ends. Without one, from the window's edge.
-    const band0 = railFirst ? railOuter(c, side) + dir * RAIL_EDGE : boundary;
-    const line = band0 + (dir * edgePlace) / 2;
-    const span2 = (a: number, b: number): Span => [Math.min(a, b), Math.max(a, b)];
-    return { line, zone: span2(railFirst ? band0 : windowEdge, line + dir * reach), owned: span2(band0, band0 + dir * edgePlace) };
-  };
   // No form of the item fits across a column the side can make (as thick as its template's `cross.max` at most): a
   // refusal on a line is for thickness, as on a real edge.
   const most = state.columns?.[side]?.cross.max;
@@ -139,29 +237,108 @@ export function columnLines(c: Ctx, side: "left" | "right", railLands: boolean):
   // One spec per line: a new column's place, owning a band of `place` px about its line (ranked where that column would
   // be laid), its slot's tile reaching `reach` each way past it as overreach.
   return lines.map((l, i) => {
-    const p = placeOf(l, i);
-    const at = { kind: "column" as const, side, ring: l.ring };
-    LINES.set(at, l.line);
-    return {
-      id: virtualEdgeId("column", side),
-      edge: null,
-      kind: "columnLine" as const,
-      lay: { phase: EDGE_KINDS.columnLine.phase, side, at: l.at },
-      vertical: false,
-      zones: [{ zone: "start" as const, a: Math.max(p.zone[0], stage.x), b: Math.min(p.zone[1], stage.x + stage.width) }],
-      slots: [slotAt(c, "start", p.line, targetId(at), at, lands)],
-      refuse: () => (tooThick ? ("too-thick" as const) : ("no-room" as const)),
-      own: null,
-      holds: false,
-      reserved: [],
-      cards: [],
-      across: (): Span => [span.y, span.y + span.height],
-      owned: [span.y, span.y + span.height] as Span,
-      ownedAlong: p.owned,
-      drawn: false,
-      // Where the new column's edge lands: the line itself, inside the stage.
-      marker: () => rect(clamp(l.x, stage.x, stage.x + stage.width), span.y, 0, span.height),
-    };
+    const band = virtualLineBand(c, side, l.x, i === 0, railFirst, reach, place, edgePlace);
+    const atPlace = { kind: "column" as const, side, ring: l.ring };
+    LINES.set(atPlace, l.line);
+    return virtualLineSpec({ c, side, kind: "columnLine", edgeKindId: "column", x: l.x, at: l.at, band, place: atPlace, lands, tooThick, span });
+  });
+}
+
+/**
+ * A side's vertical side-bar boundaries as virtual specs (`EDGE_KINDS.sideBarLine`): outer to the outermost open
+ * `isSideColumn`, at each seam between adjacent open columns, and inner to the innermost open column (or at the
+ * content's edge when no panel column is open). Any boundary interval already occupied in `rest` by an accepting side
+ * bar (`isSideBar || compact`) is suppressed so drops join the existing bar instead of duplicating it.
+ */
+export function sideBarLines(c: Ctx, side: "left" | "right", railLands: boolean): EdgeSpec[] {
+  const { state, now, dragged, kind } = c;
+  const template = state.sideBars?.[side];
+  if (!template || !edgeTakes(template, kind)) return [];
+  const seenRings = sideRings(state.edges, side);
+  const cols = openColsOn(state, now, side, (e) => isSideColumn(state, e));
+  const own = Object.values(now.edges).filter((e) => e.side === side && e.rect.height > 0);
+  const span = cols[0]?.r ?? own[0]?.rect ?? now.content;
+  const rings = ringsOf(c, side);
+  const outerX = (r: Rect): number => (side === "left" ? r.x : r.x + r.width);
+  const innerX = (r: Rect): number => (side === "left" ? r.x + r.width : r.x);
+  const atOf = (e: DockEdge): number => c.lay.get(e.id)?.at ?? 0;
+  type Candidate = { x: number; ring: number; at: number; loRing: number; hiRing: number; ownedW: number; line: SideBarLine };
+  const { reach, place, edgePlace } = EDGE_KINDS.sideBarLine;
+  const candidates: Candidate[] = [];
+  if (cols.length === 0) {
+    candidates.push({
+      x: side === "left" ? now.content.x : now.content.x + now.content.width,
+      ring: rings.count,
+      at: Math.max(-1, ...state.edges.filter((e) => e.side === side).map(atOf)) + 0.5,
+      loRing: -Infinity,
+      hiRing: Infinity,
+      ownedW: place,
+      line: { side, column: null, of: null },
+    });
+  } else {
+    candidates.push({
+      x: outerX(cols[0]!.r),
+      ring: rings.before(cols[0]!.edge),
+      at: atOf(cols[0]!.edge) - 0.5,
+      loRing: -Infinity,
+      hiRing: cols[0]!.ring,
+      ownedW: place,
+      line: { side, column: cols[0]!.edge.id, of: "outer" },
+    });
+    for (let i = 1; i < cols.length; i++) {
+      const prev = cols[i - 1]!;
+      const curr = cols[i]!;
+      const pIn = innerX(prev.r);
+      const cOut = outerX(curr.r);
+      candidates.push({
+        x: (pIn + cOut) / 2,
+        ring: rings.before(curr.edge),
+        at: (atOf(prev.edge) + atOf(curr.edge)) / 2,
+        loRing: prev.ring,
+        hiRing: curr.ring,
+        ownedW: Math.max(place, Math.abs(cOut - pIn)),
+        line: { side, column: curr.edge.id, of: "outer" },
+      });
+    }
+    const last = cols[cols.length - 1]!;
+    candidates.push({
+      x: innerX(last.r),
+      ring: rings.after(last.edge),
+      at: atOf(last.edge) + 0.5,
+      loRing: last.ring,
+      hiRing: Infinity,
+      ownedW: place,
+      line: { side, column: last.edge.id, of: "inner" },
+    });
+  }
+  // Suppress any boundary interval already occupied in `rest` by an accepting side bar (static or dynamic).
+  const restIds = new Set(c.rest.edges.map((x) => x.id));
+  const survivingBars = state.edges.filter((e) => e.side === side && restIds.has(e.id) && (isSideBar(state, e) || e.compact === true) && edgeTakes(e, kind));
+  const lines = candidates.filter((cand) => !survivingBars.some((e) => {
+    const r = seenRings.get(e.id)!;
+    return cand.loRing < r && r < cand.hiRing;
+  }));
+  const lands = (r: DropResult): boolean => {
+    const me = r.layout.items[dragged];
+    const el = me?.edge ? r.layout.edges[me.edge] : undefined;
+    return !!me && !me.inMenu && !!el && !el.shrunk && el.cross > EPS && r.state !== c.state;
+  };
+  const dir = side === "left" ? 1 : -1;
+  const shownRail = railDrawn(now.rails[side]) ? now.rails[side] : null;
+  const railInner = shownRail ? (side === "left" ? shownRail.rect.x + shownRail.rect.width : shownRail.rect.x) : null;
+  const railFirst = railLands && !!c.state.rails?.[side]?.accepts.includes(kind) && !!now.railPlaces[side] && !shownRail;
+  const tooThick = thickerThan(formsOf(state.items[dragged]!, "column"), template.cross.max);
+  return lines.map((l) => {
+    // When an outer boundary sits flush against a drawn rail, lay its owned band inward from the rail's inner edge so
+    // it never overlaps the drawn rail and keeps its full owned width even at gutter = 0.
+    const flushToRail = l.loRing === -Infinity && railInner !== null && (side === "left" ? l.x - l.ownedW / 2 < railInner - EPS : l.x + l.ownedW / 2 > railInner + EPS);
+    const span2 = (a: number, b: number): Span => [Math.min(a, b), Math.max(a, b)];
+    const band = flushToRail
+      ? { line: railInner + (dir * l.ownedW) / 2, zone: span2(railInner, railInner + dir * Math.max(reach, l.ownedW)), owned: span2(railInner, railInner + dir * l.ownedW) }
+      : virtualLineBand(c, side, l.x, l.loRing === -Infinity, railFirst, reach, l.ownedW, edgePlace);
+    const atPlace = { kind: "sideBar" as const, side, ring: l.ring };
+    SIDE_BAR_LINES.set(atPlace, l.line);
+    return virtualLineSpec({ c, side, kind: "sideBarLine", edgeKindId: "sideBar", x: l.x, at: l.at, band, place: atPlace, lands, tooThick, span });
   });
 }
 

@@ -15,7 +15,8 @@
  * off; no cut is read from insertion lines, as drawn or with the growth off; what is drawn is `shown(frame)`.
  */
 import { EPS, clamp, type Axis, type Point, type Rect } from "@n-uf/placement";
-import type { DockEdge, DockLayout, Zone } from "./model";
+import { isSideBar } from "./helpers";
+import type { DockEdge, DockLayout, DockState, Zone } from "./model";
 
 /** The pitch of the spots over a bar's free stretches, px: a quarter of a typical toolbar's length (158 px in the lab). */
 export const SPOT_PITCH = 40;
@@ -38,10 +39,11 @@ export function zoneIn(layout: DockLayout, id: string | undefined): Zone {
 
 /**
  * Whether an edge's places are cut by halves of the items drawn (a panel column), not by the landings. A toolbar tray at
- * a column's foot cuts by halves too, like its column.
+ * a column's foot cuts by halves too, like its column; side toolbar bars (`isSideBar`) cut by landings like bars and
+ * compact rails.
  */
-export function cutsByHalves(edge: Pick<DockEdge, "side" | "compact">): boolean {
-  return (edge.side === "left" || edge.side === "right") && !edge.compact;
+export function cutsByHalves(state: DockState, edge: DockEdge): boolean {
+  return (edge.side === "left" || edge.side === "right") && !edge.compact && !isSideBar(state, edge);
 }
 
 /** How far past two overlapping landings' overlap their cut may lie, px: half the pitch (`SPOT_PITCH` by default). */

@@ -4,7 +4,7 @@
  */
 import { clampInto, type Point, type Rect, type Size } from "@n-uf/placement";
 import { formBody, formFolded, formMenu, type StackForm } from "@n-uf/placement/stack";
-import { DEFAULT_FLOAT_SIZE, DEFAULT_HIT_BAND, DEFAULT_RAIL_MAGNET, RAIL_STRIP_MIN, ZONES, type AnchoredKeepClear, type DockLayout, type DockRailLayout, type KeepClear, type ColumnTemplate, type DockEdge, type FloatAnchor, type FloatAnchorAt, type Kind, type Orient, type RailMode, type RailVisibility, type DockState, type DockItem, type Side, type Zone, type ZoneAccepts } from "./model";
+import { DEFAULT_FLOAT_SIZE, DEFAULT_HIT_BAND, DEFAULT_RAIL_MAGNET, RAIL_STRIP_MIN, ZONES, type AnchoredKeepClear, type DockLayout, type DockRailLayout, type KeepClear, type ColumnTemplate, type SideBarTemplate, type DockEdge, type FloatAnchor, type FloatAnchorAt, type Kind, type Orient, type RailMode, type RailVisibility, type DockState, type DockItem, type Side, type Zone, type ZoneAccepts } from "./model";
 
 const insetPx = (v: number | undefined): number => (Number.isFinite(v) ? Math.max(0, v!) : 0);
 
@@ -70,18 +70,22 @@ export const zonesTaking = (edge: ZoneDecl, kind: Kind): Zone[] => ZONES.filter(
 export const edgeTakes = (edge: ZoneDecl, kind: Kind): boolean => zonesTaking(edge, kind).length > 0;
 
 /**
- * How a gap's hit runs over `edge`'s open panels (`DockEdge.hitBand`): its own, else, for a dynamic column, its side's
- * template's (`ColumnTemplate.hitBand`), else {@link DEFAULT_HIT_BAND}.
+ * How a gap's hit runs over `edge`'s open panels (`DockEdge.hitBand`): its own, else, for a dynamic column or side bar,
+ * its side's template's (`ColumnTemplate.hitBand`, `SideBarTemplate.hitBand`), else {@link DEFAULT_HIT_BAND}.
  */
 export const hitBandOf = (state: DockState, edge: DockEdge): number | "middle" =>
-  edge.hitBand ?? (edge.column === true && (edge.side === "left" || edge.side === "right") ? state.columns?.[edge.side]?.hitBand : undefined) ?? DEFAULT_HIT_BAND;
+  edge.hitBand ??
+  (edge.side === "left" || edge.side === "right"
+    ? edge.column === true
+      ? state.columns?.[edge.side]?.hitBand
+      : edge.sideBar === true
+        ? state.sideBars?.[edge.side]?.hitBand
+        : undefined
+    : undefined) ??
+  DEFAULT_HIT_BAND;
 
-/**
- * A dynamic column made from its side's template: every column the state makes (a drop on a column line, `moveTo` a new
- * column, `dockHome`, a stored column `readDockState` reads back) is made here, so each takes every template field
- * (`accepts`, `cross`, `gap`, `pad`, `menu`, `zoneAccepts`, `hitBand`).
- */
-export const columnFromTemplate = (t: ColumnTemplate, id: string, side: "left" | "right", ring: number, items: readonly string[]): DockEdge => ({
+/** Shared fields copied from a column or side-bar template onto a new dynamic edge. */
+const dynamicBaseFrom = (t: ColumnTemplate | SideBarTemplate, id: string, side: "left" | "right", ring: number, items: readonly string[]): DockEdge => ({
   id,
   side,
   ring,
@@ -93,7 +97,30 @@ export const columnFromTemplate = (t: ColumnTemplate, id: string, side: "left" |
   ...(t.menu ? { menu: t.menu } : {}),
   ...(t.zoneAccepts ? { zoneAccepts: t.zoneAccepts } : {}),
   ...(t.hitBand !== undefined ? { hitBand: t.hitBand } : {}),
+});
+
+/**
+ * A dynamic column made from its side's template: every column the state makes (a drop on a column line, `moveTo` a new
+ * column, `dockHome`, a stored column `readDockState` reads back) is made here, so each takes every template field
+ * (`accepts`, `cross`, `gap`, `pad`, `menu`, `zoneAccepts`, `hitBand`).
+ */
+export const columnFromTemplate = (t: ColumnTemplate, id: string, side: "left" | "right", ring: number, items: readonly string[]): DockEdge => ({
+  ...dynamicBaseFrom(t, id, side, ring, items),
   column: true,
+});
+
+/**
+ * A dynamic vertical side toolbar bar made from its side's template (`DockState.sideBars[side]`): every dynamic side
+ * bar the state makes (a drop on a vertical side-bar boundary, `moveTo` a `SideBarPlace`, `dockHome`, or a stored side
+ * bar `readDockState` reads back) is made here.
+ */
+export const sideBarFromTemplate = (t: SideBarTemplate, id: string, side: "left" | "right", ring: number, items: readonly string[]): DockEdge => ({
+  ...dynamicBaseFrom(t, id, side, ring, items),
+  ...(t.compact === true ? { compact: true } : {}),
+  ...(t.zones ? { zones: t.zones } : {}),
+  ...(t.priority !== undefined ? { priority: t.priority } : {}),
+  ...(t.outsideInset === true ? { outsideInset: true } : {}),
+  sideBar: true,
 });
 
 /**
@@ -135,7 +162,7 @@ export const keepClearFor = (state: DockState, layout: Pick<DockLayout, "keepCle
 export function railColumnOf(state: DockState, side: "left" | "right", kind: Kind): DockEdge | undefined {
   if (state.rails?.[side]) return undefined;
   return state.edges
-    .filter((e) => e.side === side && !e.compact && e.hidden !== true && zoneTakes(e, "start", kind))
+    .filter((e) => e.side === side && !e.compact && e.sideBar !== true && e.hidden !== true && zoneTakes(e, "start", kind))
     .reduce<DockEdge | undefined>((m, e) => (!m || e.ring < m.ring ? e : m), undefined);
 }
 
@@ -176,12 +203,12 @@ export const namesZone = (edge: ZoneDecl, kind: Kind): boolean => zonesTaking(ed
 
 /**
  * Whether a hidden edge's `showIn` names an edge it can lend its items to: another static edge of the state, not
- * hidden. A dynamic column (`column: true`) never is: drops make and delete those.
+ * hidden. A dynamic column (`column: true`) or dynamic side bar (`sideBar: true`) never is: drops make and delete those.
  */
 const showInOf = (state: DockState, e: DockEdge): DockEdge | undefined => {
   if (e.hidden !== true || e.showIn === undefined) return undefined;
   const to = state.edges.find((x) => x.id === e.showIn);
-  return to && to !== e && to.hidden !== true && to.column !== true ? to : undefined;
+  return to && to !== e && to.hidden !== true && to.column !== true && to.sideBar !== true ? to : undefined;
 };
 
 /**
@@ -317,19 +344,39 @@ export const isDockingPanel = (item: DockItem): boolean => !item.closed && !item
 
 /**
  * A left or right toolbar bar outside the inset (`isSideBar` with `outsideInset`). It lies outermost on its side,
- * before the side's rail.
+ * before the side's rail. A dynamic side bar (`sideBar: true`) sits outside the inset only while no non-outside-bar
+ * visible edge (open or folded column, anchor) lies at a strictly smaller ring on its side, so seam and inner dynamic
+ * bars are never hoisted past an outer column or rail.
  */
 export function isOutsideSideBar(state: DockState, e: DockEdge): boolean {
-  return e.outsideInset === true && isSideBar(state, e);
+  if (e.outsideInset !== true || !isSideBar(state, e)) return false;
+  if (e.sideBar !== true) return true;
+  return !state.edges.some(
+    (o) =>
+      o !== e &&
+      o.side === e.side &&
+      o.hidden !== true &&
+      o.ring < e.ring &&
+      !(o.outsideInset === true && isSideBar(state, o)),
+  );
 }
 
 /**
- * A left or right toolbar bar: told from a column edge by its kinds, it takes something and nothing the side's columns
- * or its rail take (`DockState.columns[side].accepts`, `DockState.rails[side].accepts`); an anchor takes nothing. A side with
- * neither a column template nor a rail has nothing to tell them apart by, so no edge there is a bar.
+ * Whether a left or right edge lays out outside `DockState.inset` (full height, no trailing gutter): a static
+ * `outsideInset: true` edge (anchor or static side bar), or a dynamic `sideBar: true` edge that qualifies as
+ * `isOutsideSideBar`.
+ */
+export const isOutsideInsetSide = (state: DockState, e: DockEdge): boolean =>
+  e.outsideInset === true && (e.sideBar !== true || isOutsideSideBar(state, e));
+
+/**
+ * A left or right toolbar bar: a dynamic side bar (`sideBar: true`), or a static side edge told from a column edge by
+ * its kinds (takes something and nothing the side's columns or rail take: `DockState.columns[side].accepts`,
+ * `DockState.rails[side].accepts`; an anchor takes nothing). A dynamic column (`column: true`) is never a side bar.
  */
 export function isSideBar(state: DockState, e: DockEdge): boolean {
   if ((e.side !== "left" && e.side !== "right") || e.column === true || e.accepts.length === 0) return false;
+  if (e.sideBar === true) return true;
   const template = state.columns?.[e.side];
   const rail = state.rails?.[e.side];
   if (!template && !rail) return false;

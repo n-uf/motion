@@ -343,7 +343,7 @@ export function edgeSpec(c: Ctx, edge: DockEdge, as?: EdgeKind): EdgeSpec | null
   const inward = (depth: number): Span => (edge.side === "left" || edge.side === "top" ? [outer, outer + depth] : [outer - depth, outer]);
   // An empty rail or bar: as deep as a drop draws it (a rail's or a bar's drawn depth), entered over that. An empty column,
   // whose drop draws a whole column, keeps the thin band.
-  const thin = edgeKind === "rail" || edgeKind === "bar" || edgeKind === "barBetween";
+  const thin = edgeKind === "rail" || edgeKind === "sideBar" || edgeKind === "bar" || edgeKind === "barBetween";
   const landed = el.cross > 0 || !thin ? 0 : Math.max(0, ...slots.map((s) => s.result.layout.edges[edge.id]?.cross ?? 0));
   const across = (after?: DockLayout): Span => inward((el.cross > 0 ? Math.max(el.cross, after?.edges[edge.id]?.cross ?? 0) : Math.max(strip, landed)) + data.inward);
   // What it owns: its seen thickness; an edge not drawn (empty, or one that shows only once the item lifts) owns the

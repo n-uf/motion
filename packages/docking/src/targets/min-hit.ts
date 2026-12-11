@@ -11,7 +11,7 @@
  * Where nothing can spare the space the target stays as it is: still a stop, still in "Move to".
  */
 import { EPS, area, rect, subtract, type Rect } from "@n-uf/placement";
-import { keepClearFor } from "../helpers";
+import { keepClearFor, railDrawn } from "../helpers";
 import type { Ctx, DockRefusal, DockDrop } from "./model";
 import { parseTargetId } from "./ids";
 import { EDGE_KINDS, edgeKindOf, type EdgeKind } from "./kinds";
@@ -27,6 +27,7 @@ function kindOf(c: Ctx, t: DockDrop): EdgeKind | null {
   const p = parseTargetId(t.id);
   if (!p) return null;
   if (p.kind === "column") return "columnLine";
+  if (p.kind === "sideBar") return "sideBarLine";
   if (p.kind === "rail") return "railStop";
   if (p.kind === "gap" || p.kind === "strip") {
     const e = c.state.edges.find((x) => x.id === p.edge);
@@ -142,7 +143,8 @@ export function withMinHit(c: Ctx, targets: readonly DockDrop[], refusals: reado
     // A virtual edge's band lies across the edges about it by design (`EDGE_KINDS[kind].virtual`): only it may grow
     // over another drawn edge.
     const k = kindOf(c, t);
-    const away = [...refused, ...(k && EDGE_KINDS[k].virtual ? [] : drawn.filter(([id]) => id !== ownEdge).map(([, e]) => e.rect))];
+    const drawnRails = Object.values(c.now.rails).flatMap((r) => (railDrawn(r) ? [r.rect] : []));
+    const away = [...refused, ...drawnRails, ...(k && EDGE_KINDS[k].virtual ? [] : drawn.filter(([id]) => id !== ownEdge).map(([, e]) => e.rect))];
     let l = largest(piecesOf(t));
     if (keepsMinHit(l, m)) continue;
     // The narrow side to `across`, then the long side to `along`, each where the space can be spared.

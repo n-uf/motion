@@ -29,6 +29,7 @@ export {
   SIDES,
   ZONES,
   type ColumnTemplate,
+  type SideBarTemplate,
   type DockEdge,
   type FloatAnchor,
   type FloatAnchorAt,
@@ -82,7 +83,7 @@ export {
   resizeFloat,
   setRailMode,
   setSide,
-  type ColumnPlace, type DockPlace, type FloatPlace, type Place, type RailPlace } from "./changes";
+  type ColumnPlace, type DockPlace, type FloatPlace, type Place, type RailPlace, type SideBarPlace } from "./changes";
 export { fitResize, type FloatResize, type ResizeEdges, type ResizeLimit } from "./float-resize";
 export { readDockState, storeDockState, type DockStateRead, type StoredDockState, type StoredDockStateEdge, type StoredDockStateFloat, type StoredDockStateItem } from "./store";
 export { refusalTargets, refusals, reservedRect, stops, targets, type DropResult, type DropPlace, type DockRefusal, type DockRefusalTarget, type DockDrop, type DockDropOptions } from "./targets";

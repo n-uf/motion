@@ -5,7 +5,7 @@
  * (`./rails`).
  */
 import { EPS, rect, type Rect } from "@n-uf/placement";
-import { isOutsideSideBar } from "../helpers";
+import { isOutsideInsetSide, isOutsideSideBar } from "../helpers";
 import type { DockEdge } from "../model";
 import { columnRoom, columnsOf, giveWay, giveWayNotes, type Col, type GiveWay } from "./columns";
 import { emit, type Draft } from "./draft";
@@ -24,7 +24,7 @@ interface Walk {
 export function laySides(d: Draft, sideEdges: readonly DockEdge[], area: Rect, f: Frame): Rect {
   const H = area.height;
   const reach = insetReach(area, f);
-  const tall = (edge: DockEdge): number => H + (edge.outsideInset === true ? reach.up + reach.down : 0);
+  const tall = (edge: DockEdge): number => H + (isOutsideInsetSide(d.state, edge) ? reach.up + reach.down : 0);
   const cols = columnsOf(d, sideEdges, area, tall);
   const g = giveWay(d, cols, area, f.gutter);
   columnRoom(d, cols, area, f);
@@ -94,7 +94,7 @@ function laySide(d: Draft, side: "left" | "right", cols: readonly Col[], g: Give
     const top = c === host ? ridersTop : 0;
     let solved = top > 0 || Math.abs(w - c.width) > EPS ? forced(d, c, H - top, w) : c.solved;
     let r: Rect;
-    if (c.edge.outsideInset === true) {
+    if (isOutsideInsetSide(state, c.edge)) {
       // Outside the inset: at the stage's side, full height; the inset (not a gutter) follows it.
       const y0 = area.y - upInset;
       const h = tall(c.edge);

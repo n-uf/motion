@@ -4,7 +4,7 @@
  */
 import { EPS, type Point, type Rect, type Size } from "@n-uf/placement";
 import type { Target } from "@n-uf/placement";
-import type { ColumnPlace, RailPlace } from "../changes";
+import type { ColumnPlace, RailPlace, SideBarPlace } from "../changes";
 import type { DockGrab, DockGrabNote, Grab, Lift } from "../grab";
 import type { DockEdge, Orient, DockState, DockLayout, DockItemLayout, Side, SolveOptions, Zone } from "../model";
 import type { LayKey } from "../solve";
@@ -13,6 +13,7 @@ import type { EdgeKind } from "./kinds";
 export type DropPlace =
   | { readonly kind: "gap"; readonly edge: string; readonly zone: Zone; readonly at: number }
   | ColumnPlace
+  | SideBarPlace
   | RailPlace
   | { readonly kind: "side"; readonly edge: string; readonly side: Side }
   | { readonly kind: "float" }
@@ -269,7 +270,7 @@ export interface Slot {
   /** Its line along the edge. */
   readonly line: number;
   readonly id: string;
-  readonly place: Extract<DropPlace, { kind: "gap" }> | ColumnPlace | RailPlace;
+  readonly place: Extract<DropPlace, { kind: "gap" }> | ColumnPlace | SideBarPlace | RailPlace;
   readonly result: DropResult;
   /** A drop here puts the item back where it is. */
   readonly home: boolean;
