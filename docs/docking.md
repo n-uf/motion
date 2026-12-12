@@ -329,11 +329,11 @@ root.addEventListener("pointerdown", (e) => {
   const grip = (e.target as Element).closest("[data-grip]");
   const id = grip?.closest<HTMLElement>("[data-panel]")?.dataset.panel;
   const item = id ? layout.items[id] : undefined;
-  if (active || !grip || !id || !item) return;
+  if (e.button !== 0 || active || !grip || !id || !item) return;
   const p = at(e);
   active = { pointerId: e.pointerId, id, touch: e.pointerType === "touch", grab: { x: p.x - item.rect.x, y: p.y - item.rect.y } };
   grip.setPointerCapture(e.pointerId);
-  press.down(p, e.timeStamp, { touch: active.touch, clicks: e.detail });
+  press.down(p, e.timeStamp, { touch: active.touch });
 });
 
 root.addEventListener("pointermove", (e) => {
@@ -364,11 +364,11 @@ root.addEventListener("pointercancel", (e) => active && e.pointerId === active.p
 addEventListener("keydown", (e) => e.key === "Escape" && active && end());
 ```
 
-A panel folded to a rail or the » menu (`item.rail`, `item.inMenu`) is hidden with `display: none`, never removed. A press that never lifts is a click (`press.up` says which, and a double); this loop ignores it. The held panel is drawn at the pointer, and every other panel in the layout `shown(frame)` returns (the draw rule in "What a held frame draws"). `pointercancel` and Escape drop the drag and redraw the committed layout. The site's interactive demos, `apps/web/src/demos/desk.ts` and `apps/web/src/demos/chrome-dock.ts`, are larger plain-TypeScript windows that use the same `solve` + `dockDrag` loop.
+A panel folded to a rail or the » menu (`item.rail`, `item.inMenu`) is hidden with `display: none`, never removed. A press that never lifts is a click (`press.up` says which, and a double); this loop ignores it. The held panel is drawn at the pointer, and every other panel in the layout `shown(frame)` returns (the draw rule in "What a held frame draws"). A full host also calls `model.update(p, now)` on animation frames during a drag so a still pointer satisfies the landing model's `rest` gate. `pointercancel` and Escape drop the drag and redraw the committed layout. For larger plain-TypeScript hosts in this repository, see `apps/web/src/demos/desk.ts` (`solve`-based layouts), `apps/web/src/demos/chrome-dock.ts` with `apps/web/src/islands/dock-chrome.ts` (`solve`, `targets`/`refusals`, and `createDragIntent`), and `apps/lab/src/docwin/` (the full `solve` + `dockDrag` + `createLandingModel` loop).
 
 ### Drawing in Vue or Svelte
 
-A reactive framework needs no adapter. Hold the `DockState` in state, derive `solve(state)`, position each keyed panel from `layout.items[id]`, and forward the pointer events to `dockDrag` and `createLandingModel` as above; a commit assigns `done.state`. Key each panel by its `id` so its element (and any iframe in it) is never recreated.
+A reactive framework needs no adapter. Hold the `DockState` in state, derive `solve(state)`, position each keyed `.panel` with `position: absolute` inside one `position: relative` container from `layout.items[id]`, and forward the pointer events to `dockDrag` and `createLandingModel` as above; a commit assigns `done.state`. Key each panel by its `id` so its element (and any iframe in it) is never recreated.
 
 ```vue
 <script setup lang="ts">
@@ -384,17 +384,19 @@ const box = (id: string) => {
 const shown = (id: string) => { const i = layout.value.items[id]; return !!i && !i.rail && !i.inMenu; };
 </script>
 <template>
+  <!-- inside a position: relative container; .panel is position: absolute -->
   <section v-for="id in ids" :key="id" v-show="shown(id)" class="panel" :style="box(id)" />
 </template>
 ```
 
 ```svelte
+<!-- inside a position: relative container; .panel is position: absolute -->
 {#each ids as id (id)}
   <section class="panel" style={css(id)}></section>
 {/each}
 ```
 
-In Svelte, `ids` and `layout` are `$derived` values, and `css(id)` returns the panel's `left`, `top`, `width` and `height` from `layout.items[id].rect`, plus `display: none` when it is folded to a rail or the » menu.
+In Svelte, `ids` and `layout` are `$derived` values, and `css(id)` returns the `.panel` (`position: absolute`) `left`, `top`, `width` and `height` from `layout.items[id].rect`, plus `display: none` when it is folded to a rail or the » menu.
 
 ### Touch drag
 
