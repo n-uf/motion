@@ -302,13 +302,15 @@ for (const id of Object.keys(state.items)) {
 }
 
 function draw(shown: DockLayout, held?: { id: string; x: number; y: number; width: number; height: number }): void {
+  const floatZ = new Map(shown.floats.map((id, i) => [id, String(i + 1)]));
+  const heldZ = String(shown.floats.length + 2);
   for (const [id, el] of panels) {
     const item = shown.items[id];
     el.style.display = !item || item.rail || item.inMenu ? "none" : "";
     if (id === held?.id) {
-      Object.assign(el.style, { display: "", left: `${held.x}px`, top: `${held.y}px`, width: `${held.width}px`, height: `${held.height}px`, zIndex: "10" });
+      Object.assign(el.style, { display: "", left: `${held.x}px`, top: `${held.y}px`, width: `${held.width}px`, height: `${held.height}px`, zIndex: heldZ });
     } else if (item) {
-      Object.assign(el.style, { left: `${item.rect.x}px`, top: `${item.rect.y}px`, width: `${item.rect.width}px`, height: `${item.rect.height}px`, zIndex: "" });
+      Object.assign(el.style, { left: `${item.rect.x}px`, top: `${item.rect.y}px`, width: `${item.rect.width}px`, height: `${item.rect.height}px`, zIndex: floatZ.get(id) ?? "" });
     }
   }
 }
@@ -383,7 +385,8 @@ const layout = computed(() => solve(state.value));
 const ids = computed(() => Object.keys(state.value.items));
 const box = (id: string) => {
   const r = layout.value.items[id]?.rect;
-  return r && { left: `${r.x}px`, top: `${r.y}px`, width: `${r.width}px`, height: `${r.height}px` };
+  const z = layout.value.floats.indexOf(id);
+  return r && { left: `${r.x}px`, top: `${r.y}px`, width: `${r.width}px`, height: `${r.height}px`, zIndex: z >= 0 ? z + 1 : undefined };
 };
 const shown = (id: string) => { const i = layout.value.items[id]; return !!i && !i.rail && !i.inMenu; };
 </script>
@@ -400,7 +403,7 @@ const shown = (id: string) => { const i = layout.value.items[id]; return !!i && 
 {/each}
 ```
 
-In Svelte, `ids` and `layout` are `$derived` values, and `css(id)` guards on `const item = layout.items[id]`: returning `display: none` when `item` is absent (a closed item or hidden edge), folded to a rail, or in the » menu, and otherwise setting the `.panel` (`position: absolute`) `left`, `top`, `width` and `height` from `item.rect`.
+In Svelte, `ids` and `layout` are `$derived` values, and `css(id)` guards on `const item = layout.items[id]`: returning `display: none` when `item` is absent (a closed item or hidden edge), folded to a rail, or in the » menu, and otherwise setting the `.panel` (`position: absolute`) `left`, `top`, `width` and `height` from `item.rect`, plus `z-index` from `layout.floats.indexOf(id) + 1` when floating.
 
 ### Touch drag
 
