@@ -293,6 +293,7 @@ let layout: DockLayout = solve(state);
 
 // One flat container; every panel's element stays in it for good.
 const root = document.querySelector<HTMLElement>("#window")!;
+Object.assign(root.style, { position: "relative", width: "640px", height: "360px" });
 const panels = new Map<string, HTMLElement>();
 for (const id of Object.keys(state.items)) {
   const el = root.querySelector<HTMLElement>(`[data-panel="${id}"]`)!; // contains a [data-grip] and any iframe
@@ -300,13 +301,12 @@ for (const id of Object.keys(state.items)) {
   panels.set(id, el);
 }
 
-function draw(shown: DockLayout, held?: { id: string; x: number; y: number }): void {
+function draw(shown: DockLayout, held?: { id: string; x: number; y: number; width: number; height: number }): void {
   for (const [id, el] of panels) {
     const item = shown.items[id];
     el.style.display = !item || item.rail || item.inMenu ? "none" : "";
     if (id === held?.id) {
-      const r = layout.items[id]!.rect; // its size at the lift
-      Object.assign(el.style, { display: "", left: `${held.x}px`, top: `${held.y}px`, width: `${r.width}px`, height: `${r.height}px`, zIndex: "10" });
+      Object.assign(el.style, { display: "", left: `${held.x}px`, top: `${held.y}px`, width: `${held.width}px`, height: `${held.height}px`, zIndex: "10" });
     } else if (item) {
       Object.assign(el.style, { left: `${item.rect.x}px`, top: `${item.rect.y}px`, width: `${item.rect.width}px`, height: `${item.rect.height}px`, zIndex: "" });
     }
@@ -318,7 +318,10 @@ const press = createGripPress();
 let active: { pointerId: number; id: string; touch: boolean; grab: { x: number; y: number } } | null = null;
 let drag: ReturnType<typeof dockDrag> | null = null;
 let model: LandingModel | null = null;
-const at = (e: PointerEvent) => ({ x: e.clientX - root.getBoundingClientRect().left, y: e.clientY - root.getBoundingClientRect().top });
+const at = (e: PointerEvent) => {
+  const b = root.getBoundingClientRect();
+  return { x: e.clientX - b.left - root.clientLeft, y: e.clientY - b.top - root.clientTop };
+};
 function end(): void {
   active = drag = model = null;
   press.cancel();
@@ -347,8 +350,9 @@ root.addEventListener("pointermove", (e) => {
     model = createLandingModel({ ...drag, preview: "glide", margins: active.touch ? LANDING_TOUCH_MARGINS : LANDING_MARGINS });
   }
   const frame = model.update(p, e.timeStamp);
-  const grab = drag!.after(frame.held).grab;
-  draw(drag!.shown(frame), { id: active.id, x: p.x - grab.x, y: p.y - grab.y });
+  const after = drag!.after(frame.held);
+  const size = after.landing ?? layout.items[active.id]!.rect;
+  draw(drag!.shown(frame), { id: active.id, x: p.x - after.grab.x, y: p.y - after.grab.y, width: size.width, height: size.height });
 });
 
 root.addEventListener("pointerup", (e) => {
@@ -396,17 +400,17 @@ const shown = (id: string) => { const i = layout.value.items[id]; return !!i && 
 {/each}
 ```
 
-In Svelte, `ids` and `layout` are `$derived` values, and `css(id)` returns the `.panel` (`position: absolute`) `left`, `top`, `width` and `height` from `layout.items[id].rect`, plus `display: none` when it is folded to a rail or the » menu.
+In Svelte, `ids` and `layout` are `$derived` values, and `css(id)` guards on `const item = layout.items[id]`: returning `display: none` when `item` is absent (a closed item or hidden edge), folded to a rail, or in the » menu, and otherwise setting the `.panel` (`position: absolute`) `left`, `top`, `width` and `height` from `item.rect`.
 
 ### Touch drag
 
 How a finger drags, as built. `@n-uf/docking` is pointer-type agnostic: it takes `Point` and `Rect` only. The touch rules live in `@n-uf/motion`:
 
-- **`@n-uf/motion/drag`.** `createGripPress` (through `liftDecision`) takes `{ touch: true }`. With `DRAG_DEFAULTS`, a touch lifts after `touchHold: 180` ms and then `touchLift: 8` px; moving 8 px or more before the 180 ms are over returns `"refuse"`, so early travel goes to scroll or swipe. `liftDecision` is driven by moves and has no timer of its own: after the hold, the first move 8 px or more from the press lifts. `LANDING_TOUCH_MARGINS` (`exit: 16` px, `spot: 8` px, against the mouse's 12 and 6; `edge: 48`, `lift: 16` and `laneShare: 1/3` as for a mouse) is the margin set for `createLandingModel`.
-- **`@n-uf/motion/gestures`.** `createTouchPress` suits a draggable item inside a scrolling surface, where holding still should lift with no travel. With `TOUCH_PRESS_DEFAULTS` the press lifts after a `hold` of 220 ms on a `TimerSource`; travel along the scroll axis of `scrollEscape: 10` px hands the touch to the page, and `lift: 6` px across it lifts at once. `createGestureRecognizer` (`RECOGNIZER_DEFAULTS`) has a touch drag threshold of 8 px, an optional long press (500 ms), and a second finger cancels the press and starts a pinch.
-- **What the host does.** Wire DOM `pointerdown`, `pointermove`, `pointerup` and `pointercancel`; follow one `pointerId`; on `pointercancel` drop the drag and commit nothing; set CSS `touch-action: none` on a dedicated grip (or use `createTouchPress` where the grip sits in a scrolling container).
+- **`@n-uf/motion/drag`**: `createGripPress` (through `liftDecision`) takes `{ touch: true }`. With `DRAG_DEFAULTS`, a touch lifts after `touchHold: 180` ms and then `touchLift: 8` px; moving 8 px or more before the 180 ms are over returns `"refuse"`, ending drag recognition so the host does not lift on early travel. `liftDecision` is driven by moves and has no timer of its own: after the hold, the first move 8 px or more from the press lifts. `LANDING_TOUCH_MARGINS` (`exit: 16` px, `spot: 8` px, against the mouse's 12 and 6; `edge: 48`, `lift: 16` and `laneShare: 1/3` as for a mouse) is the margin set for `createLandingModel`.
+- **`@n-uf/motion/gestures`**: `createTouchPress` suits a draggable item inside a scrolling surface, where holding still should lift with no travel. With `TOUCH_PRESS_DEFAULTS` the press lifts after a `hold` of 220 ms on a `TimerSource`; travel along the scroll axis of `scrollEscape: 10` px transitions to `"scrolled"` (never lifting), and `lift: 6` px across it lifts at once. `createRecognizer` (`RECOGNIZER_DEFAULTS`) has a touch drag threshold of 8 px, an optional long press (500 ms), and a second finger cancels the press and starts a pinch.
+- **What the host does**: Wire DOM `pointerdown`, `pointermove`, `pointerup` and `pointercancel`; follow one `pointerId`; on `pointercancel` drop the drag and commit nothing; set CSS `touch-action: none` on a dedicated grip (which disables browser scrolling on that grip so the host receives all touch moves), or omit it inside a scrolling container and pair with `createTouchPress` or `liftDecision` refusal so early movement stays with the browser's scroll gesture.
 
-These rules are checked by unit tests and by synthetic touch events in headless Chrome. They have not yet been tested end to end on physical iOS or Android devices in this repo.
+The touch rules in `@n-uf/motion` (`liftDecision`, `createTouchPress`, `createRecognizer`, and `LANDING_TOUCH_MARGINS`) are covered by unit tests; the repository also records one synthetic touch drag check in headless Chrome in its comparison lab. They have not yet been tested end to end on physical iOS or Android devices in this repo.
 
 ### Keeping iframes mounted
 
