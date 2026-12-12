@@ -138,6 +138,10 @@ export const FAQS: Record<string, QA[]> = {
       a: "Yes for its MIT packages: dockview, dockview-core and the React, Vue and Angular ones. dockview-enterprise is a separate commercial edition with a 30-day trial, and the licensing page lists smart guides, layout undo and redo, multi-row and pinned tabs, and auto-hide edge groups among its features. Check that page before relying on a feature from a demo.",
     },
     {
+      q: "Do iframes reload when a docked panel moves?",
+      a: "Not with @n-uf/docking, if your code keeps each panel's element in one flat container and changes only its position and size. The library never touches the DOM, so it moves nothing. Reparenting or unmounting a panel does reload its iframes, so hide folded panels with CSS. A cross-origin iframe can swallow drag events; capture the pointer on the grip.",
+    },
+    {
       q: "How big is each docking library in a bundle?",
       a: "Golden Layout was the smallest in our lab, at 32,885 bytes of gzipped JavaScript and CSS as built. @n-uf/docking came to 47,914 (with our own drawing code included), dockview-core's UMD build to 114,644, and the three React libraries to 118,953 to 148,578, or 49,878 to 79,503 once a React hello is subtracted.",
     },
