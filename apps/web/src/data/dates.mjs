@@ -15,6 +15,11 @@ const RELEASE_DAY = "2026-11-21";
 // nothing: only a link changed there. This is the one place for it (its sources' "read on" date is a separate fact, in src/data/docking-compare.ts).
 const DOCKING_COMPARE_LIVE_DAY = "2026-12-11";
 
+// The day the two docking pages took the Host wiring facts (the docs section at commit 09cd7c44): Vue and Svelte,
+// touch and iframes. /docking-layouts/ gained a section on drawing the layout; /docking-layout-libraries/ gained
+// wording, a passage on iframes and a FAQ item. Only text changed, so only dateModified moves; published stays.
+const DOCKING_HOST_WIRING_DAY = "2026-12-12";
+
 /** The day each fixed page that has one went live (datePublished); the others have no date here. */
 export const published = {
   "/docking-layout-libraries/": DOCKING_COMPARE_LIVE_DAY,
@@ -24,8 +29,8 @@ export const updated = {
   "/": "2026-12-06", // the FAQ is cut from 11 questions to 5 (before: the docking column points to hypr-tiling for a React component, 2026-12-01)
   "/window-motion/": "2026-12-06", // the spring FAQ item asks what a critically damped spring is (same day: a FAQ item gained, what a spring is; before: 2026-11-12)
   "/drag-intent/": DOCKING_COMPARE_LIVE_DAY, // ships with the comparison page, so its text goes public that day; a FAQ item gained: how drag intent differs from the hitbox and collision detection of Pragmatic drag and drop and dnd kit (before: RELEASE_DAY, when the demo ran the library's intent and the rules for band, touch lift, auto-scroll and keys were corrected)
-  "/docking-layouts/": "2026-12-06", // "IDE-style" in the intro, a JavaScript answer, a "Dock, float or fold" section and a Vue, Svelte and Angular FAQ item (before: new title, a React note and a FAQ item, 2026-12-01). Not bumped for the aside linking the libraries comparison: only a link
-  "/docking-layout-libraries/": DOCKING_COMPARE_LIVE_DAY, // a new page (its dateModified starts at its go-live day)
+  "/docking-layouts/": DOCKING_HOST_WIRING_DAY, // a "Drawing it" section: a snippet in plain TypeScript, the Vue and Svelte shape, the iframe rule (before: "IDE-style" in the intro, a JavaScript answer, a "Dock, float or fold" section and a Vue, Svelte and Angular FAQ item, 2026-12-06). Not bumped for the aside linking the libraries comparison: only a link
+  "/docking-layout-libraries/": DOCKING_HOST_WIRING_DAY, // Vue and Svelte, touch and iframe wording, an iframe FAQ item and a Host wiring source (before: a new page, its dateModified starting at its go-live day, 2026-12-11)
   "/toolbar-groups/": RELEASE_DAY, // built-with line, about and FAQ answers changed
   // the docs pages are rendered from the docs files: bump a date when that file's text changes in substance
   "/docs/": RELEASE_DAY, // index title, description and cells
