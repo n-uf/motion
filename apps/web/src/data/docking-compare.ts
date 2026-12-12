@@ -7,6 +7,10 @@
  *  in UTC it ran into 7 December, so the 26.12.14 release and the last push carry the 7th); not the page's go-live day (dates.mjs). */
 export const CHECKED = "2026-12-06";
 
+/** The day the Host wiring section of the docking docs was read (it landed after the 26.12.19 tag, so it is cited at
+ *  its commit). It backs the Vue and Svelte, touch and iframe wording only; every figure still rests on CHECKED. */
+export const HOST_WIRING_CHECKED = "2026-12-12";
+
 export const fmt = (n: number) => n.toLocaleString("en-US");
 
 /** One row of the size and setup table. `gzip` is JS + CSS as built, in bytes; `noReact` is that minus a React-only hello. */
@@ -50,7 +54,7 @@ export const DOCS_AND_DRAG: DocsRow[] = [
     observed: "At x 1270, where no drop indicator was under the pointer, Files became a floating panel. Dropped on the outer compass arrow, it docked full height at the right (381 px). A synthetic touch drag on the arrow gave the same." },
   { name: "react-mosaic", floating: "Not mentioned", popout: "Not mentioned", tabs: "Yes (a tab container is a node type)", touch: "Built in (a touch backend)",
     observed: "Docked at the right edge, full height, 631 px wide. A synthetic touch drag gave the same." },
-  { name: "@n-uf/docking", floating: "Yes, inside the window (the host draws them)", popout: "Not mentioned", tabs: "No tab groups for content; “tabs” are rail tabs", touch: "Not in the docking package: the host feeds pointer samples",
+  { name: "@n-uf/docking", floating: "Yes, inside the window (the host draws them)", popout: "Not mentioned", tabs: "No tab groups for content; “tabs” are rail tabs", touch: "Not in the docking package, which takes points only; the touch rules are in @n-uf/motion and the host wires the pointer events (26.12.19 docs)",
     observed: "We declared an empty right column up front as the place Files could dock. The drop preview we drew showed there; released, Files docked at the right, full height, 254 px wide. A synthetic touch drag gave the same." },
 ];
 
@@ -105,7 +109,7 @@ export const THREADS: Thread[] = [
 ];
 
 /** Where the answers come from. Grouped by project; each is a page read on CHECKED. */
-interface Source { title: string; url: string }
+interface Source { title: string; url: string; /** the day it was read, when not CHECKED */ checked?: string }
 export interface SourceGroup { name: string; items: Source[] }
 
 export const SOURCES: SourceGroup[] = [
@@ -113,6 +117,7 @@ export const SOURCES: SourceGroup[] = [
     { title: "@n-uf/docking README at its 26.12.14 release", url: "https://github.com/n-uf/motion/blob/docking-v26.12.14/packages/docking/README.md" },
     { title: "Docking design page (docs/docking.md) at its 26.12.14 release", url: "https://github.com/n-uf/motion/blob/docking-v26.12.14/docs/docking.md" },
     { title: "Motion docs at 26.12.14 (touch lift and hold rules)", url: "https://github.com/n-uf/motion/blob/v26.12.14/docs/motion.md" },
+    { title: "Docking docs: Host wiring (plain TypeScript, Vue and Svelte, touch, iframes), at commit 09cd7c44, written for 26.12.19", url: "https://github.com/n-uf/motion/blob/09cd7c4419af72a397a4c707c898382b6cfeafff/docs/docking.md#host-wiring", checked: HOST_WIRING_CHECKED },
     { title: "@n-uf/docking on npm", url: "https://www.npmjs.com/package/@n-uf/docking" },
     { title: "npm weekly downloads of @n-uf/docking", url: "https://api.npmjs.org/downloads/point/last-week/@n-uf/docking" },
     { title: "n-uf/motion on GitHub", url: "https://github.com/n-uf/motion" },
