@@ -1,6 +1,6 @@
 import { solve, type DockState } from "@n-uf/docking";
 
-// One flat container; every panel's element stays in it for good.
+// One flat container, the size of state.stage; every panel's element stays in it for good.
 const root = document.querySelector<HTMLElement>("#window")!;
 root.style.position = "relative";
 const panels = new Map<string, HTMLElement>();
@@ -14,10 +14,13 @@ export function draw(state: DockState): void {
   const layout = solve(state);
   for (const [id, el] of panels) {
     const item = layout.items[id];
-    // Folded to a rail or the » menu: hide it, never remove it.
-    el.style.display = !item || item.rail || item.inMenu ? "none" : "";
-    if (!item) continue;
+    // Closed, or folded to a rail or the » menu: hide it, never remove it.
+    const hidden = !item || item.rail || item.tab || item.inMenu;
+    el.style.display = hidden ? "none" : "";
+    if (hidden) continue;
     const { x, y, width, height } = item.rect;
-    Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` });
+    // Stack floats with z-index, never by moving elements: the last in layout.floats is on top.
+    const zIndex = item.floating ? `${layout.floats.indexOf(id) + 1}` : "";
+    Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px`, zIndex });
   }
 }

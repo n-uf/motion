@@ -84,11 +84,11 @@ const plain = (html: string) => html.replace(/<[^>]+>/g, "");
     </div>
     <div class="ct">
       <Code code={hostDraw.trimEnd()} lang="ts" theme={codeTheme} class="ct-code" />
-      <p class="ct-foot"><span class="ct-note">Shortened from the host wiring recipe in the docs.</span> <span class="ct-links"><a href="/docs/docking/#host-wiring">Full recipe, with the drag loop</a></span></p>
+      <p class="ct-foot"><span class="ct-note">Shortened from the host wiring recipe in the docs. It leaves out dragging, and it doesn't draw the rail or the » menu.</span> <span class="ct-links"><a href="/docs/docking/#host-wiring">Full recipe, with the drag loop</a></span></p>
     </div>
     <div class="section-head" style="margin: var(--s5) 0 0">
-      <p>In Vue, derive <code>solve(state)</code> with <code>computed</code> and render one element per panel with <code>v-for</code>, <code>:key="id"</code> and <code>v-show</code>. In Svelte, derive it with <code>$derived</code> and use an each block keyed by the id. Either way a folded panel is hidden, not removed.</p>
-      <p>That matters when a panel holds an iframe: it keeps its state as long as its element is never reparented or unmounted. During a drag, capture the pointer on the grip, because a cross-origin iframe can swallow pointer events.</p>
+      <p>In Vue, derive <code>solve(state)</code> with <code>computed</code> and render one element per id in <code>state.items</code> with <code>v-for</code>, <code>:key="id"</code> and <code>v-show</code>. In Svelte, derive it with <code>$derived</code>, loop over the same ids in an each block keyed by the id, and set <code>display: none</code> in the element's style. Don't loop over <code>layout.items</code>: its order changes as panels move, and it leaves out closed ones.</p>
+      <p>This matters when a panel holds an iframe, which reloads if its element is removed or moved in the DOM, even within the same container. During a drag, capture the pointer on the grip, because an iframe under the pointer can swallow the events.</p>
     </div>
   </section>
 
