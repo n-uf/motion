@@ -41,6 +41,7 @@ Docking answers *where panels and toolbars dock*. A host describes a window as a
 - [Targets and refusals](#targets-and-refusals)
 - [Lanes](#lanes)
 - [One layout: a drag's held places (`dockDrag`)](#one-layout-a-drags-held-places-dockdrag)
+- [Host wiring](#host-wiring)
 - [Storage](#storage)
 - [The landing rows](#the-landing-rows)
 - [Principles](#principles)
@@ -264,6 +265,153 @@ Ids. A spot id is `<lane>/<zone>/<item before or ^>|<item after or $>`, an empty
 `owns` marks a lane whose rect is its own: a rail drop strip at the window's side (`DockState.railDrop`), which every other target of the drag gives up, so a landing model gives it the pointer inside it over any lane it overlaps.
 
 `lanes()` is remembered per state and options (`previous` by identity); a drag's held places (`dockDrag`) reuse that work.
+
+## Host wiring
+
+The library draws nothing and listens to nothing: a host holds a `DockState`, draws the rects `solve` gives, and feeds pointer events to `dockDrag` and the landing model. This section is that loop in plain TypeScript, how a Vue or Svelte host draws it, what touch needs, and how to keep iframes mounted.
+
+### Plain TypeScript recipe
+
+A two-column window with two panels. Each panel is one element in one flat container, markup like `<div id="window"><section data-panel="files"><header data-grip>Files</header>…</section>…</div>`.
+
+```ts
+import { dockDrag, solve, type DockItem, type DockLayout, type DockState } from "@n-uf/docking";
+import { createGripPress, createLandingModel, LANDING_MARGINS, LANDING_TOUCH_MARGINS, type LandingModel } from "@n-uf/motion/drag";
+
+const form = (kind: "open" | "header", main: number) => ({ kind, main: { min: main, natural: main }, cross: { natural: 200, min: 120 } });
+const panel = (id: string): DockItem => ({ id, kind: "panel", used: 0, forms: { column: [form("open", 240), form("header", 28)] } });
+const edge = (id: "left" | "right", items: string[]) => ({ id, side: id, ring: 0, accepts: ["panel"], items, cross: { min: 120, max: 320 } });
+
+let state: DockState = {
+  stage: { x: 0, y: 0, width: 640, height: 360 },
+  edges: [edge("left", ["files"]), edge("right", ["inspector"])],
+  items: { files: panel("files"), inspector: panel("inspector") },
+  floats: [],
+  floatKinds: ["panel"],
+};
+let layout: DockLayout = solve(state);
+
+// One flat container; every panel's element stays in it for good.
+const root = document.querySelector<HTMLElement>("#window")!;
+const panels = new Map<string, HTMLElement>();
+for (const id of Object.keys(state.items)) {
+  const el = root.querySelector<HTMLElement>(`[data-panel="${id}"]`)!; // contains a [data-grip] and any iframe
+  el.style.position = "absolute";
+  panels.set(id, el);
+}
+
+function draw(shown: DockLayout, held?: { id: string; x: number; y: number }): void {
+  for (const [id, el] of panels) {
+    const item = shown.items[id];
+    el.style.display = !item || item.rail || item.inMenu ? "none" : "";
+    if (id === held?.id) {
+      const r = layout.items[id]!.rect; // its size at the lift
+      Object.assign(el.style, { display: "", left: `${held.x}px`, top: `${held.y}px`, width: `${r.width}px`, height: `${r.height}px`, zIndex: "10" });
+    } else if (item) {
+      Object.assign(el.style, { left: `${item.rect.x}px`, top: `${item.rect.y}px`, width: `${item.rect.width}px`, height: `${item.rect.height}px`, zIndex: "" });
+    }
+  }
+}
+draw(layout);
+
+const press = createGripPress();
+let active: { pointerId: number; id: string; touch: boolean; grab: { x: number; y: number } } | null = null;
+let drag: ReturnType<typeof dockDrag> | null = null;
+let model: LandingModel | null = null;
+const at = (e: PointerEvent) => ({ x: e.clientX - root.getBoundingClientRect().left, y: e.clientY - root.getBoundingClientRect().top });
+function end(): void {
+  active = drag = model = null;
+  press.cancel();
+  draw(layout);
+}
+
+root.addEventListener("pointerdown", (e) => {
+  const grip = (e.target as Element).closest("[data-grip]");
+  const id = grip?.closest<HTMLElement>("[data-panel]")?.dataset.panel;
+  const item = id ? layout.items[id] : undefined;
+  if (active || !grip || !id || !item) return;
+  const p = at(e);
+  active = { pointerId: e.pointerId, id, touch: e.pointerType === "touch", grab: { x: p.x - item.rect.x, y: p.y - item.rect.y } };
+  grip.setPointerCapture(e.pointerId);
+  press.down(p, e.timeStamp, { touch: active.touch, clicks: e.detail });
+});
+
+root.addEventListener("pointermove", (e) => {
+  if (!active || e.pointerId !== active.pointerId) return;
+  const p = at(e);
+  if (!model) {
+    const lift = press.move(p, e.timeStamp);
+    if (lift === "refuse") return end();
+    if (lift !== "lift") return;
+    drag = dockDrag(state, active.id, { previous: layout, grab: active.grab });
+    model = createLandingModel({ ...drag, preview: "glide", margins: active.touch ? LANDING_TOUCH_MARGINS : LANDING_MARGINS });
+  }
+  const frame = model.update(p, e.timeStamp);
+  const grab = drag!.after(frame.held).grab;
+  draw(drag!.shown(frame), { id: active.id, x: p.x - grab.x, y: p.y - grab.y });
+});
+
+root.addEventListener("pointerup", (e) => {
+  if (!active || e.pointerId !== active.pointerId) return;
+  if (model && drag) {
+    const done = drag.after(model.release(at(e), e.timeStamp));
+    state = done.state;
+    layout = done.layout;
+  }
+  end();
+});
+root.addEventListener("pointercancel", (e) => active && e.pointerId === active.pointerId && end());
+addEventListener("keydown", (e) => e.key === "Escape" && active && end());
+```
+
+A panel folded to a rail or the » menu (`item.rail`, `item.inMenu`) is hidden with `display: none`, never removed. A press that never lifts is a click (`press.up` says which, and a double); this loop ignores it. The held panel is drawn at the pointer, and every other panel in the layout `shown(frame)` returns (the draw rule in "What a held frame draws"). `pointercancel` and Escape drop the drag and redraw the committed layout. The site's interactive demos, `apps/web/src/demos/desk.ts` and `apps/web/src/demos/chrome-dock.ts`, are larger plain-TypeScript windows that use the same `solve` + `dockDrag` loop.
+
+### Drawing in Vue or Svelte
+
+A reactive framework needs no adapter. Hold the `DockState` in state, derive `solve(state)`, position each keyed panel from `layout.items[id]`, and forward the pointer events to `dockDrag` and `createLandingModel` as above; a commit assigns `done.state`. Key each panel by its `id` so its element (and any iframe in it) is never recreated.
+
+```vue
+<script setup lang="ts">
+import { computed, shallowRef } from "vue";
+import { solve, type DockState } from "@n-uf/docking";
+const state = shallowRef<DockState>(initial); // the host's starting state
+const layout = computed(() => solve(state.value));
+const ids = computed(() => Object.keys(state.value.items));
+const box = (id: string) => {
+  const r = layout.value.items[id]?.rect;
+  return r && { left: `${r.x}px`, top: `${r.y}px`, width: `${r.width}px`, height: `${r.height}px` };
+};
+const shown = (id: string) => { const i = layout.value.items[id]; return !!i && !i.rail && !i.inMenu; };
+</script>
+<template>
+  <section v-for="id in ids" :key="id" v-show="shown(id)" class="panel" :style="box(id)" />
+</template>
+```
+
+```svelte
+{#each ids as id (id)}
+  <section class="panel" style={css(id)}></section>
+{/each}
+```
+
+In Svelte, `ids` and `layout` are `$derived` values, and `css(id)` returns the panel's `left`, `top`, `width` and `height` from `layout.items[id].rect`, plus `display: none` when it is folded to a rail or the » menu.
+
+### Touch drag
+
+How a finger drags, as built. `@n-uf/docking` is pointer-type agnostic: it takes `Point` and `Rect` only. The touch rules live in `@n-uf/motion`:
+
+- **`@n-uf/motion/drag`.** `createGripPress` (through `liftDecision`) takes `{ touch: true }`. With `DRAG_DEFAULTS`, a touch lifts after `touchHold: 180` ms and then `touchLift: 8` px; moving 8 px or more before the 180 ms are over returns `"refuse"`, so early travel goes to scroll or swipe. `liftDecision` is driven by moves and has no timer of its own: after the hold, the first move 8 px or more from the press lifts. `LANDING_TOUCH_MARGINS` (`exit: 16` px, `spot: 8` px, against the mouse's 12 and 6; `edge: 48`, `lift: 16` and `laneShare: 1/3` as for a mouse) is the margin set for `createLandingModel`.
+- **`@n-uf/motion/gestures`.** `createTouchPress` suits a draggable item inside a scrolling surface, where holding still should lift with no travel. With `TOUCH_PRESS_DEFAULTS` the press lifts after a `hold` of 220 ms on a `TimerSource`; travel along the scroll axis of `scrollEscape: 10` px hands the touch to the page, and `lift: 6` px across it lifts at once. `createGestureRecognizer` (`RECOGNIZER_DEFAULTS`) has a touch drag threshold of 8 px, an optional long press (500 ms), and a second finger cancels the press and starts a pinch.
+- **What the host does.** Wire DOM `pointerdown`, `pointermove`, `pointerup` and `pointercancel`; follow one `pointerId`; on `pointercancel` drop the drag and commit nothing; set CSS `touch-action: none` on a dedicated grip (or use `createTouchPress` where the grip sits in a scrolling container).
+
+These rules are checked by unit tests and by synthetic touch events in headless Chrome. They have not yet been tested end to end on physical iOS or Android devices in this repo.
+
+### Keeping iframes mounted
+
+`@n-uf/docking` and `@n-uf/placement` never touch the DOM (`scripts/check-dist.mjs` checks this on the built packages), so the library never reparents, hides or remounts a host's element. A host that keeps each panel's element, and any `<iframe>` in it, under one flat, stable container keyed by the panel's `id`, and only updates its geometry (`left`, `top`, `width`, `height` or `transform`), keeps the iframe's state across dock moves, column switches, floating and resizes. The recipe above does that. Two cautions fall to the host:
+
+1. **Do not reparent or unmount a panel.** Moving its element between column, bar and float containers, or removing it when it folds to a rail or the » menu, reloads its iframes. Hide it with CSS and order floats and the held panel with `z-index`.
+2. **A cross-origin iframe can swallow pointer events.** While a drag crosses it, `pointermove` and `pointerup` may never reach the host. Capture the pointer on the grip (`setPointerCapture`, as above), or set `pointer-events: none` on the iframes for the length of the drag.
 
 ## Storage
 
