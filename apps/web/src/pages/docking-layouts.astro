@@ -9,7 +9,11 @@ import { pageOf } from "../data/pages";
 import { webPage, breadcrumbs, orgNode, software } from "../data/schema";
 import { ASPECTS, BAND_MODES, CARDS, DEFAULT, FULL_WIDTH, HAS_BAND, HAS_PILL, TABLE, TOOLBAR_MODES, defaultOpts, deskSVG, layout, statusHTML } from "../demos/desk";
 import Faq from "../components/Faq.astro";
+import { Code } from "astro:components";
+import { codeTheme } from "../components/code-theme";
+import hostDraw from "../snippets/host-draw.ts?raw";
 import { faqJsonLd } from "../data/faq";
+import "../styles/code-tabs.css";
 import "../styles/desk-layouts.css";
 import "../styles/notes.css";
 
@@ -69,6 +73,22 @@ const plain = (html: string) => html.replace(/<[^>]+>/g, "");
       <span class="eyebrow">In plain JavaScript</span>
       <h2 class="section-title">How do I make dockable panels in JavaScript?</h2>
       <p>Describe the window as a <code>DockState</code> from <code>@n-uf/docking</code>: edges along its sides, the panels as items, and any floats. <code>solve(state)</code> returns every rect, and your code draws a panel in each. Changes such as <code>moveTo(state, id, place)</code> return a new state, so the app keeps one value and redraws from <code>solve</code>.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <span class="eyebrow">Drawing it</span>
+      <h2 class="section-title">How do I draw a docked layout in plain TypeScript, Vue or Svelte?</h2>
+      <p><code>solve</code> only returns rects, so drawing is a short loop. Put every panel in one flat container, give each one <code>position: absolute</code>, and set its <code>left</code>, <code>top</code>, <code>width</code> and <code>height</code> from <code>solve(state)</code> whenever the state changes. In plain TypeScript that is:</p>
+    </div>
+    <div class="ct">
+      <Code code={hostDraw.trimEnd()} lang="ts" theme={codeTheme} class="ct-code" />
+      <p class="ct-foot"><span class="ct-note">Shortened from the host wiring recipe in the docs.</span> <span class="ct-links"><a href="/docs/docking/#host-wiring">Full recipe, with the drag loop</a></span></p>
+    </div>
+    <div class="section-head" style="margin: var(--s5) 0 0">
+      <p>In Vue, derive <code>solve(state)</code> with <code>computed</code> and render one element per panel with <code>v-for</code>, <code>:key="id"</code> and <code>v-show</code>. In Svelte, derive it with <code>$derived</code> and use an each block keyed by the id. Either way a folded panel is hidden, not removed.</p>
+      <p>That matters when a panel holds an iframe: it keeps its state as long as its element is never reparented or unmounted. During a drag, capture the pointer on the grip, because a cross-origin iframe can swallow pointer events.</p>
     </div>
   </section>
 
