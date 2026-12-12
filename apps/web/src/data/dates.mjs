@@ -15,9 +15,10 @@ const RELEASE_DAY = "2026-11-21";
 // nothing: only a link changed there. This is the one place for it (its sources' "read on" date is a separate fact, in src/data/docking-compare.ts).
 const DOCKING_COMPARE_LIVE_DAY = "2026-12-11";
 
-// The day the two docking pages took the Host wiring facts (the docs section at commit 09cd7c44): Vue and Svelte,
-// touch and iframes. /docking-layouts/ gained a section on drawing the layout; /docking-layout-libraries/ gained
-// wording, a passage on iframes and a FAQ item. Only text changed, so only dateModified moves; published stays.
+// The day the docking docs gained their Host wiring section (docs/docking.md at commit 09cd7c44) and the two docking
+// pages took its facts: Vue and Svelte, touch and iframes. /docs/docking/ renders the section; /docking-layouts/ gained
+// a section on drawing the layout; /docking-layout-libraries/ gained wording, a passage on iframes and a FAQ item.
+// Only text changed, so only dateModified moves (the docs pages read `updated` as dateModified alone); published stays.
 const DOCKING_HOST_WIRING_DAY = "2026-12-12";
 
 /** The day each fixed page that has one went live (datePublished); the others have no date here. */
@@ -36,5 +37,5 @@ export const updated = {
   "/docs/": RELEASE_DAY, // index title, description and cells
   "/docs/motion/": RELEASE_DAY, // the README changed: entries, drag and landing models, the browser entry
   "/docs/placement/": RELEASE_DAY, // new title, description and the "moved to @n-uf/docking" box
-  "/docs/docking/": RELEASE_DAY, // a new page, built from docs/docking.md
+  "/docs/docking/": DOCKING_HOST_WIRING_DAY, // the Host wiring section: plain TypeScript, Vue and Svelte, touch, iframes (before: RELEASE_DAY, a new page)
 };
