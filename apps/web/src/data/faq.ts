@@ -138,8 +138,8 @@ export const FAQS: Record<string, QA[]> = {
       a: "Yes for its MIT packages: dockview, dockview-core and the React, Vue and Angular ones. dockview-enterprise is a separate commercial edition with a 30-day trial, and the licensing page lists smart guides, layout undo and redo, multi-row and pinned tabs, and auto-hide edge groups among its features. Check that page before relying on a feature from a demo.",
     },
     {
-      q: "Do iframes reload when a docked panel moves?",
-      a: "Not with @n-uf/docking, if your code keeps each panel's element in one flat container and changes only its position and size. The library never touches the DOM, so it moves nothing. Reparenting or unmounting a panel does reload its iframes, so hide folded panels with CSS. A cross-origin iframe can swallow drag events; capture the pointer on the grip.",
+      q: "Do iframes reload when a @n-uf/docking panel moves?",
+      a: "No, if your code keeps each panel's element in one container, in a fixed DOM order, and changes only its CSS position, size and z-index. Moving the element with appendChild or insertBefore, or removing it, reloads its iframes. Hide a closed panel, or one folded to a rail, with CSS instead. We tested no iframes in our lab.",
     },
     {
       q: "How big is each docking library in a bundle?",
