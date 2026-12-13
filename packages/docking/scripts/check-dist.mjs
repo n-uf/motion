@@ -17,7 +17,7 @@ const dist = join(here, "..", "dist");
 const placementDist = join(here, "..", "..", "placement", "dist");
 const ENTRIES = ["index", "testing"];
 const DEPENDENCY = /^@n-uf\/placement(\/[a-z]+)?$/;
-const HOST = /\b(requestAnimationFrame|cancelAnimationFrame|performance|setTimeout|clearTimeout|window|globalThis|matchMedia)\b/;
+const HOST = /\b(requestAnimationFrame|cancelAnimationFrame|performance|setTimeout|clearTimeout|window|document|globalThis|matchMedia)\b/;
 const DOM_TYPES = /\b(Window|Document|Element|HTMLElement|Event|PointerEvent|MouseEvent|DOMRect)\b/;
 const problems = [];
 

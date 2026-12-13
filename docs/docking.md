@@ -306,7 +306,7 @@ function draw(shown: DockLayout, held?: { id: string; x: number; y: number; widt
   const heldZ = String(shown.floats.length + 2);
   for (const [id, el] of panels) {
     const item = shown.items[id];
-    el.style.display = !item || item.rail || item.inMenu ? "none" : "";
+    el.style.display = !item || item.rail || item.tab || item.inMenu ? "none" : "";
     if (id === held?.id) {
       Object.assign(el.style, { display: "", left: `${held.x}px`, top: `${held.y}px`, width: `${held.width}px`, height: `${held.height}px`, zIndex: heldZ });
     } else if (item) {
@@ -370,11 +370,11 @@ root.addEventListener("pointercancel", (e) => active && e.pointerId === active.p
 addEventListener("keydown", (e) => e.key === "Escape" && active && end());
 ```
 
-A panel folded to a rail or the » menu (`item.rail`, `item.inMenu`) is hidden with `display: none`, never removed. A press that never lifts is a click (`press.up` says which, and a double); this loop ignores it. The held panel is drawn at the pointer, and every other panel in the layout `shown(frame)` returns (the draw rule in "What a held frame draws"). A full host also calls `model.update(p, now)` on animation frames during a drag so a still pointer satisfies the landing model's `rest` gate. `pointercancel` and Escape drop the drag and redraw the committed layout. For larger plain-TypeScript hosts in this repository, see `apps/web/src/demos/desk.ts` (`solve`-based layouts), `apps/web/src/demos/chrome-dock.ts` with `apps/web/src/islands/dock-chrome.ts` (`solve`, `targets`/`refusals`, and `createDragIntent`), and `apps/lab/src/docwin/` (the full `solve` + `dockDrag` + `createLandingModel` loop).
+A panel folded to a rail, a rail tab, or the » menu (`item.rail`, `item.tab`, `item.inMenu`) is hidden with `display: none`, never removed. A press that never lifts is a click (`press.up` says which, and a double); this loop ignores it. The held panel is drawn at the pointer, and every other panel in the layout `shown(frame)` returns (the draw rule in "What a held frame draws"). A full host also calls `model.update(p, now)` on animation frames during a drag so a still pointer satisfies the landing model's `rest` gate. `pointercancel` and Escape drop the drag and redraw the committed layout. For larger plain-TypeScript hosts in this repository, see `apps/web/src/demos/desk.ts` (`solve`-based layouts), `apps/web/src/demos/chrome-dock.ts` with `apps/web/src/islands/dock-chrome.ts` (`solve`, `targets`/`refusals`, and `createDragIntent`), and `apps/lab/src/docwin/` (the full `solve` + `dockDrag` + `createLandingModel` loop).
 
 ### Drawing in Vue or Svelte
 
-A reactive framework needs no adapter. Hold the `DockState` in state, derive `solve(state)`, position each keyed `.panel` with `position: absolute` inside one `position: relative` container from `layout.items[id]`, and forward the pointer events to `dockDrag` and `createLandingModel` as above; a commit assigns `done.state`. Key each panel by its `id` so its element (and any iframe in it) is never recreated.
+A reactive framework needs no adapter. Hold the `DockState` in state, derive `solve(state)`, position each keyed `.panel` with `position: absolute` inside one `position: relative` container from `layout.items[id]`, and forward the pointer events to `dockDrag` and `createLandingModel` as above; a commit assigns `done.state`. Key each panel by its `id` over a fixed key order such as `Object.keys(state.items)` (not `layout.items`, whose order changes across moves) so its element (and any iframe in it) is never recreated or reordered in the DOM.
 
 ```vue
 <script setup lang="ts">
@@ -388,7 +388,7 @@ const box = (id: string) => {
   const z = layout.value.floats.indexOf(id);
   return r && { left: `${r.x}px`, top: `${r.y}px`, width: `${r.width}px`, height: `${r.height}px`, zIndex: z >= 0 ? z + 1 : undefined };
 };
-const shown = (id: string) => { const i = layout.value.items[id]; return !!i && !i.rail && !i.inMenu; };
+const shown = (id: string) => { const i = layout.value.items[id]; return !!i && !i.rail && !i.tab && !i.inMenu; };
 </script>
 <template>
   <!-- inside a position: relative container; .panel is position: absolute -->
@@ -403,7 +403,7 @@ const shown = (id: string) => { const i = layout.value.items[id]; return !!i && 
 {/each}
 ```
 
-In Svelte, `ids` and `layout` are `$derived` values, and `css(id)` guards on `const item = layout.items[id]`: returning `display: none` when `item` is absent (a closed item or hidden edge), folded to a rail, or in the » menu, and otherwise setting the `.panel` (`position: absolute`) `left`, `top`, `width` and `height` from `item.rect`, plus `z-index` from `layout.floats.indexOf(id) + 1` when floating.
+In Svelte, `ids` and `layout` are `$derived` values, and `css(id)` guards on `const item = layout.items[id]`: returning `display: none` when `item` is absent (a closed item or hidden edge), folded to a rail or a rail tab (`item.rail`, `item.tab`), or in the » menu (`item.inMenu`), and otherwise setting the `.panel` (`position: absolute`) `left`, `top`, `width` and `height` from `item.rect`, plus `z-index` from `layout.floats.indexOf(id) + 1` when floating.
 
 ### Touch drag
 
@@ -417,9 +417,9 @@ The touch rules in `@n-uf/motion` (`liftDecision`, `createTouchPress`, `createRe
 
 ### Keeping iframes mounted
 
-`@n-uf/docking` and `@n-uf/placement` never touch the DOM (`scripts/check-dist.mjs` checks this on the built packages), so the library never reparents, hides or remounts a host's element. A host that keeps each panel's element, and any `<iframe>` in it, under one flat, stable container keyed by the panel's `id`, and only updates its geometry (`left`, `top`, `width`, `height` or `transform`), keeps the iframe's state across dock moves, column switches, floating and resizes. The recipe above does that. Two cautions fall to the host:
+`@n-uf/docking` and `@n-uf/placement` never touch the DOM (`scripts/check-dist.mjs` checks this on the built packages), so the library never reparents, hides or remounts a host's element. A host that keeps each panel's element, and any `<iframe>` in it, under one flat, stable container in a fixed DOM order keyed by the panel's `id`, and only updates its geometry (`left`, `top`, `width`, `height` or `transform`), `z-index`, or `display`, keeps the iframe's state across dock moves, column switches, floating and resizes. The recipe above does that. Two cautions fall to the host:
 
-1. **Do not reparent or unmount a panel.** Moving its element between column, bar and float containers, or removing it when it folds to a rail or the » menu, reloads its iframes. Hide it with CSS and order floats and the held panel with `z-index`.
+1. **Do not reparent, reorder, or unmount a panel.** Moving its element between column, bar and float containers, reordering it within the same parent (for example via `appendChild` or iterating `Object.keys(layout.items)`), or removing it when it folds to a rail, a rail tab, or the » menu reloads its iframes. Keep a fixed DOM order (such as `Object.keys(state.items)`), hide folded panels with CSS, and order floats and the held panel with `z-index`.
 2. **A cross-origin iframe can swallow pointer events.** While a drag crosses it, `pointermove` and `pointerup` may never reach the host. Capture the pointer on the grip (`setPointerCapture`, as above), or set `pointer-events: none` on the iframes for the length of the drag.
 
 ## Storage
