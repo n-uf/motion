@@ -494,9 +494,15 @@ describe("P-S4: browser SWIPE_MOUSE_EVENT nested composition, hybrid subtree, el
       clock.tick(20);
       dispatchSwipeMouse(root, { type: "mouse-start", x: 4, y: 400, elapsed }, host);
       dispatchSwipeMouse(root, { type: "mouse-move", x: -12, y: 400 }, host);
-      expect(on.swipe.peek()).toMatchObject({ phase: "tracking", input: "mouse", travel: 16 });
+      const tracked = on.swipe.peek();
+      expect(tracked).toMatchObject({ phase: "tracking", input: "mouse", travel: 16 });
+      if (tracked.phase === "tracking") expect(tracked.peak).toBe(elapsed === 16 ? 1 : 0);
       dispatchSwipeMouse(root, { type: "mouse-end" }, host);
-      expect(on.swipe.peek().phase).toBe("settling"); // immediate without clock.tick(SWIPE_LIFT_WAIT_MS)
+      expect(on.swipe.peek()).toMatchObject({
+        phase: "settling",
+        input: "mouse",
+        outcome: elapsed === 16 ? "commit" : "cancel",
+      }); // immediate without clock.tick(SWIPE_LIFT_WAIT_MS)
       on.swipe.send({ type: "settled" });
       expect(on.swipe.peek().phase).toBe("idle");
 
@@ -538,7 +544,7 @@ describe("P-S4: browser SWIPE_MOUSE_EVENT nested composition, hybrid subtree, el
       on.dispose();
     }
 
-    // Touch-off + mouse-on still announces x+ x- so outer/nested pagers interoperate cleanly.
+    // Touch-off + mouse-on announces x+ x-; mouse: false and touch: false without mouse attach zero mouse listeners.
     const clock = createFakeClock();
     const host = makeHost(true);
     const el = new DomNode();
@@ -548,5 +554,28 @@ describe("P-S4: browser SWIPE_MOUSE_EVENT nested composition, hybrid subtree, el
     expect(SWIPE_MOUSE_EVENT).toBe("swipe-mouse");
     mouseOnly.dispose();
     expect(el.handlers.get(SWIPE_MOUSE_EVENT)?.length ?? 0).toBe(0);
+
+    const noMouse = pagedSwipeOn(el, { clock, host, touch: true, mouse: false });
+    noMouse.swipe.send({ type: "context", hasPrev: true, hasNext: true });
+    expect(el.handlers.get(SWIPE_MOUSE_EVENT)?.length ?? 0).toBe(0);
+    dispatchSwipeMouse(el, { type: "mouse-start", x: 200, y: 400 }, host);
+    dispatchSwipeMouse(el, { type: "mouse-move", x: 180, y: 400 }, host);
+    expect(noMouse.swipe.peek().phase).toBe("idle");
+    noMouse.dispose();
+
+    const wheelDefault = pagedSwipeOn(el, { clock, host, touch: false, wheel: true });
+    wheelDefault.swipe.send({ type: "context", hasPrev: true, hasNext: true });
+    expect(el.handlers.get(SWIPE_MOUSE_EVENT)?.length ?? 0).toBe(0);
+    expect(el.getAttribute(SWIPE_PAGES_ATTRIBUTE)).toBe("wx+ wx-");
+    wheelDefault.dispose();
+
+    // Blocked contexts ignore mouse-start in idle and lockout; claimed mouse-start while armed returns to idle.
+    const blockedIdle = { ...BASE, context: { ...CONTEXT, blocked: true } };
+    expect(pagedSwipeReducer(blockedIdle, { type: "mouse-start", x: 200, y: 400, t: 0 }, PAGED_SWIPE_DEFAULTS).phase).toBe("idle");
+    const blockedLockout: PagedSwipeState = { phase: "lockout", context: { ...CONTEXT, blocked: true }, until: 500, lastWheel: 100, progress: 0, target: null };
+    expect(pagedSwipeReducer(blockedLockout, { type: "mouse-start", x: 200, y: 400, t: 200 }, PAGED_SWIPE_DEFAULTS).phase).toBe("lockout");
+    const armedMouse = pagedSwipeReducer(BASE, { type: "mouse-start", x: 200, y: 400, t: 0 }, PAGED_SWIPE_DEFAULTS);
+    expect(armedMouse).toMatchObject({ phase: "armed", input: "mouse" });
+    expect(pagedSwipeReducer(armedMouse, { type: "mouse-start", x: 200, y: 400, t: 10, claimed: true }, PAGED_SWIPE_DEFAULTS).phase).toBe("idle");
   });
 });
