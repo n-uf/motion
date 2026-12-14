@@ -232,7 +232,8 @@ export function pagedSwipeOn(element: SwipeElement, options: PagedSwipeOnOptions
   const cancelTouch = (): void => {
     if (touch === null) return;
     touch = null;
-    swipe.send({ type: "cancel" });
+    const state = swipe.peek();
+    if ((state.phase === "armed" || state.phase === "tracking") && state.input === "touch") swipe.send({ type: "cancel" });
   };
   // A lift waits SWIPE_LIFT_WAIT_MS, stamped with its own time, so the scrolls of its last frame are seen first.
   let lift: { readonly t: number; readonly timer: number } | null = null;
@@ -254,8 +255,8 @@ export function pagedSwipeOn(element: SwipeElement, options: PagedSwipeOnOptions
     }
     const point = event.changedTouches[0];
     if (point === undefined) return;
-    touch = { id: point.identifier, target: event.target, x: point.clientX, y: point.clientY };
-    swipe.send({ type: "touch-start", x: point.clientX, y: point.clientY, t: now(), size: size(), claimed: inEdgeZone(point) || kept(event.target) });
+    const after = swipe.send({ type: "touch-start", x: point.clientX, y: point.clientY, t: now(), size: size(), claimed: inEdgeZone(point) || kept(event.target) });
+    touch = after.phase === "armed" && after.input === "touch" ? { id: point.identifier, target: event.target, x: point.clientX, y: point.clientY } : null;
   };
   const onTouchMove = (event: TouchLike): void => {
     if (touch === null) return;

@@ -226,6 +226,129 @@ describe("pagedSwipeOn", () => {
     expect(on.swipe.peek().phase).toBe("idle");
   });
 
+  it("touchcancel while armed returns to idle", () => {
+    const clock = createFakeClock();
+    const host = fakeHost();
+    const page = new FakeElement();
+    const on = pagedSwipeOn(page, { clock, host });
+    on.swipe.send(BOTH);
+    touch(page, "touchstart", [{ x: 300, y: 400 }]);
+    clock.tick(16);
+    touch(page, "touchmove", [{ x: 292, y: 400 }]);
+    expect(on.swipe.peek()).toMatchObject({ phase: "armed", input: "touch" });
+    touch(page, "touchcancel", [{ x: 292, y: 400 }]);
+    expect(on.swipe.peek().phase).toBe("idle");
+  });
+
+  it("touchstart then touchcancel, second finger, or touchend during settling leaves settling intact until settled", () => {
+    const clock = createFakeClock();
+    const host = fakeHost();
+    const page = new FakeElement();
+    const on = pagedSwipeOn(page, { clock, host });
+    on.swipe.send(BOTH);
+
+    // Commit settle: a fresh press that cancels, gets a second finger, or lifts must not jump to lockout early.
+    drag(clock, page, { x: 300, y: 400 }, { x: 100, y: 400 });
+    expect(on.swipe.peek()).toMatchObject({ phase: "settling", outcome: "commit", target: "next" });
+    touch(page, "touchstart", [{ x: 200, y: 400 }]);
+    touch(page, "touchcancel", [{ x: 200, y: 400 }]);
+    expect(on.swipe.peek()).toMatchObject({ phase: "settling", outcome: "commit", target: "next" });
+    touch(page, "touchstart", [{ x: 200, y: 400 }]);
+    touch(page, "touchstart", [{ id: 2, x: 240, y: 400 }], 2);
+    expect(on.swipe.peek()).toMatchObject({ phase: "settling", outcome: "commit", target: "next" });
+    touch(page, "touchstart", [{ x: 200, y: 400 }]);
+    touch(page, "touchend", [{ x: 200, y: 400 }]);
+    clock.tick(SWIPE_LIFT_WAIT_MS);
+    expect(on.swipe.peek()).toMatchObject({ phase: "settling", outcome: "commit", target: "next" });
+    on.swipe.send({ type: "settled" });
+    expect(on.swipe.peek().phase).toBe("lockout");
+
+    clock.tick(1000);
+    expect(on.swipe.peek().phase).toBe("idle");
+
+    // Cancel settle: a short rested drag (no flick, < 35% of page) stays settling until settled.
+    touch(page, "touchstart", [{ x: 300, y: 400 }]);
+    clock.tick(16);
+    touch(page, "touchmove", [{ x: 250, y: 400 }]);
+    clock.tick(200);
+    touch(page, "touchend", [{ x: 250, y: 400 }]);
+    clock.tick(SWIPE_LIFT_WAIT_MS);
+    expect(on.swipe.peek()).toMatchObject({ phase: "settling", outcome: "cancel" });
+    touch(page, "touchstart", [{ x: 200, y: 400 }]);
+    touch(page, "touchcancel", [{ x: 200, y: 400 }]);
+    expect(on.swipe.peek()).toMatchObject({ phase: "settling", outcome: "cancel" });
+    touch(page, "touchstart", [{ id: 2, x: 220, y: 400 }], 2);
+    expect(on.swipe.peek()).toMatchObject({ phase: "settling", outcome: "cancel" });
+    on.swipe.send({ type: "settled" });
+    expect(on.swipe.peek().phase).toBe("idle");
+  });
+
+  it("touchcancel on an ignored press or abandoned touch never cancels an active wheel or settling swipe", () => {
+    const clock = createFakeClock();
+    const host = fakeHost();
+    const page = new FakeElement();
+    const keptChild = new FakeElement(page);
+    keptChild.setAttribute(SWIPE_KEEP_ATTRIBUTE, "");
+    const on = pagedSwipeOn(page, { clock, host, wheel: true });
+    on.swipe.send(BOTH);
+    const wheel = (dx: number): void => {
+      for (const l of page.listeners.get("wheel") ?? [])
+        (l.fn as (e: unknown) => void)({ target: page, deltaX: dx, deltaY: 0, deltaMode: 0, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, preventDefault: (): void => undefined });
+    };
+
+    // Edge-zone, data-swipe-keep, blocked, and post-scroll presses never record touch; wheel tracking stays untouched.
+    touch(page, "touchstart", [{ x: 10, y: 400 }]);
+    wheel(10);
+    wheel(30);
+    expect(on.swipe.peek()).toMatchObject({ phase: "tracking", input: "wheel" });
+    touch(page, "touchcancel", [{ x: 10, y: 400 }]);
+    expect(on.swipe.peek()).toMatchObject({ phase: "tracking", input: "wheel" });
+    clock.tick(200);
+    on.swipe.send({ type: "settled" });
+    clock.tick(1000);
+
+    touch(keptChild, "touchstart", [{ x: 200, y: 400 }]);
+    wheel(40);
+    expect(on.swipe.peek()).toMatchObject({ phase: "tracking", input: "wheel" });
+    touch(keptChild, "touchcancel", [{ x: 200, y: 400 }]);
+    expect(on.swipe.peek()).toMatchObject({ phase: "tracking", input: "wheel" });
+    clock.tick(200);
+    on.swipe.send({ type: "settled" });
+    clock.tick(1000);
+
+    on.swipe.send({ type: "block", on: true });
+    touch(page, "touchstart", [{ x: 200, y: 400 }]);
+    on.swipe.send({ type: "block", on: false });
+    wheel(40);
+    expect(on.swipe.peek()).toMatchObject({ phase: "tracking", input: "wheel" });
+    touch(page, "touchcancel", [{ x: 200, y: 400 }]);
+    expect(on.swipe.peek()).toMatchObject({ phase: "tracking", input: "wheel" });
+    clock.tick(200);
+    on.swipe.send({ type: "settled" });
+    clock.tick(1000);
+
+    host.fire("scroll", { target: page });
+    clock.tick(20);
+    touch(page, "touchstart", [{ x: 200, y: 400 }]);
+    wheel(40);
+    expect(on.swipe.peek()).toMatchObject({ phase: "tracking", input: "wheel" });
+    touch(page, "touchcancel", [{ x: 200, y: 400 }]);
+    expect(on.swipe.peek()).toMatchObject({ phase: "tracking", input: "wheel" });
+    clock.tick(200);
+    on.swipe.send({ type: "settled" });
+    clock.tick(1000);
+
+    // Touch that gave way vertically to scrolling: a late touchcancel does not cancel a subsequent wheel run.
+    touch(page, "touchstart", [{ x: 200, y: 200 }]);
+    clock.tick(16);
+    touch(page, "touchmove", [{ x: 200, y: 260 }]);
+    expect(on.swipe.peek().phase).toBe("idle");
+    wheel(40);
+    expect(on.swipe.peek()).toMatchObject({ phase: "tracking", input: "wheel" });
+    touch(page, "touchcancel", [{ x: 200, y: 260 }]);
+    expect(on.swipe.peek()).toMatchObject({ phase: "tracking", input: "wheel" });
+  });
+
   it("a scroll in the frame the finger lifted in still takes the swipe: generated flicks with a scroll right after the lift commit nothing", () => {
     let committedWithout = 0;
     for (let seed = 1; seed <= 200; seed += 1) {
