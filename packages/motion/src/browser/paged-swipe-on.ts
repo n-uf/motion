@@ -81,6 +81,35 @@ interface ScrollLike {
   readonly target: unknown;
 }
 
+/** Bubbling CustomEvent name for host-driven mouse swipes across nested {@link pagedSwipeOn} instances. */
+export const SWIPE_MOUSE_EVENT = "swipe-mouse";
+
+/** Payload attached as `event.detail` on a {@link SWIPE_MOUSE_EVENT}. Clock times are always stamped by the receiver. */
+export type SwipeMouseDetail =
+  | { readonly type: "mouse-start"; readonly x: number; readonly y: number; readonly elapsed?: number }
+  | { readonly type: "mouse-move"; readonly x: number; readonly y: number }
+  | { readonly type: "mouse-end" }
+  | { readonly type: "cancel" };
+
+/** Structural target that dispatches synthetic or CustomEvent objects (no lib.dom types). */
+export interface SwipeEventTarget {
+  dispatchEvent(event: unknown): boolean;
+}
+
+interface SwipeMouseEventLike {
+  readonly target?: unknown;
+  readonly detail?: SwipeMouseDetail;
+}
+
+type CustomEventConstructor = new (type: string, init: { readonly bubbles: boolean; readonly composed: boolean; readonly detail: SwipeMouseDetail }) => unknown;
+
+/** Dispatch a bubbling {@link SWIPE_MOUSE_EVENT} on `target` so nested {@link pagedSwipeOn} drivers compose with mouse drags. */
+export function dispatchSwipeMouse(target: SwipeEventTarget, detail: SwipeMouseDetail, host?: SwipeHost): boolean {
+  const ctor = ((host ?? globalThis) as { readonly CustomEvent?: CustomEventConstructor }).CustomEvent;
+  const event = typeof ctor === "function" ? new ctor(SWIPE_MOUSE_EVENT, { bubbles: true, composed: true, detail }) : { type: SWIPE_MOUSE_EVENT, target, detail };
+  return target.dispatchEvent(event);
+}
+
 /** Options of {@link pagedSwipeOn}. */
 export interface PagedSwipeOnOptions {
   /** The machine's clock: its `now()` stamps every sample. */
@@ -90,6 +119,8 @@ export interface PagedSwipeOnOptions {
   readonly touch?: boolean;
   /** A trackpad's two-finger scroll (a wheel run) swipes. Default false. */
   readonly wheel?: boolean;
+  /** Accept host-driven {@link SWIPE_MOUSE_EVENT} mouse swipes. Default follows `touch`. */
+  readonly mouse?: boolean;
   /** Default {@link SWIPE_EDGE_ZONE_PX}. */
   readonly edgeZone?: number;
   /** Default `globalThis`. */
@@ -163,6 +194,7 @@ export function pagedSwipeOn(element: SwipeElement, options: PagedSwipeOnOptions
   const edgeZone = options.edgeZone ?? SWIPE_EDGE_ZONE_PX;
   const touchOn = options.touch !== false;
   const wheelOn = options.wheel === true;
+  const mouseOn = options.mouse ?? touchOn;
   const swipe = createPagedSwipe({ clock: options.clock, config });
   const now = (): number => options.clock.now();
   // An element with no layout yet (0) gives no size: the context's or the config's is used.
@@ -208,9 +240,9 @@ export function pagedSwipeOn(element: SwipeElement, options: PagedSwipeOnOptions
     const next = open && (wrapsAny || state.context.hasNext);
     const prev = open && (wrapsAny || state.context.hasPrev);
     const band = open && config.band === true;
-    // A finger's band takes every swipe along the axis; a wheel run never arms towards nothing.
-    if (touchOn && (band || next)) ways.push(token("touch", axis, 1));
-    if (touchOn && (band || prev)) ways.push(token("touch", axis, -1));
+    // A finger's or mouse's band takes every drag along the axis; a wheel run never arms towards nothing.
+    if ((touchOn || mouseOn) && (band || next)) ways.push(token("touch", axis, 1));
+    if ((touchOn || mouseOn) && (band || prev)) ways.push(token("touch", axis, -1));
     if (wheelOn && next) ways.push(token("wheel", axis, 1));
     if (wheelOn && prev) ways.push(token("wheel", axis, -1));
     const shown = ways.join(" ");
@@ -229,11 +261,14 @@ export function pagedSwipeOn(element: SwipeElement, options: PagedSwipeOnOptions
     }
     return null;
   };
+  const cancelActive = (input: "touch" | "mouse"): void => {
+    const state = swipe.peek();
+    if ((state.phase === "armed" || state.phase === "tracking") && state.input === input) swipe.send({ type: "cancel" });
+  };
   const cancelTouch = (): void => {
     if (touch === null) return;
     touch = null;
-    const state = swipe.peek();
-    if ((state.phase === "armed" || state.phase === "tracking") && state.input === "touch") swipe.send({ type: "cancel" });
+    cancelActive("touch");
   };
   // A lift waits SWIPE_LIFT_WAIT_MS, stamped with its own time, so the scrolls of its last frame are seen first.
   let lift: { readonly t: number; readonly timer: number } | null = null;
@@ -287,6 +322,40 @@ export function pagedSwipeOn(element: SwipeElement, options: PagedSwipeOnOptions
     swipe.send({ type: "scrolled", t: now() });
   };
 
+  let mouse: { readonly target: unknown; readonly x: number; readonly y: number } | null = null;
+  const cancelMouse = (): void => {
+    if (mouse === null) return;
+    mouse = null;
+    cancelActive("mouse");
+  };
+  const onSwipeMouse = (event: SwipeMouseEventLike): void => {
+    const detail = event.detail;
+    if (detail === undefined) return;
+    if (detail.type === "mouse-start") {
+      endLift();
+      const elapsed = detail.elapsed !== undefined && Number.isFinite(detail.elapsed) ? Math.max(0, detail.elapsed) : 0;
+      const after = swipe.send({ type: "mouse-start", x: detail.x, y: detail.y, t: now() - elapsed, size: size(), claimed: kept(event.target) });
+      mouse = after.phase === "armed" && after.input === "mouse" ? { target: event.target, x: detail.x, y: detail.y } : null;
+      return;
+    }
+    if (detail.type === "mouse-move") {
+      if (mouse === null) return;
+      const state = swipe.peek();
+      const travel = axis === "y" ? mouse.y - detail.y : mouse.x - detail.x;
+      const goes = state.phase === "armed" && state.input === "mouse" && travel !== 0 ? nearerGoes(mouse.target, travel > 0 ? 1 : -1, "touch") : false;
+      const after = swipe.send({ type: "mouse-move", x: detail.x, y: detail.y, t: now(), canScrollFurther: goes, size: size() });
+      if (after.phase === "idle") mouse = null;
+      return;
+    }
+    if (detail.type === "mouse-end") {
+      if (mouse === null) return;
+      mouse = null;
+      swipe.send({ type: "mouse-end", t: now() });
+      return;
+    }
+    cancelMouse();
+  };
+
   let wheelPassive = true;
   const onWheel = (event: WheelLike): void => {
     const delta = wheelDelta(event.deltaX, event.deltaY, event.deltaMode === 1 || event.deltaMode === 2 ? event.deltaMode : 0);
@@ -329,6 +398,7 @@ export function pagedSwipeOn(element: SwipeElement, options: PagedSwipeOnOptions
     host.addEventListener("scroll", onScroll, { passive: true, capture: true });
   }
   if (wheelOn) attachWheel(true);
+  if (mouseOn) element.addEventListener(SWIPE_MOUSE_EVENT, onSwipeMouse);
 
   let disposed = false;
   return {
@@ -338,6 +408,7 @@ export function pagedSwipeOn(element: SwipeElement, options: PagedSwipeOnOptions
       disposed = true;
       if (lift !== null) options.clock.clearTimer(lift.timer);
       lift = null;
+      mouse = null;
       unsubscribe();
       if (touchOn) {
         element.removeEventListener("touchstart", onTouchStart);
@@ -347,6 +418,7 @@ export function pagedSwipeOn(element: SwipeElement, options: PagedSwipeOnOptions
         host.removeEventListener("scroll", onScroll, { capture: true });
       }
       if (wheelOn) element.removeEventListener("wheel", onWheel);
+      if (mouseOn) element.removeEventListener(SWIPE_MOUSE_EVENT, onSwipeMouse);
       element.removeAttribute(SWIPE_PAGES_ATTRIBUTE);
       swipe.dispose();
     },

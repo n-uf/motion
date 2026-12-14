@@ -310,8 +310,8 @@ const ruleOf = (config: PagedSwipeConfig): Partial<ReleaseRule> => ({ lookback: 
 const NO_MODS = { shift: false, ctrl: false, alt: false, meta: false };
 
 /** A finger's path or a wheel run, with give-way events, same-sample and behind stamps, and odd values sprinkled in. */
-function events(random: () => number): PagedSwipeInput[] {
-  const out: PagedSwipeInput[] = [];
+function events(random: () => number): Parameters<typeof legacyReducer>[1][] {
+  const out: Parameters<typeof legacyReducer>[1][] = [];
   let t = random() * 1000;
   if (random() < 0.7) {
     let x = 200 + random() * 400;
@@ -500,7 +500,7 @@ describe("the paged swipe's release velocity", () => {
     for (let i = 0; i < 600; i += 1) {
       const config = configs(random);
       let now: PagedSwipeState = STARTED;
-      let before: ReturnType<typeof legacyReducer> = STARTED;
+      let before: ReturnType<typeof legacyReducer> = { phase: "idle", context: CONTEXT, progress: 0, target: null, lastWheel: null, claimed: false };
       for (const e of events(random)) {
         now = pagedSwipeReducer(now, e, config);
         before = legacyReducer(before, e, config);

@@ -44,6 +44,6 @@ export {
   rubberBand,
   swipeProgress,
 } from "./paged-swipe";
-export type { PagedSwipeConfig, PagedSwipeContext, PagedSwipeInput, PagedSwipeOptions, PagedSwipeState, SwipeSide } from "./paged-swipe";
+export type { PagedSwipeConfig, PagedSwipeContext, PagedSwipeInput, PagedSwipeOptions, PagedSwipeState, SwipeInput, SwipeSide } from "./paged-swipe";
 export { RELEASE_RULE, releaseVelocity } from "./release-velocity";
 export type { ReleaseRule, ReleaseSample } from "./release-velocity";

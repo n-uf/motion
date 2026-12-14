@@ -49,10 +49,19 @@ import type { ModifierKey, Modifiers } from "./types";
 /** Which side of the current page a swipe heads to. */
 export type SwipeSide = "prev" | "next";
 
+/** Which input drives a paged swipe. */
+export type SwipeInput = "touch" | "wheel" | "mouse";
+
 /** Tunables of the paged swipe. */
 export interface PagedSwipeConfig {
-  /** px of travel before an armed swipe tracks. Default 24. */
+  /** Fallback px of travel before an armed swipe tracks when `thresholds[input]` is unset. Default 24. */
   readonly threshold: number;
+  /**
+   * Optional per-input start thresholds (px), overriding `threshold` for that input. Omitted `"touch"` and `"wheel"`
+   * fall back to `threshold`; omitted `"mouse"` defaults to `Math.min(threshold, 8)`. Non-finite values fall back;
+   * negative values clamp to 0.
+   */
+  readonly thresholds?: Partial<Record<SwipeInput, number>>;
   /** The share of the page size that commits at the end. Default 0.35. */
   readonly commitFraction: number;
   /** px/ms: a peak speed towards the target that commits at the end. Default 0.6. */
@@ -82,6 +91,14 @@ export interface PagedSwipeConfig {
 }
 
 const FLICK_REST_DEFAULT = 100;
+const DEFAULT_MOUSE_THRESHOLD = 8;
+
+function thresholdFor(config: PagedSwipeConfig, input: SwipeInput): number {
+  const fallback = Number.isFinite(config.threshold) ? Math.max(0, config.threshold) : PAGED_SWIPE_DEFAULTS.threshold;
+  const specific = config.thresholds?.[input];
+  if (specific !== undefined && Number.isFinite(specific)) return Math.max(0, specific);
+  return input === "mouse" ? Math.min(fallback, DEFAULT_MOUSE_THRESHOLD) : fallback;
+}
 
 /** Defaults of {@link PagedSwipeConfig}. */
 export const PAGED_SWIPE_DEFAULTS: PagedSwipeConfig = {
@@ -114,7 +131,6 @@ export interface PagedSwipeContext {
 /** The context before the host has said anything. */
 export const PAGED_SWIPE_EMPTY_CONTEXT: PagedSwipeContext = { hasPrev: false, hasNext: false, size: null, blocked: false, scrolledAt: null };
 
-type Input = "wheel" | "touch";
 interface Base {
   readonly context: PagedSwipeContext;
   /** −1 to 1; negative towards `prev`. */
@@ -133,17 +149,17 @@ export type PagedSwipeState =
     })
   | (Base & {
       readonly phase: "armed";
-      readonly input: Input;
-      /** Where the finger went down (touch). */
+      readonly input: SwipeInput;
+      /** Where the pointer went down (`touch` or `mouse`). */
       readonly origin: { readonly x: number; readonly y: number };
-      /** Wheel travel along the swipe and across it so far. */
+      /** Travel along the swipe and across it so far. */
       readonly travel: number;
       readonly cross: number;
       readonly last: number;
     })
   | (Base & {
       readonly phase: "tracking";
-      readonly input: Input;
+      readonly input: SwipeInput;
       readonly origin: { readonly x: number; readonly y: number };
       readonly travel: number;
       readonly last: number;
@@ -161,7 +177,7 @@ export type PagedSwipeState =
     })
   | (Base & {
       readonly phase: "settling";
-      readonly input: Input;
+      readonly input: SwipeInput;
       readonly outcome: "commit" | "cancel";
       readonly ended: number;
       readonly lastWheel: number;
@@ -193,6 +209,10 @@ export type PagedSwipeInput =
   | { readonly type: "touch-start"; readonly x: number; readonly y: number; readonly t: number; readonly size?: number; readonly claimed?: boolean }
   | { readonly type: "touch-move"; readonly x: number; readonly y: number; readonly t: number; readonly canScrollFurther?: boolean; readonly size?: number }
   | { readonly type: "touch-end"; readonly t: number }
+  /** A pointer drag went down; `claimed`: content keeps its gestures (`data-swipe-keep`), never arms. */
+  | { readonly type: "mouse-start"; readonly x: number; readonly y: number; readonly t: number; readonly size?: number; readonly claimed?: boolean }
+  | { readonly type: "mouse-move"; readonly x: number; readonly y: number; readonly t: number; readonly canScrollFurther?: boolean; readonly size?: number }
+  | { readonly type: "mouse-end"; readonly t: number }
   | { readonly type: "tick"; readonly t: number }
   | { readonly type: "settled" }
   | { readonly type: "cancel" }
@@ -260,7 +280,7 @@ const samplesOf = (s: Tracking, config: PagedSwipeConfig): ReadonlyArray<Release
  * way into tracking, and every move while tracking, builds the state here, so each tracked sample is recorded once
  * (`before`: the samples so far, none on the way in).
  */
-function track(c: PagedSwipeContext, held: PagedSwipeContext, input: Input, origin: { x: number; y: number }, travel: number, t: number, peak: number, sampleSize: number | undefined, config: PagedSwipeConfig, before: ReadonlyArray<ReleaseSample> = []): PagedSwipeState {
+function track(c: PagedSwipeContext, held: PagedSwipeContext, input: SwipeInput, origin: { x: number; y: number }, travel: number, t: number, peak: number, sampleSize: number | undefined, config: PagedSwipeConfig, before: ReadonlyArray<ReleaseSample> = []): PagedSwipeState {
   const progress = swipeProgress(travel, sizeOf(held, sampleSize, config), held, config.wrap);
   const samples = addReleaseSample(before, { t, travel }, releaseWindowOf(config.releaseWindow));
   return { phase: "tracking", context: c, held, input, origin, travel, last: t, peak, progress, target: sideOf(progress), samples };
@@ -311,16 +331,18 @@ export function pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput
   }
   if (event.type === "cancel") {
     // Settling too: a host that will never send `settled` (it went away mid-transition) must not leave it stuck. A
-    // committing settle still takes its lockout, and a lockout runs out on its own: a cancel that skipped it would let
-    // the trackpad's momentum commit a second time.
-    if (state.phase === "settling" && state.outcome === "commit") return { phase: "lockout", context: state.context, until: state.ended + config.lockout, lastWheel: state.lastWheel, progress: 0, target: null };
+    // committing settle still takes its lockout for touch/wheel, while mouse has no momentum to swallow.
+    if (state.phase === "settling" && state.outcome === "commit") {
+      if (state.input === "mouse") return idle(state.context);
+      return { phase: "lockout", context: state.context, until: state.ended + config.lockout, lastWheel: state.lastWheel, progress: 0, target: null };
+    }
     if (state.phase === "armed" || state.phase === "settling") return idle(state.context);
     if (state.phase === "tracking") return giveUp(state, state.context);
     return state;
   }
   if (event.type === "scrolled") {
     const c: PagedSwipeContext = { ...state.context, scrolledAt: event.t };
-    // A finger's swipe yields to the scroll; a wheel run is judged by its own samples.
+    // A finger's swipe yields to the scroll; a wheel run or mouse drag ignores it.
     if (state.phase === "armed" && state.input === "touch") return idle(c);
     if (state.phase === "tracking" && state.input === "touch") return giveUp(state, c);
     return { ...state, context: c };
@@ -336,13 +358,17 @@ export function pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput
         const side = arming(state.context, main, cross, config, wheelGates(event, config));
         const c = withSize(state.context, event.size);
         if (side === null) return idle(c, event.t, true);
-        if (Math.abs(main) >= config.threshold) return track(c, c, "wheel", { x: 0, y: 0 }, main, event.t, 0, event.size, config);
+        if (Math.abs(main) >= thresholdFor(config, "wheel")) return track(c, c, "wheel", { x: 0, y: 0 }, main, event.t, 0, event.size, config);
         return { phase: "armed", context: c, input: "wheel", origin: { x: 0, y: 0 }, travel: main, cross, last: event.t, progress: 0, target: null };
       }
       if (event.type === "touch-start") {
         // A claimed start, or one right after a scroll (a flick that ran it to its end), is the page's until it lifts.
         if (state.context.blocked || event.claimed === true || scrolledRecently(state.context, event.t, config)) return state;
         return { phase: "armed", context: withSize(state.context, event.size), input: "touch", origin: { x: event.x, y: event.y }, travel: 0, cross: 0, last: event.t, progress: 0, target: null };
+      }
+      if (event.type === "mouse-start") {
+        if (state.context.blocked || event.claimed === true) return state;
+        return { phase: "armed", context: withSize(state.context, event.size), input: "mouse", origin: { x: event.x, y: event.y }, travel: 0, cross: 0, last: event.t, progress: 0, target: null };
       }
       return state;
     }
@@ -358,32 +384,45 @@ export function pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput
         const crossTravel = state.cross + cross;
         // The run as a whole must stay along the swipe.
         if (Math.abs(crossTravel) > Math.abs(travel) / 2) return idle(c, event.t, true);
-        if (Math.abs(travel) < config.threshold) return { ...state, context: c, travel, cross: crossTravel, last: event.t };
+        if (Math.abs(travel) < thresholdFor(config, "wheel")) return { ...state, context: c, travel, cross: crossTravel, last: event.t };
         return track(c, c, "wheel", state.origin, travel, event.t, towards(main, event.t - state.last, sideOf(travel)), event.size, config);
       }
-      if (event.type === "touch-move") {
-        if (state.input !== "touch") return state;
+      if (event.type === "touch-move" || event.type === "mouse-move") {
+        const kind: "touch" | "mouse" = event.type === "touch-move" ? "touch" : "mouse";
+        if (state.input !== kind) return state;
         const main = y ? state.origin.y - event.y : state.origin.x - event.x;
         const cross = y ? event.x - state.origin.x : event.y - state.origin.y;
-        // Finger jitter.
-        if (Math.hypot(main, cross) < config.threshold) return { ...state, last: event.t };
+        const limit = thresholdFor(config, kind);
+        const dist = Math.hypot(main, cross);
+        // Finger jitter stays bit-identical to 26.11.64; mouse keeps sub-threshold travel for frame-delta entry velocity.
+        if (dist < limit || (limit === 0 && dist === 0)) {
+          return kind === "mouse" ? { ...state, travel: main, cross, last: event.t } : { ...state, last: event.t };
+        }
         const side = arming(state.context, main, cross, config, { ctrl: false, modifierHeld: true, canScrollFurther: event.canScrollFurther ?? false, band: config.band });
-        // Across the swipe, or nowhere to go: the page owns this touch until it ends.
         if (side === null) return idle(state.context);
         const c = withSize(state.context, event.size);
-        return track(c, c, "touch", state.origin, main, event.t, towards(main, event.t - state.last, side), event.size, config);
+        const step = kind === "mouse" ? main - state.travel : main;
+        return track(c, c, kind, state.origin, main, event.t, towards(step, event.t - state.last, side), event.size, config);
       }
       if (event.type === "tick") return state.input === "wheel" && event.t - state.last >= config.idle ? idle(state.context) : state;
-      if (event.type === "touch-end") return state.input === "touch" ? idle(state.context) : state;
+      if (event.type === "touch-end" || event.type === "mouse-end") {
+        return state.input === (event.type === "touch-end" ? "touch" : "mouse") ? idle(state.context) : state;
+      }
       if (event.type === "touch-start") {
         if (event.claimed === true || scrolledRecently(state.context, event.t, config)) return idle(state.context);
         return { ...state, context: withSize(state.context, event.size), input: "touch", origin: { x: event.x, y: event.y }, travel: 0, cross: 0, last: event.t };
       }
+      if (event.type === "mouse-start") {
+        if (state.input !== "mouse") return state;
+        if (event.claimed === true) return idle(state.context);
+        return { ...state, context: withSize(state.context, event.size), origin: { x: event.x, y: event.y }, travel: 0, cross: 0, last: event.t };
+      }
       return state;
     }
     case "tracking": {
-      if (event.type === "wheel" || event.type === "touch-move") {
-        if (state.input !== (event.type === "wheel" ? "wheel" : "touch")) return state;
+      if (event.type === "wheel" || event.type === "touch-move" || event.type === "mouse-move") {
+        const kind: SwipeInput = event.type === "wheel" ? "wheel" : event.type === "touch-move" ? "touch" : "mouse";
+        if (state.input !== kind) return state;
         const travel =
           event.type === "wheel" ? state.travel + (y ? event.dy : event.dx) : y ? state.origin.y - event.y : state.origin.x - event.x;
         const side = sideOf(travel);
@@ -395,17 +434,21 @@ export function pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput
         return track(state.context, state.held, state.input, state.origin, travel, event.t, peak, event.size, config, samplesOf(state, config));
       }
       if (event.type === "tick") return state.input === "wheel" && event.t - state.last >= config.idle ? end(state, event.t, config) : state;
-      if (event.type === "touch-end") {
-        if (state.input !== "touch") return state;
-        // A finger that rested before it lifted isn't flicking.
+      if (event.type === "touch-end" || event.type === "mouse-end") {
+        const kind: SwipeInput = event.type === "touch-end" ? "touch" : "mouse";
+        if (state.input !== kind) return state;
+        // A pointer that rested before it lifted isn't flicking.
         return end(event.t - state.last > (config.flickRest ?? FLICK_REST_DEFAULT) ? { ...state, peak: 0 } : state, event.t, config);
       }
       return state;
     }
     case "settling": {
       if (event.type === "settled") {
-        if (state.outcome === "commit") return { phase: "lockout", context: state.context, until: state.ended + config.lockout, lastWheel: state.lastWheel, progress: 0, target: null };
-        return idle(state.context, state.lastWheel, false);
+        if (state.outcome === "commit") {
+          if (state.input === "mouse") return idle(state.context);
+          return { phase: "lockout", context: state.context, until: state.ended + config.lockout, lastWheel: state.lastWheel, progress: 0, target: null };
+        }
+        return state.input === "mouse" ? idle(state.context) : idle(state.context, state.lastWheel, false);
       }
       if (event.type === "wheel") return { ...state, lastWheel: event.t };
       return state;
@@ -420,6 +463,11 @@ export function pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput
       // scroll) doesn't end the lockout.
       if (event.type === "touch-start") {
         if (event.claimed === true || scrolledRecently(state.context, event.t, config)) return state;
+        return pagedSwipeReducer(idle(state.context), event, config);
+      }
+      // A mouse drag is not wheel momentum either: if unclaimed and unblocked, start immediately.
+      if (event.type === "mouse-start") {
+        if (state.context.blocked || event.claimed === true) return state;
         return pagedSwipeReducer(idle(state.context), event, config);
       }
       return state;
