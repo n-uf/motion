@@ -7,6 +7,10 @@ package, the docking model shipped as `@n-uf/placement/scene` and `/scene/cases`
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.20
+
+No changes in `@n-uf/docking`. Released in step with `@n-uf/motion` and `@n-uf/placement`, which share the version.
+
 ## 26.12.19
 
 - **Added: dynamic vertical side-bar boundary placement (`DockState.sideBars`, `DockEdge.sideBar`, `SideBarPlace`).** Vertical toolbars can now dock on `left` and `right` sides at any vertical panel boundary (the outer edge of a side's panels, the seam between adjacent docked panel columns, and the inner canvas-facing edge) while horizontal `top` and `bottom` bars keep their existing `span` behavior.
