@@ -1,1 +1,0 @@
-- **Fixed:** `pagedSwipeOn` no longer sends `cancel` on `touchcancel` (or a second finger) for a press the swipe ignored or already released, so a stray cancel cannot end a swipe that is still settling or a wheel swipe in progress.

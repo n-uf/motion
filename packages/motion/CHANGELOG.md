@@ -5,6 +5,11 @@ within the month), the same scheme as `@n-uf/hypr-tiling`.
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.20
+
+- **Fixed:** `pagedSwipeOn` no longer sends `cancel` on `touchcancel` (or a second finger) for a press the swipe ignored or already released, so a stray cancel cannot end a swipe that is still settling or a wheel swipe in progress.
+- **Added:** Per-input `thresholds` (`Partial<Record<SwipeInput, number>>`) and first-class `"mouse"` swipe input (`SwipeInput`, `mouse-start`, `mouse-move`, `mouse-end`) in `createPagedSwipe` / `pagedSwipeReducer`, plus structural `SWIPE_MOUSE_EVENT` (`"swipe-mouse"`), `dispatchSwipeMouse`, `SwipeMouseDetail`, `SwipeEventTarget`, and `PagedSwipeOnOptions.mouse` in `@n-uf/motion/browser` so hosts can start mouse drags at `Math.min(threshold, 8)` (default `8 px`) with immediate lift while keeping real finger and wheel thresholds separate.
+
 ## 26.12.19
 
 No changes in `@n-uf/motion`. Released in step with `@n-uf/placement` and `@n-uf/docking`, which share the version.
