@@ -1,0 +1,178 @@
+/**
+ * Start ratios from natural sizes (`naturalRatios`, `splitLeast` in src/tiling/natural.ts, src/tiling/spare.ts) and
+ * their red controls: each mutant breaks one part of a rule, and a named assertion in
+ * test/tiling-natural-ratios.test.ts has to fail on it. Run with the repository's mutant runner (scripts/mutants.mjs):
+ *
+ *   node scripts/natural-ratios-mutants.mjs            every mutant (in the package's folder)
+ *   node scripts/natural-ratios-mutants.mjs 1 3        these
+ *   node scripts/natural-ratios-mutants.mjs control    none: the tests as they are, all green
+ */
+import { startVitest } from "vitest/node";
+import { runMutants } from "../../../scripts/mutants.mjs";
+
+const TEST_FILE = "test/tiling-natural-ratios.test.ts";
+const natural = "src/tiling/natural.ts";
+const spare = "src/tiling/spare.ts";
+const layout = "src/tiling/layout.ts";
+const decision = "src/tiling/split-decision.ts";
+
+const MUTANTS = [
+  // The one order, and the spare.
+  {
+    n: 1,
+    what: "natural-fits: spare given to a pane that doesn't grow",
+    patches: [[spare, "const group = (grows ? 0 : 2) + (natural > 0 ? 0 : 1);", "const group = natural > 0 ? 0 : 1;"]],
+    by: [TEST_FILE, /natural-fits: the spare by the growing natural sizes/],
+  },
+  {
+    n: 2,
+    what: "natural-shape-free: spare shared by the sides' natural sizes, not by the growing panes'",
+    patches: [
+      [natural, "return held(firstOfRoom(room, heldFill(lowA, [claimsA.fill]), heldFill(lowB, [claimsB.fill])));", "return held(lowA + shareOf(room - lowA - lowB, lowA, lowB));"],
+    ],
+    by: [TEST_FILE, /natural-shape-free: pane/],
+  },
+  {
+    n: 3,
+    what: "natural-short: shared in proportion to the natural sizes, not by the same share given up",
+    patches: [[natural, "return held(lowA + shareOf(room - lowA - lowB, highA - lowA, highB - lowB));", "return held(shareOf(room, highA, highB));"]],
+    by: [TEST_FILE, /natural-short: a/],
+  },
+  {
+    n: 4,
+    what: "pin-last-in-outer: a pin gives in the natural tier",
+    patches: [[natural, "(c: Claims): number => c.least, (c: Claims): number => c.pin, ", "(c: Claims): number => c.least, "]],
+    by: [TEST_FILE, /pin-last-in-outer: the (natural sizes give, the pin nothing|pin is cut only)/],
+  },
+  {
+    n: 5,
+    what: "left-alone: a ratio for a split under which nothing asks",
+    patches: [[natural, "if (!claimsA.asks && !claimsB.asks) return undefined;", ""]],
+    by: [TEST_FILE, /left-alone: no ratio for/],
+  },
+  {
+    n: 6,
+    what: "natural-net: the net left out of the solve",
+    patches: [[natural, "ratioBounds(extent, gutter, a, b);", "ratioBounds(extent, gutter, { ...a, net: false }, b);"]],
+    by: [TEST_FILE, /natural-net: the ratio/],
+  },
+  {
+    n: 7,
+    what: "drawn-as-solved: the net left out of the solve",
+    patches: [[natural, "ratioBounds(extent, gutter, a, b);", "ratioBounds(extent, gutter, { ...a, net: false }, b);"]],
+    by: [TEST_FILE, /drawn-as-solved: drawn at its ratio/],
+  },
+  {
+    n: 8,
+    what: "natural-skips-fixed: a ratio for a split a pin decides",
+    patches: [[natural, 'if (fixed && decideSplit(extent, gutter, undefined, a, b).step !== "squeezed") return undefined;', ""]],
+    by: [TEST_FILE, /natural-skips-fixed: a pinned split/],
+  },
+  {
+    n: 9,
+    what: "natural-reads-no-ratio: a stored ratio read",
+    patches: [[natural, "return (length + gutter / 2) / extent;", "return Math.min((length + gutter / 2) / extent, node.ratio ?? 1);"]],
+    by: [TEST_FILE, /natural-reads-no-ratio/],
+  },
+  {
+    n: 10,
+    what: "natural-absent-byte-equal: a natural size read by the ordinary layout",
+    patches: [[layout, "let d = decideSplit(extent, gutter, tree.ratio, a, b);", 'let d = decideSplit(extent, gutter, "natural" in ctx.options ? 0.5 : tree.ratio, a, b);']],
+    by: [TEST_FILE, /natural-absent-byte-equal: naturals in the options/],
+  },
+  {
+    n: 11,
+    what: "natural-one-least: the least size read from the floors",
+    patches: [[natural, "const least = Math.max(need, leastOf(layout.min, node.pane, tree)[dimOf(axis)]);", "const least = need;"]],
+    by: [TEST_FILE, /natural-one-least/],
+  },
+  {
+    n: 12,
+    what: "least-short: the least sizes' tier left out",
+    patches: [[natural, "(c: Claims): number => c.least, (c: Claims): number => c.pin, ", ""]],
+    by: [TEST_FILE, /least-short: a/],
+  },
+  {
+    n: 13,
+    what: "natural-squeeze: a short room halved, not shared by the needs",
+    patches: [[natural, "if (nA + nB > room) return shareOf(room, nA, nB);", "if (nA + nB > room) return room / 2;"]],
+    by: [TEST_FILE, /natural-squeeze: a/],
+  },
+  {
+    n: 14,
+    what: "drawn-as-solved: a folded side asks for its open pane alone, without the spine",
+    patches: [[natural, "const taken = alongIt ? open.taken : 0;", "const taken = 0;"]],
+    by: [TEST_FILE, /drawn-as-solved: a folded side asks for its open pane and the spine/],
+  },
+
+  {
+    n: 24,
+    what: "natural-absent-byte-equal: the ordinary layout moved, where least sizes beside a pin don't fit",
+    patches: [[decision, "(a + b > 0 ? (amount * a) / (a + b) : amount / 2);", "amount / 2;"]],
+    by: [TEST_FILE, /natural-absent-byte-equal: as before/],
+  },
+
+  // A pinned split in a short room.
+  {
+    n: 15,
+    what: "natural-pinned-short-room: no ratio for a pinned split in a short room",
+    patches: [[natural, 'if (fixed && decideSplit(extent, gutter, undefined, a, b).step !== "squeezed") return undefined;', "if (fixed) return undefined;"]],
+    by: [TEST_FILE, /natural-pinned-short-room: the squeeze by needs/],
+  },
+  {
+    n: 16,
+    what: "natural-pinned-short-room: a ratio for a split a kept length decides",
+    patches: [[natural, '.step !== "squeezed") return undefined;', '.step === "fixed") return undefined;']],
+    by: [TEST_FILE, /natural-pinned-short-room: a kept side/],
+  },
+
+  // Caps.
+  {
+    n: 17,
+    what: "natural-max-cap: the spare shared without the caps, so a capped growing pane's spills onto the pane beside it",
+    patches: [[spare, "(i === group ? upTo(free, cap - natural) : flat)", "(i === group ? free : flat)"]],
+    by: [TEST_FILE, /natural-max-cap: (nothing to the pane that doesn't grow|the capped pane at its cap)/],
+  },
+  {
+    n: 18,
+    what: "natural-max-cap: a natural size over the cap",
+    patches: [[natural, "paneFill(Math.min(Math.max(least, asked), cap), cap, takes)", "paneFill(Math.max(least, asked), cap, takes)"]],
+    by: [TEST_FILE, /natural-max-cap: a natural size over its cap reads as the cap/],
+  },
+  {
+    n: 19,
+    what: "natural-max-cap: with both sides at their caps, the first held at its cap",
+    patches: [[natural, "return shareOf(room, effCapA, effCapB);", "return effCapA;"]],
+    by: [TEST_FILE, /natural-max-cap: (shared by the caps|surplus by the caps)/],
+  },
+
+  // Nested collapsed panes.
+  {
+    n: 20,
+    what: "natural-nested-kept: a kept pane counted where no pane grows",
+    patches: [[natural, "fill: fixedFill(fixed.length), asks };", "fill: paneFill(fixed.length, Infinity, false), asks };"]],
+    by: [TEST_FILE, /natural-nested-kept: (A|B) at its length|natural-nested-kept: the open pane takes the rest/],
+  },
+  {
+    n: 21,
+    what: "natural-nested-kept: a kept pane counted as asking",
+    patches: [[natural, "const asks = !single && claimsOf(child, axis, split).asks;", "const asks = claimsOf(child, axis, split).asks;"]],
+    by: [TEST_FILE, /natural-nested-kept: (only the outer split has a ratio|nothing asks)/],
+  },
+
+  // The least length.
+  {
+    n: 22,
+    what: "split-least: a pin counted at its length",
+    patches: [[natural, "return usable(fixed) && fixed.keep ? fixed.length : least(child);", "return usable(fixed) ? fixed.length : least(child);"]],
+    by: [TEST_FILE, /split-least: by the rule/],
+  },
+  {
+    n: 23,
+    what: "split-least: a split's own gap and the handle ignored",
+    patches: [[natural, "return side(node.a) + needs.gutter(node) + side(node.b);", "return side(node.a) + px(options.gap) + side(node.b);"]],
+    by: [TEST_FILE, /split-least: by the rule/],
+  },
+];
+
+await runMutants({ startVitest, packagePath: "packages/placement", mutants: MUTANTS });

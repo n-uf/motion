@@ -101,6 +101,27 @@ export function ratioFitExtent(needA: number, needB: number, gutter: number, net
   return Math.min((upper + g / 2) / (1 - NET_SHARE), capLower + upper + g);
 }
 
+/** The first side's part of `amount` shared in proportion to `a : b`; half of it where both are 0. @internal */
+export const shareOf = (amount: number, a: number, b: number): number => (a + b > 0 ? (amount * a) / (a + b) : amount / 2);
+
+/**
+ * The bounds a split that a ratio decides lands its sides in, on an extent `E` with a gutter `g`: each side's effective
+ * cap (`max(need, least, max)`) and its need raised by the net (`decideSplit`, step 4). @internal
+ */
+export function ratioBounds(E: number, g: number, a: SplitSide, b: SplitSide): { readonly nA: number; readonly nB: number; readonly effCapA: number; readonly effCapB: number } {
+  const floors = a.need !== undefined || b.need !== undefined;
+  const needA = px(a.need);
+  const needB = px(b.need);
+  const capA = capPx(a.max);
+  const capB = capPx(b.max);
+  const rawNet = floors && a.net !== false && b.net !== false ? Math.max(0, NET_SHARE * E - g / 2) : 0;
+  const effCapA = Math.max(needA, px(a.least), capA);
+  const effCapB = Math.max(needB, px(b.least), capB);
+  const nA = Math.max(needA, Math.min(rawNet, effCapA));
+  const nB = Math.max(needB, Math.min(rawNet, effCapB));
+  return { nA, nB, effCapA, effCapB };
+}
+
 /**
  * One split's decision, the ladder, tested in this order (E the extent, g the gutter, room = E − g):
  *
@@ -189,15 +210,11 @@ export function decideSplit(extent: number, gutter: number, ratio: number | unde
     const over = ownLeast - own + (otherLeast - other);
     const length =
       ownLeast + otherLeast > room && over > 0
-        ? own + (Math.max(0, room - own - other) * (ownLeast - own)) / over
+        ? own + shareOf(Math.max(0, room - own - other), ownLeast - own, otherLeast - other)
         : Math.min(Math.max(lead.length, own), room - otherLeast);
     return sides(first ? length : room - length, "fixed", false);
   }
-  const rawNet = floors && a.net !== false && b.net !== false ? Math.max(0, NET_SHARE * E - g / 2) : 0;
-  const effCapA = Math.max(needA, px(a.least), capA);
-  const effCapB = Math.max(needB, px(b.least), capB);
-  const nA = Math.max(needA, Math.min(rawNet, effCapA));
-  const nB = Math.max(needB, Math.min(rawNet, effCapB));
+  const { nA, nB, effCapA, effCapB } = ratioBounds(E, g, a, b);
   if (nA + nB > room + FIT * E) return short(nA, nB, true);
   if (effCapA + effCapB < room) {
     const lo = (effCapA + g / 2) / E;
