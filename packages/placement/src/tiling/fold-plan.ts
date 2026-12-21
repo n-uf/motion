@@ -18,11 +18,9 @@ import type { Rect, Size } from "../geometry";
 import type { Axis, Side } from "../side";
 import type { SplitFold, SplitFoldGeometry } from "./fold";
 import { countRule, FoldSteps, leastKeeping, type FoldKept, type FoldStep } from "./fold-steps";
-import { aimNeeds, askOnce, askOnceMax, laySplitTree, leastOf, Needs, type AimedSplitOptions, type FixedLength, type MinLength, type SplitGeometry, type SplitLayout } from "./layout";
+import { aimNeeds, askOnce, askOnceMax, laySplitTree, leastOf, Needs, type AimedSplitOptions, type Branch, type FixedLength, type MinLength, type SplitGeometry, type SplitLayout } from "./layout";
 import { panesOf, type Split } from "./split";
 import { capPx } from "./split-decision";
-
-type Branch<K> = Exclude<Split<K>, { readonly pane: K }>;
 
 /** A length along each axis. */
 interface Lengths {
@@ -47,7 +45,7 @@ interface OpenRail {
   readonly boundary: number;
 }
 
-type OpenRails = Readonly<Partial<Record<Side, OpenRail>>>;
+export type OpenRails = Readonly<Partial<Record<Side, OpenRail>>>;
 
 /** One side of a folded split laid out as the open one: its box, its room and rails, and what the spine takes. */
 interface OpenLayout {
@@ -61,10 +59,13 @@ interface OpenLayout {
   readonly taken: number;
 }
 
-/** A node as decided, before it is drawn: what folds, and the forms each kept split's sides chose. */
-type Decided<K> =
+/**
+ * A node as decided, before it is drawn: what folds, and the forms each kept split's sides chose. A tree with no fold
+ * is all panes (a master split is one) and kept splits.
+ */
+export type Decided<K> =
   | { readonly kind: "pane"; readonly node: Split<K> }
-  | { readonly kind: "kept"; readonly node: Branch<K>; readonly pair: FoldKept; readonly a: Decided<K>; readonly b: Decided<K> }
+  | { readonly kind: "kept"; readonly node: Branch<K>; readonly a: Decided<K>; readonly b: Decided<K> }
   | {
       readonly kind: "fold";
       readonly node: Branch<K>;
@@ -76,7 +77,8 @@ type Decided<K> =
 
 type DecidedFold<K> = Extract<Decided<K>, { kind: "fold" }>;
 
-const NO_RAILS: OpenRails = {};
+/** No rail open: an area's own edges. */
+export const NO_RAILS: OpenRails = {};
 const NONE: ReadonlySet<Side> = new Set<Side>();
 const EDGES: readonly Side[] = ["left", "right", "top", "bottom"];
 
@@ -167,31 +169,38 @@ const wholeRoom = (rect: Rect): Room => ({ counted: { x: rect.width, y: rect.hei
 /** `lengths` with `axis` set to `value`. */
 const withLength = (lengths: Lengths, axis: Axis, value: number): Lengths => (axis === "x" ? { x: value, y: lengths.y } : { x: lengths.x, y: value });
 
+/** A tree's folds as decided in an area, and what a walk that draws or solves the tree reads of them (`planFold`). */
+export interface FoldPlan<K> {
+  /** The tree as decided: what folds, and the forms each kept split's sides chose. */
+  readonly root: Decided<K>;
+  /** The need along `axis` of the forms `decided` chose, measured by `boundary`. */
+  readonly chosenNeed: (decided: Decided<K>, axis: Axis, boundary: Split<K> | null) => number;
+  /** The upper cap along `axis` of the forms `decided` chose, measured by `boundary`. Asked only with `max`. */
+  readonly chosenCap: (decided: Decided<K>, axis: Axis, boundary: Split<K> | null) => number;
+  /** The upper cap of a direct child of a kept split, its fixed length read. Asked only with `max`. */
+  readonly sideCapOf: (child: Decided<K>, axis: Axis, parent: Branch<K>) => number;
+  /** A kept split's side as its layout reads it: its fixed length and its net. */
+  readonly sideOf: (child: Split<K>, split: Branch<K>) => { readonly fixed: FixedLength | undefined; readonly net: boolean };
+  /** A kept split laid out in `rect` on its sides' needs and caps, from its stored ratio, or from `solved`. */
+  readonly layOutKept: (
+    node: Branch<K>,
+    rect: Rect,
+    a: number,
+    b: number,
+    caps?: readonly [number, number],
+    drawing?: boolean,
+    solved?: number,
+  ) => { geometry: SplitGeometry; a: Rect; b: Rect };
+  /** `side` of a folded split laid out as the open one. */
+  readonly openLayout: (node: Branch<K>, side: "a" | "b", rect: Rect, room: Room, rails: OpenRails, foldIndex: number) => OpenLayout;
+}
+
 /**
- * `tree` laid out in `area` with `fold`: see the module's comment. Where nothing folds and every kept split is drawn at
- * the ratio the layout without the fold draws it at, the panes and splits are that layout's (fresh maps), the needs
- * those the fold chose.
+ * What folds in `tree` laid out in `area`, no ratio read, and what a walk that draws it reads: the needs and caps the
+ * forms chose, a kept split laid out from its ratio, a folded split's open side. `foldLayout` draws from it, and
+ * `naturalRatios` solves on it. `min` and `max` in `options` are already asked once.
  */
-export function foldLayout<K>(
-  tree: Split<K> | null,
-  area: Rect,
-  given: AimedSplitOptions<K>,
-  fold: SplitFold<K>,
-  ratios: Map<Split<K>, number> | null = null,
-  short: Set<Split<K>> | null = null,
-): SplitLayout<K> {
-  // `min` and `max` asked each pane once per tree for the whole fold, across every layout it makes.
-  const options: AimedSplitOptions<K> =
-    given.min || given.max
-      ? { ...given, ...(given.min ? { min: askOnce(given.min) } : {}), ...(given.max ? { max: askOnceMax(given.max) } : {}) }
-      : given;
-  const plainRatios = new Map<Split<K>, number>();
-  const plainShort = new Set<Split<K>>();
-  const base = laySplitTree(tree, area, options, plainRatios, plainShort);
-  if (!tree) return { ...base, spines: new Map(), folds: [] };
-  /** Each kept split's ratio in effect as drawn, by node, into `ratios` (when asked); those drawn in a short room. */
-  const drawnRatios = new Map<Split<K>, number>();
-  const drawnShort = new Set<Split<K>>();
+export function planFold<K>(tree: Split<K>, area: Rect, options: AimedSplitOptions<K>, fold: SplitFold<K>): FoldPlan<K> {
   /** The least sizes of the tree's sides, where the host gives `min`. */
   const leastNeeds = options.min ? new Needs(options, px(options.gap), px(options.handle), tree) : null;
   /** A change's solve (`AimedSplitOptions`): the needs under the aim's floors, on the whole tree. */
@@ -199,16 +208,8 @@ export function foldLayout<K>(
   const yields = options.aim?.yields;
   const steps = new FoldSteps(tree, options, fold);
   const order = fold.order;
-  const targetOrder = fold.targetOrder ?? order;
-  const weight = (pane: K): number => fold.weight?.(pane) ?? 1;
   const spine = px(fold.spine);
   const gapOf = (split: Branch<K>): number => (split.gap === undefined ? px(options.gap) : px(split.gap));
-
-  const panes = new Map<K, Rect>();
-  const splits = new Map<string, SplitGeometry>();
-  const folds: SplitFoldGeometry<K>[] = [];
-  /** Whether a kept split is drawn at another ratio than the layout without the fold draws it at. */
-  const drawnAt = { moved: false };
 
   /** A child's length across its split, as the host fixes it (above 0), else null. */
   const pinAcross = (child: Split<K>, split: Branch<K>): number | null => {
@@ -221,10 +222,18 @@ export function foldLayout<K>(
     return pin === null ? across : Math.min(pin, across);
   };
 
+  /** A kept split's side as the layout reads it: its fixed length and its net. */
+  const sideOf = (child: Split<K>, split: Branch<K>): { fixed: FixedLength | undefined; net: boolean } => {
+    const axis = split.axis!;
+    const fixed = options.fixed?.(child, axis);
+    const kept = !!fixed?.keep && usable(fixed.length);
+    return { fixed, net: kept || (options.floor ? options.floor(child, axis, split).net !== false : true) };
+  };
+
   /**
-   * A kept split laid out in `rect` from its ratio, on the needs `a` and `b`, each side's net and fixed length as the
-   * layout reads them, each child's length across, and (when drawing with `options.max`) each side's chosen upper cap:
-   * the split layout's own arithmetic for one split.
+   * A kept split laid out in `rect` from its ratio (`solved`, when given, in its place), on the needs `a` and `b`, each
+   * side's net and fixed length as the layout reads them, each child's length across, and (when drawing with
+   * `options.max`) each side's chosen upper cap: the split layout's own arithmetic for one split.
    */
   const layOutKept = (
     node: Branch<K>,
@@ -233,20 +242,17 @@ export function foldLayout<K>(
     b: number,
     caps?: readonly [number, number],
     drawing = false,
+    solved?: number,
   ): { geometry: SplitGeometry; a: Rect; b: Rect } => {
     const axis = node.axis!;
-    const sideOf = (child: Split<K>): { fixed: FixedLength | undefined; net: boolean } => {
-      const fixed = options.fixed?.(child, axis);
-      const kept = !!fixed?.keep && usable(fixed.length);
-      return { fixed, net: kept || (options.floor ? options.floor(child, axis, node).net !== false : true) };
-    };
-    const sides = { a: sideOf(node.a), b: sideOf(node.b) };
+    const sides = { a: sideOf(node.a, node), b: sideOf(node.b, node) };
     const one: Split<0 | 1> = {
       id: "s",
       a: { pane: 0 },
       b: { pane: 1 },
       axis,
       ...(node.ratio !== undefined ? { ratio: node.ratio } : {}),
+      ...(solved !== undefined ? { ratio: solved } : {}),
       ...(node.gap !== undefined ? { gap: node.gap } : {}),
     };
     const second = (child: Split<0 | 1>): boolean => "pane" in child && child.pane === 1;
@@ -411,7 +417,7 @@ export function foldLayout<K>(
     // The second side's box with the first at its chosen need: no divider draws it longer than what the first leaves.
     const bRect = layOutKept(node, rect, aNeed, bLeast).b;
     const b = decide(node.b, bRect, sideRoom(node.b, Math.max(0, roomLength - aNeed), aNeed), rails);
-    return { kind: "kept", node, pair: verdict, a, b };
+    return { kind: "kept", node, a, b };
   };
 
   const chosen = new WeakMap<Decided<K>, Map<Split<K> | null, Partial<Record<Axis, number>>>>();
@@ -493,6 +499,44 @@ export function foldLayout<K>(
     return cap;
   };
 
+  return { root: decide(tree, area, wholeRoom(area), NO_RAILS), chosenNeed, chosenCap, sideCapOf, sideOf, layOutKept, openLayout };
+}
+
+/**
+ * `tree` laid out in `area` with `fold`: see the module's comment. Where nothing folds and every kept split is drawn at
+ * the ratio the layout without the fold draws it at, the panes and splits are that layout's (fresh maps), the needs
+ * those the fold chose.
+ */
+export function foldLayout<K>(
+  tree: Split<K> | null,
+  area: Rect,
+  given: AimedSplitOptions<K>,
+  fold: SplitFold<K>,
+  ratios: Map<Split<K>, number> | null = null,
+  short: Set<Split<K>> | null = null,
+): SplitLayout<K> {
+  // `min` and `max` asked each pane once per tree for the whole fold, across every layout it makes.
+  const options: AimedSplitOptions<K> =
+    given.min || given.max
+      ? { ...given, ...(given.min ? { min: askOnce(given.min) } : {}), ...(given.max ? { max: askOnceMax(given.max) } : {}) }
+      : given;
+  const plainRatios = new Map<Split<K>, number>();
+  const plainShort = new Set<Split<K>>();
+  const base = laySplitTree(tree, area, options, plainRatios, plainShort);
+  if (!tree) return { ...base, spines: new Map(), folds: [] };
+  /** Each kept split's ratio in effect as drawn, by node, into `ratios` (when asked); those drawn in a short room. */
+  const drawnRatios = new Map<Split<K>, number>();
+  const drawnShort = new Set<Split<K>>();
+  const { root, chosenNeed, sideCapOf, layOutKept, openLayout } = planFold(tree, area, options, fold);
+  const targetOrder = fold.targetOrder ?? fold.order;
+  const weight = (pane: K): number => fold.weight?.(pane) ?? 1;
+
+  const panes = new Map<K, Rect>();
+  const splits = new Map<string, SplitGeometry>();
+  const folds: SplitFoldGeometry<K>[] = [];
+  /** Whether a kept split is drawn at another ratio than the layout without the fold draws it at. */
+  const drawnAt = { moved: false };
+
   /** Draws `decided` in `rect`: a kept split from its ratio on the chosen needs and caps of its sides. */
   const draw = (decided: Decided<K>, rect: Rect, enclosing: readonly number[], rails: OpenRails): void => {
     if (decided.kind === "fold") {
@@ -553,7 +597,7 @@ export function foldLayout<K>(
     draw(decided.sides[decided.open].decided, layout.openRect, [...enclosing, index], layout.openRails);
   };
 
-  draw(decide(tree, area, wholeRoom(area), NO_RAILS), area, [], NO_RAILS);
+  draw(root, area, [], NO_RAILS);
 
   // Each rail's segments. A rail holding more than one fold is shared by its folds, by the panes that show in each (at
   // least 1); each fold's spine by its panes that show, in reading order. A pane that shows nothing has none, as the

@@ -252,7 +252,8 @@ const MUTANTS = [
     n: 36,
     what: "a kept split drawn on the count's pair, not its sides' chosen needs",
     patches: [
-      [plan, "const laid = layOutKept(node, rect, chosenNeed(decided.a, axis, node), chosenNeed(decided.b, axis, node), caps, true);", "const laid = layOutKept(node, rect, decided.pair.a, decided.pair.b, caps, true);"],
+      [plan, 'return { kind: "kept", node, a, b };', 'return { kind: "kept", node, a, b, pair: verdict };'],
+      [plan, "const laid = layOutKept(node, rect, chosenNeed(decided.a, axis, node), chosenNeed(decided.b, axis, node), caps, true);","const laid = layOutKept(node, rect, decided.pair.a, decided.pair.b, caps, true);"],
     ],
     by: [LAYOUT, /needs are the chosen pair/],
   },

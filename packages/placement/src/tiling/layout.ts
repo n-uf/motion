@@ -294,7 +294,8 @@ interface Ctx<K> {
   readonly aim: Needs<K> | null;
 }
 
-type Branch<K> = Exclude<Split<K>, { readonly pane: K }>;
+/** A node that splits its rect in two. @internal */
+export type Branch<K> = Exclude<Split<K>, { readonly pane: K }>;
 
 /** A map from node to a map of keys, made on first use. */
 const slot = <K, V>(maps: Map<Split<K>, Map<string, V>>, node: Split<K>): Map<string, V> => {
@@ -490,7 +491,7 @@ export class Needs<K> {
   }
 
   /** The upper cap of `node` along `axis` from what it holds, measured by `split`. */
-  private capWithin(node: Split<K>, axis: Axis, split: Split<K> | null): number {
+  capWithin(node: Split<K>, axis: Axis, split: Split<K> | null): number {
     const ownNeed = this.options.floor && split !== null ? this.of(node, axis, split) : 0;
     if ("pane" in node) {
       const dim = axis === "x" ? "width" : "height";
@@ -607,6 +608,56 @@ function layMaster<K>(tree: Extract<Split<K>, { a: unknown }>, master: MasterOpt
 }
 
 /**
+ * Each side of `tree` (a split along `axis`, whose length across is `cross`) across it: a child with a fixed length
+ * shorter than the cross extent takes it from the start; the others, and a longer one, take the whole cross extent.
+ * @internal
+ */
+export function acrossOf<K>(tree: Branch<K>, axis: Axis, cross: number, options: SplitOptions<K>): readonly [number, number] {
+  const lenA = options.fixedAcross?.(tree.a, axis);
+  const lenB = options.fixedAcross?.(tree.b, axis);
+  const acrossA = usable(lenA) && lenA < cross ? lenA : cross;
+  const acrossB = usable(lenB) && lenB < cross ? lenB : cross;
+  return [acrossA, acrossB];
+}
+
+/**
+ * Each side of `tree`, a split along `axis`, as its decision reads it: its fixed length, and with floors its need and
+ * its net (a kept side has none); with `min`, where a fixed length that is not kept may decide the split, its least
+ * size; with `max`, on a split with an axis, its cap. @internal
+ */
+export function sidesOf<K>(tree: Branch<K>, axis: Axis, ctx: { readonly options: SplitOptions<K>; readonly needs: Needs<K> }): readonly [SplitSide, SplitSide] {
+  const pinned = !!ctx.options.min && [tree.a, tree.b].some((c) => usable(ctx.needs.fixed(c, axis)?.length));
+  const hasMax = !!ctx.options.max && tree.axis !== undefined;
+  const sideOf = (child: Split<K>): SplitSide => {
+    const fixed = ctx.needs.fixed(child, axis);
+    const sideLeast = pinned ? { least: ctx.needs.least(child, axis, tree) } : {};
+    const sideMax = hasMax ? { max: ctx.needs.cap(child, axis, tree) } : {};
+    if (!ctx.options.floor) return { fixed, ...sideLeast, ...sideMax };
+    const kept = !!fixed?.keep && usable(fixed.length);
+    return { fixed, need: ctx.needs.side(child, axis, tree), net: kept || ctx.needs.floor(child, axis, tree).net !== false, ...sideLeast, ...sideMax };
+  };
+  return [sideOf(tree.a), sideOf(tree.b)];
+}
+
+/** The boxes of a split's two sides in `area`, as `d` decides it along `axis`, each its own length `across`. @internal */
+export function sideBoxes(area: Rect, axis: Axis, gutter: number, d: SplitDecision, across: readonly [number, number]): readonly [Rect, Rect] {
+  const x = axis === "x";
+  const extent = x ? area.width : area.height;
+  const origin = x ? area.x : area.y;
+  // The second side starts after the first and the gutter; under the gap rule, half a gutter past the ratio's middle.
+  const startB = d.step === "no-room" ? origin + Math.max(0, extent) : d.step === "ratio" ? origin + extent * d.ratio + gutter / 2 : origin + d.a + gutter;
+  return x
+    ? [
+        { x: area.x, y: area.y, width: d.a, height: across[0] },
+        { x: startB, y: area.y, width: d.b, height: across[1] },
+      ]
+    : [
+        { x: area.x, y: area.y, width: across[0], height: d.a },
+        { x: area.x, y: startB, width: across[1], height: d.b },
+      ];
+}
+
+/**
  * Lays `tree` out in `area`. `owned` says `area` is a rect this layout made itself (a split's child), so a pane or a
  * split may keep it as its own; the caller's rect (the root) is copied, never kept.
  */
@@ -626,13 +677,7 @@ function lay<K>(tree: Split<K> | null, area: Rect, ctx: Ctx<K>, owned: boolean):
   const origin = x ? area.x : area.y;
   const cross = x ? area.height : area.width;
   const gutter = ctx.needs.gutter(tree);
-  const { fixedAcross, floor } = ctx.options;
-  // Across the split a child with a fixed length shorter than the cross extent takes it from the start; the others,
-  // and a longer one, take the whole cross extent.
-  const lenA = fixedAcross?.(tree.a, axis);
-  const lenB = fixedAcross?.(tree.b, axis);
-  const acrossA = usable(lenA) && lenA < cross ? lenA : cross;
-  const acrossB = usable(lenB) && lenB < cross ? lenB : cross;
+  const across = acrossOf(tree, axis, cross, ctx.options);
 
   // An expand's solve: the sides that hold the opening line along this split, and what the line needs of them.
   const yieldsAlong = ctx.options.aim?.yields;
@@ -641,22 +686,9 @@ function lay<K>(tree: Split<K> | null, area: Rect, ctx: Ctx<K>, owned: boolean):
   const least = ctx.options.aim?.least ?? (yields && ctx.options.min ? (child: Split<K>): number => ctx.needs.leastOn(child, axis, tree, yields, aimSide) : undefined);
   // The most the opening line can take in a side holding it, its sides at what the stored layout gives them at most.
   const cap = ctx.options.aim?.cap ?? (yields && ctx.options.min ? (child: Split<K>): number => ctx.needs.capOn(child, axis, tree, yields, (s) => ctx.options.aim?.stored?.get(s)) : undefined);
-  // Each side as the decision reads it: its fixed length, and with floors its need and its net (a kept side has none);
-  // with `min`, where a fixed length that is not kept may decide the split, its least size. A split no ratio decides
-  // is decided as the next layout decides it, so an expand's solve changes nothing there.
-  const pinned = !!ctx.options.min && [tree.a, tree.b].some((c) => usable(ctx.needs.fixed(c, axis)?.length));
-  const hasMax = !!ctx.options.max && tree.axis !== undefined;
-  const sideOf = (child: Split<K>): SplitSide => {
-    const fixed = ctx.needs.fixed(child, axis);
-    const sideLeast = pinned ? { least: ctx.needs.least(child, axis, tree) } : {};
-    const sideMax = hasMax ? { max: ctx.needs.cap(child, axis, tree) } : {};
-    if (!floor) return { fixed, ...sideLeast, ...sideMax };
-    const kept = !!fixed?.keep && usable(fixed.length);
-    return { fixed, need: ctx.needs.side(child, axis, tree), net: kept || ctx.needs.floor(child, axis, tree).net !== false, ...sideLeast, ...sideMax };
-  };
-  const a = sideOf(tree.a);
-  const b = sideOf(tree.b);
-  const sideCaps: readonly [number, number] | null = hasMax ? [a.max!, b.max!] : null;
+  // A split no ratio decides is decided as the next layout decides it, so an expand's solve changes nothing there.
+  const [a, b] = sidesOf(tree, axis, ctx);
+  const sideCaps: readonly [number, number] | null = a.max !== undefined && b.max !== undefined ? [a.max, b.max] : null;
   let d = decideSplit(extent, gutter, tree.ratio, a, b);
   // A change's solve: where the class reads the ratio, the ratio the aim chooses, drawn as this class draws it.
   // A split with no room past its gutter draws both sides at 0 whatever its ratio: it reads none. An aim chooses none
@@ -673,22 +705,14 @@ function lay<K>(tree: Split<K> | null, area: Rect, ctx: Ctx<K>, owned: boolean):
   ctx.options.sides?.set(tree, [d.a, d.b]);
   ctx.ratios?.set(tree, d.ratio);
   if (d.step === "squeezed" && !roomless) ctx.short?.add(tree);
-  // The second side starts after the first and the gutter; under the gap rule, half a gutter past the ratio's middle.
-  const startB = d.step === "no-room" ? origin + Math.max(0, extent) : d.step === "ratio" ? origin + extent * d.ratio + gutter / 2 : origin + d.a + gutter;
   // The geometry is built only for a named split and only when the caller asked for it (`layoutSplitTree`).
   if (tree.id !== undefined && ctx.splits !== null) {
     const divider = d.divider ? strip(area, x, origin + extent * d.ratio, gutter) : null;
-    const needs: readonly [number, number] | null = floor ? [a.need!, b.need!] : null;
+    const needs: readonly [number, number] | null = ctx.options.floor ? [a.need!, b.need!] : null;
     const caps: readonly [number, number] | null = sideCaps !== null && (sideCaps[0] < Infinity || sideCaps[1] < Infinity) ? sideCaps : null;
     ctx.splits.set(tree.id, { rect: owned ? area : { ...area }, axis, ratio: d.ratio, divider, step: d.step, needs, caps });
   }
-  const lengthA = d.a;
-  const lengthB = d.b;
-  if (x) {
-    lay(tree.a, { x: area.x, y: area.y, width: lengthA, height: acrossA }, ctx, true);
-    lay(tree.b, { x: startB, y: area.y, width: lengthB, height: acrossB }, ctx, true);
-  } else {
-    lay(tree.a, { x: area.x, y: area.y, width: acrossA, height: lengthA }, ctx, true);
-    lay(tree.b, { x: area.x, y: startB, width: acrossB, height: lengthB }, ctx, true);
-  }
+  const [boxA, boxB] = sideBoxes(area, axis, gutter, d, across);
+  lay(tree.a, boxA, ctx, true);
+  lay(tree.b, boxB, ctx, true);
 }
