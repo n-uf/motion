@@ -1282,6 +1282,56 @@ describe("natural-max-cap: spare beside a cap", () => {
     }
   });
 
+  it("a cross-along-cross sandwich stays continuous across its plateau", () => {
+    for (const reversed of [false, true]) {
+      for (const net of [false, true]) {
+        const inner = reversed ? y("s2", p("E"), x("s3", p("A"), p("B"))) : y("s2", x("s3", p("A"), p("B")), p("E"));
+        const tree = y("s0", x("s1", inner, p("C")), p("D"));
+        const mk = (natC: number): NaturalRatiosOptions<string> => ({
+          gap: 0,
+          floor: () => ({ min: 0, net }),
+          min: () => sized(0),
+          natural: (k) => sized(k === "A" ? 100 : k === "B" ? 20 : k === "C" ? natC : k === "D" ? 40 : 10),
+          grows: (k, axis) => axis === "y" && (k === "A" || k === "B" || k === "D"),
+          fixedAcross: (child, axis) => (axis === "x" && "pane" in child && child.pane === "A" ? 110 : undefined),
+        });
+        const at11999 = solve(tree, box(300, 210), mk(119.99));
+        const at120 = solve(tree, box(300, 210), mk(120));
+        near(at11999.length("D", "y"), 73.34, "natural-max-cap: cross-along-cross continuous across plateau");
+        near(at11999.length("B", "y"), 126.66, "natural-max-cap: cross-along-cross B at 119.99");
+        near(at11999.length("C", "y"), 136.66, "natural-max-cap: cross-along-cross C at 119.99");
+        near(at120.length("D", "y"), 220 / 3, "natural-max-cap: cross-along-cross D at 120");
+        expect(Math.abs(at120.length("D", "y") - at11999.length("D", "y")), "natural-max-cap: cross-along-cross step bound").toBeLessThanOrEqual(0.01 + 1e-6);
+      }
+    }
+  });
+
+  it("a pinned subtree preserves its least-size reservation for a neighboring pin", () => {
+    for (const reversed of [false, true]) {
+      for (const net of [false, true]) {
+        for (const floorMin of [0, 10]) {
+          const inner = reversed ? x("s3", p("B"), p("A")) : x("s3", p("A"), p("B"));
+          const tree = y("s0", y("s1", y("s2", inner, p("C")), p("D")), p("E"));
+          const s = solve(tree, box(300, 400), {
+            gap: 0,
+            floor: () => ({ min: floorMin, net }),
+            min: (k) => sized(k === "A" ? 150 : 50),
+            natural: (k) => sized(k === "A" ? 150 : k === "E" ? 100 : 50),
+            grows: (k, axis) => axis === "y" && k === "E",
+            fixed: (child, axis) =>
+              axis === "y" && "id" in child && child.id === "s3" ? { length: 50 } : axis === "y" && "pane" in child && child.pane === "D" ? { length: 100 } : undefined,
+            fixedAcross: (child, axis) => (axis === "x" && "pane" in child && child.pane === "A" ? 50 : undefined),
+          });
+          near(s.length("A", "y"), 50, "natural-max-cap: pinned subtree A at fixedAcross");
+          near(s.length("B", "y"), 50, "natural-max-cap: pinned subtree B at min");
+          near(s.length("C", "y"), 150, "natural-max-cap: pinned subtree C at sibling least");
+          near(s.length("D", "y"), 100, "natural-max-cap: pinned subtree preserves neighboring pin");
+          near(s.length("E", "y"), 100, "natural-max-cap: pinned subtree E at natural");
+        }
+      }
+    }
+  });
+
   it("a net-lifted row with a capped grower stays continuous across its plateau", () => {
     const tree = y("s0", x("s1", p("A"), p("B")), p("C"));
     const options: NaturalRatiosOptions<string> = {

@@ -291,8 +291,9 @@ export function naturalRatios<K>(tree: Split<K> | null, area: Rect, options: Nat
     if (fixed.keep) return { least: fixed.length, pin: fixed.length, fill: fixedFill(fixed.length), asks };
     const own = "pane" in child.node ? leastOf(layout.min, child.node.pane, tree)[dimOf(axis)] : single ? 0 : claimsOf(child, axis, split).least;
     const need = reading.need(child, axis, split);
-    const pin = Math.max(need, fixed.length);
-    return { least: Math.max(need, Math.min(own, pin)), pin, fill: fixedFill(pin), asks };
+    const least = Math.max(need, "pane" in child.node ? Math.min(own, fixed.length) : own);
+    const pin = Math.max(least, fixed.length);
+    return { least, pin, fill: fixedFill(pin), asks };
   };
 
   /** The ratio of a kept split `extent` long along `axis`, or undefined where its own stands. */

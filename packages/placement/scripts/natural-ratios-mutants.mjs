@@ -194,7 +194,7 @@ const MUTANTS = [
   {
     n: 28,
     what: "natural-max-cap: heldFill trims top instead of bottom, keeping capped growers active",
-    patches: [[spare, "rise = largerOf(rise, after(segs, length - prev));", "rise = largerOf(rise, upTo(segs, reach[p]! - length));"]],
+    patches: [[spare, "const rest = after(segs, left);", "const rest = upTo(segs, top - left);"]],
     by: [TEST_FILE, /natural-max-cap: remaining column grower shares spare equally/],
   },
   {
@@ -242,8 +242,32 @@ const MUTANTS = [
   {
     n: 34,
     what: "natural-max-cap: heldFill does not flatten nested cross-axis contributors",
-    patches: [[spare, "const flat = parts.flatMap((part) => part.parts ?? [part]);", "const flat = parts;"]],
-    by: [TEST_FILE, /natural-max-cap: nested cross splits match/],
+    patches: [[spare, 'if (fill.kind === "held") return heldFill(length, fill.parts);', 'if (fill.kind === "held") return consumeFill(fill, skip);']],
+    by: [TEST_FILE, /natural-max-cap: (nested cross splits match|cross-along-cross continuous across plateau)/],
+  },
+  {
+    n: 35,
+    what: "natural-max-cap: liftFill does not recompose along-axis fills containing cross splits",
+    patches: [
+      [
+        spare,
+        "return alongFill(liftFill(fill.a, x), liftFill(fill.b, y), fill.gutter, fill.net, fill.capA, fill.capB);",
+        "return consumeFill(fill, skip);",
+      ],
+    ],
+    by: [TEST_FILE, /natural-max-cap: cross-along-cross continuous across plateau/],
+  },
+  {
+    n: 36,
+    what: "natural-max-cap: sideClaims caps pinned subtree least at pin length",
+    patches: [
+      [
+        natural,
+        'const least = Math.max(need, "pane" in child.node ? Math.min(own, fixed.length) : own);',
+        "const least = Math.max(need, Math.min(own, fixed.length));",
+      ],
+    ],
+    by: [TEST_FILE, /natural-max-cap: pinned subtree (C at sibling least|preserves neighboring pin)/],
   },
 ];
 
