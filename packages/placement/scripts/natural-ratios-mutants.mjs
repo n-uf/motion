@@ -233,8 +233,8 @@ const MUTANTS = [
     patches: [
       [
         natural,
-        "return { ...claims, fill: capFill(claims.fill, Math.max(claims.pin, limit)) };",
-        "return { least: Math.min(claims.least, limit), pin: Math.min(claims.pin, limit), fill: capFill(claims.fill, limit), asks: claims.asks };",
+        "return { ...claims, fill: capFill(claims.fill, Math.max(claims.pin, limit)), flex: 0 };",
+        "return { ...claims, least: Math.min(claims.least, limit), pin: Math.min(claims.pin, limit), fill: capFill(claims.fill, limit), flex: 0 };",
       ],
     ],
     by: [TEST_FILE, /natural-max-cap: fixed-across pin (B at sibling least|C keeps pin above min)/],
@@ -242,7 +242,7 @@ const MUTANTS = [
   {
     n: 34,
     what: "natural-max-cap: heldFill does not flatten nested cross-axis contributors",
-    patches: [[spare, 'if (fill.kind === "held") return heldFill(length, fill.parts);', 'if (fill.kind === "held") return consumeFill(fill, skip);']],
+    patches: [[spare, 'if (fill.kind === "held") return heldFill(length, fill.parts, maxGroup);', 'if (fill.kind === "held") return consumeFill(fill, skip);']],
     by: [TEST_FILE, /natural-max-cap: (nested cross splits match|cross-along-cross continuous across plateau)/],
   },
   {
@@ -251,7 +251,7 @@ const MUTANTS = [
     patches: [
       [
         spare,
-        "return alongFill(liftFill(fill.a, x), liftFill(fill.b, y), fill.gutter, fill.net, fill.capA, fill.capB);",
+        "return alongFill(la, lb, fill.gutter, fill.net, fill.capA, fill.capB, maxGroup, fill.net ? { start, a0: ax, b0: by, risesA: la.rises, risesB: lb.rises } : undefined);",
         "return consumeFill(fill, skip);",
       ],
     ],
@@ -286,6 +286,24 @@ const MUTANTS = [
     what: "natural-max-cap: surplus beyond caps weights by total cap instead of flexible cap",
     patches: [[natural, "const wA = claimsA.flex + claimsB.flex > 0 ? claimsA.flex : effCapA;", "const wA = effCapA;"]],
     by: [TEST_FILE, /natural-max-cap: surplus beyond caps grouping/],
+  },
+  {
+    n: 40,
+    what: "natural-max-cap: consumeRises drops leading plateau zeros in later growth groups",
+    patches: [[spare, "if (keepLeadingZero) idx++;", "if (keepLeadingZero && g === from) idx++;"]],
+    by: [TEST_FILE, /natural-max-cap: net plateau continuous across growth groups/],
+  },
+  {
+    n: 41,
+    what: "natural-max-cap: acrossClaims keeps flex weight under fixedAcross",
+    patches: [
+      [
+        natural,
+        "return { ...claims, fill: capFill(claims.fill, Math.max(claims.pin, limit)), flex: 0 };",
+        "return { ...claims, fill: capFill(claims.fill, Math.max(claims.pin, limit)) };",
+      ],
+    ],
+    by: [TEST_FILE, /natural-max-cap: fixed-across unreachable cap keeps surplus unchanged/],
   },
 ];
 

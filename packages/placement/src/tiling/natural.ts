@@ -55,7 +55,7 @@ interface Claims {
   readonly fill: Fill;
   /** Whether a pane under it asks for anything along the axis: one with no fixed length there that has a natural size or grows. */
   readonly asks: boolean;
-  /** Flexible upper-cap weight for surplus beyond caps (0 for fixed/kept/gutters/master/unaxised; summed along, max across). */
+  /** Flexible upper-cap weight for surplus beyond caps (0 for fixed/kept/fixed-across/gutters/master/unaxised; summed along, max across). */
   readonly flex: number;
 }
 
@@ -292,7 +292,7 @@ export function naturalRatios<K>(tree: Split<K> | null, area: Rect, options: Nat
     const claims = claimsOf(child, axis, boundary);
     const limit = px(layout.fixedAcross?.(child.node, split.axis!));
     if (!(limit > 0)) return claims;
-    return { ...claims, fill: capFill(claims.fill, Math.max(claims.pin, limit)) };
+    return { ...claims, fill: capFill(claims.fill, Math.max(claims.pin, limit)), flex: 0 };
   };
 
   /** The claims of `child`, a direct child of `split`, which runs along `axis`: its fixed length first. */

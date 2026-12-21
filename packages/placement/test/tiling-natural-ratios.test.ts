@@ -1376,6 +1376,106 @@ describe("natural-max-cap: spare beside a cap", () => {
     }
   });
 
+  it("a net-driven split preserves follower plateau continuity across growth groups", () => {
+    for (const reversed of [false, true]) {
+      for (const useAcross of [true, false]) {
+        const inner = reversed ? y("s1", p("C"), x("s2", p("A"), p("B"))) : y("s1", x("s2", p("A"), p("B")), p("C"));
+        const tree = y("s0", inner, p("D"));
+        const solveCase = (capC: number) =>
+          solve(tree, box(300, 2600), {
+            gap: 0,
+            floor: () => ({ min: 0, net: true }),
+            min: () => sized(0),
+            natural: (k) => sized(k === "A" ? 100 : k === "B" ? 10 : k === "C" ? 1900 : 200),
+            max: (k) => (k === "C" ? sized(capC) : !useAcross && k === "A" ? sized(110) : undefined),
+            grows: (k, axis) => axis === "y" && k === "C",
+            ...(useAcross ? { fixedAcross: (child: Tree<string>, axis: Axis) => (axis === "x" && "pane" in child && child.pane === "A" ? 110 : undefined) } : {}),
+          });
+        const base = solveCase(2090);
+        const baseD = 399 + 1 / 21;
+        near(base.length("D", "y"), baseD, "natural-max-cap: net plateau cross-group base D");
+        near(base.length("B", "y"), 110 + 20 / 21, "natural-max-cap: net plateau cross-group base B");
+        for (const capC of [2090.0000001, 2089.9999999]) {
+          const shifted = solveCase(capC);
+          expect(Math.abs(shifted.length("D", "y") - baseD), "natural-max-cap: net plateau continuous across growth groups").toBeLessThanOrEqual(1e-4);
+        }
+      }
+    }
+  });
+
+  it("an unreachable max under fixedAcross does not shift surplus weights", () => {
+    for (const revX of [false, true]) {
+      for (const revY of [false, true]) {
+        const innerY = revY ? y("s2", p("C"), p("B")) : y("s2", p("B"), p("C"));
+        const innerX = revX ? x("s1", innerY, p("A")) : x("s1", p("A"), innerY);
+        const tree = y("s0", innerX, p("D"));
+        const run = (maxA: number) =>
+          solve(tree, box(300, 800), {
+            gap: 0,
+            floor: () => ({ min: 0, net: false }),
+            min: () => sized(100),
+            natural: () => sized(100),
+            max: (k) => (k === "A" ? sized(maxA) : k === "C" || k === "D" ? sized(100) : undefined),
+            grows: (_, axis) => axis === "y",
+            fixed: (child, axis) => (axis === "y" && "pane" in child && child.pane === "B" ? { length: 200, keep: true } : undefined),
+            fixedAcross: (child, axis) => (axis === "x" && "pane" in child && child.pane === "A" ? 100 : undefined),
+          });
+        for (const maxA of [150, 300]) {
+          const s = run(maxA);
+          near(s.length("A", "y"), 100, "natural-max-cap: fixed-across unreachable cap keeps surplus unchanged A");
+          near(s.length("B", "y"), 200, "natural-max-cap: fixed-across unreachable cap keeps surplus unchanged B");
+          near(s.length("C", "y"), 300, "natural-max-cap: fixed-across unreachable cap keeps surplus unchanged C");
+          near(s.length("D", "y"), 300, "natural-max-cap: fixed-across unreachable cap keeps surplus unchanged D");
+        }
+        const runSub = (maxA: number) =>
+          solve(tree, box(300, 800), {
+            gap: 0,
+            floor: () => ({ min: 0, net: false }),
+            min: (k) => sized(k === "A" ? 50 : 100),
+            natural: (k) => sized(k === "A" ? 50 : 100),
+            max: (k) => (k === "A" ? sized(maxA) : k === "C" || k === "D" ? sized(50) : undefined),
+            grows: (_, axis) => axis === "y",
+            fixed: (child, axis) => (axis === "y" && "pane" in child && child.pane === "B" ? { length: 200, keep: true } : undefined),
+            fixedAcross: (child, axis) => (axis === "x" && "pane" in child && child.pane === "A" ? 100 : undefined),
+          });
+        for (const maxA of [80, 150]) {
+          const s = runSub(maxA);
+          near(s.length("C", "y"), 300, "natural-max-cap: fixed-across sub-limit cap keeps surplus unchanged C");
+          near(s.length("D", "y"), 300, "natural-max-cap: fixed-across sub-limit cap keeps surplus unchanged D");
+        }
+      }
+    }
+  });
+
+  it("deep geometric mixed-growth net trees stay polynomial and draw as solved", () => {
+    const facts = new Map<string, { readonly nat: number; readonly cap: number; readonly grows: boolean }>();
+    let nextId = 0;
+    const mk = (nat: number, mult: number, grows: boolean): Tree<string> => {
+      const id = `g${nextId++}`;
+      facts.set(id, { nat, cap: nat * mult, grows });
+      return p(id);
+    };
+    let w = 0.001;
+    let t: Tree<string> = x("x0", mk(w, 1.1, true), mk(0.1 * w, 1e6, false));
+    for (let i = 0; i < 16; i++) {
+      const v = 20 * w;
+      w = (v / 0.95) * 1.00001;
+      t = x(`x${i + 1}`, y(`y${i + 1}`, t, mk(v, 1.1 + i / 10, true)), mk(w, 1.1, false));
+    }
+    const s = solve(t, box(300, 2600), {
+      gap: 0,
+      floor: () => ({ min: 0, net: true }),
+      min: () => sized(0),
+      natural: (k) => ({ width: 0, height: facts.get(k)!.nat }),
+      max: (k) => ({ width: Infinity, height: facts.get(k)!.cap }),
+      grows: (k, axis) => axis === "y" && facts.get(k)!.grows,
+    });
+    expect(s.ratios.size, "natural-max-cap: deep geometric net solved ratios").toBeGreaterThan(0);
+    for (const [id, ratio] of Object.entries(s.byId)) {
+      near(s.laid.splits.get(id)!.ratio, ratio, `natural-max-cap: deep geometric net drawn ${id}`, 1e-9);
+    }
+  });
+
   it("short-room grouping without floors keeps gutters and kept lengths unshrunk", () => {
     const leftGutter = y("s0", y("s1", p("A"), p("B")), p("C"));
     const rightGutter = y("s0", p("A"), y("s1", p("B"), p("C")));

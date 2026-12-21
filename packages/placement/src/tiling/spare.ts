@@ -181,7 +181,7 @@ function consumeRises(rises: Seg[][], from: number, amount: number, keepLeadingZ
     while (idx < segs.length && left > 0) {
       const seg = segs[idx]!;
       if (seg.slope === 0) {
-        if (keepLeadingZero && g === from) idx++;
+        if (keepLeadingZero) idx++;
         else segs.splice(idx, 1);
         continue;
       }
@@ -194,7 +194,7 @@ function consumeRises(rises: Seg[][], from: number, amount: number, keepLeadingZ
       left -= take;
       segs.splice(idx, 1);
     }
-    if (keepLeadingZero && g === from) {
+    if (keepLeadingZero) {
       while (segs.length > 0 && segs[segs.length - 1]!.slope === 0) segs.pop();
     }
   }
@@ -225,10 +225,19 @@ function consumeFront(segs: Seg[], amount: number): void {
  */
 const GROUPS = 4;
 
+interface NetBase {
+  readonly start: number;
+  readonly a0: number;
+  readonly b0: number;
+  readonly risesA: readonly Rise[];
+  readonly risesB: readonly Rise[];
+}
+
 interface FillBase {
   readonly start: number;
   readonly rises: readonly Rise[];
   readonly hasHeld: boolean;
+  readonly groups: number;
 }
 
 interface LeafFill extends FillBase {
@@ -250,6 +259,7 @@ interface AlongFill extends FillBase {
   readonly net: boolean;
   readonly capA: number;
   readonly capB: number;
+  readonly netBase?: NetBase;
 }
 
 interface LongerFill extends FillBase {
@@ -268,6 +278,9 @@ interface CapFill extends FillBase {
 
 /** A side's length as the spare rises: its `start`, then what each group takes, group by group. */
 export type Fill = LeafFill | HeldFill | AlongFill | LongerFill | CapFill;
+
+/** Bitmask of groups that hold at least one segment. */
+const maskOf = (rises: readonly Rise[]): number => rises.reduce((m, r, i) => (r.length > 0 ? m | (1 << i) : m), 0);
 
 /** The most `fill` can take across every group. */
 function totalTop(fill: Fill): number {
@@ -291,64 +304,93 @@ function consumeFill(fill: Fill, skip: number): Fill {
     left = Number.isFinite(top) ? Math.max(0, left - top) : 0;
     return rest;
   });
-  return { kind: "leaf", start: fill.start + skip, rises, hasHeld: false };
+  return { kind: "leaf", start: fill.start + skip, rises, hasHeld: false, groups: maskOf(rises) };
 }
 
 /** `fill` raised to start at `length`, recomposing any nested cross splits so plateaus stay continuous. */
-function liftFill(fill: Fill, length: number): Fill {
+function liftFill(fill: Fill, length: number, maxGroup = GROUPS - 1): Fill {
   const skip = length - fill.start;
   if (!(skip > 0)) return fill;
   if (skip >= totalTop(fill)) return fixedFill(length);
   if (!fill.hasHeld) return consumeFill(fill, skip);
-  if (fill.kind === "held") return heldFill(length, fill.parts);
-  if (fill.kind === "longer") return longerFill(liftFill(fill.inner, length - fill.taken), fill.taken);
-  if (fill.kind === "cap") return length >= fill.limit ? fixedFill(length) : capFill(liftFill(fill.inner, length), fill.limit);
+  if (fill.kind === "held") return heldFill(length, fill.parts, maxGroup);
+  if (fill.kind === "longer") return longerFill(liftFill(fill.inner, length - fill.taken, maxGroup), fill.taken, maxGroup);
+  if (fill.kind === "cap") return length >= fill.limit ? fixedFill(length) : capFill(liftFill(fill.inner, length, maxGroup), fill.limit, maxGroup);
   const room = length - fill.gutter;
-  let x = firstOfRoom(room, fill.a, fill.b, fill.gutter, fill.net, fill.capA, fill.capB);
+  let x = fill.net
+    ? (walkNetAlong(fill.a, fill.b, fill.gutter, fill.capA, fill.capB, room, GROUPS - 1, fill.netBase) as number)
+    : firstOfRoom(room, fill.a, fill.b);
   if (fill.capA + fill.capB >= room) {
     x = Math.min(Math.max(x, fill.a.start, room - fill.capB), fill.capA, room - fill.b.start);
   }
   const y = room - x;
-  return alongFill(liftFill(fill.a, x), liftFill(fill.b, y), fill.gutter, fill.net, fill.capA, fill.capB);
+  const start = fill.net ? ratioFitExtent(x, y, fill.gutter, true, fill.capA, fill.capB) : length;
+  const ax = fill.net ? Math.max(x, Math.min(fill.capA, NET_SHARE * start - fill.gutter / 2)) : x;
+  const by = fill.net ? Math.max(y, Math.min(fill.capB, NET_SHARE * start - fill.gutter / 2)) : y;
+  const la = liftFill(fill.a, ax, maxGroup);
+  const lb = liftFill(fill.b, by, maxGroup);
+  return alongFill(la, lb, fill.gutter, fill.net, fill.capA, fill.capB, maxGroup, fill.net ? { start, a0: ax, b0: by, risesA: la.rises, risesB: lb.rises } : undefined);
 }
 
 /** A side that takes no spare. */
-export const fixedFill = (length: number): Fill => ({ kind: "leaf", start: length, rises: Array.from({ length: GROUPS }, () => FLAT), hasHeld: false });
+export const fixedFill = (length: number): Fill => ({ kind: "leaf", start: length, rises: Array.from({ length: GROUPS }, () => FLAT), hasHeld: false, groups: 0 });
 
 /** A pane drawn from its `natural` length up to `cap`, sharing the spare by it. */
 export function paneFill(natural: number, cap: number, grows: boolean): Fill {
   const group = (grows ? 0 : 2) + (natural > 0 ? 0 : 1);
   const weight = natural > 0 ? natural : 1;
   const free: Rise = [{ span: Infinity, slope: weight }];
-  return { kind: "leaf", start: natural, rises: fixedFill(natural).rises.map((flat, i) => (i === group ? upTo(free, cap - natural) : flat)), hasHeld: false };
+  return {
+    kind: "leaf",
+    start: natural,
+    rises: fixedFill(natural).rises.map((flat, i) => (i === group ? upTo(free, cap - natural) : flat)),
+    hasHeld: false,
+    groups: cap > natural ? 1 << group : 0,
+  };
 }
 
 /** `fill`, capped so it never grows past `limit` (used for `fixedAcross` on a cross-axis child). */
-export function capFill(fill: Fill, limit: number): Fill {
+export function capFill(fill: Fill, limit: number, maxGroup = GROUPS - 1): Fill {
   if (!Number.isFinite(limit)) return fill;
   if (fill.start >= limit) return fixedFill(limit);
   let left = limit - fill.start;
-  const rises = fill.rises.map((r) => {
-    if (!(left > 0)) return FLAT;
+  const rises = fill.rises.map((r, i) => {
+    if (i > maxGroup || !(left > 0)) return FLAT;
     const cut = upTo(r, left);
     const top = topOf(cut);
     left = Number.isFinite(top) ? Math.max(0, left - top) : 0;
     return cut;
   });
-  if (!fill.hasHeld) return { kind: "leaf", start: fill.start, rises, hasHeld: false };
-  return { kind: "cap", start: fill.start, rises, inner: fill, limit, hasHeld: true };
+  if (!fill.hasHeld || maxGroup < GROUPS - 1) return { kind: "leaf", start: fill.start, rises, hasHeld: false, groups: maskOf(rises) };
+  return { kind: "cap", start: fill.start, rises, inner: fill, limit, hasHeld: true, groups: fill.groups };
+}
+
+/** Computes and caches the net-lifted base rises for two sides along a split. */
+function netBase(a: Fill, b: Fill, gutter: number, capA: number, capB: number, maxGroup: number): NetBase {
+  const start = ratioFitExtent(a.start, b.start, gutter, true, capA, capB);
+  const a0 = Math.max(a.start, Math.min(capA, NET_SHARE * start - gutter / 2));
+  const b0 = Math.max(b.start, Math.min(capB, NET_SHARE * start - gutter / 2));
+  return { start, a0, b0, risesA: liftFill(a, a0, maxGroup).rises, risesB: liftFill(b, b0, maxGroup).rises };
 }
 
 /**
  * Unified net-aware walk for two sides along a split: returns `{ start, rises }` when `targetRoom` is undefined,
  * or the first side's length at `targetRoom` when given.
  */
-function walkNetAlong(a: Fill, b: Fill, gutter: number, capA: number, capB: number, targetRoom?: number): { readonly start: number; readonly rises: readonly Rise[] } | number {
-  const start = ratioFitExtent(a.start, b.start, gutter, true, capA, capB);
-  const a0 = Math.max(a.start, Math.min(capA, NET_SHARE * start - gutter / 2));
-  const b0 = Math.max(b.start, Math.min(capB, NET_SHARE * start - gutter / 2));
-  const remA: Seg[][] = liftFill(a, a0).rises.map((r) => [...r]);
-  const remB: Seg[][] = liftFill(b, b0).rises.map((r) => [...r]);
+function walkNetAlong(
+  a: Fill,
+  b: Fill,
+  gutter: number,
+  capA: number,
+  capB: number,
+  targetRoom?: number,
+  maxGroup = GROUPS - 1,
+  pre?: NetBase,
+): { readonly start: number; readonly rises: readonly Rise[] } | number {
+  const base = pre ?? netBase(a, b, gutter, capA, capB, targetRoom !== undefined ? GROUPS - 1 : maxGroup);
+  const { start, a0, b0 } = base;
+  const remA: Seg[][] = base.risesA.map((r) => [...r]);
+  const remB: Seg[][] = base.risesB.map((r) => [...r]);
   let x = a0;
   let y = b0;
   let extent = start;
@@ -393,7 +435,7 @@ function walkNetAlong(a: Fill, b: Fill, gutter: number, capA: number, capB: numb
   const rises: Rise[] = [];
   for (let i = 0; i < GROUPS; i++) {
     if (targetRoom !== undefined && !(remRoom > 0)) return x;
-    if (!Number.isFinite(extent)) {
+    if ((targetRoom === undefined && i > maxGroup) || !Number.isFinite(extent)) {
       rises.push(FLAT);
       continue;
     }
@@ -479,48 +521,58 @@ function walkNetAlong(a: Fill, b: Fill, gutter: number, capA: number, capB: numb
 }
 
 /** Two sides along their split, and what lies between them (with the net's 5 % lift and growth when `net` is on). */
-export function alongFill(a: Fill, b: Fill, gutter: number, net = false, capA = Infinity, capB = Infinity): Fill {
+export function alongFill(
+  a: Fill,
+  b: Fill,
+  gutter: number,
+  net = false,
+  capA = Infinity,
+  capB = Infinity,
+  maxGroup = GROUPS - 1,
+  pre?: NetBase,
+): Fill {
   const hasHeld = a.hasHeld || b.hasHeld;
+  const groups = a.groups | b.groups;
   if (!net) {
     const start = a.start + b.start + gutter;
-    const rises = a.rises.map((r, i) => sumAlong(r, b.rises[i]!));
-    if (!hasHeld) return { kind: "leaf", start, rises, hasHeld: false };
-    return { kind: "along", start, rises, a, b, gutter, net: false, capA, capB, hasHeld: true };
+    const rises = a.rises.map((r, i) => (i <= maxGroup ? sumAlong(r, b.rises[i]!) : FLAT));
+    if (!hasHeld || maxGroup < GROUPS - 1) return { kind: "leaf", start, rises, hasHeld: false, groups: maskOf(rises) };
+    return { kind: "along", start, rises, a, b, gutter, net: false, capA, capB, hasHeld: true, groups };
   }
-  const res = walkNetAlong(a, b, gutter, capA, capB) as { readonly start: number; readonly rises: readonly Rise[] };
-  if (!hasHeld) return { kind: "leaf", start: res.start, rises: res.rises, hasHeld: false };
-  return { kind: "along", start: res.start, rises: res.rises, a, b, gutter, net: true, capA, capB, hasHeld: true };
+  const base = pre ?? netBase(a, b, gutter, capA, capB, maxGroup);
+  const res = walkNetAlong(a, b, gutter, capA, capB, undefined, maxGroup, base) as { readonly start: number; readonly rises: readonly Rise[] };
+  if (!hasHeld || maxGroup < GROUPS - 1) return { kind: "leaf", start: res.start, rises: res.rises, hasHeld: false, groups: maskOf(res.rises) };
+  return { kind: "along", start: res.start, rises: res.rises, a, b, gutter, net: true, capA, capB, hasHeld: true, groups, netBase: base };
 }
 
 /** `fill`, longer by a fixed `length`. */
-export function longerFill(fill: Fill, length: number): Fill {
+export function longerFill(fill: Fill, length: number, maxGroup = GROUPS - 1): Fill {
   if (length === 0) return fill;
-  if (!fill.hasHeld) return { kind: "leaf", start: fill.start + length, rises: fill.rises, hasHeld: false };
-  return { kind: "longer", start: fill.start + length, rises: fill.rises, inner: fill, taken: length, hasHeld: true };
+  if (!fill.hasHeld || maxGroup < GROUPS - 1) return { kind: "leaf", start: fill.start + length, rises: fill.rises, hasHeld: false, groups: maskOf(fill.rises) };
+  return { kind: "longer", start: fill.start + length, rises: fill.rises, inner: fill, taken: length, hasHeld: true, groups: fill.groups };
 }
 
 /**
  * One side holding `parts` side by side across it, drawn from `start` (none of them starts above it): each part is
  * lifted to `length` when recomposed, and the side takes the largest at each level.
  */
-export function heldFill(start: number, parts: readonly Fill[]): Fill {
-  if (parts.length === 1) return liftFill(parts[0]!, start);
+export function heldFill(start: number, parts: readonly Fill[], maxGroup = GROUPS - 1): Fill {
+  if (parts.length === 1) return liftFill(parts[0]!, start, maxGroup);
   const flat = parts.flatMap((part) => (part.kind === "held" ? part.parts : [part]));
+  const groups = flat.reduce((m, part) => m | part.groups, 0);
   let length = start;
-  let prevLength = -1;
-  let lifted: Fill[] = flat;
   const rises = Array.from({ length: GROUPS }, (_, i) => {
-    if (!Number.isFinite(length)) return FLAT;
-    if (length !== prevLength) {
-      lifted = flat.map((part) => liftFill(part, length));
-      prevLength = length;
-    }
+    if (i > maxGroup || !Number.isFinite(length) || (groups & (1 << i)) === 0) return FLAT;
     let rise = FLAT;
-    for (const part of lifted) rise = largerOf(rise, part.rises[i]!);
+    for (const part of flat) {
+      if ((part.groups & (1 << i)) === 0) continue;
+      rise = largerOf(rise, liftFill(part, length, i).rises[i]!);
+    }
     length += topOf(rise);
     return rise;
   });
-  return { kind: "held", start, rises, parts: flat, hasHeld: true };
+  if (maxGroup < GROUPS - 1) return { kind: "leaf", start, rises, hasHeld: false, groups: maskOf(rises) };
+  return { kind: "held", start, rises, parts: flat, hasHeld: true, groups };
 }
 
 /**
