@@ -5,6 +5,10 @@ within the month), the same scheme as `@n-uf/hypr-tiling`.
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.21
+
+No changes in `@n-uf/motion`. Released in step with `@n-uf/placement` and `@n-uf/docking`, which share the version.
+
 ## 26.12.20
 
 - **Fixed:** `pagedSwipeOn` no longer sends `cancel` on `touchcancel` (or a second finger) for a press the swipe ignored or already released, so a stray cancel cannot end a swipe that is still settling or a wheel swipe in progress.
