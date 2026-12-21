@@ -175,20 +175,20 @@ const MUTANTS = [
   },
   {
     n: 25,
-    what: "natural-max-cap: net lift subtracted from combined split instead of the lifted smaller side",
-    patches: [[natural, "const lift = fitStart - (a.fill.start + b.fill.start + gutter);", "const lift = 0;"]],
+    what: "natural-max-cap: net growth omitted from alongFill",
+    patches: [[natural, "const along = alongFill(a.fill, b.fill, gutter, net, capA, capB);", "const along = alongFill(a.fill, b.fill, gutter);"]],
     by: [TEST_FILE, /natural-max-cap: case A grower at its cap/],
   },
   {
     n: 26,
-    what: "natural-max-cap: heldFill trims top instead of slicing consumed bottom",
-    patches: [[spare, "rise = largerOf(rise, after(part.rises[i]!, length - prev));", "rise = largerOf(rise, upTo(part.rises[i]!, reach[p]! - length));"]],
-    by: [TEST_FILE, /natural-max-cap: remaining column grower shares spare equally/],
+    what: "natural-max-cap: netRise omits 1/0.95 growth factor",
+    patches: [[spare, "const fAt = (t: number): number => (t <= tCross ? c1 + t / NET_KEEP : c2 + t);", "const fAt = (t: number): number => (t <= tCross ? c1 + t : c2 + t);"]],
+    by: [TEST_FILE, /natural-max-cap: case C (smaller side holds 5% net|grower reaches cap under net growth)/],
   },
   {
     n: 27,
-    what: "natural-nested-kept: pinned or kept master split still reads grows and leaks asks",
-    patches: [[natural, 'const single = child.kind === "pane";', 'const single = "pane" in child.node;']],
+    what: "natural-nested-kept: pinned or kept master or unaxised split still reads grows and leaks asks",
+    patches: [[natural, 'const single = child.kind === "pane" || child.node.axis === undefined;', 'const single = "pane" in child.node;']],
     by: [TEST_FILE, /natural-nested-kept: outer split stays left alone/],
   },
 ];

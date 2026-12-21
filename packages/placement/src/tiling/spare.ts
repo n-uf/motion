@@ -3,6 +3,7 @@
  * level, rising from 0 in straight pieces, so two sides meet where their takings add up to the spare. Internal:
  * `naturalRatios` shares a split's spare with it. See docs/placement.md, *Start ratios from natural sizes*.
  */
+import { ratioFitExtent } from "./split-decision";
 
 /**
  * What is taken as the level rises from 0: straight pieces between `points` (`[level, taken]`, the levels rising, the
@@ -71,19 +72,51 @@ function upTo(r: Rise, most: number): Rise {
   return { points: [...points, [at + (most - taken) / slope, most]], slope: 0 };
 }
 
-/** What remains of `r` after `skip` has already been taken from the bottom, re-zeroed at `(0, 0)`. */
-function after(r: Rise, skip: number): Rise {
-  if (!(skip > 0)) return r;
-  if (topOf(r) <= skip) return FLAT;
+/** `max(0, r(u) - by)` at every level `u` (continuous in `by`, never shifts `u`). */
+function shiftDown(r: Rise, by: number): Rise {
+  if (!(by > 0)) return r;
+  if (topOf(r) <= by) return FLAT;
   const { points, slope } = r;
   let i = points.length - 1;
-  while (i > 0 && points[i]![1] > skip) i--;
+  while (i > 0 && points[i]![1] > by) i--;
   const [at, taken] = points[i]!;
   const next = points[i + 1];
   const steep = next === undefined ? slope : (next[1] - taken) / (next[0] - at);
-  const u0 = steep > 0 ? at + (skip - taken) / steep : at;
-  const rest = points.slice(i + 1).filter(([u]) => u > u0).map(([u, t]) => [u - u0, t - skip] as const);
-  return { points: [[0, 0], ...rest], slope };
+  const u0 = steep > 0 ? at + (by - taken) / steep : at;
+  const rest = points.slice(i + 1).filter(([u]) => u > u0).map(([u, t]) => [u, t - by] as const);
+  return u0 > 0 ? { points: [[0, 0], [u0, 0], ...rest], slope } : { points: [[0, 0], ...rest], slope };
+}
+
+const NET_KEEP = 0.95;
+const NET_RATIO = 19;
+
+/** `max(0, min((baseOther + r(u) + gutter/2) / 0.95, capSelf + baseOther + r(u) + gutter) - baseE)` at every level `u`. */
+function netRise(r: Rise, baseOther: number, gutter: number, capSelf: number, baseE: number): Rise {
+  if (r === FLAT) return FLAT;
+  const c1 = (baseOther + gutter / 2) / NET_KEEP;
+  const c2 = capSelf + baseOther + gutter;
+  const tCross = Number.isFinite(capSelf) ? NET_RATIO * (c2 - c1) : Infinity;
+  const fAt = (t: number): number => (t <= tCross ? c1 + t / NET_KEEP : c2 + t);
+  const f0 = fAt(0);
+  const pts: (readonly [number, number])[] = [];
+  const { points, slope } = r;
+  for (let i = 0; i < points.length; i++) {
+    const [u, t] = points[i]!;
+    pts.push([u, fAt(t) - f0]);
+    const next = points[i + 1];
+    if (next !== undefined) {
+      const [uNext, tNext] = next;
+      if (t < tCross && tCross < tNext) {
+        const uCross = u + ((uNext - u) * (tCross - t)) / (tNext - t);
+        if (uCross > u && uCross < uNext) pts.push([uCross, fAt(tCross) - f0]);
+      }
+    } else if (slope > 0 && t < tCross && Number.isFinite(tCross)) {
+      const uCross = u + (tCross - t) / slope;
+      if (uCross > u) pts.push([uCross, fAt(tCross) - f0]);
+    }
+  }
+  const finalSlope = slope === 0 ? 0 : Number.isFinite(tCross) ? slope : slope / NET_KEEP;
+  return shiftDown({ points: pts, slope: finalSlope }, baseE - f0);
 }
 
 /** What `a` takes at the level where `a` and `b` take `amount` together (`amount` at most what both can take). */
@@ -122,8 +155,28 @@ export function paneFill(natural: number, cap: number, grows: boolean): Fill {
   return { start: natural, rises: fixedFill(natural).rises.map((flat, i) => (i === group ? upTo(free, cap - natural) : flat)) };
 }
 
-/** Two sides along their split, and what lies between them. */
-export const alongFill = (a: Fill, b: Fill, gutter: number): Fill => ({ start: a.start + b.start + gutter, rises: a.rises.map((r, i) => sumOf(r, b.rises[i]!)) });
+/** Two sides along their split, and what lies between them (with the net's 5 % lift and growth when `net` is on). */
+export function alongFill(a: Fill, b: Fill, gutter: number, net = false, capA = Infinity, capB = Infinity): Fill {
+  if (!net) return { start: a.start + b.start + gutter, rises: a.rises.map((r, i) => sumOf(r, b.rises[i]!)) };
+  let baseA = a.start;
+  let baseB = b.start;
+  const start = ratioFitExtent(baseA, baseB, gutter, true, capA, capB);
+  let baseE = start;
+  const rises = Array.from({ length: GROUPS }, (_, i) => {
+    if (!Number.isFinite(baseE)) return FLAT;
+    const rA = a.rises[i]!;
+    const rB = b.rises[i]!;
+    const plain = shiftDown(sumOf(rA, rB), baseE - (baseA + baseB + gutter));
+    const onA = netRise(rB, baseB, gutter, capA, baseE);
+    const onB = netRise(rA, baseA, gutter, capB, baseE);
+    const rise = largerOf(plain, largerOf(onA, onB));
+    baseA += topOf(rA);
+    baseB += topOf(rB);
+    baseE += topOf(rise);
+    return rise;
+  });
+  return { start, rises };
+}
 
 /** `fill`, longer by a fixed `length`. */
 export const longerFill = (fill: Fill, length: number): Fill => ({ ...fill, start: fill.start + length });
@@ -139,10 +192,8 @@ export function heldFill(start: number, parts: readonly Fill[]): Fill {
     if (!Number.isFinite(length)) return FLAT;
     let rise = FLAT;
     parts.forEach((part, p) => {
-      const prev = reach[p]!;
-      const top = topOf(part.rises[i]!);
-      reach[p] = prev + top;
-      rise = largerOf(rise, after(part.rises[i]!, length - prev));
+      reach[p]! += topOf(part.rises[i]!);
+      rise = largerOf(rise, upTo(part.rises[i]!, reach[p]! - length));
     });
     length += topOf(rise);
     return rise;
