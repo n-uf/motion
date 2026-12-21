@@ -181,8 +181,8 @@ const MUTANTS = [
   },
   {
     n: 26,
-    what: "natural-max-cap: netRise omits 1/0.95 growth factor",
-    patches: [[spare, "const fAt = (t: number): number => (t <= tCross ? c1 + t / NET_KEEP : c2 + t);", "const fAt = (t: number): number => (t <= tCross ? c1 + t : c2 + t);"]],
+    what: "natural-max-cap: net growth omits 1/0.95 factor",
+    patches: [[spare, "pushSeg(out, dy / wB, wB / NET_KEEP);", "pushSeg(out, dy / wB, wB);"]],
     by: [TEST_FILE, /natural-max-cap: case C (smaller side holds 5% net|grower reaches cap under net growth)/],
   },
   {
@@ -190,6 +190,18 @@ const MUTANTS = [
     what: "natural-nested-kept: pinned or kept master or unaxised split still reads grows and leaks asks",
     patches: [[natural, 'const single = child.kind === "pane" || child.node.axis === undefined;', 'const single = "pane" in child.node;']],
     by: [TEST_FILE, /natural-nested-kept: outer split stays left alone/],
+  },
+  {
+    n: 28,
+    what: "natural-max-cap: heldFill trims top instead of bottom, keeping capped growers active",
+    patches: [[spare, "rise = crossMax(rise, after(segs, length - prev));", "rise = crossMax(rise, upTo(segs, reach[p]! - length));"]],
+    by: [TEST_FILE, /natural-max-cap: remaining column grower shares spare equally/],
+  },
+  {
+    n: 29,
+    what: "natural-max-cap: alongFill skips pre-lifting the smaller side to the 5% net",
+    patches: [[spare, "const a0 = Math.max(a.start, Math.min(capA, 0.05 * start - gutter / 2));", "const a0 = a.start;"]],
+    by: [TEST_FILE, /natural-max-cap: case E capped non-grower stays at natural/],
   },
 ];
 

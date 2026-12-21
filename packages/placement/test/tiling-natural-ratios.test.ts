@@ -1029,6 +1029,73 @@ describe("natural-max-cap: spare beside a cap", () => {
     near(d.length("A", "y"), 53, "natural-max-cap: case D smaller side holds its cap");
     near(d.length("B", "y"), 1020, "natural-max-cap: case D grower reaches cap past transition");
     near(d.length("C", "y"), 200, "natural-max-cap: case D outer pane takes no spare");
+    for (const reversed of [false, true]) {
+      const ordered = y("s0", reversed ? y("s1", p("B"), p("A")) : y("s1", p("A"), p("B")), p("C"));
+      const e = solve(ordered, box(300, 1300), {
+        gap: 0,
+        floor: () => ({ min: 10, net: true }),
+        min: () => sized(10),
+        natural: (k) => sized(k === "A" ? 10 : k === "B" ? 950 : 200),
+        max: (k) => sized(k === "A" ? 100 : k === "B" ? 1000 : 600),
+        grows: (k, axis) => axis === "y" && (k === "A" || k === "C"),
+      });
+      near(e.length("A", "y"), 50 + (100 * 10) / 210, "natural-max-cap: case E net-lifted grower takes spare");
+      near(e.length("B", "y"), 950, "natural-max-cap: case E non-grower stays at natural");
+      near(e.length("C", "y"), 200 + (100 * 200) / 210, "natural-max-cap: case E outer grower shares spare");
+      const eHigh = solve(ordered, box(300, 2400), {
+        gap: 0,
+        floor: () => ({ min: 10, net: true }),
+        min: () => sized(10),
+        natural: (k) => sized(k === "A" ? 10 : k === "B" ? 950 : 200),
+        max: (k) => sized(k === "A" ? 100 : k === "B" ? 1000 : 2000),
+        grows: (k, axis) => axis === "y" && (k === "A" || k === "C"),
+      });
+      near(eHigh.length("A", "y"), 100, "natural-max-cap: case E capped grower stops at cap");
+      near(eHigh.length("B", "y"), 950, "natural-max-cap: case E capped non-grower stays at natural");
+      near(eHigh.length("C", "y"), 1350, "natural-max-cap: case E net-lifted headroom stops at cap");
+      const eGap = solve(ordered, box(300, 1300), {
+        gap: 8,
+        floor: () => ({ min: 10, net: true }),
+        min: () => sized(10),
+        natural: (k) => sized(k === "A" ? 10 : k === "B" ? 950 : 200),
+        max: (k) => sized(k === "A" ? 100 : k === "B" ? 1000 : 600),
+        grows: (k, axis) => axis === "y" && (k === "A" || k === "C"),
+      });
+      const innerStart = (950 + 4) / 0.95;
+      const a0 = 0.05 * innerStart - 4;
+      const spareGap = 1300 - innerStart - 200 - 8;
+      near(eGap.length("A", "y"), a0 + (spareGap * 10) / 210, "natural-max-cap: case E with gap net-lifted grower takes spare");
+      near(eGap.length("B", "y"), 950, "natural-max-cap: case E with gap non-grower stays at natural");
+    }
+    const fOpts: NaturalRatiosOptions<string> = {
+      gap: 0,
+      floor: () => ({ min: 10, net: true }),
+      min: () => sized(10),
+      natural: (k) => sized(k === "A" ? 10 : k === "B" ? 950 : 200),
+      max: (k) => sized(k === "A" ? 100 : k === "B" ? 1000 : 600),
+      grows: (_, axis) => axis === "y",
+    };
+    const f1300 = solve(tree, box(300, 1300), fOpts);
+    const f1400 = solve(tree, box(300, 1400), fOpts);
+    near(f1300.length("B", "y"), 1000, "natural-max-cap: case F B reaches cap at 1300");
+    near(f1400.length("B", "y"), 1000, "natural-max-cap: case F B stays at cap at 1400");
+    expect(f1400.length("A", "y") - f1300.length("A", "y"), "natural-max-cap: case F A keeps growing past B cap").toBeGreaterThan(4);
+  });
+
+  it("a shorter column's already-capped grower drops out above its sibling's natural", () => {
+    const tree = y("s0", x("s1", y("s2", p("A"), p("B")), p("C")), p("D"));
+    const s = solve(tree, box(300, 190), {
+      gap: 0,
+      floor: () => ({ min: 0, net: false }),
+      min: () => sized(0),
+      natural: (k) => sized(k === "C" ? 120 : 50),
+      max: (k) => (k === "A" ? sized(60) : undefined),
+      grows: (k, axis) => axis === "y" && k !== "C",
+    });
+    near(s.length("A", "y"), 60, "natural-max-cap: capped column grower stops at cap");
+    near(s.length("B", "y"), 70, "natural-max-cap: remaining column grower shares spare equally");
+    near(s.length("C", "y"), 130, "natural-max-cap: sibling fills the column height");
+    near(s.length("D", "y"), 60, "natural-max-cap: outer grower shares spare equally");
   });
 
   it("a net-lifted row with a capped grower stays continuous across its plateau", () => {

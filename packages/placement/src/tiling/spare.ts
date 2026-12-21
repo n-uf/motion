@@ -1,134 +1,186 @@
 /**
- * Spare room shared among panes, by water-filling in closed form: what a side takes of the spare is a function of one
- * level, rising from 0 in straight pieces, so two sides meet where their takings add up to the spare. Internal:
- * `naturalRatios` shares a split's spare with it. See docs/placement.md, *Start ratios from natural sizes*.
+ * Spare room shared among panes, by water-filling in closed form: what a side takes of the spare is stored as consecutive
+ * positive-slope segments in one rising level, with no interior flat plateaus, so trimming the bottom and combining two
+ * sides along or across a split stay continuous everywhere. Internal: `naturalRatios` shares a split's spare with it.
+ * See docs/placement.md, *Start ratios from natural sizes*.
  */
 import { ratioFitExtent } from "./split-decision";
 
 /**
- * What is taken as the level rises from 0: straight pieces between `points` (`[level, taken]`, the levels rising, the
- * first `[0, 0]`), then `slope` past the last one. Never falls.
+ * One positive-slope linear segment of a rise: width `span > 0` in level, rate `slope > 0` of taken length per unit
+ * level. Only the last segment of a rise may have `span === Infinity`.
  */
-interface Rise {
-  readonly points: readonly (readonly [number, number])[];
+interface Seg {
+  readonly span: number;
   readonly slope: number;
 }
 
-const FLAT: Rise = { points: [[0, 0]], slope: 0 };
+/** A continuous, strictly increasing sequence of segments (empty when nothing can be taken). */
+type Rise = readonly Seg[];
 
-/** The most a rise takes. */
-const topOf = (r: Rise): number => (r.slope > 0 ? Infinity : r.points[r.points.length - 1]![1]);
-
-/** What `r` takes at `level`. */
-function takenAt(r: Rise, level: number): number {
-  const { points, slope } = r;
-  let i = points.length - 1;
-  while (i > 0 && points[i]![0] > level) i--;
-  const [at, taken] = points[i]!;
-  const next = points[i + 1];
-  if (next === undefined) return taken + slope * (level - at);
-  return taken + ((next[1] - taken) * (level - at)) / (next[0] - at);
-}
-
-/** The levels at which `a` or `b` bends, rising, each once. */
-const bendsOf = (a: Rise, b: Rise): number[] => [...new Set([...a.points, ...b.points].map(([level]) => level))].sort((x, y) => x - y);
-
-/** Both taken at one level: two sides along the split. */
-function sumOf(a: Rise, b: Rise): Rise {
-  if (a === FLAT) return b;
-  if (b === FLAT) return a;
-  return { points: bendsOf(a, b).map((level) => [level, takenAt(a, level) + takenAt(b, level)] as const), slope: a.slope + b.slope };
-}
-
-/** The larger of both at each level: two sides across the split. */
-function largerOf(a: Rise, b: Rise): Rise {
-  if (a === FLAT) return b;
-  if (b === FLAT) return a;
-  const points: (readonly [number, number])[] = [];
-  /** Where the two cross between `from` and `to`, the point there. */
-  const cross = (from: number, to: number): void => {
-    const gapFrom = takenAt(a, from) - takenAt(b, from);
-    const gapTo = to === Infinity ? a.slope - b.slope : takenAt(a, to) - takenAt(b, to);
-    if (!(gapFrom * gapTo < 0)) return;
-    const level = to === Infinity ? from - gapFrom / gapTo : from + ((to - from) * gapFrom) / (gapFrom - gapTo);
-    if (level > from && level < to) points.push([level, Math.max(takenAt(a, level), takenAt(b, level))]);
-  };
-  const bends = bendsOf(a, b);
-  bends.forEach((level, i) => {
-    points.push([level, Math.max(takenAt(a, level), takenAt(b, level))]);
-    cross(level, bends[i + 1] ?? Infinity);
-  });
-  return { points, slope: Math.max(a.slope, b.slope) };
-}
-
-/** `r`, but never more than `most`. */
-function upTo(r: Rise, most: number): Rise {
-  if (topOf(r) <= most) return r;
-  if (!(most > 0)) return FLAT;
-  const points = r.points.filter(([, taken]) => taken < most);
-  const [at, taken] = points[points.length - 1]!;
-  const next = r.points[points.length];
-  const slope = next === undefined ? r.slope : (next[1] - taken) / (next[0] - at);
-  return { points: [...points, [at + (most - taken) / slope, most]], slope: 0 };
-}
-
-/** `max(0, r(u) - by)` at every level `u` (continuous in `by`, never shifts `u`). */
-function shiftDown(r: Rise, by: number): Rise {
-  if (!(by > 0)) return r;
-  if (topOf(r) <= by) return FLAT;
-  const { points, slope } = r;
-  let i = points.length - 1;
-  while (i > 0 && points[i]![1] > by) i--;
-  const [at, taken] = points[i]!;
-  const next = points[i + 1];
-  const steep = next === undefined ? slope : (next[1] - taken) / (next[0] - at);
-  const u0 = steep > 0 ? at + (by - taken) / steep : at;
-  const rest = points.slice(i + 1).filter(([u]) => u > u0).map(([u, t]) => [u, t - by] as const);
-  return u0 > 0 ? { points: [[0, 0], [u0, 0], ...rest], slope } : { points: [[0, 0], ...rest], slope };
-}
-
+const FLAT: Rise = [];
 const NET_KEEP = 0.95;
 const NET_RATIO = 19;
+const REL_EPS = 1e-12;
 
-/** `max(0, min((baseOther + r(u) + gutter/2) / 0.95, capSelf + baseOther + r(u) + gutter) - baseE)` at every level `u`. */
-function netRise(r: Rise, baseOther: number, gutter: number, capSelf: number, baseE: number): Rise {
-  if (r === FLAT) return FLAT;
-  const c1 = (baseOther + gutter / 2) / NET_KEEP;
-  const c2 = capSelf + baseOther + gutter;
-  const tCross = Number.isFinite(capSelf) ? NET_RATIO * (c2 - c1) : Infinity;
-  const fAt = (t: number): number => (t <= tCross ? c1 + t / NET_KEEP : c2 + t);
-  const f0 = fAt(0);
-  const pts: (readonly [number, number])[] = [];
-  const { points, slope } = r;
-  for (let i = 0; i < points.length; i++) {
-    const [u, t] = points[i]!;
-    pts.push([u, fAt(t) - f0]);
-    const next = points[i + 1];
-    if (next !== undefined) {
-      const [uNext, tNext] = next;
-      if (t < tCross && tCross < tNext) {
-        const uCross = u + ((uNext - u) * (tCross - t)) / (tNext - t);
-        if (uCross > u && uCross < uNext) pts.push([uCross, fAt(tCross) - f0]);
-      }
-    } else if (slope > 0 && t < tCross && Number.isFinite(tCross)) {
-      const uCross = u + (tCross - t) / slope;
-      if (uCross > u) pts.push([uCross, fAt(tCross) - f0]);
+/** The most a rise takes. */
+function topOf(r: Rise): number {
+  let total = 0;
+  for (const seg of r) {
+    if (!Number.isFinite(seg.span)) return Infinity;
+    total += seg.span * seg.slope;
+  }
+  return total;
+}
+
+/** Appends a segment, skipping empty ones and merging adjacent segments of equal slope. */
+function pushSeg(out: Seg[], span: number, slope: number): void {
+  if (!(span > 0) || !(slope > 0)) return;
+  const last = out[out.length - 1];
+  if (last && Math.abs(last.slope - slope) <= REL_EPS * Math.max(1, slope)) {
+    out[out.length - 1] = { span: !Number.isFinite(last.span) || !Number.isFinite(span) ? Infinity : last.span + span, slope: last.slope };
+    return;
+  }
+  out.push({ span, slope });
+}
+
+/** What remains of `r` after `skip` has already been taken from the bottom. */
+function after(r: Rise, skip: number): Rise {
+  if (!(skip > 0)) return r;
+  let left = skip;
+  for (let i = 0; i < r.length; i++) {
+    const seg = r[i]!;
+    if (!Number.isFinite(seg.span)) return i === 0 ? r : r.slice(i);
+    const take = seg.span * seg.slope;
+    if (left < take * (1 - REL_EPS)) {
+      const rem = seg.span - left / seg.slope;
+      return [{ span: rem, slope: seg.slope }, ...r.slice(i + 1)];
+    }
+    left -= take;
+  }
+  return FLAT;
+}
+
+/** `r`, cut off once `most` has been taken. */
+function upTo(r: Rise, most: number): Rise {
+  if (!(most > 0)) return FLAT;
+  if (!Number.isFinite(most)) return r;
+  const out: Seg[] = [];
+  let left = most;
+  for (const seg of r) {
+    const take = seg.span * seg.slope;
+    if (left <= take) {
+      pushSeg(out, left / seg.slope, seg.slope);
+      return out;
+    }
+    out.push(seg);
+    left -= take;
+  }
+  return out;
+}
+
+const sizeOf = (seg: Seg, byTake: boolean): number => (byTake ? seg.span * seg.slope : seg.span);
+
+/** Steps two rises together in level (`byTake = false`) or taken length (`byTake = true`) until `step` returns false. */
+function walkPairs(a: Rise, b: Rise, byTake: boolean, step: (delta: number, wA: number, wB: number) => boolean): void {
+  let i = 0;
+  let j = 0;
+  let leftA = a[0] ? sizeOf(a[0], byTake) : 0;
+  let leftB = b[0] ? sizeOf(b[0], byTake) : 0;
+  while (i < a.length || j < b.length) {
+    const segA = a[i];
+    const segB = b[j];
+    const delta = Math.min(segA ? leftA : Infinity, segB ? leftB : Infinity);
+    if (!step(delta, segA ? segA.slope : 0, segB ? segB.slope : 0) || !Number.isFinite(delta)) return;
+    if (segA && Number.isFinite(segA.span)) {
+      leftA -= delta;
+      if (leftA <= sizeOf(segA, byTake) * REL_EPS) leftA = a[++i] ? sizeOf(a[i]!, byTake) : 0;
+    }
+    if (segB && Number.isFinite(segB.span)) {
+      leftB -= delta;
+      if (leftB <= sizeOf(segB, byTake) * REL_EPS) leftB = b[++j] ? sizeOf(b[j]!, byTake) : 0;
     }
   }
-  const finalSlope = slope === 0 ? 0 : Number.isFinite(tCross) ? slope : slope / NET_KEEP;
-  return shiftDown({ points: pts, slope: finalSlope }, baseE - f0);
+}
+
+/** Both taken at one level: two sides along a split without the net. */
+function sumAlong(a: Rise, b: Rise): Rise {
+  if (a.length === 0) return b;
+  if (b.length === 0) return a;
+  const out: Seg[] = [];
+  walkPairs(a, b, false, (span, wA, wB) => {
+    pushSeg(out, span, wA + wB);
+    return true;
+  });
+  return out;
+}
+
+/** Faster of two sides at each taken length past their shared start: two sides across a split. */
+function crossMax(a: Rise, b: Rise): Rise {
+  if (a.length === 0) return b;
+  if (b.length === 0) return a;
+  const out: Seg[] = [];
+  walkPairs(a, b, true, (dt, wA, wB) => {
+    const maxSlope = Math.max(wA, wB);
+    pushSeg(out, dt / maxSlope, maxSlope);
+    return true;
+  });
+  return out;
 }
 
 /** What `a` takes at the level where `a` and `b` take `amount` together (`amount` at most what both can take). */
 function shareAt(a: Rise, b: Rise, amount: number): number {
-  const both = sumOf(a, b);
-  const { points, slope } = both;
-  let i = points.length - 1;
-  while (i > 0 && points[i]![1] > amount) i--;
-  const [at, taken] = points[i]!;
-  const next = points[i + 1];
-  const steep = next === undefined ? slope : (next[1] - taken) / (next[0] - at);
-  return takenAt(a, steep > 0 ? at + (amount - taken) / steep : at);
+  if (!(amount > 0)) return 0;
+  let takenA = 0;
+  let rem = amount;
+  walkPairs(a, b, false, (span, wA, wB) => {
+    const take = span * (wA + wB);
+    if (rem <= take) {
+      takenA += (rem * wA) / (wA + wB);
+      return false;
+    }
+    rem -= take;
+    takenA += span * wA;
+    return true;
+  });
+  return takenA;
+}
+
+/** Consumes `amount` from the bottom of `rises`, starting at group `from`, mutating `rises` in place. */
+function consumeRises(rises: Seg[][], from: number, amount: number): void {
+  let left = amount;
+  for (let g = from; g < GROUPS && left > 0; g++) {
+    const segs = rises[g]!;
+    while (segs.length > 0 && left > 0) {
+      const seg = segs[0]!;
+      if (!Number.isFinite(seg.span)) return;
+      const take = seg.span * seg.slope;
+      if (left < take * (1 - REL_EPS)) {
+        segs[0] = { span: seg.span - left / seg.slope, slope: seg.slope };
+        return;
+      }
+      left -= take;
+      segs.shift();
+    }
+  }
+}
+
+/** Consumes `span` from the front of `segs`, popping it when exhausted. */
+function consumeSpan(segs: Seg[], span: number): void {
+  const seg = segs[0];
+  if (!seg || !Number.isFinite(seg.span)) return;
+  const rem = seg.span - span;
+  if (rem <= seg.span * REL_EPS) segs.shift();
+  else segs[0] = { span: rem, slope: seg.slope };
+}
+
+/** Consumes `amount` of taken length from the front of `segs`, popping it when exhausted. */
+function consumeFront(segs: Seg[], amount: number): void {
+  const seg = segs[0];
+  if (!seg || !Number.isFinite(seg.span)) return;
+  const take = seg.span * seg.slope;
+  if (amount >= take * (1 - REL_EPS)) segs.shift();
+  else segs[0] = { span: seg.span - amount / seg.slope, slope: seg.slope };
 }
 
 /**
@@ -151,29 +203,102 @@ export const fixedFill = (length: number): Fill => ({ start: length, rises: Arra
 export function paneFill(natural: number, cap: number, grows: boolean): Fill {
   const group = (grows ? 0 : 2) + (natural > 0 ? 0 : 1);
   const weight = natural > 0 ? natural : 1;
-  const free: Rise = { points: [[0, 0]], slope: weight };
+  const free: Rise = [{ span: Infinity, slope: weight }];
   return { start: natural, rises: fixedFill(natural).rises.map((flat, i) => (i === group ? upTo(free, cap - natural) : flat)) };
 }
 
 /** Two sides along their split, and what lies between them (with the net's 5 % lift and growth when `net` is on). */
 export function alongFill(a: Fill, b: Fill, gutter: number, net = false, capA = Infinity, capB = Infinity): Fill {
-  if (!net) return { start: a.start + b.start + gutter, rises: a.rises.map((r, i) => sumOf(r, b.rises[i]!)) };
-  let baseA = a.start;
-  let baseB = b.start;
-  const start = ratioFitExtent(baseA, baseB, gutter, true, capA, capB);
-  let baseE = start;
-  const rises = Array.from({ length: GROUPS }, (_, i) => {
-    if (!Number.isFinite(baseE)) return FLAT;
-    const rA = a.rises[i]!;
-    const rB = b.rises[i]!;
-    const plain = shiftDown(sumOf(rA, rB), baseE - (baseA + baseB + gutter));
-    const onA = netRise(rB, baseB, gutter, capA, baseE);
-    const onB = netRise(rA, baseA, gutter, capB, baseE);
-    const rise = largerOf(plain, largerOf(onA, onB));
-    baseA += topOf(rA);
-    baseB += topOf(rB);
-    baseE += topOf(rise);
-    return rise;
+  if (!net) return { start: a.start + b.start + gutter, rises: a.rises.map((r, i) => sumAlong(r, b.rises[i]!)) };
+  const start = ratioFitExtent(a.start, b.start, gutter, true, capA, capB);
+  const a0 = Math.max(a.start, Math.min(capA, 0.05 * start - gutter / 2));
+  const b0 = Math.max(b.start, Math.min(capB, 0.05 * start - gutter / 2));
+  const remA: Seg[][] = heldFill(a0, [a]).rises.map((r) => [...r]);
+  const remB: Seg[][] = heldFill(b0, [b]).rises.map((r) => [...r]);
+  let x = a0;
+  let y = b0;
+  let extent = start;
+  const rises: Rise[] = Array.from({ length: GROUPS }, (_, i) => {
+    if (!Number.isFinite(extent)) return FLAT;
+    const out: Seg[] = [];
+    let guard = 4 * (remA[i]!.length + remB[i]!.length + 4);
+    while (guard-- > 0 && Number.isFinite(extent)) {
+      const segA = remA[i]![0];
+      const segB = remB[i]![0];
+      const wA = segA ? segA.slope : 0;
+      const wB = segB ? segB.slope : 0;
+      if (wA === 0 && wB === 0) break;
+      const eps = REL_EPS * Math.max(1, extent);
+      const gapA = x + gutter / 2 - 0.05 * extent;
+      const gapB = y + gutter / 2 - 0.05 * extent;
+      if (gapA <= eps && x < capA - eps && wB > 0 && wA < wB / NET_RATIO) {
+        const dyB = segB!.span * wB;
+        const dyCapA = Number.isFinite(capA) ? (capA - x) * NET_RATIO : Infinity;
+        const dySegA = segA ? segA.span * wA * NET_RATIO : Infinity;
+        const dy = Math.min(dyB, dyCapA, dySegA);
+        if (!(dy > 0)) break;
+        pushSeg(out, dy / wB, wB / NET_KEEP);
+        if (!Number.isFinite(dy)) {
+          extent = Infinity;
+          break;
+        }
+        const dx = dy / NET_RATIO;
+        x = dy === dyCapA ? capA : x + dx;
+        y += dy;
+        extent = x + y + gutter;
+        if (dy === dyB) remB[i]!.shift();
+        else consumeFront(remB[i]!, dy);
+        if (dy === dySegA) remA[i]!.shift();
+        else consumeRises(remA, i, dx);
+        continue;
+      }
+      if (gapB <= eps && y < capB - eps && wA > 0 && wB < wA / NET_RATIO) {
+        const dxA = segA!.span * wA;
+        const dxCapB = Number.isFinite(capB) ? (capB - y) * NET_RATIO : Infinity;
+        const dxSegB = segB ? segB.span * wB * NET_RATIO : Infinity;
+        const dx = Math.min(dxA, dxCapB, dxSegB);
+        if (!(dx > 0)) break;
+        pushSeg(out, dx / wA, wA / NET_KEEP);
+        if (!Number.isFinite(dx)) {
+          extent = Infinity;
+          break;
+        }
+        const dy = dx / NET_RATIO;
+        y = dx === dxCapB ? capB : y + dy;
+        x += dx;
+        extent = x + y + gutter;
+        if (dx === dxA) remA[i]!.shift();
+        else consumeFront(remA[i]!, dx);
+        if (dx === dxSegB) remB[i]!.shift();
+        else consumeRises(remB, i, dy);
+        continue;
+      }
+      const duA = segA ? segA.span : Infinity;
+      const duB = segB ? segB.span : Infinity;
+      const duCapA = wA > 0 && Number.isFinite(capA) ? (capA - x) / wA : Infinity;
+      const duCapB = wB > 0 && Number.isFinite(capB) ? (capB - y) / wB : Infinity;
+      const duHitA = gapA > eps && x < capA - eps && wA < wB / NET_RATIO ? gapA / (0.05 * wB - NET_KEEP * wA) : Infinity;
+      const duHitB = gapB > eps && y < capB - eps && wB < wA / NET_RATIO ? gapB / (0.05 * wA - NET_KEEP * wB) : Infinity;
+      const du = Math.min(duA, duB, duCapA, duCapB, duHitA, duHitB);
+      if (!(du > 0)) break;
+      pushSeg(out, du, wA + wB);
+      if (!Number.isFinite(du)) {
+        extent = Infinity;
+        break;
+      }
+      x = du === duCapA ? capA : x + wA * du;
+      y = du === duCapB ? capB : y + wB * du;
+      extent = x + y + gutter;
+      if (segA) {
+        if (du === duA || du === duCapA) remA[i]!.shift();
+        else consumeSpan(remA[i]!, du);
+      }
+      if (segB) {
+        if (du === duB || du === duCapB) remB[i]!.shift();
+        else consumeSpan(remB[i]!, du);
+      }
+    }
+    return out;
   });
   return { start, rises };
 }
@@ -183,7 +308,7 @@ export const longerFill = (fill: Fill, length: number): Fill => ({ ...fill, star
 
 /**
  * One side holding `parts` side by side across it, drawn from `start` (none of them starts above it): each part takes
- * spare only as far as it can reach, and the side takes the most any of them does.
+ * spare only from where it reaches `start`, and the side moves at the fastest rate among them.
  */
 export function heldFill(start: number, parts: readonly Fill[]): Fill {
   let length = start;
@@ -192,8 +317,11 @@ export function heldFill(start: number, parts: readonly Fill[]): Fill {
     if (!Number.isFinite(length)) return FLAT;
     let rise = FLAT;
     parts.forEach((part, p) => {
-      reach[p]! += topOf(part.rises[i]!);
-      rise = largerOf(rise, upTo(part.rises[i]!, reach[p]! - length));
+      const prev = reach[p]!;
+      const segs = part.rises[i]!;
+      const top = topOf(segs);
+      reach[p] = prev + top;
+      rise = crossMax(rise, after(segs, length - prev));
     });
     length += topOf(rise);
     return rise;
