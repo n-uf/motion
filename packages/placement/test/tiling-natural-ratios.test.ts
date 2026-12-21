@@ -1210,6 +1210,78 @@ describe("natural-max-cap: spare beside a cap", () => {
     }
   });
 
+  it("a fixed-across limit preserves least-size reservation for a neighboring pin", () => {
+    for (const reversed of [false, true]) {
+      for (const net of [false, true]) {
+        const tree = y("s0", y("s1", reversed ? x("s2", p("B"), p("A")) : x("s2", p("A"), p("B")), p("C")), p("D"));
+        const s = solve(tree, box(300, 400), {
+          gap: 0,
+          floor: () => ({ min: 0, net }),
+          min: (k) => sized(k === "A" ? 150 : 50),
+          natural: (k) => sized(k === "A" ? 150 : k === "D" ? 100 : 50),
+          grows: (k, axis) => axis === "y" && k === "D",
+          fixed: (child, axis) => (axis === "y" && "pane" in child && child.pane === "C" ? { length: 100 } : undefined),
+          fixedAcross: (child, axis) => (axis === "x" && "pane" in child && child.pane === "A" ? 50 : undefined),
+        });
+        near(s.length("A", "y"), 50, "natural-max-cap: fixed-across pin A at limit");
+        near(s.length("B", "y"), 150, "natural-max-cap: fixed-across pin B at sibling least");
+        near(s.length("C", "y"), 100, "natural-max-cap: fixed-across pin C keeps pin above min");
+        near(s.length("D", "y"), 150, "natural-max-cap: fixed-across pin D takes remaining spare");
+      }
+    }
+  });
+
+  it("nested cross splits are grouping-free and continuous across plateaus", () => {
+    const mk = (natC: number): NaturalRatiosOptions<string> => ({
+      gap: 0,
+      floor: () => ({ min: 0, net: false }),
+      min: () => sized(0),
+      natural: (k) => sized(k === "A" ? 100 : k === "B" ? 20 : k === "C" ? natC : 40),
+      grows: (k, axis) => axis === "y" && k !== "C",
+      fixedAcross: (child, axis) => (axis === "x" && "pane" in child && child.pane === "A" ? 110 : undefined),
+    });
+    const leftTree = y("s0", x("s1", x("s2", p("A"), p("B")), p("C")), p("D"));
+    const rightTree = y("s0", x("s1", p("A"), x("s2", p("B"), p("C"))), p("D"));
+    const left = solve(leftTree, box(300, 200), mk(109.99));
+    const right = solve(rightTree, box(300, 200), mk(109.99));
+    for (const [k, expected] of [
+      ["A", 110],
+      ["B", 126.66],
+      ["C", 126.66],
+      ["D", 73.34],
+    ] as const) {
+      near(left.length(k, "y"), expected, `natural-max-cap: nested cross splits match left ${k}`);
+      near(right.length(k, "y"), expected, `natural-max-cap: nested cross splits match right ${k}`);
+    }
+    const leftAt110 = solve(leftTree, box(300, 200), mk(110));
+    expect(Math.abs(leftAt110.length("C", "y") - left.length("C", "y")), "natural-max-cap: nested cross split continuous across plateau").toBeLessThanOrEqual(0.01 + 1e-6);
+    const rnd = seeded(403);
+    for (let i = 0; i < 100; i++) {
+      const nat = Array.from({ length: 4 }, () => 10 + rnd() * 100);
+      const grows = Array.from({ length: 4 }, () => rnd() < 0.7);
+      const caps = Array.from({ length: 4 }, (_, k) => (rnd() < 0.6 ? nat[k]! + rnd() * 80 : undefined));
+      const fixedA = rnd() < 0.7 ? nat[0]! * (0.5 + rnd()) : undefined;
+      const room = Math.max(nat[0]!, nat[1]!, nat[2]!) + nat[3]! + rnd() * 200;
+      const keys = ["A", "B", "C", "D"] as const;
+      const idx = (k: string): number => keys.indexOf(k as (typeof keys)[number]);
+      const opts: NaturalRatiosOptions<string> = {
+        gap: 0,
+        floor: () => ({ min: 0, net: false }),
+        min: () => sized(0),
+        natural: (k) => sized(nat[idx(k)]!),
+        max: (k) => {
+          const cap = caps[idx(k)];
+          return cap === undefined ? undefined : sized(cap);
+        },
+        grows: (k, axis) => axis === "y" && grows[idx(k)]!,
+        fixedAcross: (child, axis) => (axis === "x" && "pane" in child && child.pane === "A" ? fixedA : undefined),
+      };
+      const l = solve(leftTree, box(300, room), opts);
+      const r = solve(rightTree, box(300, room), opts);
+      for (const k of keys) near(l.length(k, "y"), r.length(k, "y"), `natural-max-cap: nested cross splits match sweep #${i} ${k}`);
+    }
+  });
+
   it("a net-lifted row with a capped grower stays continuous across its plateau", () => {
     const tree = y("s0", x("s1", p("A"), p("B")), p("C"));
     const options: NaturalRatiosOptions<string> = {

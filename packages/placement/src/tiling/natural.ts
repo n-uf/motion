@@ -279,7 +279,7 @@ export function naturalRatios<K>(tree: Split<K> | null, area: Rect, options: Nat
     const claims = claimsOf(child, axis, boundary);
     const limit = px(layout.fixedAcross?.(child.node, split.axis!));
     if (!(limit > 0)) return claims;
-    return { least: Math.min(claims.least, limit), pin: Math.min(claims.pin, limit), fill: capFill(claims.fill, limit), asks: claims.asks };
+    return { ...claims, fill: capFill(claims.fill, Math.max(claims.pin, limit)) };
   };
 
   /** The claims of `child`, a direct child of `split`, which runs along `axis`: its fixed length first. */

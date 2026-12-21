@@ -227,6 +227,24 @@ const MUTANTS = [
     patches: [[natural, "if (!(limit > 0)) return claims;", "return claims;"]],
     by: [TEST_FILE, /natural-max-cap: fixed-across (sibling B takes no spare|outer grower C takes spare)/],
   },
+  {
+    n: 33,
+    what: "natural-max-cap: acrossClaims lowers least and pin under fixedAcross, breaking neighboring pin",
+    patches: [
+      [
+        natural,
+        "return { ...claims, fill: capFill(claims.fill, Math.max(claims.pin, limit)) };",
+        "return { least: Math.min(claims.least, limit), pin: Math.min(claims.pin, limit), fill: capFill(claims.fill, limit), asks: claims.asks };",
+      ],
+    ],
+    by: [TEST_FILE, /natural-max-cap: fixed-across pin (B at sibling least|C keeps pin above min)/],
+  },
+  {
+    n: 34,
+    what: "natural-max-cap: heldFill does not flatten nested cross-axis contributors",
+    patches: [[spare, "const flat = parts.flatMap((part) => part.parts ?? [part]);", "const flat = parts;"]],
+    by: [TEST_FILE, /natural-max-cap: nested cross splits match/],
+  },
 ];
 
 await runMutants({ startVitest, packagePath: "packages/placement", mutants: MUTANTS });

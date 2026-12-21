@@ -222,6 +222,8 @@ const GROUPS = 4;
 export interface Fill {
   readonly start: number;
   readonly rises: readonly Rise[];
+  /** Unmerged cross-axis contributors, kept flat across nested `heldFill` calls. */
+  readonly parts?: readonly Fill[];
 }
 
 /** A side that takes no spare. */
@@ -238,6 +240,7 @@ export function paneFill(natural: number, cap: number, grows: boolean): Fill {
 /** `fill`, capped so it never grows past `limit` (used for `fixedAcross` on a cross-axis child). */
 export function capFill(fill: Fill, limit: number): Fill {
   if (!Number.isFinite(limit)) return fill;
+  if (fill.parts) return heldFill(Math.min(fill.start, limit), fill.parts.map((part) => capFill(part, limit)));
   if (fill.start >= limit) return fixedFill(limit);
   let left = limit - fill.start;
   return {
@@ -405,19 +408,24 @@ export function alongFill(a: Fill, b: Fill, gutter: number, net = false, capA = 
 }
 
 /** `fill`, longer by a fixed `length`. */
-export const longerFill = (fill: Fill, length: number): Fill => ({ ...fill, start: fill.start + length });
+export const longerFill = (fill: Fill, length: number): Fill => ({
+  start: fill.start + length,
+  rises: fill.rises,
+  ...(fill.parts ? { parts: fill.parts.map((part) => longerFill(part, length)) } : {}),
+});
 
 /**
  * One side holding `parts` side by side across it, drawn from `start` (none of them starts above it): each part takes
  * spare only from where it reaches `start`, and the side takes the largest at each level.
  */
 export function heldFill(start: number, parts: readonly Fill[]): Fill {
+  const flat = parts.flatMap((part) => part.parts ?? [part]);
   let length = start;
-  const reach = parts.map((part) => part.start);
+  const reach = flat.map((part) => part.start);
   const rises = Array.from({ length: GROUPS }, (_, i) => {
     if (!Number.isFinite(length)) return FLAT;
     let rise = FLAT;
-    parts.forEach((part, p) => {
+    flat.forEach((part, p) => {
       const prev = reach[p]!;
       const segs = part.rises[i]!;
       const top = topOf(segs);
@@ -427,7 +435,7 @@ export function heldFill(start: number, parts: readonly Fill[]): Fill {
     length += topOf(rise);
     return rise;
   });
-  return { start, rises };
+  return { start, rises, parts: flat };
 }
 
 /**
