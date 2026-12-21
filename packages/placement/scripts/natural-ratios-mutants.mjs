@@ -142,7 +142,7 @@ const MUTANTS = [
   {
     n: 19,
     what: "natural-max-cap: with both sides at their caps, the first held at its cap",
-    patches: [[natural, "return shareOf(room, effCapA, effCapB);", "return effCapA;"]],
+    patches: [[natural, "return effCapA + shareOf(surplus, wA, wB);", "return effCapA;"]],
     by: [TEST_FILE, /natural-max-cap: (shared by the caps|surplus by the caps)/],
   },
 
@@ -150,7 +150,7 @@ const MUTANTS = [
   {
     n: 20,
     what: "natural-nested-kept: a kept pane counted where no pane grows",
-    patches: [[natural, "fill: fixedFill(fixed.length), asks };", "fill: paneFill(fixed.length, Infinity, false), asks };"]],
+    patches: [[natural, "fill: fixedFill(fixed.length), asks, flex: 0 };", "fill: paneFill(fixed.length, Infinity, false), asks, flex: 0 };"]],
     by: [TEST_FILE, /natural-nested-kept: (A|B) at its length|natural-nested-kept: the open pane takes the rest/],
   },
   {
@@ -263,11 +263,29 @@ const MUTANTS = [
     patches: [
       [
         natural,
-        'const least = Math.max(need, "pane" in child.node ? Math.min(own, fixed.length) : own);',
-        "const least = Math.max(need, Math.min(own, fixed.length));",
+        'const least = Math.max(base, "pane" in child.node ? Math.min(own, fixed.length) : own);',
+        "const least = Math.max(base, Math.min(own, fixed.length));",
       ],
     ],
     by: [TEST_FILE, /natural-max-cap: pinned subtree (C at sibling least|preserves neighboring pin)/],
+  },
+  {
+    n: 37,
+    what: "natural-max-cap: rideNet strips leading plateau zeros instead of preserving them",
+    patches: [[spare, "consumeRises(follower, group, dFollow, true);", "consumeRises(follower, group, dFollow, false);"]],
+    by: [TEST_FILE, /natural-max-cap: net plateau continuous across cap/],
+  },
+  {
+    n: 38,
+    what: "natural-max-cap: firstLength ignores nested base lengths when floors are absent",
+    patches: [[natural, "const baseA = Math.max(nA, claimsA.base);", "const baseA = nA;"]],
+    by: [TEST_FILE, /natural-max-cap: floorless short-room grouping/],
+  },
+  {
+    n: 39,
+    what: "natural-max-cap: surplus beyond caps weights by total cap instead of flexible cap",
+    patches: [[natural, "const wA = claimsA.flex + claimsB.flex > 0 ? claimsA.flex : effCapA;", "const wA = effCapA;"]],
+    by: [TEST_FILE, /natural-max-cap: surplus beyond caps grouping/],
   },
 ];
 

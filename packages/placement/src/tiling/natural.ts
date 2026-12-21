@@ -46,6 +46,8 @@ export interface NaturalRatiosOptions<K> extends FoldingSplitOptions<K> {
 
 /** What a side asks for along a split, each length at least the one before it (its need comes before them all). */
 interface Claims {
+  /** Base length before optional room growth: need, nested gutters, kept lengths, and folded spines. */
+  readonly base: number;
   readonly least: number;
   /** The least with every pin under it held. */
   readonly pin: number;
@@ -53,6 +55,8 @@ interface Claims {
   readonly fill: Fill;
   /** Whether a pane under it asks for anything along the axis: one with no fixed length there that has a natural size or grows. */
   readonly asks: boolean;
+  /** Flexible upper-cap weight for surplus beyond caps (0 for fixed/kept/gutters/master/unaxised; summed along, max across). */
+  readonly flex: number;
 }
 
 /** A tree as its layout reads it: laid out plain, or as its fold decided it. */
@@ -135,11 +139,19 @@ function firstLength(extent: number, gutter: number, a: SplitSide, b: SplitSide,
   const room = extent - gutter;
   const { nA, nB, effCapA, effCapB, net } = ratioBounds(extent, gutter, a, b);
   if (nA + nB > room) return shareOf(room, nA, nB);
-  // Both sides at their caps with room left: shared by the caps, which meets the caps where they just fill the room.
-  if (effCapA + effCapB < room) return shareOf(room, effCapA, effCapB);
+  // Both sides at their caps with room left: share the surplus by flexible caps (falling back to the caps).
+  if (effCapA + effCapB < room) {
+    const surplus = room - effCapA - effCapB;
+    const wA = claimsA.flex + claimsB.flex > 0 ? claimsA.flex : effCapA;
+    const wB = claimsA.flex + claimsB.flex > 0 ? claimsB.flex : effCapB;
+    return effCapA + shareOf(surplus, wA, wB);
+  }
   const held = (length: number): number => Math.min(Math.max(length, nA, room - effCapB), room - nB, effCapA);
-  let lowA = nA;
-  let lowB = nB;
+  const baseA = Math.max(nA, claimsA.base);
+  const baseB = Math.max(nB, claimsB.base);
+  if (baseA + baseB > room) return held(shareOf(room, baseA, baseB));
+  let lowA = baseA;
+  let lowB = baseB;
   for (const claim of [(c: Claims): number => c.least, (c: Claims): number => c.pin, (c: Claims): number => c.fill.start]) {
     const highA = Math.max(lowA, claim(claimsA));
     const highB = Math.max(lowB, claim(claimsB));
@@ -229,37 +241,38 @@ export function naturalRatios<K>(tree: Split<K> | null, area: Rect, options: Nat
   const measure = (form: Decided<K>, axis: Axis, boundary: Branch<K>): Claims => {
     const need = reading.need(form, axis, boundary);
     /** The claims of what `form` holds, `parts`, raised to its own need. */
-    const raised = (least: number, pin: number, start: number, parts: readonly Fill[], asks: boolean): Claims => {
-      const leastHere = Math.max(need, least);
+    const raised = (base: number, least: number, pin: number, start: number, parts: readonly Fill[], asks: boolean, flex: number): Claims => {
+      const baseHere = Math.max(need, base);
+      const leastHere = Math.max(baseHere, least);
       const pinHere = Math.max(leastHere, pin);
-      return { least: leastHere, pin: pinHere, fill: heldFill(Math.max(pinHere, start), parts), asks };
+      return { base: baseHere, least: leastHere, pin: pinHere, fill: heldFill(Math.max(pinHere, start), parts), asks, flex };
     };
     if (form.kind === "pane") {
       const { node } = form;
       const takes = growsIn(node, axis);
       // A master split or one with no axis has no size along a split above it but its need.
-      if (!("pane" in node)) return { least: need, pin: need, fill: paneFill(need, Infinity, takes), asks: takes };
+      if (!("pane" in node)) return { base: need, least: need, pin: need, fill: paneFill(need, Infinity, takes), asks: takes, flex: 0 };
       const least = Math.max(need, leastOf(layout.min, node.pane, tree)[dimOf(axis)]);
       const asked = leastSize(askNatural(node.pane, tree))[dimOf(axis)];
       const cap = Math.max(least, reading.cap(form, axis, boundary));
-      return { least, pin: least, fill: paneFill(Math.min(Math.max(least, asked), cap), cap, takes), asks: asked > 0 || takes };
+      return { base: need, least, pin: least, fill: paneFill(Math.min(Math.max(least, asked), cap), cap, takes), asks: asked > 0 || takes, flex: Number.isFinite(cap) ? cap : 0 };
     }
     if (form.kind === "fold") {
       const { layout: open, decided } = form.sides[form.open];
       const alongIt = form.node.axis === axis;
       const inside = claimsOf(decided, axis, alongIt ? form.node : boundary);
       const taken = alongIt ? open.taken : 0;
-      return raised(inside.least + taken, inside.pin + taken, inside.fill.start + taken, [longerFill(inside.fill, taken)], inside.asks);
+      return raised(inside.base + taken, inside.least + taken, inside.pin + taken, inside.fill.start + taken, [longerFill(inside.fill, taken)], inside.asks, inside.flex);
     }
     const { node } = form;
     if (node.axis === undefined) {
       const takes = growsIn(node, axis);
-      return { least: need, pin: need, fill: paneFill(need, Infinity, takes), asks: takes };
+      return { base: need, least: need, pin: need, fill: paneFill(need, Infinity, takes), asks: takes, flex: 0 };
     }
     if (node.axis !== axis) {
       const a = acrossClaims(form.a, axis, node, boundary);
       const b = acrossClaims(form.b, axis, node, boundary);
-      return raised(Math.max(a.least, b.least), Math.max(a.pin, b.pin), Math.max(a.fill.start, b.fill.start), [a.fill, b.fill], a.asks || b.asks);
+      return raised(Math.max(a.base, b.base), Math.max(a.least, b.least), Math.max(a.pin, b.pin), Math.max(a.fill.start, b.fill.start), [a.fill, b.fill], a.asks || b.asks, Math.max(a.flex, b.flex));
     }
     const [sideA, sideB] = reading.sides(form, axis);
     const a = sideClaims(form.a, axis, node, sideA.fixed);
@@ -271,7 +284,7 @@ export function naturalRatios<K>(tree: Split<K> | null, area: Rect, options: Nat
     const capA = sideA.max === undefined ? Infinity : Math.max(a.fill.start, sideA.max);
     const capB = sideB.max === undefined ? Infinity : Math.max(b.fill.start, sideB.max);
     const along = alongFill(a.fill, b.fill, gutter, net, capA, capB);
-    return raised(both(a.least, b.least), both(a.pin, b.pin), along.start, [along], a.asks || b.asks);
+    return raised(a.base + gutter + b.base, both(a.least, b.least), both(a.pin, b.pin), along.start, [along], a.asks || b.asks, a.flex + b.flex);
   };
 
   /** The claims of `child`, a direct child of `split` running across `axis`, bounded by `fixedAcross` when set. */
@@ -288,12 +301,13 @@ export function naturalRatios<K>(tree: Split<K> | null, area: Rect, options: Nat
     // A pane, master split or unaxised split with a fixed length asks for nothing more; panes inside a split with an axis still ask inside it.
     const single = child.kind === "pane" || child.node.axis === undefined;
     const asks = !single && claimsOf(child, axis, split).asks;
-    if (fixed.keep) return { least: fixed.length, pin: fixed.length, fill: fixedFill(fixed.length), asks };
+    if (fixed.keep) return { base: fixed.length, least: fixed.length, pin: fixed.length, fill: fixedFill(fixed.length), asks, flex: 0 };
     const own = "pane" in child.node ? leastOf(layout.min, child.node.pane, tree)[dimOf(axis)] : single ? 0 : claimsOf(child, axis, split).least;
     const need = reading.need(child, axis, split);
-    const least = Math.max(need, "pane" in child.node ? Math.min(own, fixed.length) : own);
+    const base = single ? need : Math.max(need, claimsOf(child, axis, split).base);
+    const least = Math.max(base, "pane" in child.node ? Math.min(own, fixed.length) : own);
     const pin = Math.max(least, fixed.length);
-    return { least, pin, fill: fixedFill(pin), asks };
+    return { base, least, pin, fill: fixedFill(pin), asks, flex: 0 };
   };
 
   /** The ratio of a kept split `extent` long along `axis`, or undefined where its own stands. */

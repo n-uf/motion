@@ -173,24 +173,29 @@ function shareAt(a: Rise, b: Rise, amount: number): number {
 }
 
 /** Consumes `amount` from the bottom of `rises`, starting at group `from`, mutating `rises` in place. */
-function consumeRises(rises: Seg[][], from: number, amount: number): void {
+function consumeRises(rises: Seg[][], from: number, amount: number, keepLeadingZero = false): void {
   let left = amount;
   for (let g = from; g < GROUPS && left > 0; g++) {
     const segs = rises[g]!;
-    while (segs.length > 0 && left > 0) {
-      const seg = segs[0]!;
+    let idx = 0;
+    while (idx < segs.length && left > 0) {
+      const seg = segs[idx]!;
       if (seg.slope === 0) {
-        segs.shift();
+        if (keepLeadingZero && g === from) idx++;
+        else segs.splice(idx, 1);
         continue;
       }
       if (!Number.isFinite(seg.span)) return;
       const take = seg.span * seg.slope;
       if (left < take * (1 - REL_EPS)) {
-        segs[0] = { span: seg.span - left / seg.slope, slope: seg.slope };
+        segs[idx] = { span: seg.span - left / seg.slope, slope: seg.slope };
         return;
       }
       left -= take;
-      segs.shift();
+      segs.splice(idx, 1);
+    }
+    if (keepLeadingZero && g === from) {
+      while (segs.length > 0 && segs[segs.length - 1]!.slope === 0) segs.pop();
     }
   }
 }
@@ -353,7 +358,6 @@ function walkNetAlong(a: Fill, b: Fill, gutter: number, capA: number, capB: numb
   const rideNet = (
     leader: Seg[],
     follower: Seg[][],
-    followerFill: Fill,
     group: number,
     wLead: number,
     lead: number,
@@ -364,7 +368,7 @@ function walkNetAlong(a: Fill, b: Fill, gutter: number, capA: number, capB: numb
   ): { readonly done: true; readonly roomUsed: number } | { readonly done: false; readonly lead: number; readonly follow: number } | null => {
     const dLeadL = leader[0]!.span * wLead;
     const dLeadCap = Number.isFinite(capFollow) ? (capFollow - follow) * NET_RATIO : Infinity;
-    const dLeadSeg = segFollow ? segFollow.span * segFollow.slope * NET_RATIO : Infinity;
+    const dLeadSeg = segFollow ? (segFollow.slope === 0 ? segFollow.span * wLead : segFollow.span * segFollow.slope * NET_RATIO) : Infinity;
     const dLead = Math.min(dLeadL, dLeadCap, dLeadSeg);
     if (!(dLead > 0)) return null;
     const dRoom = dLead / NET_KEEP;
@@ -380,11 +384,9 @@ function walkNetAlong(a: Fill, b: Fill, gutter: number, capA: number, capB: numb
     const leadNext = lead + dLead;
     if (dLead === dLeadL) leader.shift();
     else consumeFront(leader, dLead);
-    if (followerFill.hasHeld) {
-      const lifted = liftFill(followerFill, followNext);
-      for (let g = group; g < GROUPS; g++) follower[g] = [...lifted.rises[g]!];
-    } else if (dLead === dLeadSeg) follower[group]!.shift();
-    else consumeRises(follower, group, dFollow);
+    if (dLead === dLeadSeg) follower[group]!.shift();
+    else if (segFollow && segFollow.slope === 0) consumeSpan(follower[group]!, dLead / wLead);
+    if (!(segFollow && segFollow.slope > 0 && dLead === dLeadSeg)) consumeRises(follower, group, dFollow, true);
     return { done: false, lead: leadNext, follow: followNext };
   };
 
@@ -424,16 +426,8 @@ function walkNetAlong(a: Fill, b: Fill, gutter: number, capA: number, capB: numb
       }
       const gapA = x + gutter / 2 - NET_SHARE * extent;
       const gapB = y + gutter / 2 - NET_SHARE * extent;
-      if (gapA <= eps && x < capA - eps && wB > 0 && segA && wA === 0) {
-        remA[i]!.shift();
-        continue;
-      }
-      if (gapB <= eps && y < capB - eps && wA > 0 && segB && wB === 0) {
-        remB[i]!.shift();
-        continue;
-      }
       if (gapA <= eps && x < capA - eps && wB > 0 && wA < wB / NET_RATIO) {
-        const res = rideNet(remB[i]!, remA, a, i, wB, y, x, capA, segA, out);
+        const res = rideNet(remB[i]!, remA, i, wB, y, x, capA, segA, out);
         if (!res) break;
         if (res.done) return x + res.roomUsed * NET_SHARE;
         y = res.lead;
@@ -442,7 +436,7 @@ function walkNetAlong(a: Fill, b: Fill, gutter: number, capA: number, capB: numb
         continue;
       }
       if (gapB <= eps && y < capB - eps && wA > 0 && wB < wA / NET_RATIO) {
-        const res = rideNet(remA[i]!, remB, b, i, wA, x, y, capB, segB, out);
+        const res = rideNet(remA[i]!, remB, i, wA, x, y, capB, segB, out);
         if (!res) break;
         if (res.done) return x + res.roomUsed * NET_KEEP;
         x = res.lead;

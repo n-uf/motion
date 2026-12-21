@@ -1352,12 +1352,99 @@ describe("natural-max-cap: spare beside a cap", () => {
     }
   });
 
+  it("a net-driven split preserves follower plateau continuity", () => {
+    for (const reversed of [false, true]) {
+      const inner = reversed ? y("s1", p("C"), x("s2", p("A"), p("B"))) : y("s1", x("s2", p("A"), p("B")), p("C"));
+      const tree = y("s0", inner, p("D"));
+      const solveCase = (natC: number, capC: number) =>
+        solve(tree, box(300, 2600), {
+          gap: 0,
+          floor: () => ({ min: 0, net: true }),
+          min: () => sized(0),
+          natural: (k) => sized(k === "A" ? 100 : k === "B" ? 10 : k === "C" ? natC : 200),
+          max: (k) => (k === "C" ? sized(capC) : undefined),
+          grows: (_, axis) => axis === "y",
+          fixedAcross: (child, axis) => (axis === "x" && "pane" in child && child.pane === "A" ? 110 : undefined),
+        });
+      const base = solveCase(1900, 2090);
+      near(base.length("D", "y"), 400, "natural-max-cap: net plateau base D");
+      near(base.length("B", "y"), 110, "natural-max-cap: net plateau base B");
+      const shiftedNat = solveCase(1900.0000001, 2090);
+      expect(Math.abs(shiftedNat.length("D", "y") - 400), "natural-max-cap: net plateau continuous across cap").toBeLessThanOrEqual(1e-4);
+      const shiftedCap = solveCase(1900, 2090.0000001);
+      expect(Math.abs(shiftedCap.length("D", "y") - 400), "natural-max-cap: net plateau continuous across cap limit").toBeLessThanOrEqual(1e-4);
+    }
+  });
+
+  it("short-room grouping without floors keeps gutters and kept lengths unshrunk", () => {
+    const leftGutter = y("s0", y("s1", p("A"), p("B")), p("C"));
+    const rightGutter = y("s0", p("A"), y("s1", p("B"), p("C")));
+    const gutterOpts: NaturalRatiosOptions<string> = {
+      gap: 10,
+      min: () => sized(100),
+      natural: () => sized(100),
+    };
+    for (const s of [solve(leftGutter, box(300, 170), gutterOpts), solve(rightGutter, box(300, 170), gutterOpts)]) {
+      for (const k of ["A", "B", "C"]) near(s.length(k, "y"), 50, `natural-max-cap: floorless short-room grouping gutter ${k}`);
+    }
+    const keptOpts: NaturalRatiosOptions<string> = {
+      gap: 0,
+      min: () => sized(100),
+      natural: () => sized(100),
+      fixed: (child, axis) => (axis === "y" && "pane" in child && child.pane === "A" ? { length: 100, keep: true } : undefined),
+    };
+    for (const s of [solve(leftGutter, box(300, 140), keptOpts), solve(rightGutter, box(300, 140), keptOpts)]) {
+      near(s.length("A", "y"), 100, "natural-max-cap: floorless short-room grouping kept A");
+      near(s.length("B", "y"), 20, "natural-max-cap: floorless short-room grouping kept B");
+      near(s.length("C", "y"), 20, "natural-max-cap: floorless short-room grouping kept C");
+    }
+  });
+
+  it("surplus beyond caps is grouping-free across gutters and kept panes", () => {
+    const left = y("s0", y("s1", p("A"), p("B")), p("C"));
+    const right = y("s0", p("A"), y("s1", p("B"), p("C")));
+    const gutterOpts: NaturalRatiosOptions<string> = {
+      gap: 10,
+      floor: () => ({ min: 0, net: false }),
+      min: () => sized(100),
+      natural: () => sized(100),
+      max: () => sized(100),
+    };
+    for (const s of [solve(left, box(300, 620), gutterOpts), solve(right, box(300, 620), gutterOpts)]) {
+      for (const k of ["A", "B", "C"]) near(s.length(k, "y"), 200, `natural-max-cap: surplus beyond caps grouping gutter ${k}`);
+    }
+    const keptOpts: NaturalRatiosOptions<string> = {
+      gap: 0,
+      floor: () => ({ min: 0, net: false }),
+      min: () => sized(100),
+      natural: () => sized(100),
+      max: () => sized(100),
+      fixed: (child, axis) => (axis === "y" && "pane" in child && child.pane === "B" ? { length: 100, keep: true } : undefined),
+    };
+    for (const s of [solve(left, box(300, 500), keptOpts), solve(right, box(300, 500), keptOpts)]) {
+      near(s.length("A", "y"), 200, "natural-max-cap: surplus beyond caps grouping kept A");
+      near(s.length("B", "y"), 100, "natural-max-cap: surplus beyond caps grouping kept B");
+      near(s.length("C", "y"), 200, "natural-max-cap: surplus beyond caps grouping kept C");
+    }
+  });
+
   it("over seeded trees: caps bound the sides, a natural size over its cap reads as the cap, and the layout draws it", () => {
     const seen = { capped: 0, surplus: 0, over: 0, free: 0 };
     for (const c of cases(117, 700, { max: 0.6, fixed: 0.1, net: 0.4 })) {
       const s = expectDrawn(c, "natural-max-cap");
+      const flexOf = (node: Tree<number>, axis: Axis): number => {
+        if ("pane" in node) {
+          const f = c.facts.get(node.pane)!;
+          const cap = Math.max(f.floor, f.least, f.max ?? Infinity);
+          return Number.isFinite(cap) ? cap : 0;
+        }
+        if (node.axis !== axis) return Math.max(flexOf(node.a, axis), flexOf(node.b, axis));
+        const side = (child: Tree<number>): number => (c.options.fixed?.(child, axis) ? 0 : flexOf(child, axis));
+        return side(node.a) + side(node.b);
+      };
       for (const node of s.ratios.keys()) {
-        const g = s.laid.splits.get((node as Branch<number>).id!)!;
+        const branch = node as Branch<number>;
+        const g = s.laid.splits.get(branch.id!)!;
         if (!g.caps || g.step !== "ratio") continue;
         const room = g.rect[dimOf(g.axis)] - gutterOf(g);
         const [a, b] = sidesOf(g);
@@ -1368,7 +1455,9 @@ describe("natural-max-cap: spare beside a cap", () => {
           expect(b, "natural-max-cap: b within its cap").toBeLessThanOrEqual(capB + 1e-6);
         } else {
           seen.surplus++;
-          near(a, (room * capA) / (capA + capB), "natural-max-cap: surplus by the caps");
+          const [fA, fB] = [flexOf(branch.a, g.axis), flexOf(branch.b, g.axis)];
+          const [wA, wB] = fA + fB > 0 ? [fA, fB] : [capA, capB];
+          near(a, capA + ((room - capA - capB) * wA) / (wA + wB), "natural-max-cap: surplus by the caps");
         }
       }
       const cut = (k: number): number => Math.min(c.facts.get(k)!.natural, Math.max(c.facts.get(k)!.least, c.facts.get(k)!.max ?? Infinity));
