@@ -265,17 +265,21 @@ export function naturalRatios<K>(tree: Split<K> | null, area: Rect, options: Nat
     // Where a ratio decides it with its net on, the extent at which the net fits too, as its need has it.
     const net = sideA.need !== undefined && sideA.net !== false && sideB.net !== false && !usable(sideA.fixed) && !usable(sideB.fixed);
     const both = (lengthA: number, lengthB: number): number => ratioFitExtent(lengthA, lengthB, gutter, net, sideA.max, sideB.max);
-    return raised(both(a.least, b.least), both(a.pin, b.pin), both(a.fill.start, b.fill.start), [alongFill(a.fill, b.fill, gutter)], a.asks || b.asks);
+    const fitStart = both(a.fill.start, b.fill.start);
+    const lift = fitStart - (a.fill.start + b.fill.start + gutter);
+    const fillA = lift > 0 && a.fill.start <= b.fill.start ? heldFill(a.fill.start + lift, [a.fill]) : a.fill;
+    const fillB = lift > 0 && a.fill.start > b.fill.start ? heldFill(b.fill.start + lift, [b.fill]) : b.fill;
+    return raised(both(a.least, b.least), both(a.pin, b.pin), fitStart, [alongFill(fillA, fillB, gutter)], a.asks || b.asks);
   };
 
   /** The claims of `child`, a direct child of `split`, which runs along `axis`: its fixed length first. */
   const sideClaims = (child: Decided<K>, axis: Axis, split: Branch<K>, fixed: FixedLength | undefined): Claims => {
     if (!usable(fixed)) return claimsOf(child, axis, split);
-    // A pane with a fixed length asks for nothing more; panes inside a split that has one still ask inside it.
-    const single = "pane" in child.node;
+    // A pane or master split with a fixed length asks for nothing more; panes inside a split that has one still ask inside it.
+    const single = child.kind === "pane";
     const asks = !single && claimsOf(child, axis, split).asks;
     if (fixed.keep) return { least: fixed.length, pin: fixed.length, fill: fixedFill(fixed.length), asks };
-    const own = "pane" in child.node ? leastOf(layout.min, child.node.pane, tree)[dimOf(axis)] : claimsOf(child, axis, split).least;
+    const own = "pane" in child.node ? leastOf(layout.min, child.node.pane, tree)[dimOf(axis)] : single ? 0 : claimsOf(child, axis, split).least;
     const need = reading.need(child, axis, split);
     const pin = Math.max(need, fixed.length);
     return { least: Math.max(need, Math.min(own, pin)), pin, fill: fixedFill(pin), asks };

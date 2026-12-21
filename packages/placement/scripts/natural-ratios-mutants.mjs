@@ -173,6 +173,24 @@ const MUTANTS = [
     patches: [[natural, "return side(node.a) + needs.gutter(node) + side(node.b);", "return side(node.a) + px(options.gap) + side(node.b);"]],
     by: [TEST_FILE, /split-least: by the rule/],
   },
+  {
+    n: 25,
+    what: "natural-max-cap: net lift subtracted from combined split instead of the lifted smaller side",
+    patches: [[natural, "const lift = fitStart - (a.fill.start + b.fill.start + gutter);", "const lift = 0;"]],
+    by: [TEST_FILE, /natural-max-cap: case A grower at its cap/],
+  },
+  {
+    n: 26,
+    what: "natural-max-cap: heldFill trims top instead of slicing consumed bottom",
+    patches: [[spare, "rise = largerOf(rise, after(part.rises[i]!, length - prev));", "rise = largerOf(rise, upTo(part.rises[i]!, reach[p]! - length));"]],
+    by: [TEST_FILE, /natural-max-cap: remaining column grower shares spare equally/],
+  },
+  {
+    n: 27,
+    what: "natural-nested-kept: pinned or kept master split still reads grows and leaks asks",
+    patches: [[natural, 'const single = child.kind === "pane";', 'const single = "pane" in child.node;']],
+    by: [TEST_FILE, /natural-nested-kept: outer split stays left alone/],
+  },
 ];
 
 await runMutants({ startVitest, packagePath: "packages/placement", mutants: MUTANTS });

@@ -71,6 +71,21 @@ function upTo(r: Rise, most: number): Rise {
   return { points: [...points, [at + (most - taken) / slope, most]], slope: 0 };
 }
 
+/** What remains of `r` after `skip` has already been taken from the bottom, re-zeroed at `(0, 0)`. */
+function after(r: Rise, skip: number): Rise {
+  if (!(skip > 0)) return r;
+  if (topOf(r) <= skip) return FLAT;
+  const { points, slope } = r;
+  let i = points.length - 1;
+  while (i > 0 && points[i]![1] > skip) i--;
+  const [at, taken] = points[i]!;
+  const next = points[i + 1];
+  const steep = next === undefined ? slope : (next[1] - taken) / (next[0] - at);
+  const u0 = steep > 0 ? at + (skip - taken) / steep : at;
+  const rest = points.slice(i + 1).filter(([u]) => u > u0).map(([u, t]) => [u - u0, t - skip] as const);
+  return { points: [[0, 0], ...rest], slope };
+}
+
 /** What `a` takes at the level where `a` and `b` take `amount` together (`amount` at most what both can take). */
 function shareAt(a: Rise, b: Rise, amount: number): number {
   const both = sumOf(a, b);
@@ -121,10 +136,13 @@ export function heldFill(start: number, parts: readonly Fill[]): Fill {
   let length = start;
   const reach = parts.map((part) => part.start);
   const rises = Array.from({ length: GROUPS }, (_, i) => {
+    if (!Number.isFinite(length)) return FLAT;
     let rise = FLAT;
     parts.forEach((part, p) => {
-      reach[p]! += topOf(part.rises[i]!);
-      rise = largerOf(rise, upTo(part.rises[i]!, reach[p]! - length));
+      const prev = reach[p]!;
+      const top = topOf(part.rises[i]!);
+      reach[p] = prev + top;
+      rise = largerOf(rise, after(part.rises[i]!, length - prev));
     });
     length += topOf(rise);
     return rise;

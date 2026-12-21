@@ -980,6 +980,46 @@ describe("natural-max-cap: spare beside a cap", () => {
     near(s.sides("s")[1], 150, "natural-max-cap: a row up to its growing pane's cap");
   });
 
+  it("a net-lifted inner split keeps its capped grower's headroom", () => {
+    const tree = y("s0", y("s1", p("A"), p("B")), p("C"));
+    const a = solve(tree, box(300, 1350), {
+      gap: 0,
+      floor: () => ({ min: 10, net: true }),
+      min: () => sized(10),
+      natural: (k) => sized(k === "A" ? 10 : k === "B" ? 1000 : 200),
+      max: (k) => sized(k === "A" ? 50 : k === "B" ? 1100 : 500),
+      grows: (k, axis) => axis === "y" && k === "B",
+    });
+    near(a.length("A", "y"), 50, "natural-max-cap: case A smaller side at its cap");
+    near(a.length("B", "y"), 1100, "natural-max-cap: case A grower at its cap");
+    near(a.length("C", "y"), 200, "natural-max-cap: case A outer pane takes no spare");
+    const b = solve(tree, box(300, 1000 / 0.95 + 220), {
+      gap: 0,
+      floor: () => ({ min: 10, net: true }),
+      min: () => sized(10),
+      natural: (k) => sized(k === "A" ? 10 : k === "B" ? 1000 : 200),
+      max: (k) => sized(k === "A" ? 500 : k === "B" ? 1020 : 500),
+      grows: (k, axis) => axis === "y" && k === "B",
+    });
+    near(b.length("C", "y"), 200, "natural-max-cap: case B outer pane takes no spare");
+    near(b.length("A", "y"), 0.05 * (1000 / 0.95 + 20), "natural-max-cap: case B smaller side holds 5% net");
+    near(b.length("B", "y"), 1019, "natural-max-cap: case B grower gets 95% of spare");
+  });
+
+  it("a shorter column's already-capped grower drops out above its sibling's natural", () => {
+    const tree = y("s0", x("s1", y("s2", p("A"), p("B")), p("C")), p("D"));
+    const facts = {
+      A: { natural: 50, max: 60, grows: true },
+      B: { natural: 50, grows: true },
+      C: { natural: 120 },
+      D: { natural: 50, grows: true },
+    };
+    const s = solve(tree, box(300, 190), optionsOf(facts, { gap: 0 }));
+    near(s.length("A", "y"), 60, "natural-max-cap: capped grower holds its cap");
+    near(s.length("B", "y"), 70, "natural-max-cap: remaining column grower shares spare equally");
+    near(s.length("D", "y"), 60, "natural-max-cap: outer grower shares spare equally");
+  });
+
   it("over seeded trees: caps bound the sides, a natural size over its cap reads as the cap, and the layout draws it", () => {
     const seen = { capped: 0, surplus: 0, over: 0, free: 0 };
     for (const c of cases(117, 700, { max: 0.6, fixed: 0.1, net: 0.4 })) {
@@ -1050,6 +1090,23 @@ describe("natural-nested-kept: collapsed panes nested beside open ones", () => {
     near(s.length("A", "x"), 200, "natural-nested-kept: across");
     near(s.length("A", "y"), 60, "natural-nested-kept: the first collapsed side");
     near(s.length("C", "y"), 40, "natural-nested-kept: the second");
+  });
+
+  it("a collapsed master split asks nothing and reads no grows", () => {
+    const master: Tree<string> = { id: "m", axis: "y", a: p("A"), b: p("B"), master: {} };
+    const tree = y("s0", y("s1", master, p("C")), p("D"), 0.35);
+    const seenGrows: string[] = [];
+    const s = solve(tree, box(300, 600), {
+      fixed: (node, axis) => (axis === "y" && node === master ? bar(120) : undefined),
+      min: () => sized(20),
+      natural: () => sized(0),
+      grows: (k, axis) => {
+        seenGrows.push(`${k}:${axis}`);
+        return k === "A" && axis === "y";
+      },
+    });
+    expect(s.byId, "natural-nested-kept: outer split stays left alone").toEqual({});
+    expect(seenGrows.filter((k) => k.startsWith("A:") || k.startsWith("B:")), "natural-nested-kept: master panes' grows unread").toEqual([]);
   });
 });
 
