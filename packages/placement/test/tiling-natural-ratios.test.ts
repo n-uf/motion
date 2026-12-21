@@ -1098,6 +1098,118 @@ describe("natural-max-cap: spare beside a cap", () => {
     near(s.length("D", "y"), 60, "natural-max-cap: outer grower shares spare equally");
   });
 
+  it("a cross split's share never exceeds its sides' individual shares", () => {
+    const tree = y("s0", x("s1", y("s2", p("A"), p("B")), y("s3", p("C"), p("D"))), p("E"));
+    const s = solve(tree, box(300, 172), {
+      gap: 0,
+      floor: () => ({ min: 0, net: false }),
+      min: () => sized(0),
+      natural: (k) => sized(k === "A" ? 80 : k === "B" ? 20 : 50),
+      max: (k) => (k === "A" ? sized(88) : k === "C" ? sized(100) : undefined),
+      grows: (k, axis) => axis === "y" && k !== "D",
+    });
+    near(s.length("A", "y"), 88, "natural-max-cap: cross-split A at cap");
+    near(s.length("B", "y"), 24, "natural-max-cap: cross-split B shares spare");
+    near(s.length("C", "y"), 62, "natural-max-cap: cross-split C fills row");
+    near(s.length("D", "y"), 50, "natural-max-cap: cross-split D at natural");
+    near(s.length("E", "y"), 60, "natural-max-cap: cross-split E not starved");
+    const rnd = seeded(401);
+    for (let i = 0; i < 200; i++) {
+      const nat = Array.from({ length: 5 }, () => 10 + rnd() * 100);
+      const grows = [rnd() < 0.7, rnd() < 0.7, rnd() < 0.7, rnd() < 0.7, true];
+      const caps = Array.from({ length: 4 }, (_, k) => (rnd() < 0.7 ? nat[k]! + rnd() * 80 : undefined));
+      const rowStart = Math.max(nat[0]! + nat[1]!, nat[2]! + nat[3]!);
+      const room = rowStart + nat[4]! + rnd() * 200;
+      const mk = (extra: Partial<NaturalRatiosOptions<number>> = {}): NaturalRatiosOptions<number> => ({
+        gap: 0,
+        floor: () => ({ min: 0, net: false }),
+        min: () => sized(0),
+        natural: (k) => sized(nat[k]!),
+        max: (k) => (k < 4 && caps[k] !== undefined ? sized(caps[k]) : undefined),
+        grows: (k, axis) => axis === "y" && grows[k]!,
+        ...extra,
+      });
+      const left = y("l", p(0), p(1));
+      const right = y("r", p(2), p(3));
+      const lifted = (side: Tree<number>): NaturalRatiosOptions<number> => mk({ floor: (node) => ({ min: node === side ? rowStart : 0, net: false }) });
+      const combined = solve(y("s", x("row", left, right), p(4)), box(300, room), mk()).sides("s")[0];
+      const leftAlone = solve(y("s", left, p(4)), box(300, room), lifted(left)).sides("s")[0];
+      const rightAlone = solve(y("s", right, p(4)), box(300, room), lifted(right)).sides("s")[0];
+      expect(combined, `natural-max-cap: cross-split dominance #${i}`).toBeLessThanOrEqual(Math.max(leftAlone, rightAlone) + 1e-6);
+    }
+  });
+
+  it("an unreachable cap under the net changes no pane's length", () => {
+    for (const reversed of [false, true]) {
+      const tree = y("s0", reversed ? y("s1", p("B"), p("A")) : y("s1", p("A"), p("B")), p("C"));
+      const mk = (capB?: number): NaturalRatiosOptions<string> => ({
+        gap: 0,
+        floor: () => ({ min: 10, net: true }),
+        min: () => sized(10),
+        natural: (k) => sized(k === "A" ? 50 : k === "B" ? 950 : 200),
+        grows: (_, axis) => axis === "y",
+        ...(capB === undefined ? {} : { max: (k: string) => (k === "B" ? sized(capB) : undefined) }),
+      });
+      const uncapped = solve(tree, box(300, 1800), mk());
+      near(uncapped.length("A", "y"), 75, "natural-max-cap: unreachable net cap uncapped A");
+      near(uncapped.length("B", "y"), 1425, "natural-max-cap: unreachable net cap uncapped B");
+      near(uncapped.length("C", "y"), 300, "natural-max-cap: unreachable net cap uncapped C");
+      const above = solve(tree, box(300, 1800), mk(1430));
+      near(above.length("A", "y"), 75, "natural-max-cap: unreachable net cap A");
+      near(above.length("B", "y"), 1425, "natural-max-cap: unreachable net cap B");
+      near(above.length("C", "y"), 300, "natural-max-cap: unreachable net cap C");
+      const binding = solve(tree, box(300, 1800), mk(1410));
+      near(binding.length("A", "y"), 78, "natural-max-cap: binding net cap A");
+      near(binding.length("B", "y"), 1410, "natural-max-cap: binding net cap B");
+      near(binding.length("C", "y"), 312, "natural-max-cap: binding net cap C");
+    }
+    let checked = 0;
+    for (const c of cases(402, 100, { net: 1, room: [2.5, 4] })) {
+      const base = solve(c.tree, c.area, c.options);
+      const panes = panesOf(c.tree);
+      const target = panes[checked % panes.length]!;
+      const tf = c.facts.get(target)!;
+      const cap = {
+        width: Math.max(base.length(target, "x"), tf.natural, tf.least, 0.05 * c.area.width) + 1,
+        height: Math.max(base.length(target, "y"), tf.natural, tf.least, 0.05 * c.area.height) + 1,
+      };
+      const capped = solve(c.tree, c.area, { ...c.options, max: (k) => (k === target ? cap : undefined) });
+      for (const [id, ratio] of Object.entries(base.byId)) {
+        near(capped.byId[id]!, ratio, `natural-max-cap: unreachable net cap sweep ${id}`, 1e-6);
+      }
+      checked++;
+    }
+    expect(checked).toBe(100);
+  });
+
+  it("a fixed-across pane takes no spare past its fixed length", () => {
+    for (const reversed of [false, true]) {
+      const tree = y("s0", reversed ? x("s1", p("B"), p("A")) : x("s1", p("A"), p("B")), p("C"));
+      const s = solve(tree, box(300, 400), {
+        gap: 0,
+        floor: () => ({ min: 0, net: false }),
+        min: () => sized(0),
+        natural: () => sized(100),
+        grows: (k, axis) => axis === "y" && (k === "A" || k === "C"),
+        fixedAcross: (child, axis) => (axis === "x" && "pane" in child && child.pane === "A" ? 100 : undefined),
+      });
+      near(s.length("A", "y"), 100, "natural-max-cap: fixed-across A at fixed length");
+      near(s.length("B", "y"), 100, "natural-max-cap: fixed-across sibling B takes no spare");
+      near(s.length("C", "y"), 300, "natural-max-cap: fixed-across outer grower C takes spare");
+      const partial = solve(tree, box(300, 400), {
+        gap: 0,
+        floor: () => ({ min: 0, net: false }),
+        min: () => sized(0),
+        natural: (k) => sized(k === "C" ? 100 : 60),
+        grows: (k, axis) => axis === "y" && (k === "A" || k === "C"),
+        fixedAcross: (child, axis) => (axis === "x" && "pane" in child && child.pane === "A" ? 100 : undefined),
+      });
+      near(partial.length("A", "y"), 100, "natural-max-cap: fixed-across partial A reaches fixed length");
+      near(partial.length("B", "y"), 100, "natural-max-cap: fixed-across partial B matches fixed length");
+      near(partial.length("C", "y"), 300, "natural-max-cap: fixed-across partial C takes remaining spare");
+    }
+  });
+
   it("a net-lifted row with a capped grower stays continuous across its plateau", () => {
     const tree = y("s0", x("s1", p("A"), p("B")), p("C"));
     const options: NaturalRatiosOptions<string> = {

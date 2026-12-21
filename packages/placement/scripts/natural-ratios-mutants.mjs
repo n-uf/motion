@@ -182,7 +182,7 @@ const MUTANTS = [
   {
     n: 26,
     what: "natural-max-cap: net growth omits 1/0.95 factor",
-    patches: [[spare, "pushSeg(out, dy / wB, wB / NET_KEEP);", "pushSeg(out, dy / wB, wB);"]],
+    patches: [[spare, "pushSeg(out, dLead / wLead, wLead / NET_KEEP);", "pushSeg(out, dLead / wLead, wLead);"]],
     by: [TEST_FILE, /natural-max-cap: case C (smaller side holds 5% net|grower reaches cap under net growth)/],
   },
   {
@@ -194,14 +194,38 @@ const MUTANTS = [
   {
     n: 28,
     what: "natural-max-cap: heldFill trims top instead of bottom, keeping capped growers active",
-    patches: [[spare, "rise = crossMax(rise, after(segs, length - prev));", "rise = crossMax(rise, upTo(segs, reach[p]! - length));"]],
+    patches: [[spare, "rise = largerOf(rise, after(segs, length - prev));", "rise = largerOf(rise, upTo(segs, reach[p]! - length));"]],
     by: [TEST_FILE, /natural-max-cap: remaining column grower shares spare equally/],
   },
   {
     n: 29,
     what: "natural-max-cap: alongFill skips pre-lifting the smaller side to the 5% net",
-    patches: [[spare, "const a0 = Math.max(a.start, Math.min(capA, 0.05 * start - gutter / 2));", "const a0 = a.start;"]],
+    patches: [[spare, "const a0 = Math.max(a.start, Math.min(capA, NET_SHARE * start - gutter / 2));", "const a0 = a.start;"]],
     by: [TEST_FILE, /natural-max-cap: case E capped non-grower stays at natural/],
+  },
+  {
+    n: 30,
+    what: "natural-max-cap: largerOf uses max slope instead of level-wise maximum",
+    patches: [[spare, "pushSeg(out, span, gap > 0 || (gap === 0 && wA >= wB) ? wA : wB);", "pushSeg(out, span, Math.max(wA, wB));"]],
+    by: [TEST_FILE, /natural-max-cap: cross-split (B shares spare|E not starved|dominance)/],
+  },
+  {
+    n: 31,
+    what: "natural-max-cap: firstLength skips net-aware firstOfRoom",
+    patches: [
+      [
+        natural,
+        "if (!net) return held(firstOfRoom(room, heldFill(lowA, [claimsA.fill]), heldFill(lowB, [claimsB.fill])));",
+        "return held(firstOfRoom(room, heldFill(lowA, [claimsA.fill]), heldFill(lowB, [claimsB.fill])));",
+      ],
+    ],
+    by: [TEST_FILE, /natural-max-cap: unreachable net cap/],
+  },
+  {
+    n: 32,
+    what: "natural-max-cap: acrossClaims ignores fixedAcross cap",
+    patches: [[natural, "if (!(limit > 0)) return claims;", "return claims;"]],
+    by: [TEST_FILE, /natural-max-cap: fixed-across (sibling B takes no spare|outer grower C takes spare)/],
   },
 ];
 

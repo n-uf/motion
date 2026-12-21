@@ -22,7 +22,7 @@ import {
   type LeastSize,
   type SplitOptions,
 } from "./layout";
-import { alongFill, firstOfRoom, fixedFill, heldFill, longerFill, paneFill, type Fill } from "./spare";
+import { alongFill, capFill, firstOfRoom, fixedFill, heldFill, longerFill, paneFill, type Fill } from "./spare";
 import { panesOf, type Split } from "./split";
 import { decideSplit, ratioBounds, ratioFitExtent, shareOf, type FixedLength, type SplitDecision, type SplitSide } from "./split-decision";
 import type { FoldingSplitOptions } from "./tree-layout";
@@ -133,7 +133,7 @@ function foldedReading<K>(tree: Split<K>, area: Rect, options: FoldingSplitOptio
  */
 function firstLength(extent: number, gutter: number, a: SplitSide, b: SplitSide, claimsA: Claims, claimsB: Claims): number {
   const room = extent - gutter;
-  const { nA, nB, effCapA, effCapB } = ratioBounds(extent, gutter, a, b);
+  const { nA, nB, effCapA, effCapB, net } = ratioBounds(extent, gutter, a, b);
   if (nA + nB > room) return shareOf(room, nA, nB);
   // Both sides at their caps with room left: shared by the caps, which meets the caps where they just fill the room.
   if (effCapA + effCapB < room) return shareOf(room, effCapA, effCapB);
@@ -147,7 +147,10 @@ function firstLength(extent: number, gutter: number, a: SplitSide, b: SplitSide,
     lowA = highA;
     lowB = highB;
   }
-  return held(firstOfRoom(room, heldFill(lowA, [claimsA.fill]), heldFill(lowB, [claimsB.fill])));
+  if (!net) return held(firstOfRoom(room, heldFill(lowA, [claimsA.fill]), heldFill(lowB, [claimsB.fill])));
+  const fillA = heldFill(Math.max(px(a.need), claimsA.fill.start), [claimsA.fill]);
+  const fillB = heldFill(Math.max(px(b.need), claimsB.fill.start), [claimsB.fill]);
+  return held(firstOfRoom(room, fillA, fillB, gutter, true, Math.max(fillA.start, effCapA), Math.max(fillB.start, effCapB)));
 }
 
 /**
@@ -254,8 +257,8 @@ export function naturalRatios<K>(tree: Split<K> | null, area: Rect, options: Nat
       return { least: need, pin: need, fill: paneFill(need, Infinity, takes), asks: takes };
     }
     if (node.axis !== axis) {
-      const a = claimsOf(form.a, axis, boundary);
-      const b = claimsOf(form.b, axis, boundary);
+      const a = acrossClaims(form.a, axis, node, boundary);
+      const b = acrossClaims(form.b, axis, node, boundary);
       return raised(Math.max(a.least, b.least), Math.max(a.pin, b.pin), Math.max(a.fill.start, b.fill.start), [a.fill, b.fill], a.asks || b.asks);
     }
     const [sideA, sideB] = reading.sides(form, axis);
@@ -269,6 +272,14 @@ export function naturalRatios<K>(tree: Split<K> | null, area: Rect, options: Nat
     const capB = sideB.max === undefined ? Infinity : Math.max(b.fill.start, sideB.max);
     const along = alongFill(a.fill, b.fill, gutter, net, capA, capB);
     return raised(both(a.least, b.least), both(a.pin, b.pin), along.start, [along], a.asks || b.asks);
+  };
+
+  /** The claims of `child`, a direct child of `split` running across `axis`, bounded by `fixedAcross` when set. */
+  const acrossClaims = (child: Decided<K>, axis: Axis, split: Branch<K>, boundary: Branch<K>): Claims => {
+    const claims = claimsOf(child, axis, boundary);
+    const limit = px(layout.fixedAcross?.(child.node, split.axis!));
+    if (!(limit > 0)) return claims;
+    return { least: Math.min(claims.least, limit), pin: Math.min(claims.pin, limit), fill: capFill(claims.fill, limit), asks: claims.asks };
   };
 
   /** The claims of `child`, a direct child of `split`, which runs along `axis`: its fixed length first. */

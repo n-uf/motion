@@ -108,18 +108,19 @@ export const shareOf = (amount: number, a: number, b: number): number => (a + b 
  * The bounds a split that a ratio decides lands its sides in, on an extent `E` with a gutter `g`: each side's effective
  * cap (`max(need, least, max)`) and its need raised by the net (`decideSplit`, step 4). @internal
  */
-export function ratioBounds(E: number, g: number, a: SplitSide, b: SplitSide): { readonly nA: number; readonly nB: number; readonly effCapA: number; readonly effCapB: number } {
+export function ratioBounds(E: number, g: number, a: SplitSide, b: SplitSide): { readonly nA: number; readonly nB: number; readonly effCapA: number; readonly effCapB: number; readonly net: boolean } {
   const floors = a.need !== undefined || b.need !== undefined;
   const needA = px(a.need);
   const needB = px(b.need);
   const capA = capPx(a.max);
   const capB = capPx(b.max);
-  const rawNet = floors && a.net !== false && b.net !== false ? Math.max(0, NET_SHARE * E - g / 2) : 0;
+  const net = floors && a.net !== false && b.net !== false;
+  const rawNet = net ? Math.max(0, NET_SHARE * E - g / 2) : 0;
   const effCapA = Math.max(needA, px(a.least), capA);
   const effCapB = Math.max(needB, px(b.least), capB);
   const nA = Math.max(needA, Math.min(rawNet, effCapA));
   const nB = Math.max(needB, Math.min(rawNet, effCapB));
-  return { nA, nB, effCapA, effCapB };
+  return { nA, nB, effCapA, effCapB, net };
 }
 
 /**
