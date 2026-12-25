@@ -1,1 +1,0 @@
-- **Internal:** the conformance rows build their repeated states with shared helpers. The rows' data, types and exports are unchanged.

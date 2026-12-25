@@ -1,4 +1,0 @@
-- **Added:** `DragModel<TFrame, TRelease, TArgs>` in `/drag`: the shape `DragIntent` and `LandingModel` share (`update`, `release`, `hide`), so one drag loop can take either. A type only; both models are as they were.
-- **Added:** `shapeEquals` in `/values`, and `createFakeClock`, `FakeClock` and `FakeClockOptions` in `/testing` (still in `/clock`).
-- **Deprecated:** In the root entry, everything of `/gestures` and `/drag`, the fake clock (`createFakeClock`, `FakeClock`, `FakeClockOptions`) and `shapeEquals`. Import them from `/gestures`, `/drag`, `/testing` (or `/clock`) and `/values`; the root still exports them all in this release.
-- **Internal:** the landing model, the drag intent, layout motion, the frame loop and the signals are split into smaller modules; the drag models keep their state in one record each. No behavior change.
