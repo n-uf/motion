@@ -18,7 +18,8 @@ const OPTIONAL: ReadonlySet<PlacementProperty> = new Set(["stack-moves-whole", "
  * Runs every property on every subject of every state (`solver.subjects`), on both bases, over every place the solver
  * lists and seeded points, walks and sweeps, scrolling the content where it runs past the area. A run passes when nothing
  * failed **and every required property was checked at least once** (`options.require`): a run over states too small to show
- * one fails and says so.
+ * one fails and says so. Where a layout closes panes (`PlacementLayout.closed`), a subject it draws neither open nor
+ * closed (a folded pane that shows nothing) is passed over: a drag has nothing to lift there.
  */
 export function placementConformance<S, K, P, L extends PlacementLayout<K>, R extends PlacementRefusal>(states: Iterable<S>, options: PlacementConformanceOptions<S, K, P, L, R>): PlacementConformance {
   const { solver, area, hit: hitOptions = {}, seed = 1, limit = 20 } = options;
@@ -26,7 +27,11 @@ export function placementConformance<S, K, P, L extends PlacementLayout<K>, R ex
   const shown = new Set<PlacementProperty>([...(solver.stackOf ? (["stack-moves-whole"] as const) : []), ...(solver.withholds ? (["withheld-refused"] as const) : [])]);
   let n = 0;
   for (const state of states) {
+    const lift = solver.solve(state, area);
     for (const subject of solver.subjects(state)) {
+      const key = subject.kind === "pane" ? subject.pane : subject.stack.active;
+      const own = solver.stackOf?.(state, key)?.active ?? key;
+      if (lift.closed && !lift.panes.has(own) && !lift.closed(own)) continue;
       const rnd = seeded(seed + n * 7919);
       let offset: Point = NO_SCROLL;
       const drag = placementDrag(state, subject, { solver, area, scroll: () => offset });

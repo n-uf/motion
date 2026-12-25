@@ -7,9 +7,10 @@
 import { describe, expect, it } from "vitest";
 import { placementDrag, type PlacementSolver } from "../src/solver";
 import { scrollingStrip, type Strip, type StripPlace } from "../src/strip";
-import { columns, orderSolver } from "../src/tiling";
+import { columns, orderSolver, splitSolver, splitTreeOps, type Split, type SplitFold, type StackedSplit } from "../src/tiling";
 import { PLACEMENT_PROPERTIES, placementConformance } from "../src/testing";
 import { AREA, MODELS, pointsIn, orderModels, splitModels, stripModels, strips } from "./solver-fixture";
+import { uniform } from "./tiling-fixture";
 
 /** What a solver need not have. */
 const OPTIONAL = ["stack-moves-whole", "withheld-refused", "scroll-moves-the-content", "inert-moves-nothing"];
@@ -46,6 +47,30 @@ describe("non-vacuous-conformance: every model passes, with every required prope
     expect(placementConformance([], { solver, area: AREA }).ok, "no states: fails").toBe(false);
     // The host may say what its states can show.
     expect(placementConformance([lone], { solver, area: AREA, require: ["home-is-lift"] }).failures, "only what is asked").toEqual([]);
+  });
+});
+
+describe("the split tree's solver", () => {
+  const row = <K>(...panes: readonly K[]): Split<K> => panes.slice(1).reduce<Split<K>>((a, pane, i) => ({ a, b: { pane }, axis: "x", ratio: (i + 1) / (i + 2) }), { pane: panes[0]! });
+
+  it("a folded pane that shows nothing (weight 0) is drawn nowhere: the run skips it as a subject and passes", () => {
+    const fold: SplitFold<number> = { floor: () => 260, spine: 16, order: [0, 1, 2, 3], weight: (pane) => (pane === 1 ? 0 : 1) };
+    const solver = splitSolver<StackedSplit<number>, number>({ ops: splitTreeOps<number>(), area: AREA, gap: 6, min: uniform(50), fold });
+    // Pane 2 a stack of two; then pane 1 one too, so a whole stack is drawn nowhere.
+    const stack = (active: number, other: number) => ({ id: `s${active}`, members: [active, other], active });
+    const state: StackedSplit<number> = { split: row(0, 1, 2, 3), stacks: [stack(2, 92)] };
+    const hidden: StackedSplit<number> = { split: row(0, 1, 2, 3), stacks: [stack(1, 91), stack(2, 92)] };
+    const lift = solver.solve(state, AREA);
+    expect(lift.folds.some((f) => f.panes.includes(1)), "pane 1 is folded").toBe(true);
+    expect(lift.closed!(1), "and has no spine").toBeNull();
+    expect(solver.subjects(state), "it is a key of the state all the same").toContainEqual({ kind: "pane", pane: 1 });
+    expect(() => placementDrag(state, { kind: "pane", pane: 1 }, { solver, area: AREA }), "nothing to lift").toThrow(/not drawn/);
+    for (const each of [state, hidden]) {
+      const { ok, failures, counts } = placementConformance([each], { solver, area: AREA });
+      expect(failures).toEqual([]);
+      expect(ok).toBe(true);
+      expect(counts["home-is-lift"].checked, "what is drawn: panes 0 and 3, and the stack of 2 with its two members").toBe(5);
+    }
   });
 });
 

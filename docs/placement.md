@@ -439,7 +439,7 @@ The host scrolls: it draws the content moved, and gives `placementDrag` its offs
 
 | Export | What it gives | The rule a consumer relies on |
 | --- | --- | --- |
-| `placementConformance(states, { solver, area, hit?, seed?, limit?, require? })`, `PLACEMENT_PROPERTIES`, `PlacementConformance` | The properties of a drag on any solver, over every subject and place of the states given, seeded points, walks and sweeps, and scrolled content. | The zone rule is read by brute force from the zones the solver lists, apart from the library's lookup. A required property never checked fails the run and is named; `require` replaces the default list. |
+| `placementConformance(states, { solver, area, hit?, seed?, limit?, require? })`, `PLACEMENT_PROPERTIES`, `PlacementConformance` | The properties of a drag on any solver, over every subject and place of the states given, seeded points, walks and sweeps, and scrolled content. | The zone rule is read by brute force from the zones the solver lists, apart from the library's lookup. A required property never checked fails the run and is named; `require` replaces the default list. In a model that closes panes, a subject drawn neither open nor closed (a folded pane that shows nothing) is passed over. |
 | `tilingConformance`, `tilingHitConformance`, `tilingSubjects`, `TILING_PROPERTIES`, `TILING_HIT_PROPERTIES` | The split tree's runs on a host's `TilingTree` adapter: a swap's slots, a run neighbor's sides and home band, a fold's spines, beside what every drag has. | As they were on `./tiling`, which keeps the names for one release. They count what they checked and leave the floors to the caller. |
 
 ### Entry: root
