@@ -23,7 +23,7 @@ checks:
   check-quick-core:
     - install
     - name: check-quick-core
-      run: [sh, -c, "unset LIVE_LIBS && pnpm lint && pnpm --filter @n-uf/motion check && pnpm --filter @n-uf/placement check && pnpm --filter @n-uf/docking typecheck && pnpm --filter @n-uf/docking build && pnpm --filter motion-lab typecheck && pnpm dirt && pnpm changes && pnpm public-words && pnpm terminology && pnpm workflows"]
+      run: [sh, -c, "unset LIVE_LIBS && pnpm lint && pnpm --filter @n-uf/motion check && pnpm --filter @n-uf/placement check && pnpm --filter @n-uf/docking typecheck && pnpm --filter @n-uf/docking build && pnpm --filter motion-lab typecheck && pnpm dirt && pnpm sdk-drift && pnpm dist-type-leaks && pnpm changes && pnpm public-words && pnpm terminology && pnpm workflows"]
       timeout: 16m
       proving: true
   docking-quick-1:

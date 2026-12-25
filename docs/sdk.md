@@ -1,10 +1,9 @@
 # SDK surface
 
 Every public entry of the three packages, with its exported functions, constants and types: names, parameters and
-return shapes, condensed. It was generated from the code at `5357398e`: the `exports` map of each package's
-`package.json` named the entries, and each entry file's exports were read with the TypeScript compiler. The generator
-is not in this repository; since then the page has been edited by hand, a listing line at a time, where a change added
-to the API (`DockState.givesWayLast` is the latest, after `DockState.sideColumns` as a count, `sideColumnCap` and `mergeSideColumns`'s `max`), so a listing can lag the code: the entry
+return shapes, condensed. The page is edited by hand, a listing line at a time, with each change to the API.
+`pnpm sdk-drift` (part of `pnpm check`) reads the exports of each entry's built types and fails on a name its section
+here does not list. It checks names only, so a listing's members can lag the code: the entry
 files have the exact types. What each export does, and the rules behind it, are on the design pages
 ([motion.md](./motion.md), [placement.md](./placement.md), [docking.md](./docking.md)) and the reference pages; how
 the packages and their folders fit is [structure.md](./structure.md); the concept across the three is
@@ -17,7 +16,8 @@ How to read the listings:
 - A long member type is cut with `…`; the entry file has it whole.
 - `// from placement` marks a type another package declares and this entry re-exports.
 - A type a signature names that no listing shows (`ZoneDecl`, `ColumnSide`, `PlaceLike`, …) is internal: it is not
-  exported, and a host passes a value of its shape.
+  exported, and a host passes a value of its shape. `pnpm dist-type-leaks` keeps the list of them
+  (`dist-type-leaks-baseline.json`) from growing.
 
 | Entry | Purpose |
 | --- | --- |
@@ -29,7 +29,7 @@ How to read the listings:
 | [`@n-uf/motion/testing`](#n-ufmotiontesting) | Frame-sampled checks of the motion rules, for tests and browser specs. |
 | [`@n-uf/motion/drag`](#n-ufmotiondrag) | Pointer intent in a drag: the drag intent, the pick, lift and grip rules, preview plans, guide rects and the landing model. |
 | [`@n-uf/motion/layout`](#n-ufmotionlayout) | Layout motion: many rects settling on one loop, the real item held under the pointer, and `anchoredMorph`. |
-| [`@n-uf/motion/browser`](#n-ufmotionbrowser) | Everything that touches a host: the browser clock, the reduced-motion query and the DOM writers. |
+| [`@n-uf/motion/browser`](#n-ufmotionbrowser) | Everything that touches a host: the browser clock, the reduced-motion query, the DOM writers and the paged swipe wired to an element (`pagedSwipeOn`). |
 | [`@n-uf/placement`](#n-ufplacement) | What every entry shares: the shapes, their geometry, `Side` and `Axis`, and the drop-target shape `Target`. |
 | [`@n-uf/placement/stack`](#n-ufplacementstack) | One edge: the cut of a stage into bands, the fit of an edge's items with their form ladders, asked lengths and dividers, one edge's drop places, and the float fit. |
 | [`@n-uf/placement/tiling`](#n-ufplacementtiling) | Panes that divide an area: order layouts, the split tree, the drop rules and regions, and a tiling drag (`tilingDrag`: its layout half and its hit half, its adapter and their conformance runs). |
@@ -167,7 +167,7 @@ Values that animate: the animator interface, springs, tweens, the settle curve, 
 Functions:
 
 ```ts
-createSettle<T extends Animatable>(initial: T, config?: SettleConfig): Settle<Widen<T>>
+createSettle<T extends Animatable>(initial: T, config?: SettleConfig<Widen<T>>): Settle<Widen<T>>
 createSpring<T extends Animatable>(initial: T, config?: SpringConfig): Spring<Widen<T>>
 createTween<T extends Animatable>(initial: T, config?: TweenConfig): Tween<Widen<T>>
 cubicBezier(x1: number, y1: number, x2: number, y2: number): Easing
@@ -182,7 +182,7 @@ motionValue<A extends Animator<unknown>>(loop: FrameLoop, animator: A, options?:
 popIn(progress: number, from?: number): PopIn
 resolveSpring(config?: SpringConfig): SpringParams
 reveal(drawn: Rect, target: Rect): RevealFrame
-settleValue<T extends Animatable>(loop: FrameLoop, initial: T, options?: SettleConfig & MotionOptions): MotionValue<Widen<T>, Settle<Widen<T>>>
+settleValue<T extends Animatable>(loop: FrameLoop, initial: T, options?: SettleConfig<Widen<T>> & MotionOptions): MotionValue<Widen<T>, Settle<Widen<T>>>
 springStep(state: SpringState, target: number, params: SpringParams, dt: number): SpringState
 springValue<T extends Animatable>(loop: FrameLoop, initial: T, options?: SpringConfig & MotionOptions): MotionValue<Widen<T>, Spring<Widen<T>>>
 tweenValue<T extends Animatable>(loop: FrameLoop, initial: T, options?: TweenConfig & MotionOptions): MotionValue<Widen<T>, Tween<Widen<T>>>
@@ -232,8 +232,9 @@ interface PopIn { scale: number; opacity: number }
 interface Rect { x: number; y: number; width: number; height: number }
 interface RevealFrame { dx: number; dy: number; width: number; height: number; clipRight: number; clipBottom: number }
 interface SetOptions<T> { velocity?: T }
-interface Settle<T> extends Animator<T> { omega: number; setVelocity(velocity: T): void; configure(config: SettleConfig): void }
-interface SettleConfig { omega?: number; restDelta?: number }
+interface Settle<T> extends Animator<T> { omega: number; within: SettleRange<T> | null; setVelocity(velocity: T): void; configure(config: SettleConfig<T>): void }
+interface SettleConfig<T = never> { omega?: number; restDelta?: number; within?: SettleRange<T> | null }
+interface SettleRange<T> { min: T; max: T }
 interface Spring<T> extends Animator<T> { params: SpringParams; setVelocity(velocity: T): void; configure(config: SpringConfig): void }
 interface SpringConfig { stiffness?: number; damping?: number; dampingRatio?: number; mass?: number; restDelta?: number; restSpeed?: number }
 interface SpringParams { stiffness: number; damping: number; dampingRatio: number; mass: number; restDelta: number; restSpeed: number }
@@ -266,7 +267,9 @@ modHeld(modifiers: Modifiers, platform: Platform): boolean
 pagedSwipeDeadline(state: PagedSwipeState, config?: PagedSwipeConfig): Deadline<PagedSwipeInput> | null
 pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput, config?: PagedSwipeConfig): PagedSwipeState
 platformButton(press: { kind: PointerKind; button: number; modifiers: Modifiers; }, platform: Platform, dragModifier: ModifierKey | null): number
+releaseVelocity(samples: ReadonlyArray<ReleaseSample>, endedAt: number, rule?: Partial<ReleaseRule>): number
 resolveDragModifier(config: ModifierKey | null | undefined, platform: Platform): ModifierKey | null
+rubberBand(over: number, size: number, strength?: number): number
 swipeProgress(travel: number, size: number, c: PagedSwipeContext, wrap: boolean): number
 toModifiers(m: Partial<Modifiers> | undefined): Modifiers
 touchPressDeadline(state: TouchPressState, config?: TouchPressConfig): Deadline<TouchPressInput> | null
@@ -285,6 +288,7 @@ const PAGED_SWIPE_DEFAULTS: PagedSwipeConfig
 const PAGED_SWIPE_EMPTY_CONTEXT: PagedSwipeContext
 const PAGED_SWIPE_IDLE: PagedSwipeState
 const RECOGNIZER_DEFAULTS: Readonly<{ thresholds: Readonly<Record<PointerKind, number>>; longPress: Readonly<{ ms: 500; kinds: PointerKind[]; }>; multiClick: DoubleCl…
+const RELEASE_RULE: ReleaseRule
 const TOUCH_PRESS_DEFAULTS: TouchPressConfig
 const TOUCH_PRESS_IDLE: TouchPressState
 const WHEEL_DEFAULTS: Readonly<WheelOptions>
@@ -320,6 +324,7 @@ type ModifierKey = keyof Modifiers | "mod"
 interface Modifiers { shift: boolean; alt: boolean; meta: boolean; ctrl: boolean }
 interface PagedSwipeConfig {
   threshold: number;
+  thresholds?: Partial<Record<SwipeInput, number>>;
   commitFraction: number;
   commitVelocity: number;
   idle: number;
@@ -328,24 +333,31 @@ interface PagedSwipeConfig {
   size: number;
   modifier: ModifierKey | null;
   along: "x" | "y";
+  flickRest?: number;
+  band?: boolean;
+  releaseWindow?: number;
 }
-interface PagedSwipeContext { hasPrev: boolean; hasNext: boolean; size: number | null; blocked: boolean }
+interface PagedSwipeContext { hasPrev: boolean; hasNext: boolean; size: number | null; blocked: boolean; scrolledAt?: number | null }
 type PagedSwipeInput =
   | { type: "wheel"; dx: number; dy: number; t: number; modifiers: Modifiers; canScrollFurther?: boolean; size?: number; }
-  | { type: "touch-start"; x: number; y: number; t: number; size?: number; }
+  | { type: "touch-start"; x: number; y: number; t: number; size?: number; claimed?: boolean; }
   | { type: "touch-move"; x: number; y: number; t: number; canScrollFurther?: boolean; size?: number; }
   | { type: "touch-end"; t: number; }
+  | { type: "mouse-start"; x: number; y: number; t: number; size?: number; claimed?: boolean; }
+  | { type: "mouse-move"; x: number; y: number; t: number; canScrollFurther?: boolean; size?: number; }
+  | { type: "mouse-end"; t: number; }
   | { type: "tick"; t: number; }
   | { type: "settled"; }
   | { type: "cancel"; }
   | { type: "block"; on: boolean; }
+  | { type: "scrolled"; t: number; }
   | { type: "context"; hasPrev: boolean; hasNext: boolean; size?: number; }
 interface PagedSwipeOptions { clock: TimerSource; config?: Partial<PagedSwipeConfig> }
 type PagedSwipeState =
   | (Base & { phase: "idle"; lastWheel: number | null; claimed: boolean; })
-  | (Base & { phase: "armed"; input: Input; origin: { x: number; y: number; }; travel: number; cross: number; last: number; })
-  | (Base & { phase: "tracking"; input: Input; origin: { x: number; y: number; }; travel: number; last: number; peak: number; })
-  | (Base & { phase: "settling"; input: Input; outcome: "commit" | "cancel"; ended: number; lastWheel: number; })
+  | (Base & { phase: "armed"; input: SwipeInput; origin: { x: number; y: number; }; travel: number; cross: number; last: number; })
+  | (Base & { phase: "tracking"; input: SwipeInput; origin: { x: number; y: number; }; travel: number; last: number; peak: number; held: PagedSwipeContext; samples?: ReadonlyArray<ReleaseSample>; })
+  | (Base & { phase: "settling"; input: SwipeInput; outcome: "commit" | "cancel"; ended: number; lastWheel: number; releaseVelocity?: number; samples?: ReadonlyArray<ReleaseSample>; })
   | (Base & { phase: "lockout"; until: number; lastWheel: number; })
 type Platform = "mac" | "other"
 interface Point { x: number; y: number }
@@ -389,6 +401,9 @@ interface RecognizerOptions {
   stale?: number;
 }
 type RecognizerTimers = Pick<ClockPort, "setTimer" | "clearTimer">
+interface ReleaseRule { lookback: number; rest: number }
+interface ReleaseSample { t: number; travel: number }
+type SwipeInput = "touch" | "wheel" | "mouse"
 type SwipeSide = "prev" | "next"
 interface TouchPressConfig { lift: number; scrollEscape: number; scroll: "x" | "y"; hold: number }
 type TouchPressInput = { type: "press"; t: number; point: Point; } | { type: "move"; point: Point; } | { type: "tick"; t: number; } | { type: "release"; }
@@ -553,7 +568,7 @@ interface LandingGates { path: number; depth: number; stillSpeed: number; stepSp
 interface LandingGeometry { regions: LandingRegions; landingOf: (held: LandingHeld) => Rect | null; spotsOf?: (spot: string) => LandingSpot[] | null }
 interface LandingGuideRef { lane: string; held: LandingHeld | null }
 type LandingHeld = { kind: "spot"; lane: string; spot: string; point: Point; } | { kind: "float"; point: Point; }
-interface LandingLane { id: string; rect: Rect; axis: "x" | "y"; spots: LandingSpot[]; refused: { along: [number, number]; }[]; owns?: boolean }
+interface LandingLane { id: string; rect: Rect; hits?: Rect[]; axis: "x" | "y"; spots: LandingSpot[]; refused: { along: [number, number]; }[]; owns?: boolean }
 interface LandingMargins { exit: number; spot: number; edge: number; lift?: number; laneShare?: number }
 interface LandingModel {
   update(point: Point, time: number, keys?: DragKeys): LandingFrame;
@@ -686,18 +701,31 @@ interface Rect { x: number; y: number; width: number; height: number }
 
 ### `@n-uf/motion/browser`
 
-Everything that touches a host: the browser clock, the reduced-motion query and the DOM writers.
+Everything that touches a host: the browser clock, the reduced-motion query, the DOM writers and the paged swipe wired to an element (`pagedSwipeOn`).
 
 Functions:
 
 ```ts
+canScrollFurther(element: SwipeElement, axis: "x" | "y", direction: 1 | -1, host: SwipeHost): boolean
 createBrowserClock(options?: BrowserClockOptions): ClockPort
+dispatchSwipeMouse(target: SwipeEventTarget, detail: SwipeMouseDetail, host?: SwipeHost): boolean
 domDrawable(nodes: BoxNodes): Drawable
 drawBox(nodes: BoxNodes, frame: DrawFrame): void
 flip(entries: FlipEntry[], change: () => void): void
 layOutBox(node: Styled, box: Rect): void
+pagedSwipeOn(element: SwipeElement, options: PagedSwipeOnOptions): PagedSwipeOn
 prefersReducedMotion(host?: BrowserHost): () => boolean
 rectOf(r: RectLike): Rect
+```
+
+Constants:
+
+```ts
+const SWIPE_EDGE_ZONE_PX: 24
+const SWIPE_KEEP_ATTRIBUTE: "data-swipe-keep"
+const SWIPE_LIFT_WAIT_MS: 34
+const SWIPE_MOUSE_EVENT: "swipe-mouse"
+const SWIPE_PAGES_ATTRIBUTE: "data-swipe-pages"
 ```
 
 Types:
@@ -715,9 +743,39 @@ interface BrowserHost {
 }
 interface FlipEntry { item: LayoutItem; node: Measurable; place: (before: Rect) => { from: Rect; to: Rect; } }
 interface Measurable { getBoundingClientRect(): RectLike }
+interface PagedSwipeOn { swipe: Machine<PagedSwipeState, PagedSwipeInput>; dispose(): void }
+interface PagedSwipeOnOptions { clock: TimerSource; config?: Partial<PagedSwipeConfig>; touch?: boolean; wheel?: boolean; mouse?: boolean; edgeZone?: number; host?: SwipeHost }
 interface RectLike { left: number; top: number; width: number; height: number }
 interface Styled { style: StyleLike }
 interface StyleLike { left: string; top: string; width: string; height: string; transform: string; opacity: string; clipPath: string; visibility: string }
+interface SwipeElement {
+  parentElement: SwipeElement | null;
+  scrollLeft: number;
+  scrollTop: number;
+  scrollWidth: number;
+  scrollHeight: number;
+  clientWidth: number;
+  clientHeight: number;
+  getAttribute(name: string): string | null;
+  setAttribute(name: string, value: string): void;
+  removeAttribute(name: string): void;
+  contains(other: unknown): boolean;
+  addEventListener(type: string, listener: SwipeListener, options?: { passive?: boolean; }): void;
+  removeEventListener(type: string, listener: SwipeListener): void;
+}
+interface SwipeEventTarget { dispatchEvent(event: unknown): boolean }
+interface SwipeHost {
+  innerWidth: number;
+  innerHeight: number;
+  getComputedStyle(element: SwipeElement): { overflowX: string; overflowY: string; direction: string; };
+  addEventListener(type: string, listener: SwipeListener, options?: { passive?: boolean; capture?: boolean; }): void;
+  removeEventListener(type: string, listener: SwipeListener, options?: { capture?: boolean; }): void;
+}
+type SwipeMouseDetail =
+  | { type: "mouse-start"; x: number; y: number; elapsed?: number; }
+  | { type: "mouse-move"; x: number; y: number; }
+  | { type: "mouse-end"; }
+  | { type: "cancel"; }
 ```
 
 ## Package @n-uf/placement
@@ -734,6 +792,8 @@ center(r: Rect): Point
 clamp(v: number, lo: number, hi: number): number
 clampInto(r: Rect, area: Rect): Rect
 contains(r: Rect, p: Point, eps?: number): boolean
+distance(r: Rect, p: Point): number
+nearestWithin<K>(rects: ReadonlyMap<K, Rect>, p: Point, reach: number): K | null
 overlap(a: Rect, b: Rect): number
 overlaps(a: Rect, b: Rect, eps?: number): boolean
 rect(x: number, y: number, width: number, height: number): Rect
@@ -871,7 +931,7 @@ interface WrapSpec { widths: number[]; row: number; gap?: number; lead?: number 
 
 ### `@n-uf/placement/tiling`
 
-Panes that divide an area: order layouts, the split tree, the drop rules and regions, and a tiling drag (`tilingDrag`: its layout half and its hit half, its adapter and their conformance runs). Only `layoutSplitTree` folds a split tree: `layoutSplit`, `splitNeed`, `dropFits`, `layOutChange`, `tilingDrag`, `tilingConformance` and `tilingHitConformance` throw when their options hold a `fold` key.
+Panes that divide an area: order layouts, the split tree, the drop rules and regions, and a tiling drag (`tilingDrag`: its layout half and its hit half, its adapter and their conformance runs). A split tree folds in `layoutSplitTree`, and in the changes, the drag and the conformance runs that lay it out with it; `layoutSplit`, `splitNeed`, `splitLeast` and `dropFits` throw when their options hold a `fold` key.
 
 Functions:
 
@@ -889,8 +949,10 @@ layoutSplitTree<K>(tree: Split<K> | null, area: Rect, options?: FoldingSplitOpti
 masterCount(count: number | undefined, n: number): number
 masterRatio(v: number | undefined): number
 masterStack<K>(panes: K[], area: Rect, options?: OrderOptions): Map<K, Rect>
+naturalRatios<K>(tree: Split<K> | null, area: Rect, options: NaturalRatiosOptions<K>): Map<Split<K>, number>
 neighbor<K>(rects: ReadonlyMap<K, Rect>, from: K, direction: Direction): K | null
 orderTargets<K>(arrange: OrderLayout, panes: K[], dragged: K, area: Rect, options?: OrderOptions): OrderTarget<K>[]
+paintedSpines<K>(layout: FoldedLayout<K>, railOffset?: RailOffset<K>): Map<K, Rect>
 paneCenter(size: Size, options?: PaneRegionOptions): PaneCenter
 paneRegion(pane: Rect, point: Point, previous?: PaneRegion | null, options?: PaneRegionOptions): PaneRegion
 paneRegionShapes(pane: Rect, options?: PaneRegionOptions): Readonly<Record<PaneRegion, Point[]>>
@@ -898,6 +960,7 @@ panesOf<K>(tree: Split<K> | null): K[]
 paneTargets<K>(layout: ReadonlyMap<K, Rect>, options?: PaneTargetsOptions<K>): PaneTarget<K>[]
 removePane<K>(tree: Split<K> | null, pane: K): Split<K> | null
 splitFromOrder<K>(panes: K[]): Split<K> | null
+splitLeast<K>(tree: Split<K> | null, axis: Axis, options: SplitOptions<K> & { min: LeastSize<K>; }): number
 splitNeed<K>(tree: Split<K> | null, axis: Axis, options?: SplitOptions<K>): number
 splitPane<K>(tree: Split<K> | null, at: K | null, pane: K, side?: Side): Split<K>
 splitTreeOps<K>(options?: SplitTreeOpsOptions<K>): TilingTree<StackedSplit<K>, K>
@@ -926,11 +989,14 @@ interface DropFitsOptions<K = unknown> { min: (pane: K) => Size; side: Side; fol
 interface DropOptions<K> extends SplitOptions<K> { min: LeastSize<K> }
 interface DropVerdict { ok: boolean; reason?: string }
 interface FixedLength { length: number; keep?: boolean }
+interface FoldedLayout<K> { spines: ReadonlyMap<K, Rect>; folds: SplitFoldGeometry<K>[] }
 interface FoldingSplitOptions<K> extends SplitOptions<K> { fold?: SplitFold<K> }
 interface MasterOptions { count?: number; side?: Side }
 type LeastSize<K> = (pane: K, tree: Split<K>) => Size
 type MaxSize<K> = (pane: K, tree: Split<K>) => Partial<Size> | undefined
 interface MinLength { min: number; net?: boolean }
+interface NaturalRatiosOptions<K> extends FoldingSplitOptions<K> { min: LeastSize<K>; natural: NaturalSize<K>; grows?: (pane: K, axis: Axis) => boolean }
+type NaturalSize<K> = (pane: K, tree: Split<K>) => Size
 type OrderLayout = <K>(panes: K[], area: Rect, options?: OrderOptions) => Map<K, Rect>
 type OrderOptions = TileOptions & MasterOptions
 interface OrderTarget<K> extends Target { index: number; layout: ReadonlyMap<K, Rect> }
@@ -939,6 +1005,7 @@ type PaneRegion = "center" | Side
 interface PaneRegionOptions { center?: number; centerX?: number; centerY?: number; centerMin?: number; hysteresis?: number; pixelRatio?: number; paneCenter?: PaneCenter; sides?: Side[] }
 interface PaneTarget<K> extends Target { pane: K }
 interface PaneTargetsOptions<K> { except?: K; key?: (pane: K) => string }
+type RailOffset<K> = (rail: SplitFoldGeometry<K>, index: number) => number
 interface Rect { x: number; y: number; width: number; height: number }
 type Split<K> = { pane: K; } | { a: Split<K>; b: Split<K>; axis?: Axis; ratio?: number; gap?: number; id?: string; master?: MasterOptions; }
 interface SplitDecision { a: number; b: number; ratio: number; step: SplitStep; divider: boolean }
@@ -948,8 +1015,9 @@ interface SplitFold<K> {
   order: readonly K[];
   targetOrder?: readonly K[];
   weight?: (pane: K) => 0 | 1;
+  segmentFloor?: number;
 }
-interface SplitFoldGeometry<K> { id: string | undefined; axis: Axis; open: "a" | "b"; edge: Side; rect: Rect; openRect: Rect; spine: Rect; rail: Rect; railOf: number; parent: number | null; panes: readonly K[]; target: K | null }
+interface SplitFoldGeometry<K> { id: string | undefined; axis: Axis; open: "a" | "b"; edge: Side; rect: Rect; openRect: Rect; spine: Rect; rail: Rect; railContentLength: number; railOf: number; parent: number | null; panes: readonly K[]; target: K | null }
 interface SplitGeometry { rect: Rect; axis: "x" | "y"; ratio: number; divider: Rect | null; step: SplitStep; needs: readonly [number, number] | null; caps: readonly [number, number] | null }
 interface SplitLayout<K> { panes: Map<K, Rect>; splits: Map<string, SplitGeometry>; spines: Map<K, Rect>; folds: readonly SplitFoldGeometry<K>[] }
 interface SplitOptions<K> extends TileOptions {
@@ -964,7 +1032,7 @@ type SplitStep = "no-room" | "kept" | "fixed" | "ratio" | "squeezed"
 interface SplitTreeOpsOptions<K> { bar?: number; tab?: (member: K) => number }
 interface StackedSplit<K> { split: Split<K> | null; stacks?: TilingStack<K>[] }
 interface TileOptions { gap?: number; ratio?: number; handle?: number }
-interface TilingAfter<T, K> extends TilingLaidOut<T, K> { held: TilingHeld<K>; refusal: TilingRefusal<K> | null; landing: Rect | null; moved: TilingMove<K>[] }
+interface TilingAfter<T, K> extends TilingLaidOut<T, K> { held: TilingHeld<K>; refusal: TilingRefusal<K> | null; landing: Rect | null; moved: TilingMove<K>[]; opened: K[]; closed: K[] }
 type TilingBasis = "lift" | "base"
 interface TilingChange<T, K> extends SplitLayout<K> { tree: T; short: TilingFit<K> | null }
 interface TilingChangeJudged<K> { first?: readonly K[]; open?: readonly K[] }
@@ -979,9 +1047,10 @@ interface TilingDrag<T, K> {
   after(held: TilingHeld<K>): TilingAfter<T, K>;
   hit(basis: TilingBasis, options?: TilingHitOptions<K>): TilingHit<T, K>;
 }
-interface TilingDragOptions<T, K> extends DropOptions<K> { ops: TilingTree<T, K>; area: Rect; still?: (pane: K) => boolean }
+interface TilingDragOptions<T, K> extends DropOptions<K>, FoldingSplitOptions<K> { min: LeastSize<K>; ops: TilingTree<T, K>; area: Rect; still?: (pane: K) => boolean; railOffset?: RailOffset<K> }
 interface TilingExpand<T, K> extends TilingChange<T, K> { refused: TilingFit<K> | null }
 interface TilingFit<K> { code: "fit"; pane: K; dimension: "width" | "height"; needs: number; gets: number }
+interface TilingFolded<K> { rail: number; pane: K | null }
 type TilingHeld<K> = { kind: "home"; } | { kind: "swap"; at: K; } | { kind: "beside"; at: K; side: Side; } | { kind: "join"; at: K; index?: number; }
 interface TilingHit<T, K> {
   basis: TilingBasis;
@@ -994,6 +1063,7 @@ interface TilingHit<T, K> {
   heldOf(id: string): TilingHeld<K> | null;
   placeOf(target: TilingHitTarget<K>, point: Point, previous?: string | null): string | null;
   read(frame: TilingHitFrame<TilingHitTarget<K>>, point: Point): TilingHitRead<K>;
+  foldedAt(point: Point): TilingFolded<K> | null;
   drawn(read: TilingHitRead<K>): TilingLaidOut<T, K>;
   release(read: TilingHitRead<K>): TilingAfter<T, K>;
 }
@@ -1007,11 +1077,11 @@ interface TilingHitFrame<T> { shown: T | null }
 interface TilingHitIntent<K> { tuning: { aimSpeed: number; dwell: number; switchHold: number; room…; placeOf: (target: TilingHitTarget<K>, point: Point, previous: string… }
 interface TilingHitOptions<K> { regions?: TilingHitRegions; key?: (pane: K) => string; edge?: number; travel?: number; cap?: number; neighborSwap?: number; start?: "home" }
 type TilingHitProperty = (typeof TILING_HIT_PROPERTIES)[number]
-interface TilingHitRead<K> { held: TilingHeld<K> | null; refused: TilingHeld<K> | null; mark: TilingMark<K> | null }
+interface TilingHitRead<K> { held: TilingHeld<K> | null; refused: TilingHeld<K> | null; mark: TilingMark<K> | null; folded: TilingFolded<K> | null }
 type TilingHitRegions = Pick<PaneRegionOptions, "center" | "centerX" | "centerY" | "centerMin" | "pixelRatio">
 interface TilingHitTarget<K> extends Target { pane: K; at: K; part?: string; home?: true }
 interface TilingHold { place: string; from: Point }
-interface TilingLaidOut<T, K> { tree: T; layout: ReadonlyMap<K, Rect>; splits: ReadonlyMap<string, SplitGeometry> }
+interface TilingLaidOut<T, K> { tree: T; layout: ReadonlyMap<K, Rect>; splits: ReadonlyMap<string, SplitGeometry>; spines: ReadonlyMap<K, Rect>; folds: SplitFoldGeometry<K>[]; order: K[] }
 type TilingMark<K> = { kind: "beside"; at: K; side: Side; rect: Rect; } | { kind: "swap"; at: K; rect: Rect; wash: Rect | null; } | { kind: "join"; at: K; rect: Rect; slot: Rect | null; }
 interface TilingMove<K> { pane: K; from: Rect; to: Rect }
 interface TilingPart { key: string; rect: Rect; slots?: Rect[] }
@@ -1276,7 +1346,7 @@ interface DockItemLayout {
   tiers?: Readonly<Record<string, number>>;
 }
 interface DockKeepClearLayout { rect: Rect; for: "all" | "floats"; id?: string }
-interface DockLane { id: string; rect: Rect; axis: Axis; spots: DockSpot[]; refused: LaneRefusal[]; marks: DockMark[]; owns?: true }
+interface DockLane { id: string; rect: Rect; hits: Rect[]; axis: Axis; spots: DockSpot[]; refused: LaneRefusal[]; marks: DockMark[]; owns?: true }
 interface DockLaneMark extends DockMark { lane: string }
 interface DockLaneOptions extends DockDropOptions { pitch?: number; stretchPositions?: "free" | "pitched"; snapDistance?: number; grab?: DockGrab; emptyLanes?: EmptyLanes }
 interface DockLayout {
@@ -1309,7 +1379,7 @@ type DockNote =
   | { code: "show-in-ignored"; edge: string; }
 type DockNoteCode = DockNote["code"]
 interface DockPlace { kind?: "gap"; edge: string; zone?: Zone; at: number; space?: number }
-interface DockRailLayout { rect: Rect; segments: { id: string; edge: string; rect: Rect; }[]; stack?: StackFit }
+interface DockRailLayout { rect: Rect; segments: { id: string; edge: string; rect: Rect; }[]; menu: { rect: Rect; items: string[]; } | null; stack: StackFit }
 interface DockRefusal { id: string; edge: string; zone: Zone; hit: Rect; hits?: Rect[]; reason: "not-accepted" | "no-room" | "too-thick" | "own-place"; bounds?: Rect }
 interface DockRefusalTarget extends Target { refuse: true; refusal: DockRefusal }
 interface DockRegions { lanes: DockLane[]; refused: Rect[]; content: Rect; blocked: Rect[]; stage: Rect; floatRegion: Rect; item: Size; float: DockDrop | null; refusals: DockRefusal[] }
@@ -1356,7 +1426,7 @@ type Place = DockPlace | ColumnPlace | SideBarPlace | RailPlace | FloatPlace
 interface RailDropPolicy { railStripWidth?: number; railVisibility?: RailVisibility; magnet?: number; floatNearEdge?: boolean }
 type RailMode = "titles" | "icons"
 interface RailPlace { kind: "rail"; side: "left" | "right"; ring: number }
-interface RailSpec { width: number; accepts: string[] }
+interface RailSpec { width: number; accepts: string[]; menu?: { main: number; } }
 type RailVisibility = "whileDragging" | "always" | "never"
 interface ResizeEdges { left?: boolean; right?: boolean; top?: boolean; bottom?: boolean }
 type ResizeLimit = "min" | "max" | "region" | "docked"
