@@ -23,10 +23,12 @@ const __hitsOf = (r) => {
 };
 const __withHits = (regions) => (regions ? { ...regions, lanes: regions.lanes.map((l) => (l.hits ? l : { ...l, hits: __hitsOf(l.rect) })) } : regions);
 `;
-const PATCHES = [
-  ["  let base = options.regions;", "  let base = __withHits(options.regions);"],
-  ["      base = geometry.regions;", "      base = __withHits(geometry.regions);"],
-];
+/** Where the model takes its regions in: the state at the lift, and `setGeometry`. */
+const PATCHES = {
+  "state.ts": ["    base: options.regions,", "    base: __withHits(options.regions),"],
+  "model.ts": ["      s.base = geometry.regions;", "      s.base = __withHits(geometry.regions);"],
+};
+const LANDING = "/packages/motion/src/drag/landing/";
 
 export default mergeConfig(base, {
   root: new URL("../..", import.meta.url).pathname,
@@ -35,13 +37,11 @@ export default mergeConfig(base, {
       name: "hits-corpus",
       enforce: "pre",
       transform(code, id) {
-        if (!id.split("?")[0].endsWith("/packages/motion/src/drag/landing.ts")) return null;
-        let out = code;
-        for (const [from, to] of PATCHES) {
-          if (out.split(from).length !== 2) throw new Error(`hits-corpus: not in landing.ts exactly once: ${from}`);
-          out = out.replace(from, to);
-        }
-        return { code: `${out}\n${HELPER}`, map: null };
+        const file = Object.keys(PATCHES).find((name) => id.split("?")[0].endsWith(`${LANDING}${name}`));
+        if (!file) return null;
+        const [from, to] = PATCHES[file];
+        if (code.split(from).length !== 2) throw new Error(`hits-corpus: not in landing/${file} exactly once: ${from}`);
+        return { code: `${code.replace(from, to)}\n${HELPER}`, map: null };
       },
     },
   ],

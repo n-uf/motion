@@ -1,5 +1,66 @@
+/**
+ * What both drag models read of a pointer, in one place: rect tests, the lift zone, the clamp onto the drawn space, and
+ * the two readings of how fast the hand moves. Internal (only `inRect` is exported from `./drag`).
+ */
 import { SAME_SAMPLE, sampleOrder } from "../samples";
-import type { Point } from "../shapes";
+import type { Point, Rect } from "../shapes";
+
+/**
+ * How long after its last frame a release's own sample is stale, ms: from here on the time between was never drawn, so
+ * the sample counts where the pointer went and none of that time. Also the gap from which the hand's speed reads two
+ * samples as a rest or a lost stretch (`HAND_SPEED.gap`).
+ */
+export const RELEASE_STALE_MS = 40;
+
+/** Whether `point` lies in `rect` grown by `margin` px on every side (shrunk, for a negative margin). */
+export function inRect(rect: Rect, point: Point, margin = 0): boolean {
+  return point.x >= rect.x - margin && point.x <= rect.x + rect.width + margin && point.y >= rect.y - margin && point.y <= rect.y + rect.height + margin;
+}
+
+/** How far `point` lies from `rect` (0 inside it). */
+export const distanceTo = (rect: Rect, point: Point): number =>
+  Math.hypot(Math.max(rect.x - point.x, 0, point.x - (rect.x + rect.width)), Math.max(rect.y - point.y, 0, point.y - (rect.y + rect.height)));
+
+/** `point` onto `bounds`: itself inside it, else the nearest point of its edge, exactly (`x + width`, `y + height`). */
+export const clampInto = (bounds: Rect, point: Point): Point => ({
+  x: Math.min(Math.max(point.x, bounds.x), bounds.x + bounds.width),
+  y: Math.min(Math.max(point.y, bounds.y), bounds.y + bounds.height),
+});
+
+/** Whether `point` lies in the lift zone: within `radius` px of where the drag was lifted, its edge included. */
+export const inLiftZone = (point: Point, lift: Point, radius: number): boolean => Math.hypot(point.x - lift.x, point.y - lift.y) <= radius;
+
+/**
+ * The pointer's smoothed speed, px/ms, as the drag intent reads aiming: the straight way over the samples of the last
+ * `span` ms (two at least), averaged half and half with the reading before. Unlike {@link HandSpeed} it counts every
+ * frame, a still pointer's too, so it falls while the pointer rests; the hand's speed tells a rest from a lost stretch.
+ */
+export interface AimSpeed {
+  /** The pointer at `t` ms. `reads` false: the sample is held, and the speed stays as it was (a sample no frame drew). */
+  push(p: Point, t: number, reads: boolean): void;
+  /** Forget the samples; the speed stays until the next one is read. */
+  restart(): void;
+  readonly speed: number;
+}
+
+export function createAimSpeed(span: number): AimSpeed {
+  let samples: { x: number; y: number; t: number }[] = [];
+  let speed = 0;
+  return {
+    push(p, t, reads) {
+      samples.push({ x: p.x, y: p.y, t });
+      while (samples.length > 2 && t - samples[0]!.t > span) samples.shift();
+      const a = samples[0]!;
+      if (reads) speed = speed * 0.5 + (Math.hypot(p.x - a.x, p.y - a.y) / Math.max(1, t - a.t)) * 0.5;
+    },
+    restart() {
+      samples = [];
+    },
+    get speed() {
+      return speed;
+    },
+  };
+}
 
 /**
  * The hand's speed, the one estimate a landing model's gates read when they ask "fast or slow": the slide count into a
@@ -98,7 +159,7 @@ export interface HandSpeedOptions {
  * the gap at most, so a hand resuming at its speed reads as resting); filled from two and a half frames (a frame whose
  * timestamps are off by half a frame lasts two at most, so jitter alone is never filled); steady up to 1.5 times.
  */
-export const HAND_SPEED: HandSpeedOptions = { span: 48, steps: 5, gap: 40, slowStep: HAND_SLOW_STEP, still: 20, carry: 0.5, fill: 2.5, accelerating: 1.5, gathering: 1.25 };
+export const HAND_SPEED: HandSpeedOptions = { span: 48, steps: 5, gap: RELEASE_STALE_MS, slowStep: HAND_SLOW_STEP, still: 20, carry: 0.5, fill: 2.5, accelerating: 1.5, gathering: 1.25 };
 
 /** The most frames a lost stretch is filled with: the newest ones (more than the span and a half reads). */
 const FILL_MAX = 32;

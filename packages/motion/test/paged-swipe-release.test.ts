@@ -3,7 +3,7 @@
  * and the wrong versions the rule's properties rule out (the `mutants` block at the end runs them).
  */
 import { describe, expect, it } from "vitest";
-import { createHandSpeed } from "../src/drag/hand-speed";
+import { createHandSpeed } from "../src/drag/kinematics";
 import {
   PAGED_SWIPE_DEFAULTS,
   PAGED_SWIPE_IDLE,

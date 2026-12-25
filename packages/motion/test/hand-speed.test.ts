@@ -4,7 +4,7 @@
  * hand again; a hand gathering speed is not steady. Speeds are px/ms.
  */
 import { describe, expect, it } from "vitest";
-import { createHandSpeed, HAND_SPEED } from "../src/drag/hand-speed";
+import { createHandSpeed, HAND_SPEED } from "../src/drag/kinematics";
 
 /** Samples every `dt` ms at `v` px/ms along y, from `t0` at `y0`; timestamps from `stamp` when given. */
 function feed(h: ReturnType<typeof createHandSpeed>, v: number, dt: number, n: number, t0 = 0, y0 = 0, stamp?: (k: number) => number): { t: number; y: number } {
