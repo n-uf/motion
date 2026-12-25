@@ -67,8 +67,9 @@ export function createBrowserClock(options: BrowserClockOptions = {}): ClockPort
   };
 
   const clearTimer = (id: number): void => {
+    // Asked of the map, not of the handle: a host's handle can be any value, `undefined` too.
+    if (!timers.has(id)) return;
     const handle = timers.get(id);
-    if (handle === undefined) return;
     timers.delete(id);
     host.clearTimeout(handle);
   };
