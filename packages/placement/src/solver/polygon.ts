@@ -43,10 +43,23 @@ const turn = (shape: Shape): number => edgesOf(shape).reduce((sum, [a, b]) => su
 
 /** Whether `p` lies in the convex `shape`, edges included. An upright edge is read to the bit, a slanted one to `ON_EDGE`. */
 export function inShape(shape: Shape, p: Point): boolean {
-  // The outermost corners first: exact on a rect, and the only bound along a shape of no area.
-  if (shape.every((c) => c.x < p.x) || shape.every((c) => c.x > p.x) || shape.every((c) => c.y < p.y) || shape.every((c) => c.y > p.y)) return false;
-  const sides = edgesOf(shape).map(([a, b]) => sideOf(a, b, p));
-  return !(sides.some((s) => s > ON_EDGE) && sides.some((s) => s < -ON_EDGE));
+  // The outermost corners first: exact on a rect, and the only bound along a shape of no area. Plain loops, as a pointer
+  // move asks this of every zone.
+  let [fromLeft, fromRight, fromTop, fromBottom] = [false, false, false, false];
+  for (const c of shape) {
+    if (c.x <= p.x) fromLeft = true;
+    if (c.x >= p.x) fromRight = true;
+    if (c.y <= p.y) fromTop = true;
+    if (c.y >= p.y) fromBottom = true;
+  }
+  if (!fromLeft || !fromRight || !fromTop || !fromBottom) return false;
+  let [over, under] = [false, false];
+  for (let i = 0; i < shape.length; i++) {
+    const side = sideOf(shape[i]!, shape[(i + 1) % shape.length]!, p);
+    if (side > ON_EDGE) over = true;
+    else if (side < -ON_EDGE) under = true;
+  }
+  return !over || !under;
 }
 
 /** How far `p` lies from the segment `a` to `b`. */
