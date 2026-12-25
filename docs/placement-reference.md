@@ -525,17 +525,17 @@ layout when panes only reorder, and the split tree when a drop splits a pane on 
   With no stack (n at most `count`), all the panes fill the area, stacked along the side's cross axis. A drop inserts
   the dragged pane at an index: `orderTargets(arrange, panes, dragged, area)` gives one target per index
   (`at:<index>`), its slot the dragged pane's rect there and `layout` every pane's rect with it there.
-- **The split tree**: a `Split` is a pane or `{ a, b, axis?, ratio?, gap?, id?, master? }`. `layoutSplit(tree, area,
-  { gap, handle })` lays it out. A split's gutter is its gap (its own `gap`, else the layout's) plus the layout's
+- **The split tree**: a `Split` is a pane or `{ a, b, axis?, ratio?, gap?, id?, master? }`. `layoutSplitTree(tree,
+  area, { gap, handle })` lays it out. A split's gutter is its gap (its own `gap`, else the layout's) plus the layout's
   `handle`, and the middle of the gutter sits at the extent times the ratio: the first side is that less half the
   gutter, the second starts half a gutter past it. The ratio is clamped to 0..1 (not finite: 0.5), and no size is
   below 0 however wide the gutter. A split with no axis divides along the longer side in halves, so
   `splitFromOrder(panes)` is dwindle (split along the longer side). `splitPane`, `removePane` and `swapPanes` change
-  it. `layoutSplitTree` is `layoutSplit` and, for each split with an `id`, its box, axis, ratio in effect and
-  `divider` (the gutter strip; null where a fixed length decided the split, or a master split has no stack).
-  A host that needs only the pane rects calls `layoutSplit`: it builds no split geometry (no box, no divider), and
-  `layoutSplitTree` builds a divider only for a split with an `id`. The rects a layout returns are its own objects,
-  never the caller's `area`. `pnpm --filter @n-uf/placement bench` times both against a hand-written layout.
+  it. The result's `panes` are the rects, and `splits` holds, for each split with an `id`, its box, axis, ratio in
+  effect and `divider` (the gutter strip; null where a fixed length decided the split, or a master split has no stack).
+  A split with no `id` costs no geometry. The rects a layout returns are its own objects, never the caller's `area`.
+  `pnpm --filter @n-uf/placement bench` times it against a hand-written layout. `layoutSplit` (the `panes` alone) is
+  deprecated.
 - **A folding split tree**: `layoutSplitTree(tree, area, { ...options, fold })` (`FoldingSplitOptions`). `fold`
   (`SplitFold`) is `{ floor(node, axis, split), spine, order, targetOrder?, weight?, segmentFloor? }`: each pane's
   fold floor (at least 1 px is taken), the spine's thickness, the panes to keep open first, the order a spine's target
@@ -545,8 +545,8 @@ layout when panes only reorder, and the split tree when a drop splits a pane on 
   `folds[0]` is `{ open: "a", edge: "right", panes: [1], target: 1, railOf: 0, parent: null, … }`
   (`SplitFoldGeometry`). `SplitLayout.spines` has a segment for each folded pane that shows; `SplitLayout.folds`
   lists the folded splits outermost first, `railOf` and `parent` indices into it. Without `fold` both are empty.
-  `layoutSplit`, `splitNeed` and `dropFits` throw when their options hold a `fold`
-  key ("… does not fold a split tree: use layoutSplitTree"); the two conformance runs take one. The rules are on
+  `splitNeed`, `splitLeast` and `dropFits` throw when their options hold a `fold`
+  ("… does not fold a split tree: use layoutSplitTree"; `undefined` is none); the two conformance runs take one. The rules are on
   [placement.md](./placement.md), *A folding split tree*.
 - **A segment floor and the painted rail.** With `segmentFloor`, the floor used is the smaller of it and the rail
   box's length; on a rail whose shortest segment would fall under it, every segment is that long, 2 px apart from the
@@ -647,14 +647,14 @@ Both kinds of target are the root `Target`, so a drag intent from `@n-uf/motion/
 split tree its `placeOf` is the pane's region:
 
 ```ts
-import { dropOnPane, layoutSplit, paneRegion, paneTargets, splitFromOrder, type PaneRegion, type PaneTarget } from "@n-uf/placement/tiling";
+import { dropOnPane, layoutSplitTree, paneRegion, paneTargets, splitFromOrder, type PaneRegion, type PaneTarget } from "@n-uf/placement/tiling";
 
 const area = { x: 0, y: 0, width: 800, height: 400 };
 const tree = splitFromOrder(["a", "b"]);
 const after = dropOnPane(tree, "c", "b", "top");
-console.log(layoutSplit(after, area).get("c")); // { x: 400, y: 0, width: 400, height: 200 }
+console.log(layoutSplitTree(after, area).panes.get("c")); // { x: 400, y: 0, width: 400, height: 200 }
 
-const targets = paneTargets(layoutSplit(tree, area));
+const targets = paneTargets(layoutSplitTree(tree, area).panes);
 const placeOf = (t: PaneTarget<string>, p: { x: number; y: number }, previous: string | null): string =>
   `${t.id}:${paneRegion(t.hit, p, (previous?.split(":")[2] as PaneRegion | undefined) ?? null)}`;
 console.log(placeOf(targets[1]!, { x: 600, y: 10 }, null)); // pane:b:top

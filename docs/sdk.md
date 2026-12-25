@@ -31,8 +31,11 @@ How to read the listings:
 | [`@n-uf/motion/browser`](#n-ufmotionbrowser) | Everything that touches a host: the browser clock, the reduced-motion query, the DOM writers and the paged swipe wired to an element (`pagedSwipeOn`). |
 | [`@n-uf/placement`](#n-ufplacement) | What every entry shares: the shapes, their geometry, `Side` and `Axis`, and the drop-target shape `Target`. |
 | [`@n-uf/placement/stack`](#n-ufplacementstack) | One edge: the cut of a stage into bands, the fit of an edge's items with their form ladders, asked lengths and dividers, one edge's drop places, and the float fit. |
-| [`@n-uf/placement/tiling`](#n-ufplacementtiling) | Panes that divide an area: order layouts, the split tree, the drop rules and regions, and a tiling drag (`tilingDrag`: its layout half and its hit half, its adapter and their conformance runs). |
+| [`@n-uf/placement/tiling`](#n-ufplacementtiling) | Panes that divide an area: order layouts, the split tree, the drop rules and regions, a tiling drag (`tilingDrag`: its layout half and its hit half, and its adapter), and both models as solvers. |
 | [`@n-uf/placement/popup`](#n-ufplacementpopup) | A popup positioned as Wayland's xdg-positioner does. |
+| [`@n-uf/placement/solver`](#n-ufplacementsolver) | A drag over any layout model: the `PlacementSolver` a model writes, and `placementDrag`, which gives home, one layout per held place, the zone map and the hold. |
+| [`@n-uf/placement/strip`](#n-ufplacementstrip) | A strip of columns, each with its own width, that scrolls past the area, as a solver. |
+| [`@n-uf/placement/testing`](#n-ufplacementtesting) | The conformance runs, for tests: every solver's properties, and the split tree's. |
 | [`@n-uf/docking`](#n-ufdocking) | One model of a whole window: the dock state, `solve`, the changes and the dividers. |
 | [`@n-uf/docking/drag`](#n-ufdockingdrag) | A drag of one item: `dockDrag`, lanes, targets and refusals, the grab and the target ids. |
 | [`@n-uf/docking/storage`](#n-ufdockingstorage) | A dock state stored and read back. |
@@ -968,7 +971,9 @@ interface WrapSpec { widths: number[]; row: number; gap?: number; lead?: number 
 
 ### `@n-uf/placement/tiling`
 
-Panes that divide an area: order layouts, the split tree, the drop rules and regions, and a tiling drag (`tilingDrag`: its layout half and its hit half, its adapter and their conformance runs). A split tree folds in `layoutSplitTree`, and in the changes, the drag and the conformance runs that lay it out with it; `layoutSplit`, `splitNeed`, `splitLeast` and `dropFits` throw when their options hold a `fold` key.
+Panes that divide an area: order layouts, the split tree, the drop rules and regions, and a tiling drag (`tilingDrag`: its layout half and its hit half, and its adapter). `splitSolver` and `orderSolver` are the two models for `placementDrag` of `/solver`. A split tree folds in `layoutSplitTree`, and in the changes, the drag and the conformance runs that lay it out with it; `splitNeed`, `splitLeast` and `dropFits` throw when their options hold a `fold` (`undefined` is none).
+
+Deprecated here, and gone in the next release: `layoutSplit` (`layoutSplitTree(…).panes`), and `tilingConformance`, `tilingHitConformance`, `tilingSubjects`, `TILING_PROPERTIES`, `TILING_HIT_PROPERTIES` and their types, which are on [`@n-uf/placement/testing`](#n-ufplacementtesting).
 
 Functions:
 
@@ -981,13 +986,14 @@ giveWay<K>(panes: K[], layout: (kept: K[]) => ReadonlyMap<K, Rect>, min: (pane: 
 grid<K>(panes: K[], area: Rect, options?: TileOptions): Map<K, Rect>
 layOutChange<T, K>(tree: T, before: ReadonlyMap<K, Rect>, options: TilingChangeOptions<T, K>, judged?: TilingChangeJudged<K>): TilingChange<T, K>
 layOutExpand<T, K>(tree: T, collapsed: ReadonlyMap<K, TilingCollapsed>, options: TilingChangeOptions<T, K>): TilingExpand<T, K>
-layoutSplit<K>(tree: Split<K> | null, area: Rect, options?: SplitOptions<K>): Map<K, Rect>
+layoutSplit<K>(tree: Split<K> | null, area: Rect, options?: FoldingSplitOptions<K>): Map<K, Rect>
 layoutSplitTree<K>(tree: Split<K> | null, area: Rect, options?: FoldingSplitOptions<K>): SplitLayout<K>
 masterCount(count: number | undefined, n: number): number
 masterRatio(v: number | undefined): number
 masterStack<K>(panes: K[], area: Rect, options?: OrderOptions): Map<K, Rect>
 naturalRatios<K>(tree: Split<K> | null, area: Rect, options: NaturalRatiosOptions<K>): Map<Split<K>, number>
 neighbor<K>(rects: ReadonlyMap<K, Rect>, from: K, direction: Direction): K | null
+orderSolver<K>(arrange: OrderLayout, options?: OrderSolverOptions<K>): PlacementSolver<K[], K, OrderPlace>
 orderTargets<K>(arrange: OrderLayout, panes: K[], dragged: K, area: Rect, options?: OrderOptions): OrderTarget<K>[]
 paintedSpines<K>(layout: FoldedLayout<K>, railOffset?: RailOffset<K>): Map<K, Rect>
 paneCenter(size: Size, options?: PaneRegionOptions): PaneCenter
@@ -1000,6 +1006,7 @@ splitFromOrder<K>(panes: K[]): Split<K> | null
 splitLeast<K>(tree: Split<K> | null, axis: Axis, options: SplitOptions<K> & { min: LeastSize<K>; }): number
 splitNeed<K>(tree: Split<K> | null, axis: Axis, options?: SplitOptions<K>): number
 splitPane<K>(tree: Split<K> | null, at: K | null, pane: K, side?: Side): Split<K>
+splitSolver<T, K>(options: TilingDragOptions<T, K>, zones?: SplitZoneOptions<K>): PlacementSolver<T, K, SplitPlace<K>, SplitPlacementLayout<K>, TilingRefusal<K>>
 splitTreeOps<K>(options?: SplitTreeOpsOptions<K>): TilingTree<StackedSplit<K>, K>
 swapPanes<K>(tree: Split<K> | null, x: K, y: K): Split<K> | null
 tilingConformance<T, K>(trees: Iterable<T>, options: TilingDragOptions<T, K>, limit?: number): TilingConformance
@@ -1036,6 +1043,8 @@ interface NaturalRatiosOptions<K> extends FoldingSplitOptions<K> { min: LeastSiz
 type NaturalSize<K> = (pane: K, tree: Split<K>) => Size
 type OrderLayout = <K>(panes: K[], area: Rect, options?: OrderOptions) => Map<K, Rect>
 type OrderOptions = TileOptions & MasterOptions
+interface OrderPlace { kind: "insert"; index: number }
+interface OrderSolverOptions<K> extends OrderOptions { key?: (pane: K) => string }
 interface OrderTarget<K> extends Target { index: number; layout: ReadonlyMap<K, Rect> }
 interface PaneCenter { width: number; height: number; left: number; top: number; right: number; bottom: number }
 type PaneRegion = "center" | Side
@@ -1061,16 +1070,20 @@ interface SplitOptions<K> extends TileOptions {
   fixed?: (child: Split<K>, axis: Axis) => FixedLength | undefined;
   fixedAcross?: (child: Split<K>, axis: Axis) => number | undefined;
   floor?: (child: Split<K>, axis: Axis, split: Split<K>) => MinLength;
+  net?: "floors" | "always" | "off";
   min?: LeastSize<K>;
   max?: MaxSize<K>;
 }
+type SplitPlace<K> = Exclude<TilingHeld<K>, { kind: "home" }>
+interface SplitPlacementLayout<K> extends SplitLayout<K>, PlacementLayout<K> { panes: Map<K, Rect>; order: K[] }
 interface SplitSide { need?: number; net?: boolean; fixed?: FixedLength; least?: number; max?: number }
 type SplitStep = "no-room" | "kept" | "fixed" | "ratio" | "squeezed"
 interface SplitTreeOpsOptions<K> { bar?: number; tab?: (member: K) => number }
+interface SplitZoneOptions<K> { regions?: TilingHitRegions; key?: (pane: K) => string; neighborSwap?: number }
 interface StackedSplit<K> { split: Split<K> | null; stacks?: TilingStack<K>[] }
 interface TileOptions { gap?: number; ratio?: number; handle?: number }
 interface TilingAfter<T, K> extends TilingLaidOut<T, K> { held: TilingHeld<K>; refusal: TilingRefusal<K> | null; landing: Rect | null; moved: TilingMove<K>[]; opened: K[]; closed: K[] }
-type TilingBasis = "lift" | "base"
+type TilingBasis = PlacementBasis
 interface TilingChange<T, K> extends SplitLayout<K> { tree: T; short: TilingFit<K> | null }
 interface TilingChangeJudged<K> { first?: readonly K[]; open?: readonly K[] }
 interface TilingChangeOptions<T, K> extends FoldingSplitOptions<K> { ops: Pick<TilingTree<T, K>, "split" | "ratios">; area: Rect; min: LeastSize<K> }
@@ -1112,12 +1125,12 @@ interface TilingHitConformance {
 }
 interface TilingHitFrame<T> { shown: T | null }
 interface TilingHitIntent<K> { tuning: { aimSpeed: number; dwell: number; switchHold: number; room…; placeOf: (target: TilingHitTarget<K>, point: Point, previous: string… }
-interface TilingHitOptions<K> { regions?: TilingHitRegions; key?: (pane: K) => string; edge?: number; travel?: number; cap?: number; neighborSwap?: number; start?: "home" }
+interface TilingHitOptions<K> extends SplitZoneOptions<K>, PlacementHitOptions { start?: "home" }
 type TilingHitProperty = (typeof TILING_HIT_PROPERTIES)[number]
 interface TilingHitRead<K> { held: TilingHeld<K> | null; refused: TilingHeld<K> | null; mark: TilingMark<K> | null; folded: TilingFolded<K> | null }
 type TilingHitRegions = Pick<PaneRegionOptions, "center" | "centerX" | "centerY" | "centerMin" | "pixelRatio">
 interface TilingHitTarget<K> extends Target { pane: K; at: K; part?: string; home?: true }
-interface TilingHold { place: string; from: Point }
+type TilingHold = PlacementHold
 interface TilingLaidOut<T, K> { tree: T; layout: ReadonlyMap<K, Rect>; splits: ReadonlyMap<string, SplitGeometry>; spines: ReadonlyMap<K, Rect>; folds: SplitFoldGeometry<K>[]; order: K[] }
 type TilingMark<K> = { kind: "beside"; at: K; side: Side; rect: Rect; } | { kind: "swap"; at: K; rect: Rect; wash: Rect | null; } | { kind: "join"; at: K; rect: Rect; slot: Rect | null; }
 interface TilingMove<K> { pane: K; from: Rect; to: Rect }
@@ -1125,8 +1138,8 @@ interface TilingPart { key: string; rect: Rect; slots?: Rect[] }
 type TilingProperty = (typeof TILING_PROPERTIES)[number]
 type TilingRefusal<K> = { code: "self" | "still" | "missing" | "folded" | "join" | "withheld"; } | TilingFit<K>
 type TilingSize = { kind: "half"; }
-interface TilingStack<K> { id: string; members: K[]; active: K }
-type TilingSubject<K> = { kind: "pane"; pane: K; } | { kind: "stack"; stack: TilingStack<K>; }
+type TilingStack<K> = PlacementStack<K>
+type TilingSubject<K> = PlacementSubject<K>
 interface TilingTree<T, K> {
   split(tree: T): Split<K> | null;
   stackOf?(tree: T, pane: K): TilingStack<K> | null;
@@ -1162,6 +1175,143 @@ Types:
 type Align = -1 | 0 | 1
 interface Positioned { rect: Rect; flipped: { x: boolean; y: boolean; }; slid: { x: boolean; y: boolean; }; resized: boolean }
 interface PositionerRule { anchor: { x: Align; y: Align; }; gravity: { x: Align; y: Align; }; offset: Point; flip: boolean; slide: boolean; resize: boolean }
+```
+
+### `@n-uf/placement/solver`
+
+A drag over any layout model. The model is a `PlacementSolver`; `placementDrag` gives the rest, the same for every model: the lift, the base, home, `after(place)` and `hit(basis)`. The split tree's and the order layouts' solvers are on `/tiling`, a scrolling strip's on `/strip`.
+
+Functions:
+
+```ts
+placementDrag<S, K, P, L extends PlacementLayout<K>, R extends PlacementRefusal>(state: S, subject: PlacementSubject<K>, options: PlacementDragOptions<S, K, P, L, R>): PlacementDrag<S, K, P, L, R>
+placementHit<S, K, P, L extends PlacementLayout<K>, R extends PlacementRefusal>(drag: PlacementDrag<S, K, P, L, R>, map: PlacementMap<S, K, P, L>, basis: PlacementBasis, options?: PlacementHitOptions): PlacementHit<S, K, P, L, R>
+rectShape(r: Rect): Point[]
+```
+
+Constants:
+
+```ts
+const PLACEMENT_HIT_DEFAULTS: { edge: number; travel: number; cap: number; }
+```
+
+Types:
+
+```ts
+interface PlaceCandidates<K, P> { targets: PlaceTarget<K>[]; zones: PlaceZone<P>[] }
+interface PlaceTarget<K> extends Target { pane: K | null; at: K | null; part?: string }
+interface PlaceZone<P> { place: P | null; shape: Point[]; layer: number; target: string; group?: string; slot?: Rect }
+type PlacementBasis = "lift" | "base"
+interface PlacementContext<S, K, L> { subject: PlacementSubject<K>; area: Rect; lift: PlacementLaid<S, K, L>; base: PlacementLaid<S, K, L>; home: Rect | null }
+interface PlacementDrag<S, K, P, L, R> extends PlacementContext<S, K, L> {
+  scroll?: () => Point;
+  after(place: P | null): PlacementPreview<S, K, L, R>;
+  hit(basis: PlacementBasis, options?: PlacementHitOptions): PlacementHit<S, K, P, L, R>;
+}
+interface PlacementDragOptions<S, K, P, L, R> { solver: PlacementSolver<S, K, P, L, R>; area: Rect; scroll?: () => Point }
+type PlacementHeld<P> = { kind: "home"; } | { kind: "place"; place: P; }
+interface PlacementHit<S, K, P, L, R> {
+  basis: PlacementBasis;
+  targets: PlaceTarget<K>[];
+  zones: PlaceZone<P>[];
+  edge: number;
+  cap: number;
+  placeAt(point: Point): string | null;
+  refusedAt(point: Point): P | null;
+  hold(hold: PlacementHold | null, point: Point): PlacementHold | null;
+  heldOf(key: string): PlacementHeld<P> | null;
+  onTarget(hold: PlacementHold | null, id: string): boolean;
+  read(hold: PlacementHold | null, point: Point): PlacementRead<K, P>;
+  drawn(hold: PlacementHold | null): PlacementLaid<S, K, L>;
+  release(hold: PlacementHold | null): PlacementPreview<S, K, L, R>;
+}
+interface PlacementHitOptions { edge?: number; travel?: number; cap?: number }
+interface PlacementHold { place: string; from: Point }
+interface PlacementLaid<S, K, L> { state: S; layout: L }
+interface PlacementLayout<K> {
+  panes: ReadonlyMap<K, Rect>;
+  content?: Rect;
+  order?: K[];
+  inertAt?(point: Point): K | null | undefined;
+  closed?(key: K): Rect | null;
+}
+type PlacementMap<S, K, P, L> = Pick<PlacementSolver<S, K, P, L>, "arrangement" | "candidates" | "placeKey" | "stackOf">
+interface PlacementPreview<S, K, L, R> extends PlacementLaid<S, K, L> { refusal: R | PlacementWithheld | null; landing: Rect | null }
+interface PlacementRead<K, P> { held: PlacementHeld<P> | null; refused: P | null; inert: K | null | undefined }
+interface PlacementRefusal { code: "withheld" | (string & {}) }
+interface PlacementSolver<TState, TKey, TPlace, TLayout extends PlacementLayout<TKey>, TRefusal extends PlacementRefusal> {
+  solve(state: TState, area: Rect, first?: TKey[]): TLayout;
+  candidates(drag: PlacementContext<TState, TKey, TLayout>, basis: PlacementBasis): PlaceCandidates<TKey, TPlace>;
+  preview(drag: PlacementContext<TState, TKey, TLayout>, place: TPlace): PlacementPreview<TState, TKey, TLayout, TRefusal> | null;
+  release(state: TState, subject: PlacementSubject<TKey>): TState;
+  subjects(state: TState): PlacementSubject<TKey>[];
+  placeKey(place: TPlace): string;
+  arrangement(state: TState): string;
+  stackOf?(state: TState, key: TKey): PlacementStack<TKey> | null;
+  withholds?: boolean;
+}
+interface PlacementStack<K> { id: string; members: K[]; active: K }
+type PlacementSubject<K> = { kind: "pane"; pane: K; } | { kind: "stack"; stack: PlacementStack<K>; }
+interface PlacementWithheld { code: "withheld" }
+```
+
+### `@n-uf/placement/strip`
+
+Columns side by side, each as wide as it says, that scroll where they run past the area: a layout with no split tree and no ratio, as a solver. The host scrolls, and says how far in `placementDrag`'s `scroll`.
+
+Functions:
+
+```ts
+scrollingStrip<K>(options?: StripOptions<K>): PlacementSolver<Strip<K>, K, StripPlace, PlacementLayout<K>, StripRefusal>
+```
+
+Types:
+
+```ts
+interface Strip<K> { columns: StripColumn<K>[] }
+interface StripColumn<K> { id: string; width: number; panes: K[]; active?: K }
+interface StripOptions<K> { gap?: number; stacks?: boolean; append?: number; width?: (pane: K) => number; allows?: (place: StripPlace, subject: PlacementSubject<K>, strip: Strip<K>) => boolean; key?: (pane: K) => string }
+type StripPlace = { kind: "swap"; column: string; } | { kind: "insert"; column: string; side: "left" | "right"; } | { kind: "join"; column: string; } | { kind: "append"; }
+interface StripRefusal { code: "self" | "missing" }
+```
+
+### `@n-uf/placement/testing`
+
+For tests: the properties of a drag, run on a host's own solver or `TilingTree` adapter with no test runner. `placementConformance` fails where a required property was never checked.
+
+Functions:
+
+```ts
+placementConformance<S, K, P, L extends PlacementLayout<K>, R extends PlacementRefusal>(states: Iterable<S>, options: PlacementConformanceOptions<S, K, P, L, R>): PlacementConformance
+tilingConformance<T, K>(trees: Iterable<T>, options: TilingDragOptions<T, K>, limit?: number): TilingConformance
+tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDragOptions<T, K>, hitOptions?: TilingHitOptions<K>, limit?: number): TilingHitConformance
+tilingSubjects<T, K>(tree: T, options: { ops: Pick<TilingTree<T, K>, "split" | "stackOf"> }): TilingSubject<K>[]
+```
+
+Constants:
+
+```ts
+const PLACEMENT_PROPERTIES: ["home-is-lift", "home-is-the-gap", "home-over-changed", "one-layout", "subject-once", "stack-moves-whole", "nothing-changes", "withheld-refused", "fixed-map", "zone-rule", …
+const TILING_HIT_PROPERTIES: ["fixed-map", "zone-rule", "stillness", "hold-measures", "one-pass", "existence", "lift-equals-home", "shown-under-pointer", "shown-equals-…
+const TILING_PROPERTIES: ["home-is-lift", "home-is-the-gap", "home-over-changed", "one-layout", "swap-exchanges", "swap-trades-slots", "swap-keeps-stack-mates", "su…
+```
+
+Types:
+
+```ts
+interface PlacementConformance { ok: boolean; failures: string[]; counts: Readonly<Record<PlacementProperty, PropertyCount>> }
+interface PlacementConformanceOptions<S, K, P, L, R> { solver: PlacementSolver<S, K, P, L, R>; area: Rect; hit?: PlacementHitOptions; seed?: number; limit?: number; require?: PlacementProperty[] }
+type PlacementProperty = (typeof PLACEMENT_PROPERTIES)[number]
+interface PropertyCount { checked: number; failed: number }
+interface TilingConformance { ok: boolean; failures: string[]; counts: Readonly<Record<TilingProperty, PropertyCount>> }
+interface TilingHitConformance {
+  ok: boolean;
+  failures: string[];
+  counts: Readonly<Record<TilingHitProperty, PropertyCount>>;
+  reported: { swapsBeside: number; insertsMoveOthers: number; insertsMo…;
+}
+type TilingHitProperty = (typeof TILING_HIT_PROPERTIES)[number]
+type TilingProperty = (typeof TILING_PROPERTIES)[number]
 ```
 
 ## Package @n-uf/docking
