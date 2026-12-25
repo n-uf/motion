@@ -1,0 +1,13 @@
+{
+  "@n-uf/motion": [
+    "Base",
+    "PointerGestureBase",
+    "SwipeListener"
+  ],
+  "@n-uf/docking": [
+    "ColumnSide",
+    "HostDrag",
+    "PlaceLike",
+    "ZoneDecl"
+  ]
+}

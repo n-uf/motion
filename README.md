@@ -111,6 +111,12 @@ runs both; `pnpm check:quick` is the same without the sweeps (CI runs the two as
   kind, against the ceilings in `dirt-baseline.json`. A count above its ceiling fails; a count below it is reported, so
   the ceiling can come down (never up). `node scripts/dirt.mjs --write` stores today's counts as the new ceilings, and
   refuses to raise any of them.
+- `pnpm sdk-drift`: every name a package's published entries export (read from the built `dist/*.d.ts`, so it runs after
+  the builds) has a listing line in its entry's section of `docs/sdk.md`. A name with none fails: add its line there.
+- `pnpm dist-type-leaks`: a ratchet over the types a public signature names and no entry exports, so a consumer can't
+  import them. They are listed per package in `dist-type-leaks-baseline.json`; one that isn't there fails, and one that
+  no longer leaks is reported, so it can come off. `node scripts/dist-type-leaks.mjs --write` stores today's list, and
+  refuses to add to it.
 - `pnpm public-words`: this is a public repository, so the check lists no private names and no process words (such as
   revision numbers or role names) in `packages/` and `apps/`. It keeps the names only as SHA-256 hashes, so the check
   itself leaks nothing; a node test (`scripts/public-words.test.mjs`) covers it with made-up words. A hit names the line
