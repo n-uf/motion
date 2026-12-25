@@ -117,6 +117,9 @@ runs both; `pnpm check:quick` is the same without the sweeps (CI runs the two as
   import them. They are listed per package in `dist-type-leaks-baseline.json`; one that isn't there fails, and one that
   no longer leaks is reported, so it can come off. `node scripts/dist-type-leaks.mjs --write` stores today's list, and
   refuses to add to it.
+- `pnpm calver-ranges`: every `@n-uf/*` range in the manifests of `packages/` and `apps/`, dev and peer ones included,
+  is an exact `YY.M.R`, `workspace:*` or `>=YY.M.R`. A `^` or `~` fails: in a calendar version the first number is the
+  year, so `^26.12.21` stops matching on 1 January.
 - `pnpm public-words`: this is a public repository, so the check lists no private names and no process words (such as
   revision numbers or role names) in `packages/` and `apps/`. It keeps the names only as SHA-256 hashes, so the check
   itself leaks nothing; a node test (`scripts/public-words.test.mjs`) covers it with made-up words. A hit names the line

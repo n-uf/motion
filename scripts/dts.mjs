@@ -3,7 +3,7 @@
 // (`publishConfig.exports`), so the hashed chunks the build splits off are read only through them.
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** The compiler is the packages' own dev dependency, not the root's. */
@@ -16,7 +16,8 @@ export const PACKAGES = ["motion", "placement", "docking"];
 export function readPackage(dir) {
   const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
   const entries = Object.entries(pkg.publishConfig.exports)
-    .filter(([, target]) => typeof target === "object" && target.types)
+    // (An exports map may block a path with `null`.)
+    .filter(([, target]) => typeof target === "object" && target !== null && target.types)
     .map(([key, target]) => ({ entry: pkg.name + key.slice(1), file: join(dir, target.types) }));
   for (const { file } of entries) if (!existsSync(file)) throw new Error(`${file} is missing: build the packages first (pnpm build)`);
   return { name: pkg.name, dir, entries };
@@ -31,7 +32,7 @@ export function readExports({ dir, entries }) {
   const checker = program.getTypeChecker();
   const resolve = (symbol) => (symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol);
   // The compiler names files by their real path.
-  const dist = `${realpathSync(join(dir, "dist"))}/`;
+  const dist = realpathSync(join(dir, "dist")) + sep;
   return {
     checker,
     resolve,

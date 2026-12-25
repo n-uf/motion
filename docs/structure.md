@@ -13,7 +13,7 @@ A pnpm workspace (`pnpm-workspace.yaml`: `packages/*` and `apps/*`), Node 22 or 
 | --- | --- | --- |
 | `packages/motion` | `@n-uf/motion`: how things move. One runtime dependency, `alien-signals`. | npmjs and GitHub Packages |
 | `packages/placement` | `@n-uf/placement`: where things fit. No dependency. | npmjs and GitHub Packages |
-| `packages/docking` | `@n-uf/docking`: where panels and toolbars dock. Depends on `@n-uf/placement`; `@n-uf/motion` is an optional peer, for the types its testing entry checks. | npmjs and GitHub Packages |
+| `packages/docking` | `@n-uf/docking`: where panels and toolbars dock. One runtime dependency, `@n-uf/placement`. | npmjs and GitHub Packages |
 | `apps/lab` | The lab (`motion-lab`, Vite, on port 3060): working pages and the checks that play them. | no |
 | `docs/` | The concept, the design and reference pages, the SDK listing, this page, [decisions](./decisions/) and [proposals](./proposals/). | no |
 | `scripts/` | The repository checks and the release helpers (below). | no |
@@ -138,8 +138,8 @@ flowchart BT
 - `targets/`: the edges a drop can take (`edges.ts`, `virtual.ts`, `anchor.ts`, `rail-strip.ts`), kinds, the tiles,
   space ownership, the filter, the least hit, and the ids (`ids.ts`).
 - `testing/`: the conformance rows (`rows-*.ts`), the landing rows (`landing.ts`), the runner and the reference hosts
-  (`run.ts`, `host.ts`), the reference windows (`windows.ts`, `world.ts`) and `AssertLanding`/`AssertGeometry`
-  (`landing-check.ts`). It reads the root, `drag.ts`, `lanes.ts` and `solve.ts`, and `@n-uf/motion/drag`'s types only.
+  (`run.ts`, `host.ts`) and the reference windows (`windows.ts`, `world.ts`). It reads the root, `drag.ts`, `lanes.ts`
+  and `solve.ts`, and nothing of motion.
 
 ## Dependency direction
 
@@ -148,10 +148,8 @@ flowchart LR
   motion["@n-uf/motion"]
   placement["@n-uf/placement"]
   docking["@n-uf/docking"]
-  testing["@n-uf/docking/testing"]
   lab["apps/lab"]
   docking -- "public entries only" --> placement
-  testing -. "types only" .-> motion
   lab --> motion
   lab --> placement
   lab --> docking
@@ -163,8 +161,7 @@ The rules, in `.dependency-cruiser.cjs`, run by `pnpm dirt` against a ceiling of
 | --- | --- |
 | `placement-not-motion`, `motion-not-placement` | Either of the two importing the other. |
 | `motion-not-docking`, `placement-not-docking` | Motion or placement importing docking. |
-| `docking-not-motion` | Docking's model importing motion. |
-| `docking-testing-motion-types-only` | Docking's testing entry importing motion's code (types are allowed). |
+| `docking-not-motion` | Docking importing motion, its types included. |
 | `docking-placement-entries-only` | Docking importing placement past its public entries. |
 | `packages-not-apps`, `apps-public-entries-only` | A package importing an app; an app importing past a package's entries. |
 | `cross-folder-via-index`, `no-circular` | A folder reaching into another's files; an import cycle. |
@@ -182,7 +179,7 @@ graph in motion's build.
 | Docking's sweeps (the heaviest files, listed in its `vitest.config.ts`) | `packages/docking/test` | `pnpm --filter @n-uf/docking test:sweep` (its `test` skips them) |
 | The purity guards | `test/guard.test.ts` in motion and placement; each package's `scripts/check-dist.mjs` | `pnpm check` |
 | Benchmarks | `packages/motion/bench` (signals, with `RESULTS.md`), `packages/placement/bench` | `pnpm bench` |
-| Repository checks | `eslint.config.mjs` (lint, type-aware where a tsconfig covers the file); `scripts/`: `dirt.mjs` (dependency rules, duplicate code by jscpd, unused code by knip, against `dirt-baseline.json`, which only goes down), `sdk-drift.mjs` (every exported name is listed in [sdk.md](./sdk.md)), `dist-type-leaks.mjs` (types a public signature names and no entry exports, against `dist-type-leaks-baseline.json`, which only shrinks), `public-words.mjs`, `terminology.mjs`, `changelog.mjs` | `pnpm lint`, `pnpm dirt`, `pnpm sdk-drift`, `pnpm dist-type-leaks`, `pnpm public-words`, `pnpm terminology`, `pnpm changes` |
+| Repository checks | `eslint.config.mjs` (lint, type-aware where a tsconfig covers the file); `scripts/`: `dirt.mjs` (dependency rules, duplicate code by jscpd, unused code by knip, against `dirt-baseline.json`, which only goes down), `sdk-drift.mjs` (every exported name is listed in [sdk.md](./sdk.md)), `dist-type-leaks.mjs` (types a public signature names and no entry exports, against `dist-type-leaks-baseline.json`, which only shrinks), `check-calver-ranges.mjs` (no `^` or `~` on an `@n-uf/*` range), `public-words.mjs`, `terminology.mjs`, `changelog.mjs` | `pnpm lint`, `pnpm dirt`, `pnpm sdk-drift`, `pnpm dist-type-leaks`, `pnpm calver-ranges`, `pnpm public-words`, `pnpm terminology`, `pnpm changes` |
 
 `pnpm check` runs the type checks, the tests, the builds with their dist checks, the lab's type check and the repository
 checks; `pnpm check:quick` is the same without docking's sweeps. CI runs the two as parallel jobs on a pull request that
@@ -194,7 +191,7 @@ A conformance suite is shipped in a public entry, so a host runs it on its own i
 
 - **`@n-uf/docking/testing`**: the conformance rows (`CASES`, played with `runCase` on a `CaseHost`), the landing rows
   (`LANDING_CASES`, played with `runLandingCases` on a `LandingCaseHost`), the reference hosts (`createReferenceHost`,
-  `createLandingHost`), the hand rule's bound (`handBound`), and the type checks `AssertLanding` and `AssertGeometry`.
+  `createLandingHost`) and the hand rule's bound (`handBound`).
 - **`@n-uf/placement/tiling`'s `tilingConformance`**: the tiling drag's properties (`TILING_PROPERTIES`) over every
   subject of a host's trees and every held place, on the host's own `TilingTree` adapter.
 - **`@n-uf/placement/tiling`'s `tilingHitConformance`**: the properties of `TILING_HIT_PROPERTIES` over every subject
