@@ -24,8 +24,8 @@
  * 6. Changes go toward the pick. On the resting walks, wherever a release commits something other than it did in
  *    26.12.13, it commits what `targets()` picks at that point. Every other difference (to the float, or to a drop
  *    `targets()` does not pick there) is listed by kind and count, and is within the reach bar.
- * 7. **The pending runs come back:** the rail-corner runs are in the committed sweep (`./one-layout-sweep.test.ts`,
- *    its "one answer over a rail") and the column pin (`./one-layout-column-overlap.test.ts`), none pending.
+ * 7. **The pending runs come back:** the rail-corner runs are in the committed sweep (`./one-layout-rail.test.ts`,
+ *    "one answer over a rail") and the column pin (`./one-layout-column-overlap.test.ts`), none pending.
  * 8. Every lane's `hits` lie inside its `rect`, are never empty and do not overlap. Every lane's `rect` equals
  *    26.12.13's (a lane whose id changed is matched by its line). `hits` is `[rect]` for every lane that is neither a
  *    new column's nor cut.
