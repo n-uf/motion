@@ -3,7 +3,22 @@
 import { describe, expect, it, vi } from "vitest";
 import { createBrowserClock, type BrowserHost } from "../browser";
 import { createFakeClock, type TimerSource } from "../src/clock";
-import { createDwellMachine, createMachine, createTouchPress } from "../src/gestures";
+import {
+  createDwellMachine,
+  createMachine,
+  createPagedSwipe,
+  createTouchPress,
+  DWELL_DEFAULTS,
+  dwellDeadline,
+  dwellReducer,
+  PAGED_SWIPE_DEFAULTS,
+  pagedSwipeDeadline,
+  type PagedSwipeInput,
+  pagedSwipeReducer,
+  TOUCH_PRESS_DEFAULTS,
+  touchPressDeadline,
+  touchPressReducer,
+} from "../src/gestures";
 
 /** How early the wakeups are, in ms. */
 const EARLY = [0.01, 0.1, 0.5, 1];
@@ -138,6 +153,95 @@ describe("browser clock: a timeout that wakes early", () => {
     expect(hand.delays.slice(2)).toEqual([longest, longest]);
     expect(callback).toHaveBeenCalledTimes(1);
   });
+
+  it("without requestAnimationFrame, a frame woken early waits for the rest too", () => {
+    const hand = handHost();
+    const clock = createBrowserClock({ host: hand.host, fallbackFrameInterval: 16 });
+    const seen: number[] = [];
+    clock.requestFrame(() => seen.push(clock.now()));
+    hand.wakeAt(1015.5);
+    expect(seen).toEqual([]);
+    expect(hand.delays).toEqual([16, 1]);
+    hand.wakeAt(1016);
+    expect(seen).toEqual([1016]);
+    expect(hand.pending).toBe(0);
+  });
+
+  it("without requestAnimationFrame, cancelFrame cancels a frame before and after an early wakeup", () => {
+    const hand = handHost();
+    const clock = createBrowserClock({ host: hand.host, fallbackFrameInterval: 16 });
+    const callback = vi.fn();
+    clock.cancelFrame(clock.requestFrame(callback));
+    expect(hand.pending).toBe(0);
+    const handle = clock.requestFrame(callback);
+    hand.wakeAt(1015.5);
+    expect(hand.pending).toBe(1);
+    clock.cancelFrame(handle);
+    expect(hand.pending).toBe(0);
+    expect(callback).not.toHaveBeenCalled();
+  });
+
+  it("a callback may clear its own timer and set another: only the new one is left", () => {
+    const hand = handHost();
+    const clock = createBrowserClock({ host: hand.host });
+    const second = vi.fn();
+    const first = vi.fn(() => {
+      clock.clearTimer(id);
+      const next = clock.setTimer(second, 50);
+      expect(next).not.toBe(id);
+      clock.clearTimer(id);
+    });
+    const id = clock.setTimer(first, 100);
+    hand.wakeAt(1099.5);
+    hand.wakeAt(1100);
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(hand.delays).toEqual([100, 1, 50]);
+    expect(hand.pending).toBe(1);
+    hand.wakeAt(1149.5);
+    expect(second).not.toHaveBeenCalled();
+    hand.wakeAt(1150);
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(hand.pending).toBe(0);
+  });
+
+  it("a callback may clear another timer whose wakeup the host already has on its way", () => {
+    const wakeups: (() => void)[] = [];
+    const clock = createBrowserClock({
+      host: { performance: { now: () => 0 }, setTimeout: (callback) => wakeups.push(callback), clearTimeout: () => {} },
+    });
+    const other = vi.fn();
+    const callback = vi.fn(() => {
+      clock.clearTimer(id);
+    });
+    clock.setTimer(callback, 0);
+    const id = clock.setTimer(other, 0);
+    for (const wake of wakeups) wake();
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(other).not.toHaveBeenCalled();
+  });
+
+  it("clearTimer works on a host whose setTimeout returns undefined", () => {
+    const wakeups: (() => void)[] = [];
+    const clearTimeout = vi.fn();
+    const clock = createBrowserClock({
+      host: {
+        performance: { now: () => 0 },
+        setTimeout: (callback) => {
+          wakeups.push(callback);
+          return undefined;
+        },
+        clearTimeout,
+      },
+    });
+    const callback = vi.fn();
+    const id = clock.setTimer(callback, 0);
+    clock.clearTimer(id);
+    clock.clearTimer(id);
+    expect(clearTimeout.mock.calls).toEqual([[undefined]]);
+    for (const wake of wakeups) wake();
+    expect(callback).not.toHaveBeenCalled();
+  });
 });
 
 describe("machines: a clock that wakes the deadline early", () => {
@@ -168,6 +272,27 @@ describe("machines: a clock that wakes the deadline early", () => {
     const machine = waitFor(early.clock, 100);
     early.fake.tick(101);
     expect(machine.peek()).toBe("done");
+    expect(early.fake.pendingTimers).toBe(0);
+  });
+
+  it("createMachine arms again when the clock passes the deadline while the early event is handled", () => {
+    const early = earlyClock(0.5);
+    const seen: number[] = [];
+    const machine = createMachine<Phase, Tick>({
+      reducer: (state, { t }) => {
+        seen.push(t);
+        // Handling the event takes 1 ms, so `now()` is past the deadline once it returns.
+        early.fake.spend(1);
+        return state === "waiting" && t >= 100 ? "done" : state;
+      },
+      initial: "waiting",
+      clock: early.clock,
+      deadline: (state) => (state === "waiting" ? { at: 100, event: (t) => ({ t }) } : null),
+    });
+    early.fake.tick(1000);
+    expect(seen).toEqual([99.5, 100.5]);
+    expect(machine.peek()).toBe("done");
+    expect(early.timersSet).toBe(2);
     expect(early.fake.pendingTimers).toBe(0);
   });
 
@@ -267,26 +392,87 @@ describe("machines: a clock that wakes the deadline early", () => {
     expect(fake.pendingTimers).toBe(0);
   });
 
-  // 1002.1 + 220 - 1002.1 is just under 220 in floating point (and the same for 500), so these reducers ignore a tick at
-  // exactly their deadline. Whatever they make of that tick, the machine must not keep setting timers for it.
-  it("createTouchPress and createDwellMachine do not spin on an ignored tick at their deadline", () => {
+  const wheel = (t: number, dx: number): PagedSwipeInput => ({ type: "wheel", dx, dy: 0, t, modifiers: { alt: false, ctrl: false, meta: false, shift: false } });
+
+  it.each(EARLY)("createPagedSwipe still ends an idle wheel run when woken %d ms early", (early) => {
+    // 5 px stays armed and gives up; 400 px tracks half a page and commits.
+    for (const [dx, during, after] of [
+      [5, "armed", "idle"],
+      [400, "tracking", "settling"],
+    ] as const) {
+      const { fake, clock } = earlyClock(early);
+      const swipe = createPagedSwipe({ clock });
+      swipe.send({ type: "context", hasPrev: true, hasNext: true });
+      swipe.send(wheel(clock.now(), dx));
+      fake.tick(120 - early);
+      expect(swipe.peek().phase).toBe(during);
+      expect(fake.pendingTimers).toBe(1);
+      fake.tick(early + 0.001);
+      expect(swipe.peek().phase).toBe(after);
+      expect(fake.pendingTimers).toBe(0);
+    }
+  });
+
+  it.each(EARLY)("createPagedSwipe still leaves its lockout when woken %d ms early", (early) => {
+    const { fake, clock } = earlyClock(early);
+    const swipe = createPagedSwipe({ clock });
+    swipe.send({ type: "context", hasPrev: true, hasNext: true });
+    swipe.send({ type: "touch-start", x: 500, y: 0, t: 0 });
+    swipe.send({ type: "touch-move", x: 100, y: 0, t: 0 });
+    swipe.send({ type: "touch-end", t: 0 });
+    swipe.send({ type: "settled" });
+    fake.tick(350 - early);
+    expect(swipe.peek().phase).toBe("lockout");
+    fake.tick(early + 0.001);
+    expect(swipe.peek().phase).toBe("idle");
+    expect(fake.pendingTimers).toBe(0);
+  });
+
+  // In floating point 1002.1 + 220 - 1002.1 is just under 220 (and the same for 500 and 120), so a reducer that compares
+  // the time held would ignore a tick at exactly its deadline, and nothing would send another.
+  describe("a tick at exactly the deadline, where the time held rounds down", () => {
     const start = 1002.1;
-    expect(start + 220 - start).toBeLessThan(220);
-    expect(start + 500 - start).toBeLessThan(500);
 
-    const pressed = earlyClock(0, 1, start);
-    const touch = createTouchPress({ clock: pressed.clock });
-    touch.send({ type: "press", t: start, point: { x: 5, y: 5 } });
-    pressed.fake.tick(5000);
-    expect(pressed.timersSet).toBeLessThanOrEqual(2);
-    expect(pressed.fake.pendingTimers).toBe(0);
+    it("the start is one where it does", () => {
+      for (const wait of [TOUCH_PRESS_DEFAULTS.hold, DWELL_DEFAULTS.dwell, PAGED_SWIPE_DEFAULTS.idle]) {
+        expect(start + wait - start).toBeLessThan(wait);
+      }
+    });
 
-    const hovered = earlyClock(0, 1, start);
-    const dwell = createDwellMachine({ clock: hovered.clock });
-    dwell.send({ type: "hover", t: start, key: "a" });
-    hovered.fake.tick(5000);
-    expect(hovered.timersSet).toBeLessThanOrEqual(2);
-    expect(hovered.fake.pendingTimers).toBe(0);
+    it("createTouchPress lifts", () => {
+      const { fake, clock } = earlyClock(0, 1, start);
+      const touch = createTouchPress({ clock });
+      const pressed = touch.send({ type: "press", t: start, point: { x: 5, y: 5 } });
+      expect(touchPressReducer(pressed, { type: "tick", t: touchPressDeadline(pressed)?.at ?? 0 }).phase).toBe("lifted");
+      fake.tick(5000);
+      expect(touch.peek()).toEqual({ phase: "lifted", from: { x: 5, y: 5 }, at: { x: 5, y: 5 } });
+      expect(fake.pendingTimers).toBe(0);
+    });
+
+    it("createDwellMachine fires", () => {
+      const { fake, clock } = earlyClock(0, 1, start);
+      const dwell = createDwellMachine({ clock });
+      const dwelling = dwell.send({ type: "hover", t: start, key: "a" });
+      expect(dwellReducer(dwelling, { type: "tick", t: dwellDeadline(dwelling)?.at ?? 0 }).phase).toBe("fired");
+      fake.tick(5000);
+      expect(dwell.peek()).toMatchObject({ phase: "fired", key: "a", firedAt: start + 500 });
+      expect(fake.pendingTimers).toBe(0);
+    });
+
+    it.each([
+      [5, "armed", "idle"],
+      [400, "tracking", "settling"],
+    ] as const)("createPagedSwipe ends a wheel run of %d px (%s to %s)", (dx, during, after) => {
+      const { fake, clock } = earlyClock(0, 1, start);
+      const swipe = createPagedSwipe({ clock });
+      swipe.send({ type: "context", hasPrev: true, hasNext: true });
+      const running = swipe.send(wheel(start, dx));
+      expect(running.phase).toBe(during);
+      expect(pagedSwipeReducer(running, { type: "tick", t: pagedSwipeDeadline(running)?.at ?? 0 }).phase).toBe(after);
+      fake.tick(5000);
+      expect(swipe.peek().phase).toBe(after);
+      expect(fake.pendingTimers).toBe(0);
+    });
   });
 
   it("a touch press on a browser clock lifts through an early timeout", () => {
@@ -305,7 +491,7 @@ describe("machines: a clock that wakes the deadline early", () => {
 describe("real timers", () => {
   it("30 holds in a row all lift", async () => {
     const clock = createBrowserClock();
-    let stuck = 0;
+    let lifts = 0;
     for (let i = 0; i < 30; i++) {
       const touch = createTouchPress({ clock, config: { hold: 20 } });
       const lifted = await new Promise<boolean>((resolve) => {
@@ -319,9 +505,11 @@ describe("real timers", () => {
         });
         touch.send({ type: "press", t: clock.now(), point: { x: i, y: i } });
       });
-      if (!lifted) stuck++;
       touch.dispose();
+      // One stuck hold is the failure; waiting a second for each of the rest would only run into the test's time limit.
+      if (!lifted) break;
+      lifts++;
     }
-    expect(stuck).toBe(0);
+    expect(lifts).toBe(30);
   });
 });
