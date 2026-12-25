@@ -43,7 +43,7 @@ export interface DropFitsOptions<K = unknown> {
  * size wide and high, to within `EPS` (a floor of that size lands on it up to float error); an `at` in
  * `options.folded` is not judged. Fine when `area` has no width or no height (there is nothing to measure).
  * Reads no fold (a folding host passes the folded panes as `folded`): throws when
- * `options` holds a `fold` key. `tilingDrag` judges every pane of the change instead (`TilingRefusal`'s `fit`).
+ * `options` holds a `fold` (`undefined` is none). `tilingDrag` judges every pane of the change instead (`TilingRefusal`'s `fit`).
  */
 export function dropFits<K>(projected: ReadonlyMap<K, Rect>, dragged: K, at: K, area: Rect, options: DropFitsOptions<K>): DropVerdict {
   refuseFold(options, "dropFits");

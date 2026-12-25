@@ -28,7 +28,6 @@ import {
   panesOf,
   splitTreeOps,
   tilingDrag,
-  tilingSubjects,
   type RailOffset,
   type Split,
   type SplitFold,
@@ -41,6 +40,7 @@ import {
   type TilingStack,
   type TilingSubject,
 } from "../src/tiling";
+import { tilingSubjects } from "../src/testing";
 import { shuffle } from "./stack-fixture";
 import { liftable } from "../src/tiling/conformance";
 import { hitStartCheck, randomTree, seeded, uniform } from "./tiling-fixture";

@@ -8,10 +8,7 @@ import type { Point, Rect, Side } from "../index";
 import {
   panesOf,
   splitTreeOps,
-  tilingConformance,
   tilingDrag,
-  tilingHitConformance,
-  tilingSubjects,
   type Split,
   type SplitFold,
   type StackedSplit,
@@ -23,6 +20,7 @@ import {
   type TilingSubject,
   type TilingTree,
 } from "../src/tiling";
+import { tilingConformance, tilingHitConformance, tilingSubjects } from "../src/testing";
 import { shuffle } from "./stack-fixture";
 import { randomTree, seeded, uniform } from "./tiling-fixture";
 

@@ -1,8 +1,8 @@
 /**
- * One order of claims on a split's room (src/tiling/split-decision.ts, src/tiling/layout.ts) and its red controls:
+ * One order of claims on a split's room (src/tiling/split-decision.ts, src/tiling/layout/) and its red controls:
  * "A pin after its sibling's least size", "An expand keeps the pin", "A short room reads the ratio" and "Without min,
  * nothing moves outside a short room", and "A change writes what its solve decided and the next layout will read"
- * (src/tiling/change.ts, the aim in src/tiling/layout.ts). Each mutant breaks one part of the rule, and a named
+ * (src/tiling/change.ts, the aim in src/tiling/layout/). Each mutant breaks one part of the rule, and a named
  * assertion has to fail on it. Run with the repository's mutant runner (scripts/mutants.mjs):
  *
  *   node scripts/short-room-mutants.mjs            every mutant (in the package's folder)
@@ -11,10 +11,11 @@
  */
 import { startVitest } from "vitest/node";
 import { runMutants } from "../../../scripts/mutants.mjs";
+import { placed } from "./placed.mjs";
 
 const SHORT = "test/tiling-short-room.test.ts";
 const decision = "src/tiling/split-decision.ts";
-const layout = "src/tiling/layout.ts";
+const layout = "src/tiling/layout";
 const change = "src/tiling/change.ts";
 
 const PINNED = "const pinned = !!ctx.options.min && [tree.a, tree.b].some((c) => usable(ctx.needs.fixed(c, axis)?.length));";
@@ -137,4 +138,4 @@ const MUTANTS = [
 ];
 
 // The file runs whole for every mutant (no `property`): each names the assertion that has to fail, wherever it sits.
-await runMutants({ startVitest, packagePath: "packages/placement", mutants: MUTANTS });
+await runMutants({ startVitest, packagePath: "packages/placement", mutants: placed(MUTANTS) });

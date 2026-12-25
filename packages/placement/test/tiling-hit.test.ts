@@ -5,8 +5,6 @@ import type { Point, Rect } from "../index";
 import {
   splitTreeOps,
   tilingDrag,
-  tilingHitConformance,
-  tilingSubjects,
   type Split,
   type StackedSplit,
   type TilingDragOptions,
@@ -16,7 +14,8 @@ import {
   type TilingHitTarget,
   type TilingSubject,
 } from "../src/tiling";
-import { tilingHitConformanceRun } from "../src/tiling/hit-conformance";
+import { tilingHitConformance, tilingSubjects } from "../src/testing";
+import { tilingHitConformanceRun } from "../src/tiling/conformance";
 import { hitStartCheck, randomTree, seeded, uniform } from "./tiling-fixture";
 
 const ops = splitTreeOps<string>({ bar: 26 });

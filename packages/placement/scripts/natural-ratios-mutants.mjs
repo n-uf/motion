@@ -1,5 +1,5 @@
 /**
- * Start ratios from natural sizes (`naturalRatios`, `splitLeast` in src/tiling/natural.ts, src/tiling/spare.ts) and
+ * Start ratios from natural sizes (`naturalRatios`, `splitLeast` in src/tiling/natural.ts, src/tiling/spare/) and
  * their red controls: each mutant breaks one part of a rule, and a named assertion in
  * test/tiling-natural-ratios.test.ts has to fail on it. Run with the repository's mutant runner (scripts/mutants.mjs):
  *
@@ -9,11 +9,12 @@
  */
 import { startVitest } from "vitest/node";
 import { runMutants } from "../../../scripts/mutants.mjs";
+import { placed } from "./placed.mjs";
 
 const TEST_FILE = "test/tiling-natural-ratios.test.ts";
 const natural = "src/tiling/natural.ts";
-const spare = "src/tiling/spare.ts";
-const layout = "src/tiling/layout.ts";
+const spare = "src/tiling/spare";
+const layout = "src/tiling/layout";
 const decision = "src/tiling/split-decision.ts";
 
 const MUTANTS = [
@@ -307,4 +308,4 @@ const MUTANTS = [
   },
 ];
 
-await runMutants({ startVitest, packagePath: "packages/placement", mutants: MUTANTS });
+await runMutants({ startVitest, packagePath: "packages/placement", mutants: placed(MUTANTS) });

@@ -72,11 +72,47 @@ module.exports = {
       to: { path: "^packages/placement/src/[^/]+/", pathNot: "^packages/placement/src/popup/" },
     },
     {
-      // Tiling stands on the root (geometry, `Target`) alone.
-      name: "tiling-root-only",
+      // The solver knows no layout model: it stands on the root (geometry, `Target`) alone.
+      name: "solver-root-only",
+      severity: "error",
+      from: { path: "^packages/placement/src/solver/" },
+      to: { path: "^packages/placement/src/[^/]+/", pathNot: "^packages/placement/src/solver/" },
+    },
+    {
+      // Tiling stands on the root and the solver entry.
+      name: "tiling-solver-and-root-only",
       severity: "error",
       from: { path: "^packages/placement/src/tiling/" },
-      to: { path: "^packages/placement/src/[^/]+/", pathNot: "^packages/placement/src/tiling/" },
+      to: { path: "^packages/placement/src/[^/]+/", pathNot: ["^packages/placement/src/tiling/", "^packages/placement/src/solver/index[.]ts$"] },
+    },
+    {
+      // The strip stands on the root and the solver entry, never on tiling: a model that is no split tree needs none of it.
+      name: "strip-solver-and-root-only",
+      severity: "error",
+      from: { path: "^packages/placement/src/strip/" },
+      to: { path: "^packages/placement/src/[^/]+/", pathNot: ["^packages/placement/src/strip/", "^packages/placement/src/solver/index[.]ts$"] },
+    },
+    {
+      // Placement's testing entry reads the public entries, as a host's tests do. The one exception is the tiling runs'
+      // own folder, whose names `/tiling` still exports: the release that drops them there moves the folder here.
+      name: "placement-testing-entries-only",
+      severity: "error",
+      from: { path: "^packages/placement/src/testing/" },
+      to: {
+        path: "^packages/placement/src/[^/]+/",
+        pathNot: ["^packages/placement/src/testing/", "^packages/placement/src/(solver|strip|tiling|stack|popup)/index[.]ts$", "^packages/placement/src/tiling/conformance/index[.]ts$"],
+      },
+    },
+    {
+      // No runtime module reads placement's testing entry, nor what its runs are made of. The one exception is
+      // `/tiling`'s deprecated names (src/tiling/deprecated.ts), which the next release removes.
+      name: "placement-testing-not-runtime",
+      severity: "error",
+      from: {
+        path: "^packages/[^/]+/(src/|index[.]ts)",
+        pathNot: ["^packages/[^/]+/src/testing/", "^packages/placement/src/tiling/(conformance/|deprecated[.]ts$)"],
+      },
+      to: { path: "^packages/placement/src/(testing/|tiling/conformance/|harness[.]ts$)" },
     },
   ],
   options: {

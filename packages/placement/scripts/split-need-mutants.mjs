@@ -1,5 +1,5 @@
 /**
- * What a split needs (src/tiling/split-decision.ts, src/tiling/layout.ts) and its red controls: each mutant breaks one
+ * What a split needs (src/tiling/split-decision.ts, src/tiling/layout/) and its red controls: each mutant breaks one
  * part of the rule, and a named assertion has to fail on it. Run with the repository's mutant runner
  * (scripts/mutants.mjs):
  *
@@ -9,13 +9,14 @@
  */
 import { startVitest } from "vitest/node";
 import { runMutants } from "../../../scripts/mutants.mjs";
+import { placed } from "./placed.mjs";
 
 const DECIDE = "test/tiling-decide.test.ts";
 const NEED = "test/tiling-need.test.ts";
 const PROPS = "test/tiling-need-properties.test.ts";
 const DROP = "test/tiling-drop-fits.test.ts";
 const decision = "src/tiling/split-decision.ts";
-const layout = "src/tiling/layout.ts";
+const layout = "src/tiling/layout";
 const drop = "src/tiling/drop.ts";
 
 const MUTANTS = [
@@ -82,7 +83,7 @@ const MUTANTS = [
   {
     n: 10,
     what: "the net is ignored",
-    patches: [[decision, "const rawNet = floors && a.net !== false && b.net !== false ? Math.max(0, NET_SHARE * E - g / 2) : 0;", "const rawNet = 0;"]],
+    patches: [[decision, "const rawNet = net ? Math.max(0, NET_SHARE * E - g / 2) : 0;", "const rawNet = 0;"]],
     by: [DECIDE, /raised to 0.05/],
   },
   {
@@ -165,4 +166,4 @@ const MUTANTS = [
   },
 ];
 
-await runMutants({ startVitest, packagePath: "packages/placement", mutants: MUTANTS, property: PROPS });
+await runMutants({ startVitest, packagePath: "packages/placement", mutants: placed(MUTANTS), property: PROPS });

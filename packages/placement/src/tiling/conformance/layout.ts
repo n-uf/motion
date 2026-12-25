@@ -2,11 +2,13 @@
  * The properties of a tiling drag's layout half, run on any `TilingTree` adapter: a host runs them on its own adapter
  * and trees, the library's tests on the reference one. Pure: no test runner, no DOM. See docs/placement.md, Entry: tiling.
  */
-import { EPS, overlap, type Rect } from "../geometry";
-import { PANE_SIDES } from "./regions";
-import { layoutSplitTree, withOrder } from "./tree-layout";
-import { panesOf, type Split } from "./split";
-import { tilingDrag, type TilingDragOptions, type TilingHeld, type TilingSubject } from "./drag";
+import { EPS, overlap, type Rect } from "../../geometry";
+import { copy, propertyTally, sameData, type PropertyCount } from "../../harness";
+import { tilingDrag, type TilingDragOptions, type TilingHeld, type TilingSubject } from "../drag";
+import { PANE_SIDES } from "../regions";
+import { panesOf, type Split } from "../split";
+import { tilingSubjects } from "../split-solver";
+import { layoutSplitTree, withOrder } from "../tree-layout";
 
 /** The properties, by name (each is a key of `TilingConformance.counts`). */
 export const TILING_PROPERTIES = [
@@ -62,37 +64,7 @@ export type TilingProperty = (typeof TILING_PROPERTIES)[number];
 export interface TilingConformance {
   readonly ok: boolean;
   readonly failures: readonly string[];
-  readonly counts: Readonly<Record<TilingProperty, { readonly checked: number; readonly failed: number }>>;
-}
-
-/** Structural equality of plain data: primitives, arrays, plain objects, Maps and Sets. */
-function sameData(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
-  if (a instanceof Map || b instanceof Map) {
-    if (!(a instanceof Map && b instanceof Map) || a.size !== b.size) return false;
-    for (const [k, v] of a) if (!b.has(k) || !sameData(v, b.get(k))) return false;
-    return true;
-  }
-  if (a instanceof Set || b instanceof Set) {
-    if (!(a instanceof Set && b instanceof Set) || a.size !== b.size) return false;
-    for (const v of a) if (!b.has(v)) return false;
-    return true;
-  }
-  if (Array.isArray(a) !== Array.isArray(b)) return false;
-  const ka = Object.keys(a).filter((k) => (a as Record<string, unknown>)[k] !== undefined);
-  const kb = Object.keys(b).filter((k) => (b as Record<string, unknown>)[k] !== undefined);
-  if (ka.length !== kb.length) return false;
-  return ka.every((k) => sameData((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
-}
-
-/** A deep copy of plain data (arrays, plain objects, Maps, Sets), to prove the drag left its tree alone. */
-function copy<V>(v: V): V {
-  if (typeof v !== "object" || v === null) return v;
-  if (v instanceof Map) return new Map([...v].map(([k, x]) => [k, copy(x)])) as V;
-  if (v instanceof Set) return new Set([...v].map(copy)) as V;
-  if (Array.isArray(v)) return v.map(copy) as V;
-  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, copy(x)])) as V;
+  readonly counts: Readonly<Record<TilingProperty, PropertyCount>>;
 }
 
 const near = (a: Rect | undefined | null, b: Rect | undefined | null, by = 0.5): boolean =>
@@ -137,36 +109,6 @@ export function liftable<T, K>(tree: T, subject: TilingSubject<K>, options: Tili
   const drawn = ops.stackOf?.(tree, key)?.active ?? key;
   const lift = layoutSplitTree(ops.split(tree), options.area, options);
   return lift.panes.has(drawn) || lift.spines.has(drawn);
-}
-
-/** Every subject a tree offers: each pane drawn alone, each stack whole, and each member of a stack torn out of it. */
-export function tilingSubjects<T, K>(tree: T, options: Pick<TilingDragOptions<T, K>, "ops">): TilingSubject<K>[] {
-  const { ops } = options;
-  const out: TilingSubject<K>[] = [];
-  for (const pane of panesOf(ops.split(tree))) {
-    const stack = ops.stackOf?.(tree, pane) ?? null;
-    if (!stack) out.push({ kind: "pane", pane });
-    else out.push({ kind: "stack", stack }, ...stack.members.map((m): TilingSubject<K> => ({ kind: "pane", pane: m })));
-  }
-  return out;
-}
-
-/**
- * A property run's tally: per property how many checks ran and failed, the first `limit` failures in words, and a
- * check for one case, its name leading each failure. Shared by the drag's and the hit's conformance. @internal
- */
-export function propertyTally<P extends string>(properties: readonly P[], limit: number) {
-  const counts = Object.fromEntries(properties.map((p) => [p, { checked: 0, failed: 0 }])) as Record<P, { checked: number; failed: number }>;
-  const failures: string[] = [];
-  const checkFor =
-    (name: string) =>
-    (p: P, ok: boolean, why: () => string): void => {
-      counts[p].checked++;
-      if (ok) return;
-      counts[p].failed++;
-      if (failures.length < limit) failures.push(`${p}: ${name}: ${why()}`);
-    };
-  return { counts, failures, checkFor };
 }
 
 /**

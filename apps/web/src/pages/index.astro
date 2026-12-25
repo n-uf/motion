@@ -18,7 +18,7 @@ import { partOf } from "../data/parts";
 import motionPkg from "../../../../packages/motion/package.json";
 import placementPkg from "../../../../packages/placement/package.json";
 import dockingPkg from "../../../../packages/docking/package.json";
-import { layoutSplit, type Split } from "@n-uf/placement/tiling";
+import { layoutSplitTree, type Split } from "@n-uf/placement/tiling";
 const [motionPart, placementPart, dockingPart] = [partOf("motion"), partOf("placement"), partOf("docking")];
 
 const page = pageOf("/");
@@ -37,7 +37,7 @@ const versions = motionPkg.version === placementPkg.version && motionPkg.version
 // Placement's docs card previews its tiling: a split tree (one pane left, two stacked right) laid out by the library in the
 // preview's 280 × 150.
 const tree: Split<string> = { a: { pane: "a" }, b: { a: { pane: "b" }, b: { pane: "c" }, axis: "y", ratio: 0.5 }, axis: "x", ratio: 0.55 };
-const tileThumb = [...layoutSplit(tree, { x: 14, y: 14, width: 252, height: 122 }, { gap: 6 }).values()];
+const tileThumb = [...layoutSplitTree(tree, { x: 14, y: 14, width: 252, height: 122 }, { gap: 6 }).panes.values()];
 ---
 <Site title={page.title} description={page.description} path="/" jsonLd={jsonLd} ogImage="/og.png">
   <!--

@@ -1,8 +1,8 @@
 /** ./tiling, master and stack: the count and side of the master area, its ratio clamp, and a split that lays out so. */
 import { describe, expect, it } from "vitest";
 import { area as areaOf, type Rect, type Side } from "../index";
-import { layoutSplit, layoutSplitTree, masterStack, orderTargets, type Split } from "../src/tiling";
-import { randomTree, same, seeded, unsound } from "./tiling-fixture";
+import { layoutSplitTree, masterStack, orderTargets, type Split } from "../src/tiling";
+import { layoutPanes as layoutSplit, randomTree, same, seeded, unsound } from "./tiling-fixture";
 
 const AREA: Rect = { x: 0, y: 0, width: 1000, height: 600 };
 const rects = <K>(l: Map<K, Rect>, ...keys: K[]): Rect[] => keys.map((k) => l.get(k)!);

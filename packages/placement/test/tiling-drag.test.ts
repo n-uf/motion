@@ -5,7 +5,6 @@ import {
   panesOf,
   splitTreeOps,
   type Split,
-  tilingConformance,
   tilingDrag,
   type StackedSplit,
   type TilingDragOptions,
@@ -13,6 +12,7 @@ import {
   type TilingSubject,
   type TilingTree,
 } from "../src/tiling";
+import { tilingConformance } from "../src/testing";
 import { randomTree, seeded, uniform } from "./tiling-fixture";
 import { shuffle } from "./stack-fixture";
 

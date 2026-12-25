@@ -6,7 +6,7 @@
  */
 import { bench, describe } from "vitest";
 import type { Rect } from "../index";
-import { layoutSplit, layoutSplitTree, type Split, type SplitOptions } from "../src/tiling";
+import { layoutSplitTree, type Split, type SplitOptions } from "../src/tiling";
 
 const AREA: Rect = { x: 0, y: 0, width: 1920, height: 1080 };
 const OPTIONS = { gap: 8, handle: 2 } as const;
@@ -63,7 +63,7 @@ for (const n of [10, 100, 1000]) {
   const named = balanced(0, n, true, { n: 0 });
   const mine = new Map<number, Rect>();
   own(plain, AREA, mine, 10);
-  const got = layoutSplit(plain, AREA, OPTIONS);
+  const got = layoutSplitTree(plain, AREA, OPTIONS).panes;
   if (got.size !== n || mine.size !== n) throw new Error(`bench tree of ${n} panes laid out ${got.size} / ${mine.size}`);
   if (layoutSplitTree(named, AREA, OPTIONS).splits.size !== n - 1) throw new Error("bench: a named split is missing");
 
@@ -73,12 +73,6 @@ for (const n of [10, 100, 1000]) {
   describe(`${n} panes`, () => {
     bench("hand-written (rects only)", () => {
       own(plain, AREA, new Map(), 10);
-    });
-    bench("layoutSplit (rects only)", () => {
-      layoutSplit(plain, AREA, OPTIONS);
-    });
-    bench("layoutSplit, every split named", () => {
-      layoutSplit(named, AREA, OPTIONS);
     });
     bench("layoutSplitTree, no ids", () => {
       layoutSplitTree(plain, AREA, OPTIONS);

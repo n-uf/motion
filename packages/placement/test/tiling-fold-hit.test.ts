@@ -14,11 +14,7 @@ import {
   paintedSpines,
   panesOf,
   splitTreeOps,
-  tilingConformance,
   tilingDrag,
-  tilingHitConformance,
-  TILING_HIT_PROPERTIES,
-  TILING_PROPERTIES,
   type RailOffset,
   type Split,
   type SplitFold,
@@ -30,6 +26,7 @@ import {
   type TilingDragOptions,
   type TilingFolded,
 } from "../src/tiling";
+import { TILING_HIT_PROPERTIES, TILING_PROPERTIES, tilingConformance, tilingHitConformance } from "../src/testing";
 import { shuffle } from "./stack-fixture";
 import { randomTree, seeded, uniform } from "./tiling-fixture";
 

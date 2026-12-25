@@ -1,6 +1,6 @@
 /**
- * The tiling fold's steps and count rule (src/tiling/fold-steps.ts), its layout (src/tiling/fold-plan.ts), the drag over
- * it (src/tiling/drag.ts, drop.ts, hit.ts) and their red controls: each mutant breaks one part of a rule, and a named
+ * The tiling fold's steps and count rule (src/tiling/fold-steps.ts), its layout (src/tiling/fold-plan/), the drag over
+ * it (src/tiling/drag.ts, drop.ts, hit/ and split-solver/, on the core in src/solver/) and their red controls: each mutant breaks one part of a rule, and a named
  * assertion has to fail on it. Run with the repository's
  * mutant runner (scripts/mutants.mjs):
  *
@@ -10,6 +10,7 @@
  */
 import { startVitest } from "vitest/node";
 import { runMutants } from "../../../scripts/mutants.mjs";
+import { placed } from "./placed.mjs";
 
 const STEPS = "test/tiling-fold-steps.test.ts";
 const GOLDEN = "test/tiling-fold-steps-golden.test.ts";
@@ -20,11 +21,18 @@ const STRIP = "test/tiling-fold-hit.test.ts";
 const FRAME = "test/tiling-fold-strip-frame.test.ts";
 const steps = "src/tiling/fold-steps.ts";
 const painted = "src/tiling/painted.ts";
-const plan = "src/tiling/fold-plan.ts";
-const drag = "src/tiling/drag.ts";
+const plan = "src/tiling/fold-plan";
+/** The drag: the tiling's own words for it, the split tree's solver, and the core under both. */
+const drag = ["src/tiling/drag.ts", "src/tiling/split-solver", "src/solver"];
 const drop = "src/tiling/drop.ts";
 const change = "src/tiling/change.ts";
-const hit = "src/tiling/hit.ts";
+const hit = ["src/tiling/hit", "src/tiling/split-solver", "src/solver"];
+/** The hold over a painted strip of the frame drawn for it. */
+const STRIPS = 'if (inertIn(frameOf(state), p) !== undefined) return basis === "lift" ? null : state;';
+/** The rail and the pane painted at a point of the frame drawn for a hold, at the host's offsets. */
+const PAINTED = "const foldedIn = (state: PlacementHold | null, p: Point) => railAt(core.drawn(state).layout, p, ctx.railOffset);";
+/** A pane seen folded takes no drop. */
+const SEEN = "if (now && seenClosed(state, now)) return state;";
 
 const MUTANTS = [
   {
@@ -324,9 +332,9 @@ const MUTANTS = [
   },
   {
     n: 46,
-    what: "layoutSplit takes a fold and ignores it",
-    patches: [["src/tiling/layout.ts", 'refuseFold(options, "layoutSplit");', ""]],
-    by: [LAYOUT, /layoutSplit refuses a fold/],
+    what: "a need takes a fold and ignores it",
+    patches: [["src/tiling/layout", 'refuseFold(options, "splitNeed");', ""]],
+    by: [LAYOUT, /splitNeed refuses a fold/],
   },
   {
     n: 47,
@@ -352,37 +360,37 @@ const MUTANTS = [
   {
     n: 54,
     what: "the drag lays out without its orders: every layout with the host's",
-    patches: [[drag, "layoutSplitTree(ops.split(t), area, withOrder(options, order))", "layoutSplitTree(ops.split(t), area, options)"]],
+    patches: [[drag, "layoutSplitTree(ops.split(tree), area, withOrder(options, order))", "layoutSplitTree(ops.split(tree), area, options)"]],
     by: [DRAG, /hit rects are the layout's: base/],
   },
   {
     n: 55,
     what: "the base with no keep order",
-    patches: [[drag, "const liftOrder = openFirst(lift);", "const liftOrder: K[] = [];"]],
+    patches: [[drag, "const open = [...order.filter((key) => lift.panes.has(key)), ...lift.panes.keys(), ...order];", "const open: K[] = [];"]],
     by: [DRAG, /named case only: the base/],
   },
   {
     n: 56,
     what: "the drop commits with another order than its layout's (the lift's)",
-    patches: [[drag, "return { ...laid, held, refusal: null,", "return { ...laid, order: options.fold?.order ?? [], held, refusal: null,"]],
+    patches: [[drag, "      ...laid,\n      held,\n", "      ...laid,\n      order: options.fold?.order ?? [],\n      held,\n"]],
     by: [DRAG, /the commit's order is its layout's/],
   },
   {
     n: 57,
     what: "a change's order without the subject first",
-    patches: [[drag, "const candidateOrder = keyed([[own], baseOrder]);", "const candidateOrder = keyed([baseOrder, [own]]);"]],
+    patches: [[drag, "const order = keyed([own], base.layout.order);", "const order = keyed(base.layout.order, [own]);"]],
     by: [DRAG, /candidate order: the subject first/],
   },
   {
     n: 58,
     what: "a pane the base folds reported as missing",
-    patches: [[drag, 'return baseFolded.has(at) ? { code: "folded" } : { code: "missing" };', 'return { code: "missing" };']],
+    patches: [[drag, 'return base.layout.folds.some((f) => f.panes.includes(at)) ? { code: "folded" } : { code: "missing" };', 'return { code: "missing" };']],
     by: [DRAG, /every pane the base folds is refused folded/],
   },
   {
     n: 59,
     what: "folded judged on the lift",
-    patches: [[drag, "return baseFolded.has(at) ?", "return liftFolded.has(at) ?"]],
+    patches: [[drag, "return base.layout.folds.some((f) => f.panes.includes(at)) ?", "return lift.layout.folds.some((f) => f.panes.includes(at)) ?"]],
     by: [DRAG, /every pane the base folds is refused folded/],
   },
   {
@@ -394,26 +402,26 @@ const MUTANTS = [
   {
     n: 62,
     what: "home kept for a subject folded at the lift",
-    patches: [[drag, "const home = takesPane && lift.layout.has(liftKey) ? { ...liftRect } : null;", "const home = takesPane ? { ...liftRect } : null;"]],
+    patches: [[drag, "const home = taken && open ? { ...open } : null;", "const home = taken ? { ...landing } : null;"]],
     by: [DRAG, /home null for a folded subject/],
   },
   {
     n: 63,
-    what: "a subject folded at the lift is not in the tree",
-    patches: [[drag, "const liftRect = lift.layout.get(liftKey) ?? lift.spines.get(liftKey);", "const liftRect = lift.layout.get(liftKey);"]],
-    by: [DRAG, /is not in the tree/, /a subject folded at the lift/],
+    what: "a subject folded at the lift is not drawn",
+    patches: [[drag, "const landing = open ?? lift.layout.closed?.(own);", "const landing = open;"]],
+    by: [DRAG, /is not drawn/, /a subject folded at the lift/],
   },
   // Numbered after the hit's controls (72-79), registered here beside the other controls of a subject folded at the lift.
   {
     n: 80,
     what: "a place with the lift's arrangement reads home for a subject folded at the lift",
-    patches: [[hit, "if (carriedIn) return false;", ""]],
+    patches: [[hit, "(is = !carriedIn && live(place)", "(is = live(place)"]],
     by: [DRAG, /a subject folded at the lift: no place reads home/],
   },
   {
     n: 64,
     what: "the named case without a target on the lift basis",
-    patches: [[hit, "if (base.layout.has(pane) || baseFolded.has(pane)) return pane;", "if (base.layout.has(pane)) return pane;"]],
+    patches: [[hit, "if (inBase(pane)) return pane;", "if (base.layout.panes.has(pane)) return pane;"]],
     by: [DRAG, /named case target on the lift basis/],
   },
   {
@@ -431,13 +439,13 @@ const MUTANTS = [
   {
     n: 67,
     what: "without a fold the layouts carry the derived orders",
-    patches: [[drag, "order: options.fold ? order : []", "order"]],
+    patches: [[drag, "order: options.fold ? order : [],", "order,"]],
     by: [DRAG, /without a fold: no order/],
   },
   {
     n: 68,
     what: "a subject folded in a change's layout passes the fit rule",
-    patches: [[drop, "return fits(projected.get(dragged)) &&", "return (fits(projected.get(dragged)) || folded?.has(dragged) === true) &&"]],
+    patches: [[drop, "misses(dragged, projected.get(dragged)) ??", "(folded?.has(dragged) === true ? null : misses(dragged, projected.get(dragged))) ??"]],
     by: [DRAG, /landing is open: the subject drawn open/],
     equivalent:
       "a change's order puts the subject first, and a folded split shows the side holding the first of the order, so every split holding the subject keeps it open: it is never folded in a change's layout",
@@ -445,19 +453,19 @@ const MUTANTS = [
   {
     n: 69,
     what: "a torn stack's remnant the base folds has no target on the lift basis",
-    patches: [[hit, "if (base.layout.has(d) || baseFolded.has(d)) return d;", "if (base.layout.has(d)) return d;"]],
+    patches: [[hit, ".find(inBase) ?? null", ".find((d) => base.layout.panes.has(d)) ?? null"]],
     by: [DRAG, /remnant folded: the slot is a target on the lift basis/],
   },
   {
     n: 70,
     what: "a torn tab's stack mates not in its place in the base order",
-    patches: [[drag, "const baseOrder: readonly K[] = keyed([liftOrder.flatMap((k) => (k === liftKey ? [k, ...mates] : [k])), mates]);", "const baseOrder: readonly K[] = keyed([liftOrder, mates]);"]],
+    patches: [[drag, "open.flatMap((key) => (key === own ? [key, ...mates] : [key]))", "open"]],
     by: [DRAG, /torn tab: the mate takes the tab's place in the base order/],
   },
   {
     n: 71,
     what: "a change's order names the subject's key, not the key it is drawn as",
-    patches: [[drag, "const candidateOrder = keyed([[own], baseOrder]);", "const candidateOrder = keyed([[subjectKey], baseOrder]);"]],
+    patches: [[drag, "const order = keyed([own], base.layout.order);", "const order = keyed([keyOf(drag.subject)], base.layout.order);"]],
     by: [DRAG, /candidate order: the subject first/],
   },
   // The hit over a fold, and the strip option (a segment floor and the host's rail offset).
@@ -465,21 +473,21 @@ const MUTANTS = [
     n: 72,
     what: "a spine offers a place",
     patches: [
-      [hit, "const placeAt = (p: Point): string | null => (onRail(p) ? null : (effective(rawAt(p).place)?.id ?? null));", "const placeAt = (p: Point): string | null => effective(rawAt(p).place)?.id ?? null;"],
-      [hit, 'if (onRailOf(frameOf(state), p)) return basis === "lift" ? null : state;', ""],
+      [hit, "if (!shows(point) || inertIn(frameOf(null), p) !== undefined) return null;", "if (!shows(point)) return null;"],
+      [hit, STRIPS, ""],
     ],
     by: [STRIP, /spine-no-place holds over a fold/],
   },
   {
     n: 73,
     what: "the named case without a target (the conformance run's property)",
-    patches: [[hit, "if (base.layout.has(pane) || baseFolded.has(pane)) return pane;", "if (base.layout.has(pane)) return pane;"]],
+    patches: [[hit, "if (inBase(pane)) return pane;", "if (base.layout.panes.has(pane)) return pane;"]],
     by: [STRIP, /named-case-refused holds over a fold/],
   },
   {
     n: 74,
     what: "the hit ignores the offset",
-    patches: [[hit, "const offsets: RailOffset<K> | undefined = ctx.railOffset;", "const offsets: RailOffset<K> | undefined = undefined;"]],
+    patches: [[hit, PAINTED, PAINTED.replace("ctx.railOffset", "undefined")]],
     by: [STRIP, /strip \(1\): the hit's segment is the painted one/],
   },
   {
@@ -488,8 +496,8 @@ const MUTANTS = [
     patches: [
       [
         hit,
-        "const offsets: RailOffset<K> | undefined = ctx.railOffset;",
-        'const offsets: RailOffset<K> | undefined = ctx.railOffset ? (f, i) => Math.min(Math.max(ctx.railOffset!(f, i), 0), f.railContentLength - (f.axis === "x" ? f.rail.height : f.rail.width)) : undefined;',
+        PAINTED,
+        PAINTED.replace("ctx.railOffset", 'ctx.railOffset ? (f, i) => Math.min(Math.max(ctx.railOffset!(f, i), 0), f.railContentLength - (f.axis === "x" ? f.rail.height : f.rail.width)) : undefined'),
       ],
     ],
     by: [STRIP, /strip \(1\): the hit's segment is the painted one/],
@@ -500,8 +508,8 @@ const MUTANTS = [
     patches: [
       [
         hit,
-        "const offsets: RailOffset<K> | undefined = ctx.railOffset;",
-        'const once = new Map<number, number>(); const offsets: RailOffset<K> | undefined = ctx.railOffset ? (f, i) => (once.has(i) ? once.get(i)! : (once.set(i, ctx.railOffset!(f, i)), once.get(i)!)) : undefined;',
+        PAINTED,
+        `const once = new Map<number, number>(); ${PAINTED.replace("ctx.railOffset", "ctx.railOffset ? (f, i) => (once.has(i) ? once.get(i)! : (once.set(i, ctx.railOffset!(f, i)), once.get(i)!)) : undefined")}`,
       ],
     ],
     by: [STRIP, /strip \(1\): the hit's segment is the painted one/],
@@ -559,7 +567,7 @@ const MUTANTS = [
   {
     n: 85,
     what: "the strips that stop the hold are the basis's, not the frame's drawn for the hold",
-    patches: [[hit, 'if (onRailOf(frameOf(state), p)) return basis === "lift" ? null : state;', 'if (onRailOf(laid, p)) return basis === "lift" ? null : state;']],
+    patches: [[hit, STRIPS, STRIPS.replace("frameOf(state)", "frameOf(null)")]],
     // In the example the strip's own pane is the only place there, which "a pane you see folded takes no drop" refuses
     // as well; over the seeded trees a strip also lies over other panes' places.
     by: [FRAME, /clause 2 \(the frame\): the read over a strip draws the frame the hold was over/],
@@ -567,19 +575,19 @@ const MUTANTS = [
   {
     n: 86,
     what: "the strip named is the basis's, not the frame's the pointer was over",
-    patches: [[hit, "const folded = foldedIn(frameOf(stepFrom), p);", "const folded = foldedIn(laid, p);"]],
+    patches: [[hit, "const folded = foldedIn(stepFrom, p);", "const folded = foldedIn(null, p);"]],
     by: [FRAME, /the read over the strip: home held, the strip named/],
   },
   {
     n: 87,
     what: "the host's offsets asked on the lift basis only (a base-basis frame reads its rails at 0)",
-    patches: [[hit, "const offsets: RailOffset<K> | undefined = ctx.railOffset;", 'const offsets: RailOffset<K> | undefined = basis === "lift" ? ctx.railOffset : undefined;']],
+    patches: [[hit, PAINTED, PAINTED.replace("ctx.railOffset", 'basis === "lift" ? ctx.railOffset : undefined')]],
     by: [FRAME, /a painted strip is read as painted and moves nothing/],
   },
   {
     n: 88,
     what: "over a strip the hold becomes nothing on the base basis too (the frame then moves to the base)",
-    patches: [[hit, 'if (onRailOf(frameOf(state), p)) return basis === "lift" ? null : state;', "if (onRailOf(frameOf(state), p)) return null;"]],
+    patches: [[hit, STRIPS, "if (inertIn(frameOf(state), p) !== undefined) return null;"]],
     by: [FRAME, /clause 2 \(the frame\): the read over a strip draws the frame the hold was over/],
   },
   {
@@ -588,8 +596,8 @@ const MUTANTS = [
     patches: [
       [
         hit,
-        "      stepFrom = state;\n      state = hold(state, p);\n",
-        "      const keptOnStrip = state !== null && stepFrom === state && last !== null && onRailOf(frameOf(state), last);\n      stepFrom = state;\n      state = keptOnStrip ? null : hold(state, p);\n",
+        "      stepFrom = state;\n      state = core.hold(state, p);\n",
+        "      const keptOnStrip = state !== null && stepFrom === state && last !== null && foldedIn(state, last) !== null;\n      stepFrom = state;\n      state = keptOnStrip ? null : core.hold(state, p);\n",
       ],
     ],
     by: [FRAME, /clause 2 \(a second read\): a read stepped 0\.5 px along the strip holds the same/],
@@ -597,7 +605,7 @@ const MUTANTS = [
   {
     n: 89,
     what: "the lift's strips refuse in every frame (the base's map takes no drop on them)",
-    patches: [[hit, "const onRail = (p: Point): boolean => onRailOf(laid, p);", "const onRail = (p: Point): boolean => onRailOf(laid, p) || onRailOf(lift, p);"]],
+    patches: [[hit, "if (!shows(point) || inertIn(frameOf(null), p) !== undefined) return null;", "if (!shows(point) || inertIn(frameOf(null), p) !== undefined || inertIn(lift, p) !== undefined) return null;"]],
     by: [FRAME, /the pair: with nothing held the base's map offers a place there/],
   },
   // A pane you see folded takes no drop (base basis): the hold does not change to a place of a pane that is a strip at
@@ -605,31 +613,31 @@ const MUTANTS = [
   {
     n: 91,
     what: "the check removed: a strip's own pane takes its places as the base's map offers them",
-    patches: [[hit, "if (now && seenFolded(state, now)) return state;", ""]],
+    patches: [[hit, SEEN, ""]],
     by: [FRAME, /the first screen: no sample changes the hold or moves the strip/],
   },
   {
     n: 92,
     what: "the frame alone decides, not the lift: a pane open at the lift and folded by a preview loses its places",
-    patches: [[hit, "if (pane === null || !lift.spines.has(pane)) return false;", "if (pane === null) return false;"]],
+    patches: [[hit, 'if (basis !== "base" || place.at === null || !lift.layout.closed?.(place.at)) return false;', 'if (basis !== "base" || place.at === null) return false;']],
     by: [FRAME, /clause 7 \(as before, elsewhere\)/],
   },
   {
     n: 93,
     what: "the lift alone decides, not the frame: a pane folded at the lift is refused with nothing held, where the base draws it open",
-    patches: [[hit, "return frameOf(state).spines.has(pane);", "return true;"]],
+    patches: [[hit, "return !!frameOf(hold).layout.closed?.(place.at);", "return true;"]],
     by: [FRAME, /clause 7 \(as before, nothing held\)/],
   },
   {
     n: 94,
     what: "no exception for a hold already on the pane: from a place of it, its other places are refused",
-    patches: [[hit, "if (held && paneOf(held) === pane) return false;", ""]],
+    patches: [[hit, "if (hold !== null && byKey.get(hold.place)?.at === place.at) return false;", ""]],
     by: [FRAME, /clause 7 \(as before, elsewhere\)/],
   },
   {
     n: 95,
     what: "the refusal lets go of the hold: the second read differs",
-    patches: [[hit, "if (now && seenFolded(state, now)) return state;", "if (now && seenFolded(state, now)) return null;"]],
+    patches: [[hit, SEEN, "if (now && seenClosed(state, now)) return null;"]],
     by: [FRAME, /clause 7 \(two reads\)/],
   },
   {
@@ -640,8 +648,8 @@ const MUTANTS = [
     patches: [
       [
         hit,
-        "if (now && seenFolded(state, now)) return state;",
-        'if (now && (seenFolded(state, now) || (basis === "base" && [...frameOf(state).spines.values()].some((r) => p.x >= r.x - 12 && p.x <= r.x + r.width + 12 && p.y >= r.y - 12 && p.y <= r.y + r.height + 12)))) return state;',
+        SEEN,
+        'if (now && (seenClosed(state, now) || (basis === "base" && [...frameOf(state).layout.spines.values()].some((r) => p.x >= r.x - 12 && p.x <= r.x + r.width + 12 && p.y >= r.y - 12 && p.y <= r.y + r.height + 12)))) return state;',
       ],
     ],
     by: [FRAME, /clause 7 \(as before, (elsewhere|nothing held)\)/],
@@ -650,25 +658,25 @@ const MUTANTS = [
   {
     n: 97,
     what: "strips: the refusal reads the basis's own rails",
-    patches: [[hit, "    const now = effective(rawAt(p).place);\n", "    if (onRail(p)) return null;\n    const now = effective(rawAt(p).place);\n"]],
+    patches: [[hit, "    const now = shows(point) ?", "    if (inertIn(frameOf(null), p) !== undefined) return null;\n    const now = shows(point) ?"]],
     by: [FRAME, /strips \(keep\)/, /a strip is a strip only where it is painted/],
   },
   {
     n: 98,
     what: "strips: the refusal reads the lift's rails whatever the hold",
-    patches: [[hit, 'if (onRailOf(frameOf(state), p)) return basis === "lift" ? null : state;', 'if (onRailOf(lift, p)) return basis === "lift" ? null : state;']],
+    patches: [[hit, STRIPS, STRIPS.replace("frameOf(state)", "lift")]],
     by: [FRAME, /strips \((stays|nothing held)\)/, /a strip is a strip only where it is painted/],
   },
   {
     n: 99,
     what: "strips: the frame's strips count at home only, not at a held place",
-    patches: [[hit, 'if (onRailOf(frameOf(state), p)) return basis === "lift" ? null : state;', 'if ((state === null || state.place === "home") && onRailOf(frameOf(state), p)) return basis === "lift" ? null : state;']],
+    patches: [[hit, STRIPS, STRIPS.replace("if (", 'if ((state === null || state.place === "home") && ')]],
     by: [FRAME, /strips \(stays\)/, /a strip is a strip only where it is painted/],
   },
   {
     n: 100,
     what: "strips: with nothing held, no rail refuses",
-    patches: [[hit, 'if (onRailOf(frameOf(state), p)) return basis === "lift" ? null : state;', 'if (state !== null && onRailOf(frameOf(state), p)) return basis === "lift" ? null : state;']],
+    patches: [[hit, STRIPS, STRIPS.replace("if (", "if (state !== null && ")]],
     // The strip rule as it stood: with nothing held a hold taken on a strip of the base moves the frame off it.
     by: [FRAME, /clause 2 \(the frame\)/, /the five clauses/],
   },
@@ -678,12 +686,12 @@ const MUTANTS = [
     patches: [
       [
         hit,
-        "    const now = effective(rawAt(p).place);\n    if (state) {",
-        '    const now = effective(rawAt(p).place);\n    if (state && state.place !== "home" && onRail(p) && now) return { place: now.id, from: p };\n    if (state) {',
+        "    if (state) {\n      if (now && now.key === state.place) return state;",
+        '    if (state && state.place !== "home" && inertIn(frameOf(null), p) !== undefined && now) return { place: now.key, from: p };\n    if (state) {\n      if (now && now.key === state.place) return state;',
       ],
     ],
     by: [FRAME, /strips \(keep\)/, /a strip is a strip only where it is painted/],
   },
 ];
 
-await runMutants({ startVitest, packagePath: "packages/placement", mutants: MUTANTS, property: GOLDEN });
+await runMutants({ startVitest, packagePath: "packages/placement", mutants: placed(MUTANTS), property: GOLDEN });

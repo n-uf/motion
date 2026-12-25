@@ -1,8 +1,8 @@
 /** ./tiling, directional neighbor search over the rects of a layout. */
 import { describe, expect, it } from "vitest";
 import type { Rect } from "../index";
-import { layoutSplit, neighbor, type Split } from "../src/tiling";
-import { randomTree, seeded } from "./tiling-fixture";
+import { neighbor, type Split } from "../src/tiling";
+import { layoutPanes as layoutSplit, randomTree, seeded } from "./tiling-fixture";
 
 type Direction = "left" | "right" | "up" | "down";
 const DIRECTIONS: readonly Direction[] = ["left", "right", "up", "down"];

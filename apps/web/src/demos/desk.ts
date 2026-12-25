@@ -6,7 +6,7 @@
  */
 import type { Rect } from "@n-uf/placement";
 import { solve, type DockEdge, type DockItem, type DockLayout, type DockNote, type DockState } from "@n-uf/docking";
-import { layoutSplit, masterStack, splitFromOrder } from "@n-uf/placement/tiling";
+import { layoutSplitTree, masterStack, splitFromOrder } from "@n-uf/placement/tiling";
 import { floatSpot, stripColumn } from "./sketch-rules";
 
 const G = 6, BAR = 34, RAIL = 34, TITLE = 22;
@@ -54,7 +54,7 @@ function tiles(r: Area, names: string[]): Box[] {
 interface Leaf { label: string; kind: Kind; where: "L" | "R" | "C"; born: number }
 /** Dwindle, split along the longer side (@n-uf/placement/tiling): each new tile splits the last one. */
 function dwindle(r: Area, names: Leaf[]): Box[] {
-  return [...layoutSplit(splitFromOrder(names), rectOf(r), { gap: G })].map(([n, t]) => box(t.x, t.y, t.width, t.height, n.kind, n.label));
+  return [...layoutSplitTree(splitFromOrder(names), rectOf(r), { gap: G }).panes].map(([n, t]) => box(t.x, t.y, t.width, t.height, n.kind, n.label));
 }
 
 // ---- The docked cards: this page builds a DockState, @n-uf/docking's `solve` lays it out, the drawing maps it --------

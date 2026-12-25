@@ -106,25 +106,57 @@ function toward(p: Point, region: PaneRegion, by: number, c: PaneCenter): Point 
 /**
  * The regions of `pane` as convex polygons, in the same coordinates as `pane`: the center rectangle, and each side's
  * trapezoid from the pane's two corners on that side to the center's two nearest corners. They are the regions
- * `paneRegion` names (no hysteresis): a point inside one, off its shared edges, is in that region. A side left out of
- * `options.sides` has no polygon (empty); the center reaches the pane's edge there, and a neighboring side's polygon
- * takes the corner toward it.
+ * `paneRegion` names (no hysteresis): a point inside one, off its shared edges, is in that region, and together they
+ * cover the pane and nothing past it, whichever sides exist. A side left out of `options.sides` has no polygon (empty):
+ * the center reaches the pane's edge there, and a neighboring side's polygon is cut square at that corner instead of
+ * along the diagonal, so nothing is ever joined into a shape with an inward corner.
+ *
+ * Two bands part along the line where the point is as deep in one as in the other, a depth counted in shares of the band
+ * or in px where the band is under 1 px. From a band under 1 px that line meets the pane's edge short of the corner, and
+ * the other side's polygon takes the corner with one point more. A side whose band has no depth (a pane no wider than
+ * the center's least) is a line on the pane's edge.
  */
 export function paneRegionShapes(pane: Rect, options: PaneRegionOptions = {}): Readonly<Record<PaneRegion, readonly Point[]>> {
   const c = options.paneCenter ?? paneCenter(pane, options);
   const at = (x: number, y: number): Point => ({ x: pane.x + x, y: pane.y + y });
-  const [w, h] = [c.width, c.height];
   const has = (s: Side): boolean => !options.sides || options.sides.includes(s);
-  const l = has("left") ? c.left : 0;
-  const r = has("right") ? c.right : w;
-  const t = has("top") ? c.top : 0;
-  const b = has("bottom") ? c.bottom : h;
+  // The pane's edge and the center's edge on each side; the pixel grid may round the center past the pane, never the shape.
+  const edge: Readonly<Record<Side, number>> = { top: 0, right: c.width, bottom: c.height, left: 0 };
+  const inner: Readonly<Record<Side, number>> = { top: c.top, right: Math.min(c.right, c.width), bottom: Math.min(c.bottom, c.height), left: c.left };
+
+  /** The edge a side's polygon shares with what lies around the corner toward `next`, from the pane's edge in to the center. */
+  const cut = (side: Side, next: Side): Point[] => {
+    const across = next === "left" || next === "right";
+    const point = (along: number, deep: number): Point => (across ? at(along, deep) : at(deep, along));
+    // `next` left out: square, at the pane's own edge.
+    if (!has(next)) return [point(edge[next], edge[side]), point(edge[next], inner[side])];
+    const band = Math.abs(edge[side] - inner[side]);
+    const nextBand = Math.abs(edge[next] - inner[next]);
+    const met = Math.min(band, nextBand, 1);
+    const corner = point(edge[next], edge[side]);
+    const center = point(inner[next], inner[side]);
+    if (met === 1) return [corner, center];
+    // Where the parting line meets the pane: `met` of each band's unit (its own length, or 1 px) out from the center.
+    const out = (s: Side, length: number): number => inner[s] + Math.sign(edge[s] - inner[s]) * met * Math.max(length, 1);
+    const meets = point(nextBand <= band ? edge[next] : out(next, nextBand), nextBand <= band ? out(side, band) : edge[side]);
+    return nextBand < band ? [corner, meets, center] : [meets, center];
+  };
+  const polygon = (side: Side, from: Side, to: Side): Point[] => {
+    if (!has(side)) return [];
+    const [start, ...back] = cut(side, from);
+    return [start!, ...cut(side, to), ...back.reverse()];
+  };
+
+  const l = has("left") ? inner.left : 0;
+  const r = has("right") ? inner.right : c.width;
+  const t = has("top") ? inner.top : 0;
+  const b = has("bottom") ? inner.bottom : c.height;
   return {
     center: [at(l, t), at(r, t), at(r, b), at(l, b)],
-    top: has("top") ? [at(0, 0), at(w, 0), has("right") ? at(c.right, c.top) : at(w, c.top), has("left") ? at(c.left, c.top) : at(0, c.top)] : [],
-    right: has("right") ? [at(w, 0), at(w, h), has("bottom") ? at(c.right, c.bottom) : at(c.right, h), has("top") ? at(c.right, c.top) : at(c.right, 0)] : [],
-    bottom: has("bottom") ? [at(w, h), at(0, h), has("left") ? at(c.left, c.bottom) : at(0, c.bottom), has("right") ? at(c.right, c.bottom) : at(w, c.bottom)] : [],
-    left: has("left") ? [at(0, h), at(0, 0), has("top") ? at(c.left, c.top) : at(c.left, 0), has("bottom") ? at(c.left, c.bottom) : at(c.left, h)] : [],
+    top: polygon("top", "left", "right"),
+    right: polygon("right", "top", "bottom"),
+    bottom: polygon("bottom", "right", "left"),
+    left: polygon("left", "bottom", "top"),
   };
 }
 

@@ -18,12 +18,10 @@ import {
   decideSplit,
   layOutChange,
   layOutExpand,
-  layoutSplit,
   layoutSplitTree,
   panesOf,
   splitNeed,
   splitTreeOps,
-  tilingConformance,
   type FixedLength,
   type FoldingSplitOptions,
   type MaxSize,
@@ -35,7 +33,8 @@ import {
   type StackedSplit,
   type TilingCollapsed,
 } from "../src/tiling";
-import { randomTree, seeded, unsound } from "./tiling-fixture";
+import { tilingConformance } from "../src/testing";
+import { layoutPanes as layoutSplit, randomTree, seeded, unsound } from "./tiling-fixture";
 
 type K = number;
 type Node = Split<K>;
