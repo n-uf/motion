@@ -9,7 +9,8 @@ runtime:
 
 env:
   CI: "1"
-  pnpm_config_manage_package_manager_versions: "false"
+  # (`npm_config_`: pnpm 10 reads no `pnpm_config_` variable.)
+  npm_config_manage_package_manager_versions: "false"
 
 checks:
   full:
@@ -71,45 +72,106 @@ checks:
   site:
     - install
     - { name: site, run: [sh, -c, "unset LIVE_LIBS && pnpm --filter motion-web test && pnpm --filter motion-web typecheck && pnpm --filter motion-web build"], timeout: 5m, proving: true }
-  mutants:
+  # Motion's and placement's mutants, together over one job's limit, in two halves of about 9 minutes: the second names its
+  # scripts, the first runs every other one (a new one too).
+  mutants-1:
     - install
-    - name: mutants
-      run: [sh, -c, 'set -eu; unset LIVE_LIBS; for f in packages/motion/scripts/*-mutants.mjs packages/placement/scripts/*-mutants.mjs; do echo "=== $f ==="; (cd "$(dirname "$f")/.." && node "scripts/$(basename "$f")"); done']
+    - name: mutants-1
+      run: [sh, -c, 'set -eu; unset LIVE_LIBS; for f in packages/motion/scripts/*-mutants.mjs packages/placement/scripts/*-mutants.mjs; do case "$f" in */short-room-mutants.mjs|*/tiling-fold-mutants.mjs) continue ;; esac; echo "=== $f ==="; (cd "$(dirname "$f")/.." && node "scripts/$(basename "$f")"); done']
       timeout: 16m
       proving: true
+  mutants-2:
+    - install
+    - name: mutants-2
+      run: [sh, -c, 'set -eu; unset LIVE_LIBS; (cd packages/placement && for s in short-room-mutants.mjs tiling-fold-mutants.mjs; do echo "=== packages/placement/scripts/$s ==="; node scripts/$s; done)']
+      timeout: 16m
+      proving: true
+  # Every docking mutant in one run: over the limit of 16 minutes, so the proof is the `mutants-docking-<n>` sets below.
   mutants-docking:
     - install
     - name: mutants-docking
       run: [sh, -c, 'set -eu; unset LIVE_LIBS; for f in packages/docking/scripts/*-mutants.mjs; do echo "=== $f ==="; (cd packages/docking && node "scripts/$(basename "$f")"); done']
       timeout: 16m
       proving: true
+  # The same list dealt so each set takes at most about 10 of its 16 minutes on 2 cores. One run of closed-band.test.ts takes about
+  # 130 s there, one of empty-side.test.ts or new-column-hit.test.ts about 180 s, and a mutant of theirs runs the whole file, so
+  # their scripts are dealt by mutant number. scripts/nuf-parity.test.mjs fails on a script or a mutant in no set or in two.
   mutants-docking-1:
     - install
     - name: mutants-docking-1
-      run: [sh, -c, 'set -eu; unset LIVE_LIBS; (cd packages/docking && for s in closed-band-mutants.mjs empty-side-line-mutants.mjs lanes-memo-mutants.mjs; do echo "=== packages/docking/scripts/$s ==="; node "scripts/$s"; done)']
+      run: [sh, -c, 'set -eu; unset LIVE_LIBS; (cd packages/docking && for s in closed-band-mutants.mjs lanes-memo-mutants.mjs; do echo "=== packages/docking/scripts/$s ==="; node scripts/$s; done)']
       timeout: 16m
       proving: true
   mutants-docking-2:
     - install
     - name: mutants-docking-2
-      run: [sh, -c, 'set -eu; unset LIVE_LIBS; (cd packages/docking && for s in gives-way-last-mutants.mjs guides-home-once-mutants.mjs; do echo "=== packages/docking/scripts/$s ==="; node "scripts/$s"; done)']
+      run: [sh, -c, 'set -eu; unset LIVE_LIBS; (cd packages/docking && for s in gives-way-last-mutants.mjs guides-home-once-mutants.mjs; do echo "=== packages/docking/scripts/$s ==="; node scripts/$s; done)']
       timeout: 16m
       proving: true
   mutants-docking-3:
     - install
     - name: mutants-docking-3
-      run: [sh, -c, 'set -eu; unset LIVE_LIBS; (cd packages/docking && for s in refused-entry-mutants.mjs side-columns-mutants.mjs; do echo "=== packages/docking/scripts/$s ==="; node "scripts/$s"; done)']
+      run: [sh, -c, 'set -eu; unset LIVE_LIBS; (cd packages/docking && for s in refused-entry-mutants.mjs side-columns-mutants.mjs; do echo "=== packages/docking/scripts/$s ==="; node scripts/$s; done)']
       timeout: 16m
       proving: true
   mutants-docking-4:
     - install
     - name: mutants-docking-4
-      run: [sh, -c, 'set -eu; unset LIVE_LIBS; (cd packages/docking && for s in new-column-hit-mutants.mjs; do echo "=== packages/docking/scripts/$s ==="; node "scripts/$s"; done)']
+      run: [sh, -c, 'set -eu; unset LIVE_LIBS; (cd packages/docking && for s in "new-column-hit-mutants.mjs 1 2 3"; do echo "=== packages/docking/scripts/$s ==="; node scripts/$s; done)']
       timeout: 16m
       proving: true
   mutants-docking-5:
     - install
     - name: mutants-docking-5
-      run: [sh, -c, 'set -eu; unset LIVE_LIBS; (cd packages/docking && for s in rail-menu-mutants.mjs side-bars-mutants.mjs; do echo "=== packages/docking/scripts/$s ==="; node "scripts/$s"; done)']
+      run: [sh, -c, 'set -eu; unset LIVE_LIBS; (cd packages/docking && for s in rail-menu-mutants.mjs side-bars-mutants.mjs; do echo "=== packages/docking/scripts/$s ==="; node scripts/$s; done)']
+      timeout: 16m
+      proving: true
+  mutants-docking-6:
+    - install
+    - name: mutants-docking-6
+      run: [sh, -c, 'set -eu; unset LIVE_LIBS; (cd packages/docking && for s in "empty-side-line-mutants.mjs 1 4"; do echo "=== packages/docking/scripts/$s ==="; node scripts/$s; done)']
+      timeout: 16m
+      proving: true
+  mutants-docking-7:
+    - install
+    - name: mutants-docking-7
+      run: [sh, -c, 'set -eu; unset LIVE_LIBS; (cd packages/docking && for s in "empty-side-line-mutants.mjs 2 3"; do echo "=== packages/docking/scripts/$s ==="; node scripts/$s; done)']
+      timeout: 16m
+      proving: true
+  mutants-docking-8:
+    - install
+    - name: mutants-docking-8
+      run: [sh, -c, 'set -eu; unset LIVE_LIBS; (cd packages/docking && for s in "new-column-hit-mutants.mjs 4 5 6"; do echo "=== packages/docking/scripts/$s ==="; node scripts/$s; done)']
+      timeout: 16m
+      proving: true
+  mutants-docking-9:
+    - install
+    - name: mutants-docking-9
+      run: [sh, -c, 'set -eu; unset LIVE_LIBS; (cd packages/docking && for s in "new-column-hit-mutants.mjs 7 8 9"; do echo "=== packages/docking/scripts/$s ==="; node scripts/$s; done)']
+      timeout: 16m
+      proving: true
+  mutants-docking-10:
+    - install
+    - name: mutants-docking-10
+      run: [sh, -c, 'set -eu; unset LIVE_LIBS; (cd packages/docking && for s in "new-column-hit-mutants.mjs 10 11 12"; do echo "=== packages/docking/scripts/$s ==="; node scripts/$s; done)']
+      timeout: 16m
+      proving: true
+  mutants-docking-11:
+    - install
+    - name: mutants-docking-11
+      run: [sh, -c, 'set -eu; unset LIVE_LIBS; (cd packages/docking && for s in "new-column-hit-mutants.mjs 13 14 15"; do echo "=== packages/docking/scripts/$s ==="; node scripts/$s; done)']
+      timeout: 16m
+      proving: true
+  mutants-docking-12:
+    - install
+    - name: mutants-docking-12
+      run: [sh, -c, 'set -eu; unset LIVE_LIBS; (cd packages/docking && for s in "new-column-hit-mutants.mjs 16 23 24"; do echo "=== packages/docking/scripts/$s ==="; node scripts/$s; done)']
+      timeout: 16m
+      proving: true
+  # (Mutants 17 to 22 run a quick test file of motion's.)
+  mutants-docking-13:
+    - install
+    - name: mutants-docking-13
+      run: [sh, -c, 'set -eu; unset LIVE_LIBS; (cd packages/docking && for s in "new-column-hit-mutants.mjs 17 18 19 20 21 22 25 26"; do echo "=== packages/docking/scripts/$s ==="; node scripts/$s; done)']
       timeout: 16m
       proving: true
