@@ -1,7 +1,0 @@
-- **Added: a form's kind is any string, in `@n-uf/placement/stack`.** `StackFormKind` is now `KnownStackFormKind | (string & {})`, so a host names its own forms without a cast.
-  - `FORM_KIND_TRAITS` (type `FormTraits`) is the one table of what each known kind stands for: `body`, `folded`, `compact`, `menu`, `ownCross`, `rail` and `panel`. A flag a form leaves out reads its kind's trait, and false for a kind the table doesn't list.
-  - New flags `StackForm.rail` and `StackForm.panel`, read by `formRail` (default: the kind `rail`) and `formPanel` (default: `open`, `header` and `rail`). `fitStack` reads neither.
-  - `formWraps(form)` says whether a form's words wrap: it has a `wrap` spec. The kind `wrap` alone doesn't make it one.
-  - Forms of the known kinds are laid out as before. Code that switched over every `StackFormKind`, or used it as the key of a `Record`, now needs `KnownStackFormKind` or a default.
-- **Fixed: a copied stack fit keeps its dividers' floors.** `dividers` works out how the length was shared from the input and the fit it is given, so a fit copied by `structuredClone`, read back from JSON or built by hand gives the same ranges as the original. Before, a copy lost the floor of an item held at its natural length.
-- **Internal:** the stack's model and solver are split into smaller files. No other behavior change.

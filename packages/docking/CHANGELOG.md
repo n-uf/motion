@@ -7,6 +7,43 @@ package, the docking model shipped as `@n-uf/placement/scene` and `/scene/cases`
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.22
+
+- **Changed: `@n-uf/motion` is no longer a peer dependency.** It was an optional one, `^26.12.x`, a range that no 27.x
+  version meets. Nothing in the built package imports motion now, type definitions included, so `@n-uf/docking` type-checks
+  on its own.
+- **Removed: `AssertLanding` and `AssertGeometry`** from `@n-uf/docking/testing`. The library's own tests hold the fit of
+  its lanes and drags to `@n-uf/motion/drag`. A host with both packages can pin it in its own suite:
+  `type Fits<A extends B, B> = A; type LanesFit = Fits<DockRegions, LandingRegions>`.
+- **Added: the types that signatures named and no entry exported.** `ColumnSide`, `PlaceLike` and `ZoneDecl` from
+  `@n-uf/docking`, `HostDrag` from `@n-uf/docking/testing`.
+- **Internal:** the conformance rows build their repeated states with shared helpers. The rows' data, types and exports are unchanged.
+- **Changed: docking reads a form by its flags, never by its kind.** `StackForm.rail`, `StackForm.panel` and a `wrap` spec decide,
+  as `formRail`, `formPanel` and `formWraps` read them, so a form with a name of the host's own docks, folds and goes into a
+  rail as one of the known kinds does. Forms of the known kinds are laid out as before, with one exception: a form of the
+  kind `wrap` with no `wrap` spec doesn't wrap, so a rail or an upright float no longer passes it over, and it no longer
+  qualifies as a column tray form.
+- **Fixed: `DockItemLayout.formKind` is the form's own kind in a rail too.** It said `"rail"` for any tile there. It still does
+  for a member with no tile, which is drawn as docking's own square.
+- **Added: `@n-uf/docking/drag` and `@n-uf/docking/storage`.** The drag's exports (`dockDrag`, `lanes`, `targets`, `refusals`,
+  `stops`, the grab, the target ids, the zone tests and their constants) and the stored form's (`storeDockState`,
+  `readDockState`) have entries of their own.
+- **Deprecated: those names on the root.** They are all still exported from `@n-uf/docking`, the same things, and leave it in
+  a later release: import them from their entry. `ZONES` and `ColumnSide` stay on the root.
+- **Added: `DockStateRead.migrated`.** What `readDockState` rewrote from an older stored shape (`item:<id>:floatSize`),
+  always there, `[]` when nothing was. A host that finds it not empty stores the state again.
+- **Removed: `floatSize` from the type `StoredDockStateItem`.** `storeDockState` never wrote it. A stored state that has it
+  is still read, for as long as version 1 is.
+- **Fixed: a cloned or stored layout works in `dividers`, `resizeBetween` and `resetBetween`.** Given a copy of the layout
+  `solve` returned, they read a fresh solve instead, which may fold another panel than the one on screen: the divider was
+  then between the wrong panels, and a resize of the right one did nothing. They now read the layout given as a value
+  (`solve(state, { previous: layout })`), so a clone, or one read back from JSON, gives what the original does.
+- **Fixed: no guide lies over a growing title.** The marks beside a fixed title that fills its bar were cut at its natural
+  length, so a box was drawn over the grown part of it. They now read each item's drawn rect: a line at the title's end, or
+  a box over the room that is there, with its striped end where the title gives way. Where drops land is unchanged.
+- **Internal:** the source is split into folders of files of at most 400 lines, and the tiles and the lanes cut by one
+  function (`aimOrder`).
+
 ## 26.12.21
 
 No changes in `@n-uf/docking`. Released in step with `@n-uf/motion` and `@n-uf/placement`, which share the version.

@@ -5,6 +5,17 @@ within the month), the same scheme as `@n-uf/hypr-tiling`.
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.22
+
+- **Internal:** the source folders import each other through their index files only. No behavior, type or export change.
+- **Added: the types that signatures named and no entry exported.** `PagedSwipeBase` (what every phase of a
+  `PagedSwipeState` carries) and `PointerGestureBase` from `@n-uf/motion/gestures` and the root entry, and `SwipeListener`
+  from `@n-uf/motion/browser`.
+- **Added:** `DragModel<TFrame, TRelease, TArgs>` in `/drag`: the shape `DragIntent` and `LandingModel` share (`update`, `release`, `hide`), so one drag loop can take either. A type only; both models are as they were.
+- **Added:** `shapeEquals` in `/values`, and `createFakeClock`, `FakeClock` and `FakeClockOptions` in `/testing` (still in `/clock`).
+- **Deprecated:** In the root entry, everything of `/gestures` and `/drag`, the fake clock (`createFakeClock`, `FakeClock`, `FakeClockOptions`) and `shapeEquals`. Import them from `/gestures`, `/drag`, `/testing` (or `/clock`) and `/values`; the root still exports them all in this release.
+- **Internal:** the landing model, the drag intent, layout motion, the frame loop and the signals are split into smaller modules; the drag models keep their state in one record each. No behavior change.
+
 ## 26.12.21
 
 No changes in `@n-uf/motion`. Released in step with `@n-uf/placement` and `@n-uf/docking`, which share the version.

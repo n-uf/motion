@@ -33,7 +33,7 @@ export const FAQS: Record<string, QA[]> = {
     },
     {
       q: "How do the three libraries work together?",
-      a: "Motion moves things, placement works out where they fit, and docking works out where they dock. Motion imports neither of the others. The targets from <code>targets</code> in <code>@n-uf/docking</code> are what the drag intent in <code>@n-uf/motion/drag</code> takes, its <code>lanes</code> feed the landing model, and a rect from placement or docking is what <code>@n-uf/motion/layout</code> glides to. Motion and placement also work alone.",
+      a: "Motion moves things, placement works out where they fit, and docking works out where they dock. Motion imports neither of the others. The targets from <code>targets</code> in <code>@n-uf/docking/drag</code> are what the drag intent in <code>@n-uf/motion/drag</code> takes, its <code>lanes</code> feed the landing model, and a rect from placement or docking is what <code>@n-uf/motion/layout</code> glides to. Motion and placement also work alone.",
     },
   ],
   "/window-motion/": [
@@ -83,7 +83,7 @@ export const FAQS: Record<string, QA[]> = {
   "/docking-layouts/": [
     {
       q: "How do I drag a panel from one dock to another?",
-      a: "Take drop targets from <code>targets(state, id)</code> in <code>@n-uf/docking</code> and feed them to <code>createDragIntent</code> from <code>@n-uf/motion/drag</code>, or take <code>lanes(state, id)</code> for <code>createLandingModel</code>. Each <code>DockDrop</code> carries what a release there makes: <code>target.after(point, grab)</code> returns the new dock state and its layout, so the preview is the result. Your app draws the rects.",
+      a: "Take drop targets from <code>targets(state, id)</code> in <code>@n-uf/docking/drag</code> and feed them to <code>createDragIntent</code> from <code>@n-uf/motion/drag</code>, or take <code>lanes(state, id)</code> for <code>createLandingModel</code>. Each <code>DockDrop</code> carries what a release there makes: <code>target.after(point, grab)</code> returns the new dock state and its layout, so the preview is the result. Your app draws the rects.",
     },
     {
       q: "Which docking layouts can I build?",
@@ -113,15 +113,15 @@ export const FAQS: Record<string, QA[]> = {
     },
     {
       q: "How do I make toolbar groups draggable?",
-      a: "Take drop targets from <code>targets(state, id)</code> in <code>@n-uf/docking</code> and feed them to <code>createDragIntent</code> from <code>@n-uf/motion/drag</code>, or take <code>lanes(state, id)</code> for <code>createLandingModel</code>. Every gap in every bar that accepts the group is a target, plus the float target when groups may float and the group's home. Each carries the layout a release makes: <code>target.after(point, grab).layout.items[id].rect</code>.",
+      a: "Take drop targets from <code>targets(state, id)</code> in <code>@n-uf/docking/drag</code> and feed them to <code>createDragIntent</code> from <code>@n-uf/motion/drag</code>, or take <code>lanes(state, id)</code> for <code>createLandingModel</code>. Every gap in every bar that accepts the group is a target, plus the float target when groups may float and the group's home. Each carries the layout a release makes: <code>target.after(point, grab).layout.items[id].rect</code>.",
     },
     {
       q: "How do I save and restore a toolbar layout?",
-      a: "Use <code>storeDockState</code> and <code>readDockState</code> from <code>@n-uf/docking</code>. <code>storeDockState</code> returns versioned plain data that you stringify. Pass the parsed data to <code>readDockState</code> with your starting dock state: it never throws, an unknown version gives that state back with the reason in <code>error</code>, and what it can't use is listed in <code>dropped</code>. Groups added later go where the starting state has them.",
+      a: "Use <code>storeDockState</code> and <code>readDockState</code> from <code>@n-uf/docking/storage</code>. <code>storeDockState</code> returns versioned plain data that you stringify. Pass the parsed data to <code>readDockState</code> with your starting dock state: it never throws, an unknown version gives that state back with the reason in <code>error</code>, and what it can't use is listed in <code>dropped</code>. Groups added later go where the starting state has them.",
     },
     {
       q: "How do I step through drop targets with the keyboard?",
-      a: "Use <code>stops(state, id)</code> from <code>@n-uf/docking</code>. It returns the group's targets in reading order, the left side, the top bars, the bottom bars, the right side and floating last, for the arrow keys and a \"Move to\" menu. Each stop is a target, so its <code>after</code> is the move. Your app handles the keys and draws the focus.",
+      a: "Use <code>stops(state, id)</code> from <code>@n-uf/docking/drag</code>. It returns the group's targets in reading order, the left side, the top bars, the bottom bars, the right side and floating last, for the arrow keys and a \"Move to\" menu. Each stop is a target, so its <code>after</code> is the move. Your app handles the keys and draws the focus.",
     },
   ],
   "/docking-layout-libraries/": [

@@ -1,1 +1,0 @@
-- **Internal:** `FORM_KIND_TRAITS` has no prototype, so a kind named like an object's own property (`"constructor"`, `"toString"`, `"__proto__"`) looks up as `undefined`, as any kind it doesn't list.

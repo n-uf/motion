@@ -1444,7 +1444,7 @@ fit back. The testing entry imports nothing from motion, types included. A host 
 its own suite:
 
 ```ts
-import type { DockRegions } from "@n-uf/docking";
+import type { DockRegions } from "@n-uf/docking/drag";
 import type { LandingRegions } from "@n-uf/motion/drag";
 
 type Fits<A extends B, B> = A;
