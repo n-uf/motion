@@ -1,8 +1,34 @@
-import type { TimerSource } from "../clock";
 import { createMachine, type Deadline, type Machine } from "./machine";
-import { isHeld } from "./modifiers";
-import { addReleaseSample, RELEASE_RULE, releaseVelocity, releaseWindowOf, type ReleaseSample } from "./release-velocity";
-import type { ModifierKey, Modifiers } from "./types";
+import {
+  arming,
+  end,
+  giveUp,
+  idle,
+  rubberBand,
+  samplesOf,
+  scrolledRecently,
+  sideOf,
+  swipeProgress,
+  thresholdFor,
+  towards,
+  track,
+  wheelGates,
+  withSize,
+} from "./paged-swipe-helpers";
+import {
+  FLICK_REST_DEFAULT,
+  PAGED_SWIPE_DEFAULTS,
+  PAGED_SWIPE_EMPTY_CONTEXT,
+  PAGED_SWIPE_IDLE,
+  type PagedSwipeBase,
+  type PagedSwipeConfig,
+  type PagedSwipeContext,
+  type PagedSwipeInput,
+  type PagedSwipeOptions,
+  type PagedSwipeState,
+  type SwipeInput,
+  type SwipeSide,
+} from "./paged-swipe-types";
 
 /**
  * A paged swipe: a trackpad's two-finger scroll or a finger swipes from one page to the previous or the next, the
@@ -46,277 +72,17 @@ import type { ModifierKey, Modifiers } from "./types";
  * Signs: a wheel delta > 0 along the swipe heads to `next`; a finger moving towards smaller x (or y) heads to `next`.
  */
 
-/** Which side of the current page a swipe heads to. */
-export type SwipeSide = "prev" | "next";
-
-/** Which input drives a paged swipe. */
-export type SwipeInput = "touch" | "wheel" | "mouse";
-
-/** Tunables of the paged swipe. */
-export interface PagedSwipeConfig {
-  /** Fallback px of travel before an armed swipe tracks when `thresholds[input]` is unset. Default 24. */
-  readonly threshold: number;
-  /**
-   * Optional per-input start thresholds (px), overriding `threshold` for that input. Omitted `"touch"` and `"wheel"`
-   * fall back to `threshold`; omitted `"mouse"` defaults to `Math.min(threshold, 8)`. Non-finite values fall back;
-   * negative values clamp to 0.
-   */
-  readonly thresholds?: Partial<Record<SwipeInput, number>>;
-  /** The share of the page size that commits at the end. Default 0.35. */
-  readonly commitFraction: number;
-  /** px/ms: a peak speed towards the target that commits at the end. Default 0.6. */
-  readonly commitVelocity: number;
-  /** ms without a wheel sample that ends a wheel run. Default 120. */
-  readonly idle: number;
-  /** ms after a commit during which wheel samples are swallowed (momentum). Default 350. */
-  readonly lockout: number;
-  /** Past the last page comes the first, and back. Default false. */
-  readonly wrap: boolean;
-  /** The page size in px when no sample or context gives one. Default 800. */
-  readonly size: number;
-  /** A modifier the wheel needs held to swipe (`null`: none). Touch never needs one. Default null. */
-  readonly modifier: ModifierKey | null;
-  /** The swipe's direction: `"x"` (the default) or `"y"`. */
-  readonly along: "x" | "y";
-  /** ms: a finger resting this long before it lifts ends without a flick (its peak speed doesn't count). Default 100. */
-  readonly flickRest?: number;
-  /** A finger may track towards a side with no page, never committing there (for a rubber band). Default false. */
-  readonly band?: boolean;
-  /**
-   * ms: the release velocity reads the newest 64 samples within the swipe's last `releaseWindow` ms (see
-   * {@link releaseVelocity}). Default 50. A value that is not a number above 0 means the default; above 1000 (Infinity
-   * too) it is 1000.
-   */
-  readonly releaseWindow?: number;
-}
-
-const FLICK_REST_DEFAULT = 100;
-const DEFAULT_MOUSE_THRESHOLD = 8;
-
-function thresholdFor(config: PagedSwipeConfig, input: SwipeInput): number {
-  const fallback = Number.isFinite(config.threshold) ? Math.max(0, config.threshold) : PAGED_SWIPE_DEFAULTS.threshold;
-  const specific = config.thresholds?.[input];
-  if (specific !== undefined && Number.isFinite(specific)) return Math.max(0, specific);
-  return input === "mouse" ? Math.min(fallback, DEFAULT_MOUSE_THRESHOLD) : fallback;
-}
-
-/** Defaults of {@link PagedSwipeConfig}. */
-export const PAGED_SWIPE_DEFAULTS: PagedSwipeConfig = {
-  threshold: 24,
-  commitFraction: 0.35,
-  commitVelocity: 0.6,
-  idle: 120,
-  lockout: 350,
-  wrap: false,
-  size: 800,
-  modifier: null,
-  along: "x",
-  flickRest: FLICK_REST_DEFAULT,
-  band: false,
-  releaseWindow: RELEASE_RULE.lookback,
+export { PAGED_SWIPE_DEFAULTS, PAGED_SWIPE_EMPTY_CONTEXT, PAGED_SWIPE_IDLE, rubberBand, swipeProgress };
+export type {
+  PagedSwipeBase,
+  PagedSwipeConfig,
+  PagedSwipeContext,
+  PagedSwipeInput,
+  PagedSwipeOptions,
+  PagedSwipeState,
+  SwipeInput,
+  SwipeSide,
 };
-
-/** What the host knows about the pages now. */
-export interface PagedSwipeContext {
-  readonly hasPrev: boolean;
-  readonly hasNext: boolean;
-  /** The page size in px, or null (the config's). */
-  readonly size: number | null;
-  /** Something else owns the pointer (a drag): nothing arms, and a swipe in progress gives way. */
-  readonly blocked: boolean;
-  /** When something last `scrolled` (ms), or null (the default): a finger that goes down within `idle` of it never arms. */
-  readonly scrolledAt?: number | null;
-}
-
-/** The context before the host has said anything. */
-export const PAGED_SWIPE_EMPTY_CONTEXT: PagedSwipeContext = { hasPrev: false, hasNext: false, size: null, blocked: false, scrolledAt: null };
-
-/** What every phase of a {@link PagedSwipeState} carries. */
-export interface PagedSwipeBase {
-  readonly context: PagedSwipeContext;
-  /** −1 to 1; negative towards `prev`. */
-  readonly progress: number;
-  readonly target: SwipeSide | null;
-}
-
-/** The paged swipe's state. Every phase has a way back to `idle`. */
-export type PagedSwipeState =
-  | (PagedSwipeBase & {
-      readonly phase: "idle";
-      /** The last wheel sample of the current run (null: none, or the run went idle). */
-      readonly lastWheel: number | null;
-      /** This wheel run broke the arming rules (or committed): it cannot arm until the wheel is idle `idle`. */
-      readonly claimed: boolean;
-    })
-  | (PagedSwipeBase & {
-      readonly phase: "armed";
-      readonly input: SwipeInput;
-      /** Where the pointer went down (`touch` or `mouse`). */
-      readonly origin: { readonly x: number; readonly y: number };
-      /** Travel along the swipe and across it so far. */
-      readonly travel: number;
-      readonly cross: number;
-      readonly last: number;
-    })
-  | (PagedSwipeBase & {
-      readonly phase: "tracking";
-      readonly input: SwipeInput;
-      readonly origin: { readonly x: number; readonly y: number };
-      readonly travel: number;
-      readonly last: number;
-      /** The highest speed (px/ms) towards the current target. */
-      readonly peak: number;
-      /** The context the swipe armed with: its pages and size hold until it ends (a `context` meanwhile waits). */
-      readonly held: PagedSwipeContext;
-      /**
-       * The tracked samples the release velocity will read, oldest first: the newest 64 within the last
-       * `releaseWindow` ms (the newest is the one that set `last` and `travel`, unless it was the same sample as the one
-       * before). The reducer always sets it; it is optional only so that a state written by hand still compiles (one
-       * without it counts `{ last, travel }` as its first sample).
-       */
-      readonly samples?: ReadonlyArray<ReleaseSample>;
-    })
-  | (PagedSwipeBase & {
-      readonly phase: "settling";
-      readonly input: SwipeInput;
-      readonly outcome: "commit" | "cancel";
-      readonly ended: number;
-      readonly lastWheel: number;
-      /**
-       * px per ms, like `peak` and `commitVelocity`, signed like `travel` (positive towards `next`): how fast the swipe
-       * moved when it ended, {@link releaseVelocity} on `samples` at `ended`; 0 when it gave way. A value's velocity is
-       * per second: for a page drawn at `-travel`, `set(target, { velocity: -releaseVelocity * 1000 })`. The reducer
-       * always sets it; it is optional only so that a state written by hand still compiles.
-       */
-      readonly releaseVelocity?: number;
-      /** The samples it was read from (empty when the swipe gave way). Always set by the reducer, like `releaseVelocity`. */
-      readonly samples?: ReadonlyArray<ReleaseSample>;
-    })
-  | (PagedSwipeBase & { readonly phase: "lockout"; readonly until: number; readonly lastWheel: number });
-
-/** Events of the paged swipe. `t` is the clock time in ms. */
-export type PagedSwipeInput =
-  | {
-      readonly type: "wheel";
-      readonly dx: number;
-      readonly dy: number;
-      readonly t: number;
-      readonly modifiers: Modifiers;
-      /** Something under the pointer can still scroll that way: no arming. */
-      readonly canScrollFurther?: boolean;
-      readonly size?: number;
-    }
-  /** A finger went down; `claimed`: the start belongs to someone else, and this touch never arms. */
-  | { readonly type: "touch-start"; readonly x: number; readonly y: number; readonly t: number; readonly size?: number; readonly claimed?: boolean }
-  | { readonly type: "touch-move"; readonly x: number; readonly y: number; readonly t: number; readonly canScrollFurther?: boolean; readonly size?: number }
-  | { readonly type: "touch-end"; readonly t: number }
-  /** A pointer drag went down; `claimed`: content keeps its gestures (`data-swipe-keep`), never arms. */
-  | { readonly type: "mouse-start"; readonly x: number; readonly y: number; readonly t: number; readonly size?: number; readonly claimed?: boolean }
-  | { readonly type: "mouse-move"; readonly x: number; readonly y: number; readonly t: number; readonly canScrollFurther?: boolean; readonly size?: number }
-  | { readonly type: "mouse-end"; readonly t: number }
-  | { readonly type: "tick"; readonly t: number }
-  | { readonly type: "settled" }
-  | { readonly type: "cancel" }
-  | { readonly type: "block"; readonly on: boolean }
-  /** Something under the swipe scrolled (any axis): a finger's swipe in progress gives way, and none arms for `idle`. */
-  | { readonly type: "scrolled"; readonly t: number }
-  | { readonly type: "context"; readonly hasPrev: boolean; readonly hasNext: boolean; readonly size?: number };
-
-/** The idle state with no context. */
-export const PAGED_SWIPE_IDLE: PagedSwipeState = { phase: "idle", context: PAGED_SWIPE_EMPTY_CONTEXT, progress: 0, target: null, lastWheel: null, claimed: false };
-
-const idle = (context: PagedSwipeContext, lastWheel: number | null = null, claimed = false): PagedSwipeState => ({ phase: "idle", context, progress: 0, target: null, lastWheel, claimed });
-const sideOf = (travel: number): SwipeSide | null => (travel > 0 ? "next" : travel < 0 ? "prev" : null);
-const hasPage = (c: PagedSwipeContext, side: SwipeSide, wrap: boolean): boolean => (wrap ? c.hasPrev || c.hasNext : side === "next" ? c.hasNext : c.hasPrev);
-const withSize = (c: PagedSwipeContext, size: number | undefined): PagedSwipeContext => (size === undefined || size === c.size ? c : { ...c, size });
-const sizeOf = (c: PagedSwipeContext, size: number | undefined, config: PagedSwipeConfig): number => size ?? c.size ?? config.size;
-
-/** Where the swipe may head for a movement (`main` along the swipe, `cross` across it), or null when it must not arm. */
-function arming(c: PagedSwipeContext, main: number, cross: number, config: PagedSwipeConfig, gates: { ctrl: boolean; modifierHeld: boolean; canScrollFurther: boolean; band?: boolean }): SwipeSide | null {
-  if (c.blocked || gates.ctrl || gates.canScrollFurther || !gates.modifierHeld) return null;
-  if (Math.abs(main) <= 2 * Math.abs(cross)) return null;
-  const side = sideOf(main);
-  return side && (hasPage(c, side, config.wrap) || gates.band === true) ? side : null;
-}
-
-/** Whether something scrolled within the last `idle` ms before `t`. */
-const scrolledRecently = (c: PagedSwipeContext, t: number, config: PagedSwipeConfig): boolean => c.scrolledAt != null && t - c.scrolledAt < config.idle;
-
-/**
- * A rubber band: how far (px) to draw a travel of `over` px past the last page, for a page `size` px long. It starts at
- * `strength` px per px of travel, grows ever more slowly, stays under `size`, keeps the sign of `over`, and never turns
- * back. Use it on `travel` while a `band` swipe heads to a side with no page.
- */
-export function rubberBand(over: number, size: number, strength = 0.55): number {
-  const d = Math.max(1, size);
-  const a = Math.abs(over);
-  if (!(a > 0) || !(strength > 0)) return 0;
-  const drawn = (1 - 1 / ((a * strength) / d + 1)) * d;
-  return over < 0 ? -drawn : drawn;
-}
-
-/** Travel to progress: over the page size, −1 to 1, 0 towards a side with no page (unless `wrap`). */
-export function swipeProgress(travel: number, size: number, c: PagedSwipeContext, wrap: boolean): number {
-  const p = Math.max(-1, Math.min(1, travel / Math.max(1, size)));
-  if (wrap) return p;
-  if ((p < 0 && !c.hasPrev) || (p > 0 && !c.hasNext)) return 0;
-  return p;
-}
-
-/** Speed towards `side` for a step of `delta` px over `dt` ms; 0 moving away. */
-const towards = (delta: number, dt: number, side: SwipeSide | null): number => {
-  if (dt <= 0 || side === null) return 0;
-  const v = (side === "next" ? delta : -delta) / dt;
-  return v > 0 ? v : 0;
-};
-
-type Tracking = Extract<PagedSwipeState, { phase: "tracking" }>;
-
-/** A tracking state's samples: its own, or (written by hand without them) its `{ last, travel }`. */
-const samplesOf = (s: Tracking, config: PagedSwipeConfig): ReadonlyArray<ReleaseSample> =>
-  s.samples ?? addReleaseSample([], { t: s.last, travel: s.travel }, releaseWindowOf(config.releaseWindow));
-
-/**
- * A tracking state: progress from the pages and size of `held` (the context the swipe armed with), not of `c`. Every
- * way into tracking, and every move while tracking, builds the state here, so each tracked sample is recorded once
- * (`before`: the samples so far, none on the way in).
- */
-function track(c: PagedSwipeContext, held: PagedSwipeContext, input: SwipeInput, origin: { x: number; y: number }, travel: number, t: number, peak: number, sampleSize: number | undefined, config: PagedSwipeConfig, before: ReadonlyArray<ReleaseSample> = []): PagedSwipeState {
-  const progress = swipeProgress(travel, sizeOf(held, sampleSize, config), held, config.wrap);
-  const samples = addReleaseSample(before, { t, travel }, releaseWindowOf(config.releaseWindow));
-  return { phase: "tracking", context: c, held, input, origin, travel, last: t, peak, progress, target: sideOf(progress), samples };
-}
-
-function end(s: Tracking, t: number, config: PagedSwipeConfig): PagedSwipeState {
-  const commit = s.target !== null && (Math.abs(s.progress) >= config.commitFraction || s.peak >= config.commitVelocity);
-  const samples = samplesOf(s, config);
-  return {
-    phase: "settling",
-    context: s.context,
-    input: s.input,
-    outcome: commit ? "commit" : "cancel",
-    ended: t,
-    lastWheel: t,
-    progress: s.progress,
-    target: commit ? s.target : null,
-    releaseVelocity: releaseVelocity(samples, t, { lookback: config.releaseWindow, rest: config.flickRest ?? FLICK_REST_DEFAULT }),
-    samples,
-  };
-}
-
-/** Something else took the pointer: the swipe settles back with nothing measured (no time to judge a rest by). */
-const giveUp = (s: Tracking, c: PagedSwipeContext): PagedSwipeState => ({
-  phase: "settling",
-  context: c,
-  input: s.input,
-  outcome: "cancel",
-  ended: s.last,
-  lastWheel: s.last,
-  progress: s.progress,
-  target: null,
-  releaseVelocity: 0,
-  samples: [],
-});
 
 /** The paged swipe's pure transition function. Unmatched pairs return the state unchanged. */
 export function pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput, config: PagedSwipeConfig = PAGED_SWIPE_DEFAULTS): PagedSwipeState {
@@ -478,22 +244,12 @@ export function pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput
   }
 }
 
-function wheelGates(event: Extract<PagedSwipeInput, { type: "wheel" }>, config: PagedSwipeConfig): { ctrl: boolean; modifierHeld: boolean; canScrollFurther: boolean } {
-  return { ctrl: event.modifiers.ctrl, modifierHeld: config.modifier === null || isHeld(event.modifiers, config.modifier), canScrollFurther: event.canScrollFurther ?? false };
-}
-
 /** When the next `tick` is due: a wheel run's idle end, or the end of the lockout; `null` when none is. */
 export function pagedSwipeDeadline(state: PagedSwipeState, config: PagedSwipeConfig = PAGED_SWIPE_DEFAULTS): Deadline<PagedSwipeInput> | null {
   const tick = (t: number): PagedSwipeInput => ({ type: "tick", t });
   if ((state.phase === "armed" || state.phase === "tracking") && state.input === "wheel") return { at: state.last + config.idle, event: tick };
   if (state.phase === "lockout") return { at: state.until, event: tick };
   return null;
-}
-
-/** Options of {@link createPagedSwipe}. */
-export interface PagedSwipeOptions {
-  readonly clock: TimerSource;
-  readonly config?: Partial<PagedSwipeConfig>;
 }
 
 /** A paged swipe on a clock: the idle and lockout timers are armed for you. */
