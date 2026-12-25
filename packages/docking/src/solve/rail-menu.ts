@@ -5,7 +5,7 @@
  * among members of one level and one priority, nothing goes into the » while one of them can still take a shorter drawn
  * form, and a pin or a priority moves its own item and nothing else.
  */
-import { formLevel, formMenu, formRank, type StackForm } from "@n-uf/placement/stack";
+import { formLevel, formMenu, formRail, formRank, type StackForm } from "@n-uf/placement/stack";
 
 /**
  * The rank of a rail's » form, before an item's priority: one more than the largest rank (`formRank`) of any form that
@@ -36,4 +36,4 @@ export const railMenuForm = (rank: number, tile?: StackForm): StackForm => {
 };
 
 /** The index of `forms`' tile at or after `from`: its first rail form that isn't a title, or -1. */
-export const tileFrom = (forms: readonly StackForm[], from: number): number => forms.findIndex((f, k) => k >= from && f.kind === "rail" && f.title !== true);
+export const tileFrom = (forms: readonly StackForm[], from: number): number => forms.findIndex((f, k) => k >= from && formRail(f) && f.title !== true);

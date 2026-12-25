@@ -3,7 +3,7 @@
  * user's size. A compact edge is icons only.
  */
 import { EPS } from "@n-uf/placement";
-import { fitStack, formCompact, formCrossMin, formMenu, formSetsCross, itemSteps, type StackFit, type StackForm, type StackInput, type StackItem } from "@n-uf/placement/stack";
+import { fitStack, formCompact, formCrossMin, formMenu, formRail, formSetsCross, formWraps, itemSteps, type StackFit, type StackForm, type StackInput, type StackItem } from "@n-uf/placement/stack";
 import { axisOf, formsOf, pastWrap, railModeOf, startOf, zoneOf } from "../helpers";
 import type { DockEdge, DockState, DockEdgeLayout, DockItem } from "../model";
 import { finite, px, zoneSorted } from "./order";
@@ -92,7 +92,7 @@ function railEdge(f: EdgeFrame, free: StackFit, asStackItem: (id: string) => Sta
   const { state, edge, formsById } = f;
   const railIndex = (item: DockItem, forms: readonly StackForm[]): number => {
     if (!itemSteps(item)) return -1;
-    for (let j = startOf(item, forms, edge); j < forms.length; j++) if (forms[j]!.kind === "rail") return j;
+    for (let j = startOf(item, forms, edge); j < forms.length; j++) if (formRail(forms[j]!)) return j;
     return -1;
   };
   // Vertical means icons: an item with only `wrap` forms left has no form for a rail, and is left out (noted).
@@ -136,7 +136,9 @@ function railEdge(f: EdgeFrame, free: StackFit, asStackItem: (id: string) => Sta
     }),
   };
   const stack = fitStack(railInput, f.previous ? { previous: f.previous.stack } : {});
-  const tabs = stack.items.filter((p) => p.kind === "rail").map((p) => p.id);
+  // (The fit names a form by its index among the forms offered here.)
+  const formsIn = new Map(railInput.items.map((it) => [it.id, it.forms]));
+  const tabs = stack.items.filter((p) => formRail(formsIn.get(p.id)![p.form]!)).map((p) => p.id);
   const closedTabs = new Set(shown.filter((id) => state.items[id]!.closed));
   return { stack, free, tabs, closedTabs, input: railInput, starts, leftOut, railTiles };
 }
@@ -176,7 +178,7 @@ export function solveEdge(state: DockState, edge: DockEdge, ids: readonly string
     const it = state.items[id]!;
     const forms = formsById(id);
     if (!column || !edge.zoneAccepts?.end || zoneOf(it) !== "end") return stackItemOf(it, forms, edge);
-    const tray = (f: StackForm): boolean => f.kind === "wrap" || formCompact(f) || !!f.wrap;
+    const tray = (f: StackForm): boolean => formWraps(f) || formCompact(f);
     let first = -1;
     for (let j = startOf(it, forms, edge); j < forms.length && first < 0; j++) if (tray(forms[j]!)) first = j;
     let last = -1;

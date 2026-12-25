@@ -1,5 +1,5 @@
 /** Forms: an item's forms along an axis, its hand fold, where its ladder starts, and its growth on a bar. */
-import { formFolded, formMenu, type StackForm } from "@n-uf/placement/stack";
+import { formFolded, formMenu, formPanel, formRail, formWraps, type StackForm } from "@n-uf/placement/stack";
 import type { DockEdge, DockItem, DockState, Orient } from "../model";
 import { axisOf, keepsLengths } from "./edges";
 import { placingOf, viewOf } from "./view";
@@ -12,13 +12,12 @@ export const formsOf = (item: DockItem, axis: Orient): readonly StackForm[] => i
  */
 export const controlsOf = (f: StackForm | undefined): { hidden: readonly string[]; tiers?: Readonly<Record<string, number>> } => ({ hidden: f?.hides ?? [], ...(f?.tiers ? { tiers: f.tiers } : {}) });
 
-const PANEL_FORMS: ReadonlySet<string> = new Set(["open", "header", "rail"]);
 /**
  * A panel that counts as docked for `insetWhen: "docked"`: not closed, not fixed, and by default its first column form a
- * panel's (open, header or rail). The item's `countsAsDocked` overrides that either way: `false` for a side strip,
- * `true` for an item of another form.
+ * panel's (`formPanel`: open, header or rail, or one that says `panel`). The item's `countsAsDocked` overrides that either
+ * way: `false` for a side strip, `true` for an item of another form.
  */
-export const isDockingPanel = (item: DockItem): boolean => !item.closed && !item.fixed && (item.countsAsDocked ?? PANEL_FORMS.has(formsOf(item, "column")[0]?.kind ?? ""));
+export const isDockingPanel = (item: DockItem): boolean => !item.closed && !item.fixed && (item.countsAsDocked ?? formsOf(item, "column").slice(0, 1).some(formPanel));
 
 /**
  * Whether `id`, drawn in its form `form` along `e`, is a movable grower on a bar: not fixed, on an edge that keeps
@@ -95,7 +94,7 @@ const foldsToRail = (item: DockItem, edge: DockEdge | undefined): boolean => !!i
  */
 export function foldedIndex(item: DockItem, forms: readonly StackForm[], edge?: DockEdge): number {
   const bar = forms.findIndex(formFolded);
-  return bar >= 0 || !foldsToRail(item, edge) ? bar : forms.findIndex((f) => f.kind === "rail");
+  return bar >= 0 || !foldsToRail(item, edge) ? bar : forms.findIndex(formRail);
 }
 
 /**
@@ -132,8 +131,8 @@ export function isHandFolded(given: DockState, id: string): boolean {
   return !!item && axesOf(state, id).some((a) => startOf(item, formsOf(item, a), edge) > 0);
 }
 
-/** The first form at or after `from` that isn't a `wrap` form (vertical means icons), or undefined when none is. */
+/** The first form at or after `from` that doesn't wrap (`formWraps`: vertical means icons), or undefined when none is. */
 export function pastWrap(forms: readonly StackForm[], from: number): number | undefined {
-  for (let j = Math.max(0, Math.floor(from)); j < forms.length; j++) if (forms[j]!.kind !== "wrap" && !forms[j]!.wrap) return j;
+  for (let j = Math.max(0, Math.floor(from)); j < forms.length; j++) if (!formWraps(forms[j]!)) return j;
   return undefined;
 }

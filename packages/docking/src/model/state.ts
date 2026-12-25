@@ -169,7 +169,7 @@ export interface DockState {
   /**
    * When `inset` applies (default `"always"`): `"docked"` keeps it only while a panel is docked beside the content (an
    * open panel column or a rail showing panels: a left or right edge that takes something, with an item that isn't
-   * closed or fixed and whose first column form is `open`, `header` or `rail`; the item's `countsAsDocked` overrides
+   * closed or fixed and whose first column form is a panel's (`formPanel`: `open`, `header` or `rail`); the item's `countsAsDocked` overrides
    * that either way: `false` for a side strip that only moves the content aside, `true` to count an item of another
    * form). Bars, toolbar groups and an anchor never count, wherever they sit; with no panel there, the content is the
    * whole stage.

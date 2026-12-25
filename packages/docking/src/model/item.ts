@@ -92,10 +92,10 @@ export interface DockItem {
   readonly pushable?: boolean;
   /**
    * Whether it counts as a docked panel for `DockState.insetWhen: "docked"` (the inset applies only while one is docked
-   * beside the content). Left out, the rule is the old one: not closed, not fixed, its first column form is `open`,
-   * `header` or `rail`. It overrides that either way: `false` on a side strip (a narrow column that only moves the
-   * content aside and is no panel card) leaves the inset off while it is open alone; `true` on an item whose first form
-   * is none of those kinds counts it. A closed or fixed item never counts. A declaration of the state like `pushable`:
+   * beside the content). Left out, the rule is the old one: not closed, not fixed, its first column form a
+   * panel's (`formPanel`: `open`, `header` or `rail`). It overrides that either way: `false` on a side strip (a narrow
+   * column that only moves the content aside and is no panel card) leaves the inset off while it is open alone; `true` on
+   * an item whose first form is no panel's counts it. A closed or fixed item never counts. A declaration of the state like `pushable`:
    * `readDockState` takes it from `base`, `storeDockState` never writes it.
    */
   readonly countsAsDocked?: boolean;

@@ -47,8 +47,10 @@ export function neighbors(after: DockLayout, edge: string, dragged: string, axis
  * How a neighbor gives way to a drop beside a room, or null where it doesn't: when the item lands, the neighbor
  * `"leaves"` the lane (into the menu, a float), `"steps"` down to a shorter form than it has `now`, or `"moves"` away
  * from the room (its end left of where it was, for the neighbor `before` the room; its start right of it, for the one
- * after; by more than half a pixel). `extent` is its extent along the lane as read (a growing item at its natural
- * length). The one rule the marks (a striped end at each neighbor that gives way) and the room a drop makes read.
+ * after; by more than half a pixel). `extent` is its extent along the lane as the caller reads it: `slideRoom` passes the
+ * natural one (a growing item without its slack, so spare room it gives up is no push), `lanes/lane.ts` the drawn one (its
+ * `DockItemLayout.rect` whole, since the marks lie in the layout drawn). The one rule the marks (a striped end at each
+ * neighbor that gives way) and the room a drop makes read.
  */
 export function givesWay(
   now: DockItemLayout | undefined,
