@@ -4,7 +4,7 @@
  */
 import { under, type Rect, type Size } from "../geometry";
 import type { Axis } from "../side";
-import { askOnce, askOnceMax, leastOf, type AimedSplitOptions, type LeastSize, type MinLength, type SplitLayout } from "./layout";
+import { askOnce, askOnceMax, leastOf, netOf, type AimedSplitOptions, type LeastSize, type MinLength, type SplitLayout } from "./layout";
 import { panesOf, type Split } from "./split";
 import { layoutSplitTreeRatios, type FoldingSplitOptions } from "./tree-layout";
 import type { TilingFit, TilingTree } from "./tree";
@@ -253,10 +253,11 @@ function solveAndWrite<T, K>(
   const hostFloor = options.floor;
   const floor = (child: Split<K>, axis: Axis, at: Split<K>): MinLength => {
     const host = hostFloor?.(child, axis, at);
-    const net = host ? host.net : false;
-    if ("pane" in child) return { min: owed(child.pane)[dimensionOf(axis)], ...(net === undefined ? {} : { net }) };
-    if (child.master) return host ?? { min: 0 };
-    return { min: 0, ...(net === undefined ? {} : { net }) };
+    // The net as the next layout reads it, said in the answer: the aim always gives a floor, the host may give none.
+    const net = netOf(options.net, host);
+    if ("pane" in child) return { min: owed(child.pane)[dimensionOf(axis)], net };
+    if (child.master) return host ?? { min: 0, net };
+    return { min: 0, net };
   };
   const solved = new Map<Split<K>, number>();
   const read = new Set<Split<K>>();
