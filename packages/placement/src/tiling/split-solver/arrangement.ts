@@ -8,8 +8,9 @@ import type { Branch } from "../layout";
 import { panesOf, type Split } from "../split";
 import type { TilingStack } from "../tree";
 
-/** What an arrangement reads of a tree: a drawn pane's stack, and the panes' rects where a split has no axis of its own. */
+/** What an arrangement reads of a tree: a pane's key, a drawn pane's stack, and the panes' rects where a split has no axis of its own. */
 export interface ArrangementOf<K> {
+  readonly key: (pane: K) => string;
   readonly stackOf: (pane: K) => TilingStack<K> | null;
   readonly layout: () => ReadonlyMap<K, Rect>;
 }
@@ -33,10 +34,12 @@ export const runOf = <K>(node: Split<K>, axis: Axis, layout: () => ReadonlyMap<K
 
 /** `split`'s arrangement as a string: equal strings, the same arrangement. */
 export function arrangementOf<K>(split: Split<K> | null, of: ArrangementOf<K>): string {
+  // Quoted, so nothing in a key reads as the arrangement's own marks.
+  const named = (pane: K): string => JSON.stringify(of.key(pane));
   const write = (node: Split<K>): string => {
     if ("pane" in node) {
       const stack = of.stackOf(node.pane);
-      return stack ? `[${stack.members.map(String).join(",")}]` : String(node.pane);
+      return stack ? `[${stack.members.map(named).join(",")}]` : named(node.pane);
     }
     if (node.master) return `m${JSON.stringify(node.master)}(${write(node.a)}|${write(node.b)})`;
     const axis = axisOf(node, of.layout);

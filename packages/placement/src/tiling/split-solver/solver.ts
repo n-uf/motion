@@ -100,7 +100,7 @@ export function splitSolver<T, K>(given: TilingDragOptions<T, K>, zones: SplitZo
   const arrangement = (tree: T): string => {
     let panes: ReadonlyMap<K, Rect> | null = null;
     // Laid out only where a split has no axis of its own, which no folding tree has.
-    return arrangementOf(ops.split(tree), { stackOf: (pane) => stackOf(tree, pane), layout: () => (panes ??= layoutSplitTree(ops.split(tree), options.area, options).panes) });
+    return arrangementOf(ops.split(tree), { key, stackOf: (pane) => stackOf(tree, pane), layout: () => (panes ??= layoutSplitTree(ops.split(tree), options.area, options).panes) });
   };
 
   return {
