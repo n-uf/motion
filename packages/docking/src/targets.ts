@@ -96,7 +96,7 @@ import { withMinHit } from "./targets/min-hit";
 import { columnLines, ownColumnRun, railStops, sideBarLines } from "./targets/virtual";
 
 export { reservedRect, zoneExtents } from "./targets/edges";
-export { parseTargetId, placeTargetId, targetId, virtualEdgeId, type TargetIdParts } from "./targets/ids";
+export { parseTargetId, placeTargetId, targetId, virtualEdgeId, type ColumnSide, type PlaceLike, type TargetIdParts } from "./targets/ids";
 export { opensEmpty } from "./targets/kinds";
 export type { DropResult, DropPlace, DockRefusal, DockDrop, DockDropOptions } from "./targets/model";
 

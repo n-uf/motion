@@ -97,7 +97,8 @@ export type CancelReason =
   | "reset" // the view lost focus, the tool changed, the host was disposed
   | (string & {});
 
-interface PointerGestureBase {
+/** What every gesture that began with a press carries. */
+export interface PointerGestureBase {
   pointer: GesturePointer;
   /** The press that started this gesture */
   origin: GesturePointer;

@@ -27,7 +27,7 @@ export const SWIPE_LIFT_WAIT_MS = 34;
 
 /** A DOM listener as `addEventListener` takes it. Typed `any` so a real element or window (lib.dom) can be passed. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- lib.dom's listeners take each event's own type; this shape must accept them all
-type SwipeListener = (event: any) => void;
+export type SwipeListener = (event: any) => void;
 
 /** An element as the driver uses it (typed by shape, so the package builds without lib.dom). */
 export interface SwipeElement {

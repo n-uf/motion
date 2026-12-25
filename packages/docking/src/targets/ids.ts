@@ -21,10 +21,11 @@
  */
 import type { DockState, Side, Zone } from "../model";
 
-type ColumnSide = Extract<Side, "left" | "right">;
+/** A side a column, a rail or a vertical side bar can lie on. */
+export type ColumnSide = Extract<Side, "left" | "right">;
 
 /** A `DropPlace`, as much of it as an id reads (this module imports no more of the state, so `solve` may use it). */
-type PlaceLike =
+export type PlaceLike =
   | { readonly kind: "gap"; readonly edge: string; readonly zone: Zone; readonly at: number }
   | { readonly kind: "column" | "rail" | "sideBar"; readonly side: ColumnSide; readonly ring: number }
   | { readonly kind: "side"; readonly side: Side }

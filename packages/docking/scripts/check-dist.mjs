@@ -1,13 +1,14 @@
 // Checks the built package (dist/) after `tsup`:
 // - both entries (the model, testing) and their type definitions exist;
-// - the JavaScript imports only its own chunks and @n-uf/placement (never @n-uf/motion: the testing entry's landing
-//   check is a type, erased from the JavaScript);
+// - the JavaScript imports only its own chunks and @n-uf/placement;
+// - no file, chunks and type definitions included, names @n-uf/motion as a module: a consumer installs docking alone, and
+//   its type check never looks for a package it doesn't have;
 // - no file touches a host global, and no type mentions a DOM type;
 // - Node can import both entries, with @n-uf/placement read from its own dist/ (built first), and a window lays out,
 //   a drop's preview is its result and the conformance rows pass on the reference host from the built code.
 // Exits 1 with a list of problems.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -17,6 +18,8 @@ const dist = join(here, "..", "dist");
 const placementDist = join(here, "..", "..", "placement", "dist");
 const ENTRIES = ["index", "testing"];
 const DEPENDENCY = /^@n-uf\/placement(\/[a-z]+)?$/;
+/** `@n-uf/motion` or one of its entries as a quoted module name: an import, a type import or a reference (prose names it in backticks). */
+const MOTION = /(["'])@n-uf\/motion(?:\/[^"']*)?\1/;
 const HOST = /\b(requestAnimationFrame|cancelAnimationFrame|performance|setTimeout|clearTimeout|window|document|globalThis|matchMedia)\b/;
 const DOM_TYPES = /\b(Window|Document|Element|HTMLElement|Event|PointerEvent|MouseEvent|DOMRect)\b/;
 const problems = [];
@@ -56,6 +59,12 @@ for (const entry of ENTRIES) {
   const code = readFileSync(types, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
   const match = code.match(DOM_TYPES);
   if (match) problems.push(`${entry}.d.ts: uses the DOM type ${match[0]}`);
+}
+
+for (const name of existsSync(dist) ? readdirSync(dist, { recursive: true }) : []) {
+  if (!/\.(js|d\.ts)$/.test(name)) continue;
+  const match = readFileSync(join(dist, name), "utf8").match(MOTION);
+  if (match) problems.push(`${name}: names the module ${match[0]}; docking doesn't depend on @n-uf/motion`);
 }
 
 if (problems.length === 0 && !existsSync(join(placementDist, "index.js"))) problems.push("@n-uf/placement has no dist/: build it first");
