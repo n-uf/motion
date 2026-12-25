@@ -220,7 +220,8 @@ A conformance suite is shipped in a public entry, so a host runs it on its own i
 - **`@n-uf/placement/testing`'s `placementConformance`**: the properties every solver's drag has
   (`PLACEMENT_PROPERTIES`), over every subject and place of a host's states. A required property never checked fails the
   run.
-- **`@n-uf/placement/testing`'s `tilingConformance`**: the tiling drag's properties (`TILING_PROPERTIES`) over every  subject of a host's trees and every held place, on the host's own `TilingTree` adapter.
+- **`@n-uf/placement/testing`'s `tilingConformance`**: the tiling drag's properties (`TILING_PROPERTIES`) over every
+  subject of a host's trees and every held place, on the host's own `TilingTree` adapter.
 - **`@n-uf/placement/testing`'s `tilingHitConformance`**: the properties of `TILING_HIT_PROPERTIES` over every subject
   of a host's trees and both bases, on the same adapter, its `parts` included.
 
