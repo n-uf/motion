@@ -40,8 +40,11 @@ export interface FormTraits {
 
 const NONE: FormTraits = { body: false, folded: false, compact: false, menu: false, ownCross: false, rail: false, panel: false };
 
-/** The traits of each known kind. A kind that isn't here has none: every flag its form leaves out reads false. */
-export const FORM_KIND_TRAITS: Readonly<Record<KnownStackFormKind, FormTraits>> & Readonly<Record<string, FormTraits | undefined>> = {
+/**
+ * The traits of each known kind. A kind that isn't here has none: every flag its form leaves out reads false. The table has
+ * no prototype, since a kind is any string of the host's: `"constructor"` and `"__proto__"` are kinds it doesn't list.
+ */
+export const FORM_KIND_TRAITS: Readonly<Record<KnownStackFormKind, FormTraits>> & Readonly<Record<string, FormTraits | undefined>> = Object.assign(Object.create(null) as object, {
   open: { ...NONE, body: true, panel: true },
   header: { ...NONE, folded: true, panel: true },
   rail: { ...NONE, rail: true, panel: true },
@@ -51,4 +54,4 @@ export const FORM_KIND_TRAITS: Readonly<Record<KnownStackFormKind, FormTraits>> 
   icons: { ...NONE, compact: true, ownCross: true },
   fold: { ...NONE, folded: true, ownCross: true },
   menu: { ...NONE, menu: true },
-};
+});

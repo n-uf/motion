@@ -165,6 +165,34 @@ describe("stack-value-clone-invariance", () => {
     });
   }
 
+  // A fit a host builds by hand may leave out what it doesn't know: `need` and `steps` are optional. The floors then come from
+  // the forms and the length alone, whether the title still holds its natural length or has let it go.
+  for (const [what, length, held] of [["held", 300, true], ["let go", 170, false]] as const) {
+    it(`a fit with no \`steps\` and no \`need\` has the floors of the whole one: a title ${what}`, () => {
+      const open = (id: string): StackItem => ({ id, used: 1, forms: [form("open", { min: 60, natural: 120, grows: true }, 24)] });
+      const input: StackInput = {
+        axis: "row",
+        length,
+        cross: { min: 24, max: 24, rail: 24 },
+        items: [
+          { id: "title", used: 0, fixed: true, forms: [form("row", { min: 40, natural: 160, grows: true }, 24, { level: 1 })] },
+          open("a"),
+          open("b"),
+          // (Its step comes before the title lets go at a lower level than the title's, after it at the same one.)
+          { id: "tools", used: 0, forms: [form("row", { min: 40, natural: 40 }, 24), form("icons", { min: 10, natural: 10 }, 24, { level: held ? 0 : 1 })] },
+        ],
+      };
+      const fit = fitStack(input);
+      expect(fit.notes.some((n) => n.code === "overflow")).toBe(false);
+      expect(fit.steps!.map((s) => [s.id, s.held])).toEqual([["tools", held]]);
+      expect(sizesOf(input, fit).least.get("title")).toBe(held ? 160 : 40);
+      const byHand: StackFit = { ...fit, steps: undefined, need: undefined };
+      expect(sizesOf(input, byHand)).toEqual(sizesOf(input, fit));
+      expect(dividers(input, fit).length).toBeGreaterThan(0);
+      expect(floorsOf(input, byHand)).toEqual(floorsOf(input, fit));
+    });
+  }
+
   it("the sizes read back from a fit are the ones it was drawn by", () => {
     let checked = 0;
     for (const { input, options } of trials(7403)) {

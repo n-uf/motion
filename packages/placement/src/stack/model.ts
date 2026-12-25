@@ -301,13 +301,15 @@ export interface StackInput {
   readonly accepts?: (item: StackItem) => boolean;
   /**
    * Groups take their own size across (default false: every item spans the stack's cross size). With it, an item whose
-   * current form is a group kind (`row`, `stacked`, `wrap`, `icons`, `fold`; a `wrap` form as wide as its rows need) is drawn `cross.natural` across, clamped to the
-   * stack's cross size, from the stack's start edge across (the left of a column, the top of a bar), so a group in a
-   * side column is as wide as its own form asks, not as the column. Panel kinds (`open`, `header`, `rail`) and the »
-   * entry still span it: every open panel and header fills the column. The kind decides, not `setsCross`, which still
-   * decides the stack's cross size as before: a group's form that sets it (words in a column: `stacked` with
-   * `setsCross: true`) widens the column to the widest such group but is drawn at its own width. The stack's cross
-   * size, the forms, the notes and the lengths are as without it; only the rects of group forms are narrower.
+   * current form has the flag of the same name (`StackForm.ownCross`, by default the group kinds `row`, `stacked`, `wrap`,
+   * `icons` and `fold`) is drawn `cross.natural` across (a `wrap` form as wide as its rows need), clamped to the stack's
+   * cross size, from the stack's start edge across (the left of a column, the top of a bar), so a group in a side column is
+   * as wide as its own form asks, not as the column. A form without the flag (by default the panel kinds `open`, `header`
+   * and `rail`, and a kind of the host's own) and the » entry still span it: every open panel and header fills the column.
+   * The form's `ownCross` decides, not its kind and not `setsCross`, which still decides the stack's cross size as before:
+   * a group's form that sets it (words in a column: `stacked` with `setsCross: true`) widens the column to the widest such
+   * group but is drawn at its own width. The stack's cross size, the forms, the notes and the lengths are as without it;
+   * only the rects of the forms with the flag are narrower.
    */
   readonly ownCross?: boolean;
   /**
