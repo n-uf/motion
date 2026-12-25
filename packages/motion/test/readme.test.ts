@@ -2,7 +2,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   computed,
-  createFakeClock,
   createFrameLoop,
   createPagedSwipe,
   createRecognizer,
@@ -14,6 +13,7 @@ import {
 } from "../index";
 import { createDragIntent, type DragTarget } from "../src/drag";
 import { createLayoutMotion, holdItem } from "../src/layout";
+import { createFakeClock } from "../src/testing";
 
 describe("README examples", () => {
   it("drag/", () => {

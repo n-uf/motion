@@ -24,7 +24,7 @@ npm i @n-uf/motion
 | `@n-uf/motion/gestures` | The recognizer (click or drag, double click, long press, pinch, scroll, zoom), modifier keys, and state machines for touch press, paged swipe and dwell. |
 | `@n-uf/motion/drag` | The drag intent (the general drag: when a drop indicator shows, which target, what a release lands on), grip presses, drop previews and the landing model (the docking drag). |
 | `@n-uf/motion/layout` | Layout motion: items glide to new rects, a held item follows the pointer 1:1 and lands. |
-| `@n-uf/motion/testing` | Frame-sampled checks of the motion rules (no overshoot, no jumps, held under the pointer), for tests and browser specs. |
+| `@n-uf/motion/testing` | Frame-sampled checks of the motion rules (no overshoot, no jumps, held under the pointer), for tests and browser specs, and the fake clock. |
 | `@n-uf/motion/browser` | Everything that touches a host: the clock on `requestAnimationFrame`, the reduced-motion media query, and the DOM writers (`domDrawable`, FLIP for DOM groups). |
 
 The core entries touch no DOM; importing several of them still gives one signal graph. Only `/testing` and `/browser` are not in the root.

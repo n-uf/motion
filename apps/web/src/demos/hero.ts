@@ -8,9 +8,9 @@
  * Every number here comes out of the packages. The server runs them at build time for the first (finished) state, and
  * the island runs them again in the browser, live; the two states agree by construction.
  */
-import { createFakeClock, createFrameLoop, createSettle, createSpring, SETTLE_TEMPO, type Rect } from "@n-uf/motion";
+import { createFrameLoop, createSettle, createSpring, SETTLE_TEMPO, type Rect } from "@n-uf/motion";
 import { createLayoutMotion } from "@n-uf/motion/layout";
-import { checkMonotonic, checkNoOvershoot, checkTempo, type CheckResult, type RectSample } from "@n-uf/motion/testing";
+import { checkMonotonic, checkNoOvershoot, checkTempo, createFakeClock, type CheckResult, type RectSample } from "@n-uf/motion/testing";
 
 export type Tempo = keyof typeof SETTLE_TEMPO;
 export const TEMPOS = Object.keys(SETTLE_TEMPO) as Tempo[];

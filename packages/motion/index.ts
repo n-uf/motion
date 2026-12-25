@@ -7,16 +7,32 @@
  * `/signals`, `/values`, `/gestures`, `/drag`, `/layout`). Two entries stay
  * apart: `@n-uf/motion/browser` (everything that touches a host: the browser
  * clock and the DOM writers) and `@n-uf/motion/testing` (frame-sampled checks
- * of the motion rules).
+ * of the motion rules, and the fake clock).
+ *
+ * The names marked `@deprecated` below leave the root in the next release:
+ * import them from the entry each names.
  *
  * See docs/motion.md, "The root entry" (and "Parts and how they fit").
  */
 export * from "./src/clock";
+export {
+  /** @deprecated Use `@n-uf/motion/testing` (or `@n-uf/motion/clock`) instead. */
+  createFakeClock,
+  /** @deprecated Use `@n-uf/motion/testing` (or `@n-uf/motion/clock`) instead. */
+  type FakeClock,
+  /** @deprecated Use `@n-uf/motion/testing` (or `@n-uf/motion/clock`) instead. */
+  type FakeClockOptions,
+} from "./src/clock";
 export * from "./src/signals";
 export * from "./src/values";
+/** @deprecated Use `@n-uf/motion/gestures` instead. */
 export * from "./src/gestures";
+/** @deprecated Use `@n-uf/motion/drag` instead. */
 export * from "./src/drag";
 export * from "./src/layout";
 export type { Animatable, Point, Rect, Vector, Widen } from "./src/shapes";
 export type { ModifierKey } from "./src/keys";
-export { shapeEquals } from "./src/shapes";
+export {
+  /** @deprecated Use `@n-uf/motion/values` instead. */
+  shapeEquals,
+} from "./src/values";
