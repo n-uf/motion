@@ -44,6 +44,13 @@ describe("the form flags", () => {
     for (const traits of Object.values(FORM_KIND_TRAITS)) expect(Object.keys(traits!).sort()).toEqual([...names].sort());
   });
 
+  it("the table lists the known kinds and nothing an object has by nature", () => {
+    for (const kind of ["toString", "constructor", "__proto__", "hasOwnProperty", "valueOf"]) {
+      expect(FORM_KIND_TRAITS[kind], kind).toBeUndefined();
+      expect(kind in FORM_KIND_TRAITS, kind).toBe(false);
+    }
+  });
+
   it("a kind of the host's own stands for nothing until its flags say so", () => {
     for (const kind of ["custom:card", "", "constructor", "toString", "__proto__"]) {
       expect(traitsOf(f(kind))).toEqual([]);
