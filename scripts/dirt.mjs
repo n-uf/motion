@@ -58,8 +58,8 @@ for (const key of keys) {
 }
 
 if (process.argv.includes("--write")) {
-  // The first baseline (none yet) takes today's counts; after that a ceiling never rises.
-  if (over.length > 0 && Object.keys(baseline).length > 0) {
+  // The first baseline (no file yet) takes today's counts; after that a ceiling never rises, from zero (`{}`) included.
+  if (over.length > 0 && existsSync(baselinePath)) {
     console.error(`dirt: refusing to raise a ceiling:\n  ${over.join("\n  ")}`);
     process.exit(1);
   }
