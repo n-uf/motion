@@ -22,7 +22,11 @@ import { createMachine, type Deadline, type Machine } from "./machine";
 
 /** Tunables of the touch press. */
 export interface TouchPressConfig {
-  /** px of travel that lifts a press that is not a scroll. Default 6. */
+  /**
+   * px of travel that lifts a press that is not a scroll. Default 6, which suits a drag: a small move picks the thing
+   * up before the hold has elapsed. For a stationary long press (one that opens a popover) pass
+   * `Number.POSITIVE_INFINITY`, so only the hold lifts it.
+   */
   readonly lift: number;
   /** px of travel along the scroll direction that makes the press a scroll. Default 10. */
   readonly scrollEscape: number;
@@ -91,7 +95,17 @@ export interface TouchPressOptions {
   readonly config?: Partial<TouchPressConfig>;
 }
 
-/** A touch press on a clock: the hold timer is armed for you. */
+/**
+ * A touch press on a clock: the hold timer is armed for you.
+ *
+ * The defaults are for a drag: `lift: 6` lifts on a small move. For a stationary long press that opens a popover, pass
+ * `lift: Number.POSITIVE_INFINITY`. Travel across the scroll direction then never ends the press, so to cancel one that
+ * drifts, measure the distance from `from` in your `onPointerMove` and send `release` past your limit.
+ *
+ * ```ts
+ * const press = createTouchPress({ clock, config: { lift: Number.POSITIVE_INFINITY, hold: 500 } });
+ * ```
+ */
 export function createTouchPress(options: TouchPressOptions): Machine<TouchPressState, TouchPressInput> {
   const config: TouchPressConfig = { ...TOUCH_PRESS_DEFAULTS, ...options.config };
   return createMachine<TouchPressState, TouchPressInput>({
