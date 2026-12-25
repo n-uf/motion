@@ -3,42 +3,24 @@
  * row (horizontal, a bar). An item is a panel or a control group; it declares its forms, largest first, and the
  * solver (`fitStack`) picks one per item. Plain data in and out: no words, no time, no DOM.
  *
- * A form's kind is the host's label, the name it draws by. What a solver reads is said by fields: `setsCross` (it sets
- * the stack's cross size), `body` (it shows its body: what `open` stands for), `folded` (it shows only its bar: what
- * `header` and `fold` stand for), `compact` (icons only: what `icons` stands for), `menu` (no room of its own: the »
- * entry stands for it), `ownCross` (drawn at its own size across under the stack's `ownCross`: what the group kinds
- * `row`, `stacked`, `wrap`, `icons`, `fold` stand for), `stepGroup` (the variants the title rule steps first: default the
- * kind), `title`, `wrap` and `hides`. Each flag defaults from the kind, so forms that leave them out read as before; the
- * solver reads no kind but through them (a kept fit's form at the same index is matched by its kind, a label compared,
- * never read). Panel and group kinds may be mixed on one item.
+ * A form's kind is the host's label, the name it draws by: a known one or any string of the host's. What a solver reads is
+ * said by fields: `setsCross` (it sets the stack's cross size), `body` (it shows its body: what `open` stands for),
+ * `folded` (it shows only its bar: what `header` and `fold` stand for), `compact` (icons only: what `icons` stands for),
+ * `menu` (no room of its own: the » entry stands for it), `ownCross` (drawn at its own size across under the stack's
+ * `ownCross`: what the group kinds `row`, `stacked`, `wrap`, `icons`, `fold` stand for), `rail` (a rail's form), `panel`
+ * (a panel's form: what `open`, `header` and `rail` stand for), `stepGroup` (the variants the title rule steps first:
+ * default the kind), `title`, `wrap` and `hides`. The seven that a kind stands for default from its traits
+ * (`FORM_KIND_TRAITS` in `kinds.ts`, all false for a kind it doesn't list); the solver reads no kind but through them (a
+ * kept fit's form at the same index is matched by its kind, a label compared, never read). Panel and group kinds may be
+ * mixed on one item.
  */
-import { EPS, type Rect } from "../geometry";
+import { EPS } from "../geometry";
+import { FORM_KIND_TRAITS, type FormTraits, type StackAxis, type StackFormKind } from "./kinds";
+import { nonNeg, wrapCross, wrapFits, wrapRows, type WrapSpec } from "./wrap";
 
-/** `"column"` runs the stack down (its main size is a height, its cross size a width); `"row"` runs it across. */
-export type StackAxis = "column" | "row";
-
-/** How a panel draws: open (header and body), a header only, a rail icon, or an entry in the » menu. */
-export type PanelFormKind = "open" | "header" | "rail" | "menu";
-/**
- * How a control group draws: a row of words, the words stacked, `wrap` (the words in rows that wrap to the cross size
- * the item gets; its length follows from {@link StackForm.wrap}), icons only, `fold` (the group's handle with its own »,
- * in line at its place and with its own length) or an entry in the shared » menu.
- */
-export type GroupFormKind = "row" | "stacked" | "wrap" | "icons" | "fold" | "menu";
-
-/**
- * Words that wrap: their widths in order, the row height, the gap between words on a row (default 0) and the lead (the
- * grip's cell at the start of row one, default 0). The words wrap in their own box beside the lead, a hanging indent:
- * every row starts after it, so the grip never has a row of its own. Words flow onto a row while they fit; with two
- * words or more, every row but the last must hold at least two, or the form doesn't fit that cross size.
- */
-export interface WrapSpec {
-  readonly widths: readonly number[];
-  readonly row: number;
-  readonly gap?: number;
-  readonly lead?: number;
-}
-export type StackFormKind = PanelFormKind | GroupFormKind;
+export type { FitOptions, PlacedStackItem, StackFit, StackMenu, StackNote, StackNoteCode, StackStep } from "./fit";
+export { FORM_KIND_TRAITS, type FormTraits, type GroupFormKind, type KnownStackFormKind, type PanelFormKind, type StackAxis, type StackFormKind } from "./kinds";
+export { wrapCross, wrapLines, wrapRows, type WrapSpec } from "./wrap";
 
 /**
  * Along the stack: `min` is the least it is drawn while the stack fits (a stack that doesn't, the `overflow` note, draws
@@ -149,6 +131,16 @@ export interface StackForm {
    */
   readonly ownCross?: boolean;
   /**
+   * It is a rail's form: the item's tile, or with `title` its title, in a rail. Default: true for the kind `rail`. A
+   * window model reads it; the solver doesn't.
+   */
+  readonly rail?: boolean;
+  /**
+   * It is a panel's form, not a control group's. Default: true for the kinds `open`, `header` and `rail`; false for the
+   * group kinds, a menu form and any other kind. A window model reads it; the solver doesn't.
+   */
+  readonly panel?: boolean;
+  /**
    * The step group it belongs to: forms of one item with the same key are variants of one form (a toolbar's full row and
    * its compact rows). The title rule reads it: while a growing item that takes no steps holds its natural length, only
    * steps within a step group are taken (`StackItem.fixed`). Default: the form's kind.
@@ -164,16 +156,28 @@ export const formRank = (f: StackForm): number => (typeof f.rank === "number" &&
 /** A form's level as the solver reads it: `level` when it is a whole number, 0 or more, else 0. */
 export const formLevel = (f: StackForm): number => (typeof f.level === "number" && Number.isInteger(f.level) && f.level > 0 ? f.level : 0);
 
+/** A form's flag: its own say, else its kind's trait, else false (a kind with no traits). */
+const flag = (f: StackForm, name: keyof FormTraits): boolean => f[name] ?? FORM_KIND_TRAITS[f.kind]?.[name] ?? false;
+/** Whether a form shows its body (`body`, default: the kind `open`). */
+export const formBody = (f: StackForm): boolean => flag(f, "body");
+/** Whether a form shows only its bar (`folded`, default: the kinds `header` and `fold`). */
+export const formFolded = (f: StackForm): boolean => flag(f, "folded");
+/** Whether a form is icons only (`compact`, default: the kind `icons`). */
+export const formCompact = (f: StackForm): boolean => flag(f, "compact");
 /** Whether a form has no room of its own, the » entry standing for it (`menu`, default: the kind `menu`). */
-export const formMenu = (f: StackForm): boolean => f.menu ?? f.kind === "menu";
+export const formMenu = (f: StackForm): boolean => flag(f, "menu");
 /** Whether a form is drawn at its own size across under `ownCross` (`ownCross`, default: the group kinds). */
-export const formOwnCross = (f: StackForm): boolean => f.ownCross ?? GROUP_KINDS.has(f.kind);
+export const formOwnCross = (f: StackForm): boolean => flag(f, "ownCross");
+/** Whether a form is a rail's (`rail`, default: the kind `rail`). */
+export const formRail = (f: StackForm): boolean => flag(f, "rail");
+/** Whether a form is a panel's (`panel`, default: the kinds `open`, `header` and `rail`). */
+export const formPanel = (f: StackForm): boolean => flag(f, "panel");
+/** Whether a form's words wrap: it has a `wrap` spec. Its kind says nothing here: a form named `wrap` with no spec doesn't. */
+export const formWraps = (f: StackForm): boolean => f.wrap !== undefined;
+/** Whether a form sets the stack's cross size: its own say, else whether it shows its body. */
+export const formSetsCross = (f: StackForm): boolean => f.setsCross ?? formBody(f);
 /** A form's step group (`stepGroup`, default: its kind). */
 export const formStepGroup = (f: StackForm): string => f.stepGroup ?? f.kind;
-/** The form kinds of a control group: the default of `ownCross`. */
-const GROUP_KINDS: ReadonlySet<string> = new Set(["row", "stacked", "wrap", "icons", "fold"]);
-
-const nonNeg = (x: number | undefined): number => (typeof x === "number" && Number.isFinite(x) ? Math.max(0, x) : 0);
 
 /**
  * The least a form can be drawn across the stack: its `cross.min` (default its `natural`), or for a `wrap` form the
@@ -197,95 +201,7 @@ export function formMain(f: StackForm, which: "min" | "natural", cross: number):
  * Whether a `wrap` form fits cross size `cross`: every word fits beside the lead, and no row but the last holds a single
  * word. True for any other form (their `cross.min` decides).
  */
-export function formFitsCross(f: StackForm, cross: number): boolean {
-  if (!f.wrap) return true;
-  const widest = Math.max(0, ...f.wrap.widths.map(nonNeg));
-  return cross + 1e-6 >= nonNeg(f.wrap.lead) + widest && wrapLines(f.wrap, cross).fits;
-}
-
-/** The widths a row can take: the lead and a run of neighboring words, narrowest first. */
-function rowWidths(spec: WrapSpec): number[] {
-  const gap = nonNeg(spec.gap);
-  const lead = nonNeg(spec.lead);
-  const widths = spec.widths.map(nonNeg);
-  const out: number[] = [];
-  for (let i = 0; i < widths.length; i++) {
-    let run = 0;
-    for (let j = i; j < widths.length; j++) {
-      run += widths[j]! + (j > i ? gap : 0);
-      out.push(lead + run);
-    }
-  }
-  return out.sort((a, b) => a - b);
-}
-
-/**
- * A wrap form's rows at cross size `cross`: the word indexes per row, how wide the widest row is (the lead included),
- * and whether the form fits (with two words or more, no row but the last holds a single word). Greedy rows can leave a
- * single word on a row at one width and not at a narrower one, so when the rows at `cross` don't fit they are laid at
- * the widest narrower width that fits: a form that fits a cross size fits every wider one, and widening never turns
- * its words into icons.
- */
-export function wrapLines(spec: WrapSpec, cross: number): { lines: number[][]; width: number; fits: boolean } {
-  const g = greedyLines(spec, cross);
-  if (g.fits) return g;
-  const narrower = rowWidths(spec).filter((c) => c <= cross + 1e-6);
-  for (let i = narrower.length - 1; i >= 0; i--) {
-    const h = greedyLines(spec, narrower[i]!);
-    if (h.fits) return h;
-  }
-  return g;
-}
-
-/** Rows laid greedily at cross size `cross`: each takes words while they fit, and always takes one. */
-function greedyLines(spec: WrapSpec, cross: number): { lines: number[][]; width: number; fits: boolean } {
-  const gap = nonNeg(spec.gap);
-  const lead = nonNeg(spec.lead);
-  const widths = spec.widths.map(nonNeg);
-  if (widths.length === 0) return { lines: [], width: lead, fits: true };
-  // A hanging indent: every row starts after the lead; a row takes words while they fit, and always takes one.
-  const box = cross - lead;
-  const lines: number[][] = [[]];
-  let x = 0;
-  let widest = 0;
-  widths.forEach((w, i) => {
-    const row = lines[lines.length - 1]!;
-    if (row.length > 0 && x + gap + w > box + 1e-6) {
-      widest = Math.max(widest, x);
-      lines.push([i]);
-      x = w;
-    } else {
-      x = row.length > 0 ? x + gap + w : w;
-      row.push(i);
-    }
-  });
-  widest = Math.max(widest, x);
-  const fits = widths.length < 2 || lines.slice(0, -1).every((l) => l.length >= 2);
-  return { lines, width: lead + widest, fits };
-}
-
-/** A wrap form's rows at cross size `cross`: how many, how wide the widest is, and whether it fits. */
-export function wrapRows(spec: WrapSpec, cross: number): { rows: number; width: number; fits: boolean } {
-  const w = wrapLines(spec, cross);
-  return { rows: Math.max(1, w.lines.length), width: w.width, fits: w.fits };
-}
-
-/**
- * A wrap form's one-row width, and the narrowest cross size at which it fits: its rows hold no single word on a row but
- * the last (with one word, the lead and that word). Looked for among the widths a row can take (the lead and a run of
- * words), the narrowest that fits.
- */
-export function wrapCross(spec: WrapSpec): { natural: number; min: number } {
-  const gap = nonNeg(spec.gap);
-  const lead = nonNeg(spec.lead);
-  const widths = spec.widths.map(nonNeg);
-  const natural = lead + widths.reduce((s, w) => s + w, 0) + Math.max(0, widths.length - 1) * gap;
-  if (widths.length < 2) return { natural, min: natural };
-  // The narrowest cross where some width no wider fits (`wrapLines` lays the rows there) and every word fits beside the lead.
-  const first = rowWidths(spec).find((c) => greedyLines(spec, c).fits) ?? natural;
-  const min = Math.max(lead + Math.max(...widths), first);
-  return { natural, min };
-}
+export const formFitsCross = (f: StackForm, cross: number): boolean => (f.wrap ? wrapFits(f.wrap, cross) : true);
 
 /**
  * The length a person asked an item to have, px along a stack, per axis: a flex basis. `column` is read by a stack that
@@ -425,16 +341,6 @@ export function spacingOf(input: StackInput): { readonly gap: number; readonly s
   return { gap: px(input.gap), start: px(input.pad?.start), end: px(input.pad?.end) };
 }
 
-/** Whether a form shows its body (`body`, default: the kind `open`). */
-export const formBody = (f: StackForm): boolean => f.body ?? f.kind === "open";
-/** Whether a form shows only its bar (`folded`, default: the kinds `header` and `fold`). */
-export const formFolded = (f: StackForm): boolean => f.folded ?? (f.kind === "header" || f.kind === "fold");
-/** Whether a form is icons only (`compact`, default: the kind `icons`). */
-export const formCompact = (f: StackForm): boolean => f.compact ?? f.kind === "icons";
-
-/** Whether a form sets the stack's cross size: its own say, else whether it shows its body. */
-export const formSetsCross = (f: StackForm): boolean => f.setsCross ?? formBody(f);
-
 /**
  * The length item `item` asks for along an `axis` stack while it is in `form`, or undefined: it asks for none, the
  * value isn't a finite number over 0 (a length of 0, or under `EPS`, is no length: the item reads its natural), or the
@@ -451,116 +357,4 @@ export function askedLength(item: StackItem, form: StackForm, axis: StackAxis): 
 export function withItem(input: StackInput, item: StackItem, at: number): StackInput {
   const k = Math.min(Math.max(0, Math.floor(at)), input.items.length);
   return { ...input, items: [...input.items.slice(0, k), item, ...input.items.slice(k)] };
-}
-
-/**
- * An item drawn: the form it took, its kind and its rect (stack-local px), always inside the stack's length. One in the
- * menu has the menu entry's rect. In a fit with the `overflow` note the rect can be shorter than the form's `main.min`
- * (squeezed), down to 0, so a host clips or ellipsizes each item to its rect; a rect of no length has no hit area.
- */
-export interface PlacedStackItem {
-  readonly id: string;
-  /** Index into the item's `forms`. */
-  readonly form: number;
-  readonly kind: StackFormKind;
-  readonly rect: Rect;
-}
-
-export interface StackMenu {
-  /**
-   * The » entry's rect, inside the stack: at its end, before the end padding (squeezed, it starts at
-   * `length - pad.end - menu.main` while the padding is whole), and cut only when the length is under its size.
-   */
-  readonly rect: Rect;
-  /** The items in it, in the stack's order: exactly the items in a menu form (`StackForm.menu`). */
-  readonly items: readonly string[];
-}
-
-/**
- * Why a stack looks as it does:
- * - `form-down`: an item took a smaller form than the one it started in (`from`, an index into its forms), by length
- *   or by cross size.
- * - `to-menu`: an item is in the » menu.
- * - `too-wide`: an item's form doesn't set the cross size and its `cross.min` is over the stack's, or (with `strictCross`)
- *   it does and its `cross.min` is over the limits' `max`. Cross size never puts an item in the menu, so it keeps its last drawn form
- *   and the app clips it.
- * - `no-forms`: an item with no forms, left out of `items`.
- * - `overflow`: no item can give more way and the stack is still `over` px too long (forms that don't end in a `menu`
- *   form can't give more; neither can a stack where going into the menu would only make it longer). The stack is then
- *   drawn squeezed, inside its length, and `over` is what its items, then its gaps, padding and » entry gave up.
- */
-export type StackNote =
-  | { readonly code: "form-down"; readonly id: string; readonly from: number; readonly to: number }
-  | { readonly code: "to-menu"; readonly id: string }
-  | { readonly code: "too-wide"; readonly id: string }
-  | { readonly code: "no-forms"; readonly id: string }
-  | { readonly code: "overflow"; readonly over: number };
-export type StackNoteCode = StackNote["code"];
-
-export interface StackFit {
-  readonly axis: StackAxis;
-  readonly length: number;
-  /** The stack's size across: the widest `open` (clamped to the limits), or the rail. */
-  readonly cross: number;
-  /** One per input item that has forms, in order. */
-  readonly items: readonly PlacedStackItem[];
-  /** The » entry, or null while no item is in the menu. */
-  readonly menu: StackMenu | null;
-  /** `no-forms` first, then `form-down` per item in the order they gave way, `to-menu`, `too-wide`, and `overflow`. */
-  readonly notes: readonly StackNote[];
-  /**
-   * The length the chosen forms need at least: their smallest sizes, the » entry, the gaps and the padding. Over `length`
-   * only when the stack overflows. `fitStack`'s `previous` reads it to tell room coming back from a change of ages.
-   */
-  readonly need?: number;
-  /**
-   * The give-way history: every step down from the items' starting forms to the forms chosen, in the order taken (items
-   * that went into the » menu together share a `batch`). `fitStack`'s `previous` carries it on, and room coming back
-   * undoes it from the last step: growing back is exactly the reverse of giving way.
-   */
-  readonly steps?: readonly StackStep[];
-}
-
-/** One give-way step: item `id` went from form `from` to form `to`; steps sharing a `batch` were taken together. */
-export interface StackStep {
-  readonly id: string;
-  readonly from: number;
-  readonly to: number;
-  readonly batch?: number;
-  /**
-   * Set on a stack with a growing fixed item (a title): `true` when the step was taken while it held its natural length,
-   * `false` when it came after its shrink. Growing back undoes a step under the same hold, and a fit whose history still
-   * holds a step taken after the shrink starts with the title shrunk. Without it (a history from an older version) the
-   * step's level and kind stand in.
-   */
-  readonly held?: boolean;
-}
-
-/** What `fitStack` takes besides the input. */
-export interface FitOptions {
-  /**
-   * The fit the stack had before. While the forms it chose still fit, they are kept: a change of `used` ages alone (a press
-   * on a header) reshapes nothing. Ages decide only who gives way anew (the length shrank, an item was added or opened),
-   * and room that came back is used, but growing never re-ranks: the fresh fit is taken when the stack got wider across;
-   * otherwise room comes back by undoing the give-way history (`StackFit.steps`, carried on from fit to fit) from its
-   * last step: a batch that went into the » menu together comes out together, an item goes back to the nearest earlier
-   * form the stack fits with (the last item out of the menu takes the » entry with it), and the first step that can't
-   * be undone stops all growth. Growing back is exactly the reverse of giving way, the menu included: at every length
-   * the way back holds what the way down held, whatever presses changed the ages since; an item made `kept` after its
-   * step comes back in step order, it doesn't jump ahead. A `previous` without a history
-   * (built by hand, or by an older version) grows the old way: a fresh fit that is a pure gain, else the item that gave
-   * way most recently (highest rank, then `kept`, the newest used, the earlier in the stack) first, menu items out only
-   * while that keeps the order.
-   * One px of room moves nothing. Results under `previous` depend on history: a shrink then a grow may end at another
-   * arrangement than a fresh solve of the same input, and more room never undoes a growth along successive solves.
-   * Growing back is meant for stacks of up to about 50 items (60 small menu items take about 9 ms; the cost grows with
-   * about the cube of the count). Items it doesn't know start from their largest form; an item whose `from` went down
-   * since (a panel opened), or whose form at the kept index is of another kind, starts over. A form that was only
-   * re-measured keeps its place: smaller, it frees room that grows the kept forms; larger, it gives way from the kept
-   * forms.
-   *
-   * Not covered: a lowered `cross.min` (or any change of the forms' cross sizes) doesn't bring a form back under
-   * `previous`. After changing cross sizes, solve once without `previous`.
-   */
-  readonly previous?: StackFit;
 }
