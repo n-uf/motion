@@ -5,8 +5,8 @@
  *
  * - The median call is worth 22 to 28 solves, alone or with three busy processes to a core. The bound of 40 catches a drag
  *   that does its work twice (49), on any machine.
- * - The 95th percentile is 50 to 65 alone and up to 160 on such a machine, since one interrupted `targets()` call spikes its
- *   ratio. The bound of 250 catches a window kind whose drags get several times slower, not a small slowdown.
+ * - The 95th percentile is 50 to 65 alone and up to 160 on such a machine, since a call interrupted on all three passes
+ *   spikes its ratio. The bound of 250 catches a window kind whose drags get several times slower, not a small slowdown.
  * - What slows `solve` slows both and leaves the ratios as they are: the bound in milliseconds is for that. It is wide too (2
  *   to 3 ms on a laptop, 9 to 13 on a loaded runner).
  *
