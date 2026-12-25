@@ -61,7 +61,7 @@ export {
 } from "./model";
 export { anchorName, declaresFloatSizes, floatOrientOf, floatSizeOf, heldRect, isAnchoredKeepClear, isOutsideSideBar, isSideBar, isSideColumn, railDrawn, railModeOf, sideColumnCap, zoneTakes, zonesTaking } from "./helpers";
 /** Whether an edge takes a kind anywhere: its `accepts` lists it and some zone takes it (the test drop targets ask). */
-export { edgeTakes, namesZone, zoneIn } from "./helpers";
+export { edgeTakes, namesZone, zoneIn, type ZoneDecl } from "./helpers";
 export { solve } from "./solve";
 export { dividers, resetBetween, resetLengths, resizeBetween, type DockDivider } from "./dividers";
 export {
@@ -90,4 +90,4 @@ export { refusalTargets, refusals, reservedRect, stops, targets, type DropResult
 export { HATCH_EDGE, HATCH_END, lanes, SPOT_PITCH, type DockLane, type DockMark, type DockLaneOptions, type EmptyLanes, type LaneRefusal, type LaneSlide, type DockSpot, type DockRegions } from "./lanes";
 export { type DockGrab, type DockGrabForm, type DockGrabNote, type DockGrabPlace } from "./grab";
 export { dockDrag, type DockAfter, type DockDrag, type DockGuideFrame, type DockGuideRef, type DockHeld, type DockLaneMark } from "./drag";
-export { parseTargetId, placeTargetId, targetId, virtualEdgeId, type TargetIdParts } from "./targets";
+export { parseTargetId, placeTargetId, targetId, virtualEdgeId, type ColumnSide, type PlaceLike, type TargetIdParts } from "./targets";

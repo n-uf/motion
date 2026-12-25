@@ -24,4 +24,4 @@ export {
   SWIPE_MOUSE_EVENT,
   SWIPE_PAGES_ATTRIBUTE,
 } from "./src/browser/paged-swipe-on";
-export type { PagedSwipeOn, PagedSwipeOnOptions, SwipeElement, SwipeEventTarget, SwipeHost, SwipeMouseDetail } from "./src/browser/paged-swipe-on";
+export type { PagedSwipeOn, PagedSwipeOnOptions, SwipeElement, SwipeEventTarget, SwipeHost, SwipeListener, SwipeMouseDetail } from "./src/browser/paged-swipe-on";

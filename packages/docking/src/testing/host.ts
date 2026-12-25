@@ -151,7 +151,7 @@ export function resizeStep(state: DockState, start: DockState, layout: DockLayou
 }
 
 /** What the in-memory host knows about a drag in progress. */
-interface HostDrag {
+export interface HostDrag {
   readonly item: string;
   /** False between the press and the lift. */
   readonly lifted: boolean;

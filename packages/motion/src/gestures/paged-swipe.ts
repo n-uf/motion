@@ -131,7 +131,8 @@ export interface PagedSwipeContext {
 /** The context before the host has said anything. */
 export const PAGED_SWIPE_EMPTY_CONTEXT: PagedSwipeContext = { hasPrev: false, hasNext: false, size: null, blocked: false, scrolledAt: null };
 
-interface Base {
+/** What every phase of a {@link PagedSwipeState} carries. */
+export interface PagedSwipeBase {
   readonly context: PagedSwipeContext;
   /** −1 to 1; negative towards `prev`. */
   readonly progress: number;
@@ -140,14 +141,14 @@ interface Base {
 
 /** The paged swipe's state. Every phase has a way back to `idle`. */
 export type PagedSwipeState =
-  | (Base & {
+  | (PagedSwipeBase & {
       readonly phase: "idle";
       /** The last wheel sample of the current run (null: none, or the run went idle). */
       readonly lastWheel: number | null;
       /** This wheel run broke the arming rules (or committed): it cannot arm until the wheel is idle `idle`. */
       readonly claimed: boolean;
     })
-  | (Base & {
+  | (PagedSwipeBase & {
       readonly phase: "armed";
       readonly input: SwipeInput;
       /** Where the pointer went down (`touch` or `mouse`). */
@@ -157,7 +158,7 @@ export type PagedSwipeState =
       readonly cross: number;
       readonly last: number;
     })
-  | (Base & {
+  | (PagedSwipeBase & {
       readonly phase: "tracking";
       readonly input: SwipeInput;
       readonly origin: { readonly x: number; readonly y: number };
@@ -175,7 +176,7 @@ export type PagedSwipeState =
        */
       readonly samples?: ReadonlyArray<ReleaseSample>;
     })
-  | (Base & {
+  | (PagedSwipeBase & {
       readonly phase: "settling";
       readonly input: SwipeInput;
       readonly outcome: "commit" | "cancel";
@@ -191,7 +192,7 @@ export type PagedSwipeState =
       /** The samples it was read from (empty when the swipe gave way). Always set by the reducer, like `releaseVelocity`. */
       readonly samples?: ReadonlyArray<ReleaseSample>;
     })
-  | (Base & { readonly phase: "lockout"; readonly until: number; readonly lastWheel: number });
+  | (PagedSwipeBase & { readonly phase: "lockout"; readonly until: number; readonly lastWheel: number });
 
 /** Events of the paged swipe. `t` is the clock time in ms. */
 export type PagedSwipeInput =

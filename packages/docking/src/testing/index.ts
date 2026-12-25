@@ -1,7 +1,6 @@
 /**
  * @n-uf/docking/testing: the conformance rows for the dock state and the runner that plays them, so an integrating
- * app's test suite and the lab run the same rows; the landing rows and their runner; and `AssertLanding`, a type-level
- * check that docking's regions are what `@n-uf/motion/drag`'s landing model reads.
+ * app's test suite and the lab run the same rows; and the landing rows and their runner.
  *
  * A row (`CaseRow`) is plain data: a `DockState`, the `settings` it runs at, the `gestures` a user makes, and the layout (and
  * DOM) expected after them. `runCase(row, host)` plays one on a `CaseHost` (`load`, `perform`, `layout`, and optionally
@@ -31,7 +30,7 @@ import { WINDOW_ROWS } from "./rows-windows";
 import { withDocks } from "./docks";
 import type { CaseGroup, CaseRow } from "./types";
 
-export { createReferenceHost, END_REACH, LIFT_THRESHOLD, resizeStep, resolvePlace, withRefusals, type AimArea, type ReferenceHost, type ReferenceHostOptions } from "./host";
+export { createReferenceHost, END_REACH, LIFT_THRESHOLD, resizeStep, resolvePlace, withRefusals, type AimArea, type HostDrag, type ReferenceHost, type ReferenceHostOptions } from "./host";
 export { defaultItemSelector, layoutIssues, runCase, runCaseAsync, runCases, runCasesAsync } from "./run";
 export { g } from "./gestures";
 export { idRenames, mapGesture, mapLayout, mapPlace, mapState, mapStored, type IdMap, type Rename } from "./ids";
@@ -58,7 +57,6 @@ export {
   type LandingRegionName,
   type LandingRule,
 } from "./landing";
-export type { AssertGeometry, AssertLanding } from "./landing-check";
 export type { AsyncCaseHost, CaseGroup, CaseHost, CaseRequires, CaseResult, CaseRow, CaseSettings, Checkpoint, DomCheck, DomRoot, EdgeExpect, Gesture, GestureType, ItemExpect, LayoutExpect, PickCandidate, PickRule, StoredExpect } from "./types";
 
 /**
