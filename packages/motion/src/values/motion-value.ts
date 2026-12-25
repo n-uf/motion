@@ -1,7 +1,7 @@
-import type { FrameInfo, FrameLoop, Phase } from "../clock/frame-loop";
+import type { FrameInfo, FrameLoop, Phase } from "../clock";
 import type { Animatable, Widen } from "../shapes";
 import { shapeEquals } from "../shapes";
-import { batch, effect, signal, untracked, type ReadonlySignal, type Signal } from "../signals/signals";
+import { batch, effect, signal, untracked, type ReadonlySignal, type Signal } from "../signals";
 import type { Animator } from "./animator";
 import { createSettle, type Settle, type SettleConfig } from "./settle";
 import { createSpring, type Spring, type SpringConfig } from "./spring";

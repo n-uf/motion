@@ -1,7 +1,7 @@
-import type { FrameInfo, FrameLoop, Phase } from "../clock/frame-loop";
+import type { FrameInfo, FrameLoop, Phase } from "../clock";
 import type { Rect } from "../shapes";
-import { popIn, reveal, type PopIn, type RevealFrame } from "../values/reveal";
-import { createSettle, SETTLE_TEMPO, translateSettle, type Settle } from "../values/settle";
+import { translateSettle } from "../translate";
+import { createSettle, popIn, reveal, SETTLE_TEMPO, type PopIn, type RevealFrame, type Settle } from "../values";
 
 /**
  * What a {@link Drawable} draws on a frame: where the item is drawn, the box its content is laid out in, how to draw

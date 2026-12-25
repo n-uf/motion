@@ -1,4 +1,4 @@
-import type { ClockPort } from "../clock/port";
+import type { ClockPort } from "../clock";
 
 /**
  * The parts of a browser global this adapter uses. Typed here instead of

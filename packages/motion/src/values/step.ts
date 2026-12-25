@@ -1,5 +1,6 @@
 import type { Animatable, Layout } from "../shapes";
 import { layoutOf, makeValue, sameLayout, writeComponents } from "../shapes";
+import type { Translatable } from "../translate";
 import type { Animator } from "./animator";
 
 /**
@@ -18,7 +19,7 @@ export function criticalStep(w: number, e: number, d0: number, v0: number, t: nu
  * and target), its shape check, the rest test of a step, jump and snap. Each one adds only its own law: `begin` (what a
  * step works out once), `advance` (one component over `t` seconds) and `rests` (when a component counts as arrived).
  */
-export abstract class ComponentAnimator implements Animator<Animatable> {
+export abstract class ComponentAnimator implements Animator<Animatable>, Translatable {
   readonly layout: Layout;
   readonly x: Float64Array;
   readonly v: Float64Array;
@@ -82,10 +83,6 @@ export abstract class ComponentAnimator implements Animator<Animatable> {
     this.settled = true;
   }
 
-  /**
-   * Move the value and the target together by `by` (the same shape): the same motion written from another origin. The
-   * velocity and whether it is at rest are kept.
-   */
   translate(by: Animatable): void {
     this.check(by, "the offset");
     const d = new Float64Array(this.x.length);
