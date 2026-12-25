@@ -5,6 +5,10 @@ Versions are calendar versions, `YY.M.R` (year, month of the release, counter wi
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.23
+
+- **Removed:** the deprecated exports from `@n-uf/placement/tiling`: `layoutSplit` (use `layoutSplitTree(tree, area, options).panes`) and the conformance re-exports (`tilingConformance`, `tilingHitConformance`, `tilingSubjects`, `TILING_PROPERTIES`, `TILING_HIT_PROPERTIES`, `TilingConformance`, `TilingHitConformance`, `TilingProperty`, `TilingHitProperty`, which live on `@n-uf/placement/testing`).
+
 ## 26.12.22
 
 - **Internal:** `FORM_KIND_TRAITS` has no prototype, so a kind named like an object's own property (`"constructor"`, `"toString"`, `"__proto__"`) looks up as `undefined`, as any kind it doesn't list.

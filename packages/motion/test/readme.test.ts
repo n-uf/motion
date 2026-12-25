@@ -3,15 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 import {
   computed,
   createFrameLoop,
-  createPagedSwipe,
-  createRecognizer,
-  NO_MODIFIERS,
   effect,
   settleValue,
   signal,
   springValue,
 } from "../index";
 import { createDragIntent, type DragTarget } from "../src/drag";
+import { createPagedSwipe, createRecognizer, NO_MODIFIERS } from "../src/gestures";
 import { createLayoutMotion, holdItem } from "../src/layout";
 import { createFakeClock } from "../src/testing";
 

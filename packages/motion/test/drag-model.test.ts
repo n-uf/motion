@@ -70,13 +70,12 @@ describe("DragModel", () => {
 });
 
 describe("names beside the root's", () => {
-  it("shapeEquals is in ./values, the fake clock in ./testing, each the same function", async () => {
-    // (The root's own are deprecated, and still there in this release.)
+  it("shapeEquals is in ./values, the fake clock in ./testing, and neither is on the root", async () => {
     const root: Record<string, unknown> = await import("../index");
     expect(values.shapeEquals).toBe(shapes.shapeEquals);
-    expect(root.shapeEquals).toBe(values.shapeEquals);
+    expect(root.shapeEquals).toBeUndefined();
     expect(testing.createFakeClock).toBe(clock.createFakeClock);
-    expect(root.createFakeClock).toBe(testing.createFakeClock);
+    expect(root.createFakeClock).toBeUndefined();
     expectTypeOf<testing.FakeClock>().toEqualTypeOf<clock.FakeClock>();
     expectTypeOf<testing.FakeClockOptions>().toEqualTypeOf<clock.FakeClockOptions>();
   });

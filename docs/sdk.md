@@ -20,7 +20,7 @@ How to read the listings:
 
 | Entry | Purpose |
 | --- | --- |
-| [`@n-uf/motion`](#n-ufmotion) | Everything host-free in one import: every export of `/clock`, `/signals`, `/values`, `/gestures`, `/drag` and `/layout`, plus the one below. |
+| [`@n-uf/motion`](#n-ufmotion) | The host-free motion core in one import: `/clock` (without the fake clock), `/signals`, `/values` (without `shapeEquals`), `/layout`, and the shared shapes. |
 | [`@n-uf/motion/clock`](#n-ufmotionclock) | Time: the clock port, the fake clock, the frame loop with its phases, and the frame coalescer. |
 | [`@n-uf/motion/signals`](#n-ufmotionsignals) | Reactive values for a host that wants them: `signal`, `computed`, `effect`, `batch`. |
 | [`@n-uf/motion/values`](#n-ufmotionvalues) | Values that animate: the animator interface, springs, tweens, the settle curve, easing, `reveal`, `popIn`, and `motionValue` on a frame loop. |
@@ -45,15 +45,7 @@ How to read the listings:
 
 ### `@n-uf/motion`
 
-Everything host-free in one import: every export of `/clock`, `/signals`, `/values`, `/gestures`, `/drag` and `/layout`, `shapeEquals` (of `/values`) included.
-
-Deprecated here, and to leave the root in a later release: everything of `/gestures` and `/drag` (import it from there), `createFakeClock`, `FakeClock` and `FakeClockOptions` (from `/testing` or `/clock`), and `shapeEquals` (from `/values`).
-
-Functions:
-
-```ts
-shapeEquals(a: Animatable, b: Animatable): boolean
-```
+The host-free motion core in one import: every export of `/clock` (except `createFakeClock`, `FakeClock` and `FakeClockOptions`), `/signals`, `/values` (except `shapeEquals`) and `/layout`, plus the shared shapes (`Animatable`, `Point`, `Rect`, `Vector`, `Widen`, `ModifierKey`). Gestures, drag, testing (with the fake clock) and browser are imported from their own entries.
 
 ### `@n-uf/motion/clock`
 
@@ -973,8 +965,6 @@ interface WrapSpec { widths: number[]; row: number; gap?: number; lead?: number 
 
 Panes that divide an area: order layouts, the split tree, the drop rules and regions, and a tiling drag (`tilingDrag`: its layout half and its hit half, and its adapter). `splitSolver` and `orderSolver` are the two models for `placementDrag` of `/solver`. A split tree folds in `layoutSplitTree`, and in the changes, the drag and the conformance runs that lay it out with it; `splitNeed`, `splitLeast` and `dropFits` throw when their options hold a `fold` (`undefined` is none).
 
-Deprecated here, and gone in the next release: `layoutSplit` (`layoutSplitTree(…).panes`), and `tilingConformance`, `tilingHitConformance`, `tilingSubjects`, `TILING_PROPERTIES`, `TILING_HIT_PROPERTIES` and their types, which are on [`@n-uf/placement/testing`](#n-ufplacementtesting).
-
 Functions:
 
 ```ts
@@ -986,7 +976,6 @@ giveWay<K>(panes: K[], layout: (kept: K[]) => ReadonlyMap<K, Rect>, min: (pane: 
 grid<K>(panes: K[], area: Rect, options?: TileOptions): Map<K, Rect>
 layOutChange<T, K>(tree: T, before: ReadonlyMap<K, Rect>, options: TilingChangeOptions<T, K>, judged?: TilingChangeJudged<K>): TilingChange<T, K>
 layOutExpand<T, K>(tree: T, collapsed: ReadonlyMap<K, TilingCollapsed>, options: TilingChangeOptions<T, K>): TilingExpand<T, K>
-layoutSplit<K>(tree: Split<K> | null, area: Rect, options?: FoldingSplitOptions<K>): Map<K, Rect>
 layoutSplitTree<K>(tree: Split<K> | null, area: Rect, options?: FoldingSplitOptions<K>): SplitLayout<K>
 masterCount(count: number | undefined, n: number): number
 masterRatio(v: number | undefined): number
@@ -1009,10 +998,7 @@ splitPane<K>(tree: Split<K> | null, at: K | null, pane: K, side?: Side): Split<K
 splitSolver<T, K>(options: TilingDragOptions<T, K>, zones?: SplitZoneOptions<K>): PlacementSolver<T, K, SplitPlace<K>, SplitPlacementLayout<K>, TilingRefusal<K>>
 splitTreeOps<K>(options?: SplitTreeOpsOptions<K>): TilingTree<StackedSplit<K>, K>
 swapPanes<K>(tree: Split<K> | null, x: K, y: K): Split<K> | null
-tilingConformance<T, K>(trees: Iterable<T>, options: TilingDragOptions<T, K>, limit?: number): TilingConformance
 tilingDrag<T, K>(tree: T, subject: TilingSubject<K>, options: TilingDragOptions<T, K>): TilingDrag<T, K>
-tilingHitConformance<T, K>(trees: Iterable<T>, options: TilingDragOptions<T, K>, hitOptions?: TilingHitOptions<K>, limit?: number): TilingHitConformance
-tilingSubjects<T, K>(tree: T, options: Pick<TilingDragOptions<T, K>, "ops">): TilingSubject<K>[]
 ```
 
 Constants:
@@ -1021,8 +1007,6 @@ Constants:
 const PANE_REGION_DEFAULTS: Required<Omit<PaneRegionOptions, "centerX" | "centerY" | "paneCenter" | "sides">>
 const PANE_SIDES: Side[]
 const TILING_HIT_DEFAULTS: { edge: number; travel: number; cap: number; neighborSwap: number; }
-const TILING_HIT_PROPERTIES: ["fixed-map", "zone-rule", "stillness", "hold-measures", "one-pass", "existence", "lift-equals-home", "shown-under-pointer", "shown-equals-…
-const TILING_PROPERTIES: ["home-is-lift", "home-is-the-gap", "home-over-changed", "one-layout", "swap-exchanges", "swap-trades-slots", "swap-keeps-stack-mates", "su…
 ```
 
 Types:
@@ -1088,7 +1072,6 @@ interface TilingChange<T, K> extends SplitLayout<K> { tree: T; short: TilingFit<
 interface TilingChangeJudged<K> { first?: readonly K[]; open?: readonly K[] }
 interface TilingChangeOptions<T, K> extends FoldingSplitOptions<K> { ops: Pick<TilingTree<T, K>, "split" | "ratios">; area: Rect; min: LeastSize<K> }
 interface TilingCollapsed { axis: Axis; length: number }
-interface TilingConformance { ok: boolean; failures: string[]; counts: Readonly<Record<"home-is-lift" | "home-is-the-gap" | "home-… }
 interface TilingDrag<T, K> {
   subject: TilingSubject<K>;
   lift: TilingLaidOut<T, K>;
@@ -1117,16 +1100,9 @@ interface TilingHit<T, K> {
   drawn(read: TilingHitRead<K>): TilingLaidOut<T, K>;
   release(read: TilingHitRead<K>): TilingAfter<T, K>;
 }
-interface TilingHitConformance {
-  ok: boolean;
-  failures: string[];
-  counts: Readonly<Record<"fixed-map" | "zone-rule" | "stillness" | "…;
-  reported: { swapsBeside: number; insertsMoveOthers: number; insertsMo…;
-}
 interface TilingHitFrame<T> { shown: T | null }
 interface TilingHitIntent<K> { tuning: { aimSpeed: number; dwell: number; switchHold: number; room…; placeOf: (target: TilingHitTarget<K>, point: Point, previous: string… }
 interface TilingHitOptions<K> extends SplitZoneOptions<K>, PlacementHitOptions { start?: "home" }
-type TilingHitProperty = (typeof TILING_HIT_PROPERTIES)[number]
 interface TilingHitRead<K> { held: TilingHeld<K> | null; refused: TilingHeld<K> | null; mark: TilingMark<K> | null; folded: TilingFolded<K> | null }
 type TilingHitRegions = Pick<PaneRegionOptions, "center" | "centerX" | "centerY" | "centerMin" | "pixelRatio">
 interface TilingHitTarget<K> extends Target { pane: K; at: K; part?: string; home?: true }
@@ -1135,7 +1111,6 @@ interface TilingLaidOut<T, K> { tree: T; layout: ReadonlyMap<K, Rect>; splits: R
 type TilingMark<K> = { kind: "beside"; at: K; side: Side; rect: Rect; } | { kind: "swap"; at: K; rect: Rect; wash: Rect | null; } | { kind: "join"; at: K; rect: Rect; slot: Rect | null; }
 interface TilingMove<K> { pane: K; from: Rect; to: Rect }
 interface TilingPart { key: string; rect: Rect; slots?: Rect[] }
-type TilingProperty = (typeof TILING_PROPERTIES)[number]
 type TilingRefusal<K> = { code: "self" | "still" | "missing" | "folded" | "join" | "withheld"; } | TilingFit<K>
 type TilingSize = { kind: "half"; }
 type TilingStack<K> = PlacementStack<K>

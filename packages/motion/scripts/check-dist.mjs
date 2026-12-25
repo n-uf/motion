@@ -87,7 +87,7 @@ for (const entry of ENTRIES) {
 }
 if (existsSync(join(dist, "index.d.ts"))) {
   const dts = readFileSync(join(dist, "index.d.ts"), "utf8");
-  for (const name of ["createFrameLoop", "createFakeClock", "signal", "springValue", "createRecognizer", "createFrameCoalescer"]) {
+  for (const name of ["createFrameLoop", "signal", "springValue", "createLayoutMotion", "createFrameCoalescer"]) {
     if (!dts.includes(name)) problems.push(`index.d.ts: no ${name}`);
   }
 }

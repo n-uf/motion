@@ -6,7 +6,7 @@
  * The corpus: the stack tests' fixtures (`test/stack-fixture.ts`: panels, groups, bar groups) at a sweep of lengths on
  * both axes, a seeded set of random mixes (alone and refitted from their `previous`), stacks with asked lengths, and
  * for tiling a seeded set of split trees and pane lists. Per case: `fitStack`, the dividers and what `resizeBetween` /
- * `resetBetween` write, `stackGaps`, `cutEdges`, `fitFloat`, and for tiling `layoutSplit`, `layoutSplitTree` with every split named, the split edits, the pane
+ * `resetBetween` write, `stackGaps`, `cutEdges`, `fitFloat`, and for tiling `layoutSplitTree` (its panes and with every split named), the split edits, the pane
  * regions, `paneTargets`, `orderTargets`, the order layouts and a tiling drag's hit (the place on a fixed grid, both bases).
  *
  * Old commits: every call goes through `attempt` and every module through `load`, so a helper or export the old code
@@ -177,7 +177,7 @@ describe("record placement", () => {
     const regions = ["center", "top", "right", "bottom", "left"];
     for (const { id, tree } of trees) {
       for (const gap of [0, 6]) {
-        out.attempt("layout-split", `${id} gap ${gap}`, () => tile("layoutSplit")(tree, area, { gap }));
+        out.attempt("layout-split", `${id} gap ${gap}`, () => tile("layoutSplitTree")(tree, area, { gap }).panes);
       }
       // Every split named (every third a master split, its side and count taken from the tree's index and the split's), under
       // options that read a floor, a fixed length and a cross length: the geometry of each split, not only the panes.
@@ -237,7 +237,7 @@ describe("record placement", () => {
         };
       });
       out.attempt("pane-targets", id, () => {
-        const layout = tile("layoutSplit")(tree, area, { gap: 4 });
+        const layout = tile("layoutSplitTree")(tree, area, { gap: 4 }).panes;
         return tile("paneTargets")(layout, { except: tile("panesOf")(tree)[0] });
       });
     }

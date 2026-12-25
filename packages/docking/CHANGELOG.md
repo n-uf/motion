@@ -7,6 +7,10 @@ package, the docking model shipped as `@n-uf/placement/scene` and `/scene/cases`
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.23
+
+No changes in `@n-uf/docking`. Released in step with `@n-uf/motion` and `@n-uf/placement`, which share the version.
+
 ## 26.12.22
 
 - **Changed: `@n-uf/motion` is no longer a peer dependency.** It was an optional one, `^26.12.x`, a range that no 27.x

@@ -5,6 +5,21 @@ within the month), the same scheme as `@n-uf/hypr-tiling`.
 
 Unreleased entries live in `changes/` until a release joins them.
 
+## 26.12.23
+
+- **Removed:** the deprecated re-exports from `@n-uf/motion` root: everything of `/gestures` and `/drag`, the fake clock (`createFakeClock`, `FakeClock`, `FakeClockOptions`), and `shapeEquals`. Import them from `@n-uf/motion/gestures`, `@n-uf/motion/drag`, `@n-uf/motion/testing` (or `@n-uf/motion/clock`), and `@n-uf/motion/values`.
+- **Fixed:** a hold or a dwell no longer gets stuck when the host runs its timeout a fraction of a millisecond early. A
+  `createBrowserClock` timer now waits until `now()` has reached its time before it calls back (and `clearTimer` cancels
+  it during that wait too), and `createMachine` arms its deadline again when any clock wakes it early. A deadline that has
+  passed and whose event the reducer ignores is still not armed again. This covers `createTouchPress`,
+  `createDwellMachine` and `createPagedSwipe`.
+- **Fixed:** a tick at exactly the deadline always counts. The touch press, dwell and paged swipe reducers compared the
+  time held (`t - since`), which floating point can round to just under the wait; they now compare `t` with the same sum
+  as their deadline (`since + hold`, `since + dwell`, `last + idle`).
+- **Fixed:** `clearTimer` of `createBrowserClock` also cancels on a host whose `setTimeout` returns `undefined`.
+- **Docs:** `TouchPressConfig.lift` and `createTouchPress` say that the default `lift: 6` is for drags, and that a
+  stationary long press (one that opens a popover) should pass `lift: Number.POSITIVE_INFINITY`.
+
 ## 26.12.22
 
 - **Internal:** the source folders import each other through their index files only. No behavior, type or export change.

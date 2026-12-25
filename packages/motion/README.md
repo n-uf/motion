@@ -17,7 +17,7 @@ npm i @n-uf/motion
 
 | Entry | What it gives |
 |---|---|
-| `@n-uf/motion` | Everything host-free: all of `/clock`, `/signals`, `/values`, `/gestures`, `/drag` and `/layout`, and the shared value shapes (`Point`, `Rect`, `Vector`). |
+| `@n-uf/motion` | The host-free motion core: `/clock` (without the fake clock), `/signals`, `/values` (without `shapeEquals`), `/layout`, and the shared value shapes (`Point`, `Rect`, `Vector`). |
 | `@n-uf/motion/clock` | The frame loop (phases input, update, layout, write; a budget; stats), a fake clock for tests, and the frame coalescer. |
 | `@n-uf/motion/signals` | `signal`, `computed`, `effect`, `batch`: a change recomputes only what depends on it, and effects can run once per frame. Optional: nothing else needs them. |
 | `@n-uf/motion/values` | Springs, tweens and the settle curve, as motion values stepped by the loop (follow one with `subscribe`); `reveal` and `popIn`; easing functions. |
@@ -27,7 +27,7 @@ npm i @n-uf/motion
 | `@n-uf/motion/testing` | Frame-sampled checks of the motion rules (no overshoot, no jumps, held under the pointer), for tests and browser specs, and the fake clock. |
 | `@n-uf/motion/browser` | Everything that touches a host: the clock on `requestAnimationFrame`, the reduced-motion media query, and the DOM writers (`domDrawable`, FLIP for DOM groups). |
 
-The core entries touch no DOM; importing several of them still gives one signal graph. Only `/testing` and `/browser` are not in the root.
+The core entries touch no DOM; importing several of them still gives one signal graph. `/gestures`, `/drag`, `/testing` and `/browser` are imported from their own entries.
 
 ## One frame
 
