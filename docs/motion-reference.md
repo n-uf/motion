@@ -43,7 +43,8 @@ one-shots they queued for that phase. A task queued for a later phase runs in
 the same frame; one queued for an earlier phase runs in the next.
 
 ```ts
-import { createFakeClock, createFrameLoop } from "@n-uf/motion";
+import { createFrameLoop } from "@n-uf/motion";
+import { createFakeClock } from "@n-uf/motion/clock";
 
 const clock = createFakeClock();
 const loop = createFrameLoop({ clock, budget: 8 });
@@ -72,7 +73,8 @@ of hanging. The graph algorithm is
 [bench/RESULTS.md](https://github.com/n-uf/motion/blob/main/packages/motion/bench/RESULTS.md) has the comparison behind that choice.
 
 ```ts
-import { computed, createFakeClock, createFrameLoop, effect, signal } from "@n-uf/motion";
+import { computed, createFrameLoop, effect, signal } from "@n-uf/motion";
+import { createFakeClock } from "@n-uf/motion/clock";
 
 const loop = createFrameLoop({ clock: createFakeClock() });
 const width = signal(800);
@@ -111,7 +113,8 @@ one-shot tasks: a target set in input, update or layout moves the value in
 the same frame, and `write` sees it.
 
 ```ts
-import { createFakeClock, createFrameLoop, springValue } from "@n-uf/motion";
+import { createFrameLoop, springValue } from "@n-uf/motion";
+import { createFakeClock } from "@n-uf/motion/clock";
 
 const clock = createFakeClock();
 const loop = createFrameLoop({ clock });
@@ -139,7 +142,8 @@ is never stretched.
 | `popIn(progress, from = 0.87)` | Opening and closing: a uniform scale about the center plus opacity. Drive `progress` with a settle on a number with `{ restDelta: 0.001 }` (the default 0.1 is for pixels) or a tween. |
 
 ```ts
-import { createFakeClock, createFrameLoop, settleValue } from "@n-uf/motion";
+import { createFrameLoop, settleValue } from "@n-uf/motion";
+import { createFakeClock } from "@n-uf/motion/clock";
 
 const clock = createFakeClock();
 const loop = createFrameLoop({ clock });
@@ -180,7 +184,8 @@ are a clock (any `ClockPort`), used for the long press. Hit testing and
 routing (what is under a point, who gets the gesture) are the host's.
 
 ```ts
-import { createFakeClock, createRecognizer } from "@n-uf/motion";
+import { createRecognizer } from "@n-uf/motion";
+import { createFakeClock } from "@n-uf/motion/clock";
 
 const clock = createFakeClock();
 const recognizer = createRecognizer({ timers: clock }, (g) => console.log(g.type));
@@ -193,7 +198,8 @@ recognizer.feed({ ...finger, type: "pointerup", buttons: 0, time: clock.now() })
 A paged swipe, its timers on a clock:
 
 ```ts
-import { createFakeClock, createPagedSwipe, NO_MODIFIERS } from "@n-uf/motion";
+import { createPagedSwipe, NO_MODIFIERS } from "@n-uf/motion";
+import { createFakeClock } from "@n-uf/motion/clock";
 
 const clock = createFakeClock();
 const swipe = createPagedSwipe({ clock });
@@ -231,7 +237,8 @@ drop targets) is the caller's layout.
 | `Drawable` | How an item reaches the screen: `layOut(box)`, `draw(frame)`. Any `{ layOut, draw }` works (a canvas, a test); the DOM one, `domDrawable`, is in `@n-uf/motion/browser` with `flip`. |
 
 ```ts
-import { createFakeClock, createFrameLoop } from "@n-uf/motion";
+import { createFrameLoop } from "@n-uf/motion";
+import { createFakeClock } from "@n-uf/motion/clock";
 import { createLayoutMotion, holdItem } from "@n-uf/motion/layout";
 
 const clock = createFakeClock();
@@ -252,7 +259,8 @@ console.log(panel.drawn); // { x: 0, y: 0, width: 200, height: 100 }
 A host that draws every item itself, once per frame:
 
 ```ts
-import { createFakeClock, createFrameLoop } from "@n-uf/motion";
+import { createFrameLoop } from "@n-uf/motion";
+import { createFakeClock } from "@n-uf/motion/clock";
 import { createLayoutMotion } from "@n-uf/motion/layout";
 
 const clock = createFakeClock();
