@@ -16,7 +16,8 @@
  * The arrangement a page declares (`Model`, demos/toolbar.ts: which groups sit in which bar and zone, floating or folded)
  * is the server's first frame; `dockStateOf` turns it into the dock state and `arrangementOf` reads one back.
  */
-import { readDockState, zoneIn, type DockEdge, type DockFloat, type DockItem, type DockState, type FloatAnchorAt } from "@n-uf/docking";
+import { zoneIn, type DockEdge, type DockFloat, type DockItem, type DockState, type FloatAnchorAt } from "@n-uf/docking";
+import { readDockState } from "@n-uf/docking/storage";
 import type { StackForm } from "@n-uf/placement/stack";
 import { HOSTS, ZONES, type Float, type Host, type Model } from "./toolbar";
 

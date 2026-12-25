@@ -3,8 +3,8 @@
  * free span after the other items; for drop room it counts at its natural length; dragged, it previews and lands at its
  * natural length and grows once placed.
  */
-import type { DockState } from "@n-uf/docking";
-import { solve, targets } from "@n-uf/docking";
+import { solve, type DockState } from "@n-uf/docking";
+import { targets } from "@n-uf/docking/drag";
 import { drive, hold, mid, through } from "./intent-presets";
 import { defaultState, put, type EdgeId } from "./model";
 import type { Docwin } from "./dock-state";

@@ -5,7 +5,8 @@
  * and is expected to be red until the rule lands: the page never fakes it.
  */
 import { center, contains, overlap, type Point, type Rect } from "@n-uf/placement";
-import { ZONES, floatOrientOf, floatSizeOf, liftItem, moveTo, orientFloat, parseTargetId, railModeOf, reservedRect, resizeEdge, targetId, targets, type Place, type DockState, type DockDrop, type DockLayout } from "@n-uf/docking";
+import { ZONES, floatOrientOf, floatSizeOf, liftItem, moveTo, orientFloat, railModeOf, resizeEdge, type Place, type DockState, type DockLayout } from "@n-uf/docking";
+import { parseTargetId, reservedRect, targetId, targets, type DockDrop } from "@n-uf/docking/drag";
 import { COL_MIN, DEFAULT_SIZE, MOVABLE, ages, defaultState, edgeOf, floating, isGroup, isSideEdge, put, type EdgeId, type ItemId } from "./model";
 import type { DragFeel, KindFeel } from "./feel";
 import { CODE_PRESETS } from "./code-presets";

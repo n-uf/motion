@@ -7,18 +7,16 @@
 import type { StackForm } from "@n-uf/placement/stack";
 import {
   closeItem,
-  dockDrag,
   foldItem,
   moveTo,
-  readDockState,
   solve,
-  storeDockState,
-  targets,
   type DockEdge,
   type DockItem,
   type DockState,
   type SideBarTemplate,
 } from "@n-uf/docking";
+import { dockDrag, targets } from "@n-uf/docking/drag";
+import { readDockState, storeDockState } from "@n-uf/docking/storage";
 
 const WIDTH = 1440;
 const HEIGHT = 800;

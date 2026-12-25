@@ -6,7 +6,8 @@
  * Each drop's `after` layout has the strip where its own content puts it, and a float fits against it there.
  */
 import { overlaps, type Rect } from "@n-uf/placement";
-import { dockDrag, solve, targets, type AnchoredKeepClear, type DockLayout, type DockState } from "@n-uf/docking";
+import { solve, type AnchoredKeepClear, type DockLayout, type DockState } from "@n-uf/docking";
+import { dockDrag, targets } from "@n-uf/docking/drag";
 import { same as sameRect } from "../shared/geometry";
 import type { Docwin } from "./dock-state";
 import { DEFAULT_SIZE, defaultState, floating } from "./model";

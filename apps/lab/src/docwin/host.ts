@@ -12,7 +12,8 @@
  */
 import { targetAt } from "@n-uf/motion/drag";
 import { center } from "@n-uf/placement";
-import { closeItem, dockHome, floatAt, foldItem, homeFor, markUsed, openItem, storeDockState, type DockState, type DockLayout } from "@n-uf/docking";
+import { closeItem, dockHome, floatAt, foldItem, homeFor, markUsed, openItem, type DockState, type DockLayout } from "@n-uf/docking";
+import { storeDockState } from "@n-uf/docking/storage";
 import { readDocwin } from "./store";
 import { END_REACH, LIFT_THRESHOLD, resizeStep, resolvePlace, withRefusals, type AsyncCaseHost, type CaseSettings, type DomRoot, type Gesture } from "@n-uf/docking/testing";
 import type { ItemId } from "./model";

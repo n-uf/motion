@@ -15,7 +15,8 @@
  */
 import type { Point, Rect } from "@n-uf/placement";
 import { LANDING_APPROACH } from "@n-uf/motion/drag";
-import { lanes, solve } from "@n-uf/docking";
+import { solve } from "@n-uf/docking";
+import { lanes } from "@n-uf/docking/drag";
 import { drive, hold, mid, through, type Key } from "./intent-presets";
 import { defaultState, GROUPS, type ItemId } from "./model";
 import { presetFrom } from "./one-preview-presets";

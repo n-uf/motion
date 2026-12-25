@@ -4,7 +4,7 @@
  * with, where the pointer held the item, the lane and the spot released on, the place that commits.
  */
 import type { Point, Rect } from "@n-uf/placement";
-import type { DockDrop, EmptyLanes } from "@n-uf/docking";
+import type { DockDrop, EmptyLanes } from "@n-uf/docking/drag";
 import type { ItemId } from "./model";
 
 /** The settings a drag's `lanes()` / `targets()` calls ran with (`DockLaneOptions`), as the window used them. */

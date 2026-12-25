@@ -5,7 +5,8 @@
  */
 import { targetAt, type DragKeys } from "@n-uf/motion/drag";
 import { clampInto, type Point, type Rect } from "@n-uf/placement";
-import { refusalTargets, type DockState, type DockDrop } from "@n-uf/docking";
+import type { DockState } from "@n-uf/docking";
+import { refusalTargets, type DockDrop } from "@n-uf/docking/drag";
 import { docking, drive, emptySpace, FRAME, hold, mid, sameRect, through, type Key } from "./intent-presets";
 import { defaultState, floating, put, railedState, type ItemId } from "./model";
 import type { Docwin, DragTrace } from "./dock-state";

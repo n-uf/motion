@@ -4,8 +4,8 @@
  * `refusals` at the window's sides; the document window is left as it is.
  */
 import { targetAt } from "@n-uf/motion/drag";
-import type { DockEdge, DockState, DockItem } from "@n-uf/docking";
-import { markUsed, moveTo, refusals, solve, stops, targets } from "@n-uf/docking";
+import { markUsed, moveTo, solve, type DockEdge, type DockState, type DockItem } from "@n-uf/docking";
+import { refusals, stops, targets } from "@n-uf/docking/drag";
 import { defaultState } from "./model";
 
 /** A case's verdict and the case itself, in the presets' shape (it needs no window). */

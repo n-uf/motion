@@ -3,7 +3,8 @@
  * window's size, which the DockState doesn't store. Reading goes through `readDockState(data, base)` over the default window at
  * the stored size, and never throws: what the library drops is listed.
  */
-import { readDockState, storeDockState, type DockState, type StoredDockState } from "@n-uf/docking";
+import type { DockState } from "@n-uf/docking";
+import { readDockState, storeDockState, type StoredDockState } from "@n-uf/docking/storage";
 import { DEFAULT_SIZE, defaultState } from "./model";
 
 export interface StoredDocwin {
