@@ -42,6 +42,18 @@
     "./popup": {
       "types": "./src/popup/index.ts",
       "default": "./src/popup/index.ts"
+    },
+    "./solver": {
+      "types": "./src/solver/index.ts",
+      "default": "./src/solver/index.ts"
+    },
+    "./strip": {
+      "types": "./src/strip/index.ts",
+      "default": "./src/strip/index.ts"
+    },
+    "./testing": {
+      "types": "./src/testing/index.ts",
+      "default": "./src/testing/index.ts"
     }
   },
   "publishConfig": {
@@ -64,6 +76,18 @@
       "./popup": {
         "types": "./dist/popup.d.ts",
         "default": "./dist/popup.js"
+      },
+      "./solver": {
+        "types": "./dist/solver.d.ts",
+        "default": "./dist/solver.js"
+      },
+      "./strip": {
+        "types": "./dist/strip.d.ts",
+        "default": "./dist/strip.js"
+      },
+      "./testing": {
+        "types": "./dist/testing.d.ts",
+        "default": "./dist/testing.js"
       },
       "./package.json": "./package.json"
     }

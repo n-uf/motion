@@ -1,8 +1,8 @@
 /** ./tiling, the gap rule: the gutter's middle sits at `extent * ratio`; a non-finite ratio is 0.5. */
 import { describe, expect, it } from "vitest";
 import type { Rect } from "../index";
-import { layoutSplit, type Split } from "../src/tiling";
-import { randomTree, seeded, unsound } from "./tiling-fixture";
+import type { Split } from "../src/tiling";
+import { layoutPanes as layoutSplit, randomTree, seeded, unsound } from "./tiling-fixture";
 
 const AREA: Rect = { x: 0, y: 0, width: 1000, height: 600 };
 const two = (extra: object = {}): Split<string> => ({ a: { pane: "a" }, b: { pane: "b" }, axis: "x", ...extra });

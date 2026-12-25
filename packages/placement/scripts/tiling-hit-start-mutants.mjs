@@ -1,5 +1,5 @@
 /**
- * Where a tiling hit's one hold starts (`TilingHitOptions.start`, src/tiling/hit.ts) and the cap the hit shows
+ * Where a tiling hit's one hold starts (`TilingHitOptions.start`, src/tiling/hit/) and the cap the hit shows
  * (`TilingHit.cap`), and their red controls: each mutant breaks one part of the rule, and a named assertion has to fail
  * on it. Run with the repository's mutant runner (scripts/mutants.mjs):
  *
@@ -9,10 +9,11 @@
  */
 import { startVitest } from "vitest/node";
 import { runMutants } from "../../../scripts/mutants.mjs";
+import { placed } from "./placed.mjs";
 
 const HIT = "test/tiling-hit.test.ts";
 const FRAME = "test/tiling-fold-strip-frame.test.ts";
-const hit = "src/tiling/hit.ts";
+const hit = "src/tiling/hit";
 
 const MUTANTS = [
   {
@@ -36,9 +37,9 @@ const MUTANTS = [
   {
     n: 4,
     what: "hit cap: the hit shows the default cap, not the one it resolved",
-    patches: [[hit, "    cap,\n    targets,", "    cap: TILING_HIT_DEFAULTS.cap,\n    targets,"]],
+    patches: [[hit, "    cap: core.cap,\n", "    cap: 0.25,\n"]],
     by: [HIT, /cap: as given/, /the hit shows the cap it resolved/],
   },
 ];
 
-await runMutants({ startVitest, packagePath: "packages/placement", mutants: MUTANTS });
+await runMutants({ startVitest, packagePath: "packages/placement", mutants: placed(MUTANTS) });

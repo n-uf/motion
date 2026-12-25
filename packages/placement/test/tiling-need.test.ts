@@ -5,8 +5,8 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Rect } from "../index";
-import { layoutSplit, layoutSplitTree, splitNeed, type Split, type SplitOptions } from "../src/tiling";
-import { randomTree, seeded, unsound } from "./tiling-fixture";
+import { layoutSplitTree, splitNeed, type Split, type SplitOptions } from "../src/tiling";
+import { layoutPanes as layoutSplit, randomTree, seeded, unsound } from "./tiling-fixture";
 
 const leaf = <K>(pane: K): Split<K> => ({ pane });
 const pair = (extra: object = {}): Split<string> => ({ a: leaf("a"), b: leaf("b"), axis: "x", ...extra });

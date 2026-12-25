@@ -1,6 +1,6 @@
 /**
  * One split's decision: given its extent, its gutter, its stored ratio and what each side needs, how long each side
- * is along the split, and the ratio in effect. `layoutSplit` makes it for every split; a host that draws or stores a
+ * is along the split, and the ratio in effect. `layoutSplitTree` makes it for every split; a host that draws or stores a
  * split itself makes the same one. See docs/placement.md, Entry: tiling.
  */
 

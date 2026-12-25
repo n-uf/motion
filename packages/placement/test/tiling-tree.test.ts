@@ -1,8 +1,8 @@
 /** ./tiling, a split's gutter and identity: the handle, a split's own gap, ids and `layoutSplitTree`. */
 import { describe, expect, it } from "vitest";
 import { overlap, type Rect } from "../index";
-import { layoutSplit, layoutSplitTree, type Split } from "../src/tiling";
-import { randomTree, seeded } from "./tiling-fixture";
+import { layoutSplitTree, type Split } from "../src/tiling";
+import { layoutPanes as layoutSplit, randomTree, seeded } from "./tiling-fixture";
 
 const AREA: Rect = { x: 0, y: 0, width: 1000, height: 600 };
 const leaf = <K>(pane: K): Split<K> => ({ pane });
@@ -63,10 +63,9 @@ describe("split ids and layoutSplitTree", () => {
     expect([splits.get("w")!.axis, splits.get("w")!.ratio]).toEqual(["y", 0.5]);
   });
 
-  it("layoutSplit is its panes, and a split with no id is not reported", () => {
+  it("a split with no id is not reported, and an empty tree is an empty layout", () => {
     const plain: Split<number> = { a: leaf(1), b: leaf(2) };
     expect(layoutSplitTree(plain, AREA).splits.size).toBe(0);
-    expect(layoutSplitTree(tree, AREA, { gap: 6 }).panes).toEqual(layoutSplit(tree, AREA, { gap: 6 }));
     expect(layoutSplitTree(null, AREA)).toEqual({ panes: new Map(), splits: new Map(), spines: new Map(), folds: [] });
   });
 

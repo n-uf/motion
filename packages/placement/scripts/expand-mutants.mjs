@@ -1,5 +1,5 @@
 /**
- * An expand (src/tiling/change.ts `layOutExpand`, the order of claims in src/tiling/layout.ts) and its red controls:
+ * An expand (src/tiling/change.ts `layOutExpand`, the order of claims in src/tiling/layout/) and its red controls:
  * "An expand draws the layout as stored" and its exception. Each mutant breaks one part of the rule, and a named
  * assertion has to fail on it. Run with the repository's mutant runner (scripts/mutants.mjs):
  *
@@ -9,11 +9,12 @@
  */
 import { startVitest } from "vitest/node";
 import { runMutants } from "../../../scripts/mutants.mjs";
+import { placed } from "./placed.mjs";
 
 const EXPAND = "test/tiling-expand.test.ts";
 const change = "src/tiling/change.ts";
-const layout = "src/tiling/layout.ts";
-const fold = "src/tiling/fold-plan.ts";
+const layout = "src/tiling/layout";
+const fold = "src/tiling/fold-plan";
 /** The nearest-first solve's one line: the other side gives down to what it is owed and never grows. */
 const NEAREST = "const other = Math.max(Math.min(stored[ya ? 1 : 0], room - line), Math.min(owed, room), room - most);";
 
@@ -136,4 +137,4 @@ const MUTANTS = [
 ];
 
 // The file runs whole for every mutant (no `property`): each names the assertion that has to fail, wherever it sits.
-await runMutants({ startVitest, packagePath: "packages/placement", mutants: MUTANTS });
+await runMutants({ startVitest, packagePath: "packages/placement", mutants: placed(MUTANTS) });

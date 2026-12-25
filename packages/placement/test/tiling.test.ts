@@ -5,7 +5,6 @@ import {
   columns,
   dropOnPane,
   grid,
-  layoutSplit,
   masterStack,
   orderTargets,
   paneRegion,
@@ -19,7 +18,7 @@ import {
   type Split,
 } from "../src/tiling";
 import { shuffle } from "./stack-fixture";
-import { same } from "./tiling-fixture";
+import { layoutPanes as layoutSplit, same } from "./tiling-fixture";
 
 const AREA: Rect = { x: 10, y: 20, width: 900, height: 600 };
 const REGIONS: readonly PaneRegion[] = ["center", "top", "right", "bottom", "left"];

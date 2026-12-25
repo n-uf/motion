@@ -1,8 +1,8 @@
 /** ./tiling, the fit rule of a drop: `dropFits`, both panes at least min in a layout the host already projected. */
 import { describe, expect, it } from "vitest";
 import { EPS, type Rect, type Side } from "../index";
-import { dropFits, dropOnPane, layoutSplit } from "../src/tiling";
-import { randomTree, seeded, uniform } from "./tiling-fixture";
+import { dropFits, dropOnPane } from "../src/tiling";
+import { layoutPanes as layoutSplit, randomTree, seeded, uniform } from "./tiling-fixture";
 
 const AREA: Rect = { x: 0, y: 0, width: 1000, height: 600 };
 const projected = (entries: readonly [string, number, number][]): Map<string, Rect> => new Map(entries.map(([k, width, height]) => [k, { x: 0, y: 0, width, height }]));

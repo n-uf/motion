@@ -1,8 +1,8 @@
-/** ./tiling, minimum floors and fixed lengths: the options of `layoutSplit` and `layoutSplitTree` read per split. */
+/** ./tiling, minimum floors and fixed lengths: the options of `layoutSplitTree` read per split. */
 import { describe, expect, it } from "vitest";
 import type { Rect } from "../index";
-import { layoutSplit, layoutSplitTree, type Split } from "../src/tiling";
-import { fitExtentBySearch, randomTree, seeded, unsound } from "./tiling-fixture";
+import { layoutSplitTree, type Split } from "../src/tiling";
+import { fitExtentBySearch, layoutPanes as layoutSplit, randomTree, seeded, unsound } from "./tiling-fixture";
 
 const AREA: Rect = { x: 0, y: 0, width: 1000, height: 600 };
 const leaf = <K>(pane: K): Split<K> => ({ pane });

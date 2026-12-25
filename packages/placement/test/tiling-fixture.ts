@@ -1,9 +1,12 @@
 /** Shared helpers of the tiling tests: seeded random split trees and the checks every layout has to pass. */
 import { overlap, type Point, type Rect, type Side } from "../index";
-import { tilingDrag, type Split, type TilingBasis, type TilingDragOptions, type TilingHeld, type TilingHit, type TilingHitRead, type TilingHold, type TilingSubject } from "../src/tiling";
+import { layoutSplitTree, tilingDrag, type FoldingSplitOptions, type Split, type TilingBasis, type TilingDragOptions, type TilingHeld, type TilingHit, type TilingHitRead, type TilingHold, type TilingSubject } from "../src/tiling";
 import { seeded, shuffle } from "./stack-fixture";
 
 export { seeded };
+
+/** The rects of a split tree's panes, alone. */
+export const layoutPanes = <K>(tree: Split<K> | null, area: Rect, options?: FoldingSplitOptions<K>): Map<K, Rect> => layoutSplitTree(tree, area, options).panes;
 
 /** One least size for every pane, `n` px wide and high: the drop rules' `min` where every pane is alike. */
 export const uniform =

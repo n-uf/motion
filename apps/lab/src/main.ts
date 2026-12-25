@@ -20,7 +20,7 @@ import {
   columns,
   dropOnPane,
   grid,
-  layoutSplit,
+  layoutSplitTree,
   masterStack,
   orderTargets,
   paneRegion,
@@ -203,7 +203,7 @@ function layout(ids: readonly number[]): Map<number, Rect> {
 /** Dwindle's split tree (@n-uf/placement/tiling); a drop splits the window under the pointer on a side, or swaps. */
 let tree: Tree | null = null;
 
-const layoutTree = (node: Tree | null): Map<number, Rect> => layoutSplit(node, FULL_AREA(), { gap: GAP });
+const layoutTree = (node: Tree | null): Map<number, Rect> => layoutSplitTree(node, FULL_AREA(), { gap: GAP }).panes;
 
 /** The whole layout now: the tree in dwindle, the order elsewhere. */
 function baseLayout(): Map<number, Rect> {

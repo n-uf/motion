@@ -1,7 +1,7 @@
 /**
  * ./tiling, `layoutSplitTree` with a fold, as properties over seeded trees and by example: the same answer for the same
  * input; every rect inside the area, none overlapping; every pane once, open or on a spine; folds indexed outermost
- * first; where nothing folds, the layout without the fold; and the functions that take `SplitOptions` refuse a fold.
+ * first; where nothing folds, the layout without the fold; and what answers for a tree unfolded refuses a fold.
  * The examples name the planner's rules: a tie is broken at the middle, a split is judged at the length counted for it,
  * a kept split is drawn from its ratio on the needs its sides chose, and each kept split with an id is reported.
  */
@@ -15,9 +15,7 @@ import {
   panesOf,
   splitNeed,
   splitTreeOps,
-  tilingConformance,
   tilingDrag,
-  tilingHitConformance,
   type FixedLength,
   type StackedSplit,
   type TilingDragOptions,
@@ -28,6 +26,7 @@ import {
   type SplitLayout,
   type SplitOptions,
 } from "../src/tiling";
+import { tilingConformance, tilingHitConformance } from "../src/testing";
 import { shuffle } from "./stack-fixture";
 import { randomTree, seeded, uniform, unsound } from "./tiling-fixture";
 
@@ -164,12 +163,12 @@ describe("layoutSplitTree with a fold: properties over seeded trees", () => {
     }
   });
 
-  it("the functions that take SplitOptions give the same panes, and refuse a fold", () => {
+  it("the deprecated layoutSplit is layoutSplitTree's panes, a fold's too; splitNeed refuses a fold", () => {
     const area: Rect = { x: 0, y: 0, width: 800, height: 600 };
     for (const { tree, options, fold } of population(15, 100)) {
-      expect(layoutSplit(tree, area, options), "the same panes for the same options").toEqual(layoutSplitTree(tree, area, options).panes);
-      const withFold = { ...options, fold } as SplitOptions<number>;
-      expect(() => layoutSplit(tree, area, withFold), "layoutSplit refuses a fold").toThrow(/layoutSplit does not fold a split tree: use layoutSplitTree/);
+      const withFold: FoldingSplitOptions<number> = { ...options, fold };
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- the alias itself is under test until it goes
+      for (const o of [options, withFold]) expect(layoutSplit(tree, area, o), "layoutSplit: the same panes for the same options").toEqual(layoutSplitTree(tree, area, o).panes);
       expect(() => splitNeed(tree, "x", withFold), "splitNeed refuses a fold").toThrow(/splitNeed does not fold a split tree: use layoutSplitTree/);
     }
   });
@@ -260,10 +259,14 @@ describe("layoutSplitTree with a fold: by example", () => {
     expect(l.splits.get("s")!.ratio, "kept split drawn from the ratio: 0.8").toBe(0.8);
   });
 
-  it("a kept split's sides read net from the host's floor; with no floor, net is on", () => {
+  it("a kept split's sides read net as without the fold: from the host's floor; with no floor it is off, unless asked for", () => {
     const tree: Node = { id: "s", a: pane(0), b: pane(1), axis: "x", ratio: 0.02 };
     const floors = [[10, 10], [10, 10]] as const;
-    expect(box(lay(tree, 1000, 200, { floors, order: [0] }).panes.get(0)), "net on without a floor: raised to 5% of 1000").toEqual([0, 0, 50, 200]);
+    expect(box(lay(tree, 1000, 200, { floors, order: [0] }).panes.get(0)), "net off without a floor: the ratio's 20 px").toEqual([0, 0, 20, 200]);
+    const always = layoutSplitTree(tree, { x: 0, y: 0, width: 1000, height: 200 }, { ...optionsOf({ floors, order: [0] }), net: "always" });
+    expect(box(always.panes.get(0)), "net always: raised to 5% of 1000").toEqual([0, 0, 50, 200]);
+    const on = lay(tree, 1000, 200, { floors, order: [0], net: new Map() });
+    expect(box(on.panes.get(0)), "net on with a floor: raised to 5% of 1000").toEqual([0, 0, 50, 200]);
     const off = lay(tree, 1000, 200, { floors, order: [0], net: new Map([[tree.a, false]]) });
     expect(box(off.panes.get(0)), "net off by the host's floor: the ratio's 20 px").toEqual([0, 0, 20, 200]);
   });

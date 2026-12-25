@@ -6,8 +6,8 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Rect } from "../index";
-import { decideSplit, layoutSplit, layoutSplitTree, splitNeed, type FixedLength, type Split, type SplitOptions, type SplitSide } from "../src/tiling";
-import { fitExtentBySearch, seeded } from "./tiling-fixture";
+import { decideSplit, layoutSplitTree, splitNeed, type FixedLength, type Split, type SplitOptions, type SplitSide } from "../src/tiling";
+import { fitExtentBySearch, layoutPanes as layoutSplit, seeded } from "./tiling-fixture";
 
 type Dim = "x" | "y";
 type Node = Split<number>;

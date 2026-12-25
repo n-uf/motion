@@ -6,23 +6,20 @@
  */
 import type { Rect } from "../geometry";
 import type { Side } from "../side";
+import type { PlacementStack, PlacementSubject } from "../solver";
 import type { SplitFoldGeometry } from "./fold";
 import type { SplitGeometry } from "./layout";
 import type { Split } from "./split";
 
 /** A stack as the adapter reports it: its id, its members in order, and the member it is drawn as. */
-export interface TilingStack<K> {
-  readonly id: string;
-  readonly members: readonly K[];
-  readonly active: K;
-}
+export type TilingStack<K> = PlacementStack<K>;
 
 /**
  * What a drag moves: one pane (a member of a stack is torn out of it), or a whole stack, every member as one. A stack
  * subject carries the stack as the adapter reported it at the lift (`stackOf`), so the changes that place it after its
  * release (`beside`, `join`) have its members.
  */
-export type TilingSubject<K> = { readonly kind: "pane"; readonly pane: K } | { readonly kind: "stack"; readonly stack: TilingStack<K> };
+export type TilingSubject<K> = PlacementSubject<K>;
 
 /**
  * How a side drop sizes the split it makes. One kind today: the two panes take half each (the split `splitPane`

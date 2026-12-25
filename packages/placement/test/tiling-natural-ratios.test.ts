@@ -11,7 +11,6 @@ import type { Axis, Rect, Size } from "../index";
 import {
   decideSplit,
   layOutChange,
-  layoutSplit,
   layoutSplitTree,
   naturalRatios,
   panesOf,
@@ -28,7 +27,7 @@ import {
   type StackedSplit,
 } from "../src/tiling";
 import { shuffle } from "./stack-fixture";
-import { randomTree, seeded } from "./tiling-fixture";
+import { layoutPanes as layoutSplit, randomTree, seeded } from "./tiling-fixture";
 
 type Tree<K> = Split<K>;
 type Branch<K> = Exclude<Tree<K>, { readonly pane: K }>;

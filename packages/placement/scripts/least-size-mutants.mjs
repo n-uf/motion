@@ -1,5 +1,5 @@
 /**
- * Each pane's least size in a drag (src/tiling/change.ts, src/tiling/drag.ts) and its red controls: "A drop breaks no
+ * Each pane's least size in a drag (src/tiling/change.ts, src/tiling/split-solver/) and its red controls: "A drop breaks no
  * pane", "What can fit, does" and "The result holds still". Each mutant breaks one part of a rule, and a named
  * assertion has to fail on it. Run with the repository's mutant runner (scripts/mutants.mjs):
  *
@@ -9,12 +9,13 @@
  */
 import { startVitest } from "vitest/node";
 import { runMutants } from "../../../scripts/mutants.mjs";
+import { placed } from "./placed.mjs";
 
 const LEAST = "test/tiling-least-size.test.ts";
 const PLACE = "test/tiling-least-place.test.ts";
 const change = "src/tiling/change.ts";
-const layout = "src/tiling/layout.ts";
-const drag = "src/tiling/drag.ts";
+const layout = "src/tiling/layout";
+const drag = "src/tiling/split-solver";
 const drop = "src/tiling/drop.ts";
 
 const MUTANTS = [
@@ -112,8 +113,8 @@ const MUTANTS = [
     patches: [
       [
         drag,
-        "const changedTree = normalize(changed);",
-        'const changedTree = normalize(changed); if (held.kind === "beside") { const r = base.layout.get(held.at); const t = options.min(held.at, ops.split(changedTree)); const s = options.min(subjectKey, ops.split(changedTree)); const h = held.side === "left" || held.side === "right"; if (r && (h ? r.width < t.width + s.width : r.height < t.height + s.height)) return refused(held, { code: "fit", pane: held.at, dimension: h ? "width" : "height", needs: h ? t.width + s.width : t.height + s.height, gets: h ? r.width : r.height }); }',
+        "      if (changed === null) return null;\n",
+        '      if (changed === null) return null;\n      if (place.kind === "beside") { const r = base.layout.panes.get(place.at); const t = options.min(place.at, ops.split(changed)); const s = options.min(keyOf(drag.subject), ops.split(changed)); const h = place.side === "left" || place.side === "right"; if (r && (h ? r.width < t.width + s.width : r.height < t.height + s.height)) return refused({ code: "fit", pane: place.at, dimension: h ? "width" : "height", needs: h ? t.width + s.width : t.height + s.height, gets: h ? r.width : r.height }); }\n',
       ],
     ],
     by: [LEAST, /what can fit, does: a strip in a nested group takes a drop beside it/],
@@ -153,8 +154,8 @@ const MUTANTS = [
     patches: [
       [
         drag,
-        "{ ...withOrder(options, candidateOrder), ops, area, min: options.min }",
-        "{ ...withOrder(options, candidateOrder), ops, area, min: (pane: K) => options.min(pane, ops.split(tree)!) }",
+        "{ ...withOrder(options, order), ops, area: drag.area, min: options.min }",
+        "{ ...withOrder(options, order), ops, area: drag.area, min: (pane: K) => options.min(pane, ops.split(lift.state)!) }",
       ],
     ],
     by: [PLACE, /a least size by place: (pane \d+ keeps what it is owed|the refusal names)/],
@@ -164,7 +165,7 @@ const MUTANTS = [
     what: "a fold asks min afresh in each layout it makes (not once per tree)",
     patches: [
       [
-        "src/tiling/fold-plan.ts",
+        "src/tiling/fold-plan",
         "      ? { ...given, ...(given.min ? { min: askOnce(given.min) } : {}), ...(given.max ? { max: askOnceMax(given.max) } : {}) }",
         "      ? { ...given, ...(given.max ? { max: askOnceMax(given.max) } : {}) }",
       ],
@@ -174,4 +175,4 @@ const MUTANTS = [
 ];
 
 // The file runs whole for every mutant (no `property`): each names the assertion that has to fail, wherever it sits.
-await runMutants({ startVitest, packagePath: "packages/placement", mutants: MUTANTS });
+await runMutants({ startVitest, packagePath: "packages/placement", mutants: placed(MUTANTS) });

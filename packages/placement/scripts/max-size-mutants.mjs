@@ -1,6 +1,6 @@
 /**
  * Per-pane maximum size caps (`SplitOptions.max`, `SplitSide.max`, `SplitGeometry.caps` in
- * src/tiling/split-decision.ts, src/tiling/layout.ts, src/tiling/fold-plan.ts, src/tiling/fold-steps.ts) and their
+ * src/tiling/split-decision.ts, src/tiling/layout/, src/tiling/fold-plan/, src/tiling/fold-steps.ts) and their
  * red controls: each mutant breaks one part of a rule, and a named assertion in test/tiling-max-size.test.ts has to
  * fail on it. Run with the repository's mutant runner (scripts/mutants.mjs):
  *
@@ -10,11 +10,12 @@
  */
 import { startVitest } from "vitest/node";
 import { runMutants } from "../../../scripts/mutants.mjs";
+import { placed } from "./placed.mjs";
 
 const TEST_FILE = "test/tiling-max-size.test.ts";
 const decision = "src/tiling/split-decision.ts";
-const layout = "src/tiling/layout.ts";
-const foldPlan = "src/tiling/fold-plan.ts";
+const layout = "src/tiling/layout";
+const foldPlan = "src/tiling/fold-plan";
 const foldSteps = "src/tiling/fold-steps.ts";
 
 const MUTANTS = [
@@ -219,4 +220,4 @@ const MUTANTS = [
   },
 ];
 
-await runMutants({ startVitest, packagePath: "packages/placement", mutants: MUTANTS });
+await runMutants({ startVitest, packagePath: "packages/placement", mutants: placed(MUTANTS) });

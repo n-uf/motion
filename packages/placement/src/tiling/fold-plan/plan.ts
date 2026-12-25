@@ -1,51 +1,16 @@
 /**
- * The layout of a folding split tree: what folds, which side of each fold shows, and every rect, from one walk. Internal:
- * `layoutSplitTree` calls it when its options hold a `fold`.
- *
- * At each split, top-down, the walk weighs the ways to draw it with the count rule (src/tiling/fold-steps.ts): kept,
- * with each side laid out as its steps allow, or folded. It takes the way that keeps the most panes open on their fold
- * floors whichever side of every fold shows, and on a tie it stays open. Each side is then decided the same way in the
- * length counted for it. Once all is decided, the walk draws: a kept split from its ratio on the needs of the forms its
- * sides chose, as the split layout decides a split, so the boundary moves only as far as a side's need asks. Folded,
- * the side holding the first pane of the order stays open in the split's box less a spine and a gap, and the other side
- * becomes a spine on the edge where it sits. Nested folds on one edge share one rail.
- *
- * What folds depends on the tree, the area and the host's answers only: the order chooses which side of a fold shows,
- * and no ratio decides anything (a split is judged at the length its parent counted for it, not at the box a ratio
- * gave it).
+ * What folds in a split tree, decided top-down with the count rule, and what a walk that draws or solves the tree reads
+ * of it: the needs and caps the forms chose, a kept split laid out from its ratio, a folded split's open side. Internal:
+ * see ./index.
  */
-import type { Rect, Size } from "../geometry";
-import type { Axis, Side } from "../side";
-import type { SplitFold, SplitFoldGeometry } from "./fold";
-import { countRule, FoldSteps, leastKeeping, type FoldKept, type FoldStep } from "./fold-steps";
-import { aimNeeds, askOnce, askOnceMax, laySplitTree, leastOf, Needs, type AimedSplitOptions, type Branch, type FixedLength, type MinLength, type SplitGeometry, type SplitLayout } from "./layout";
-import { panesOf, type Split } from "./split";
-import { capPx } from "./split-decision";
-
-/** A length along each axis. */
-interface Lengths {
-  readonly x: number;
-  readonly y: number;
-}
-
-/**
- * What a node's box is known to measure whatever the ratios: the length counted for it (what its parent's decision
- * guarantees it) and the most it can measure (the area cut by the needs of what sits beside it).
- */
-interface Room {
-  readonly counted: Lengths;
-  readonly most: Lengths;
-}
-
-/** A rail open on one edge: the fold heading it (its index in `folds`), its box, and where the open side next to it starts. */
-interface OpenRail {
-  readonly fold: number;
-  readonly rect: Rect;
-  /** The open side's edge next to the rail: an x for a left or right rail, a y for a top or bottom one. */
-  readonly boundary: number;
-}
-
-export type OpenRails = Readonly<Partial<Record<Side, OpenRail>>>;
+import type { Rect, Size } from "../../geometry";
+import type { Axis, Side } from "../../side";
+import type { SplitFold } from "../fold";
+import { countRule, FoldSteps, leastKeeping, type FoldKept, type FoldStep } from "../fold-steps";
+import { aimNeeds, laySplitTree, leastOf, Needs, netOf, px, usable, type AimedSplitOptions, type Branch, type FixedLength, type MinLength, type SplitGeometry } from "../layout";
+import { panesOf, type Split } from "../split";
+import { capPx } from "../split-decision";
+import { foldBoxes, isPane, joinsRail, lengthOf, NO_RAILS, otherAxis, railBoundary, sideEdges, wholeRoom, withLength, type Lengths, type OpenRails, type Room } from "./geometry";
 
 /** One side of a folded split laid out as the open one: its box, its room and rails, and what the spine takes. */
 interface OpenLayout {
@@ -75,99 +40,10 @@ export type Decided<K> =
       readonly sides: Readonly<Record<"a" | "b", { readonly layout: OpenLayout; readonly decided: Decided<K> }>>;
     };
 
-type DecidedFold<K> = Extract<Decided<K>, { kind: "fold" }>;
+export type DecidedFold<K> = Extract<Decided<K>, { kind: "fold" }>;
 
-/** No rail open: an area's own edges. */
-export const NO_RAILS: OpenRails = {};
 const NONE: ReadonlySet<Side> = new Set<Side>();
 const EDGES: readonly Side[] = ["left", "right", "top", "bottom"];
-
-/** Px between two segments of one rail. */
-const SEGMENT_GAP = 2;
-
-/** Ratios this close are one. */
-const RATIO_EPSILON = 1e-9;
-
-/** A segment this close to the floor reaches it. */
-const FLOOR_EPSILON = 1e-9;
-
-const px = (v: number | undefined): number => (v !== undefined && Number.isFinite(v) && v > 0 ? v : 0);
-const usable = (v: number | undefined): v is number => v !== undefined && Number.isFinite(v) && v > 0;
-const otherAxis = (axis: Axis): Axis => (axis === "x" ? "y" : "x");
-const lengthOf = (rect: Rect, axis: Axis): number => (axis === "x" ? rect.width : rect.height);
-const isPane = <K>(node: Split<K>): boolean => "pane" in node || node.master !== undefined;
-const sideEdges = (axis: Axis): readonly [Side, Side] => (axis === "x" ? ["left", "right"] : ["top", "bottom"]);
-const nearPx = (a: number, b: number): boolean => Math.abs(a - b) <= 0.5;
-
-/** Whether a fold in `rect` with its spine on `edge` sits right against `rail`, along its whole length. */
-function joinsRail(rail: OpenRail, rect: Rect, edge: Side): boolean {
-  switch (edge) {
-    case "left":
-      return nearPx(rect.x, rail.boundary) && nearPx(rect.y, rail.rect.y) && nearPx(rect.height, rail.rect.height);
-    case "right":
-      return nearPx(rect.x + rect.width, rail.boundary) && nearPx(rect.y, rail.rect.y) && nearPx(rect.height, rail.rect.height);
-    case "top":
-      return nearPx(rect.y, rail.boundary) && nearPx(rect.x, rail.rect.x) && nearPx(rect.width, rail.rect.width);
-    case "bottom":
-      return nearPx(rect.y + rect.height, rail.boundary) && nearPx(rect.x, rail.rect.x) && nearPx(rect.width, rail.rect.width);
-  }
-}
-
-/** Where the open side next to a rail on `edge` starts, given that side's box. */
-function railBoundary(openRect: Rect, edge: Side): number {
-  switch (edge) {
-    case "left":
-      return openRect.x;
-    case "right":
-      return openRect.x + openRect.width;
-    case "top":
-      return openRect.y;
-    case "bottom":
-      return openRect.y + openRect.height;
-  }
-}
-
-/** The spine's and the open side's boxes in a folded split's `rect`. */
-function foldBoxes(rect: Rect, axis: Axis, edge: Side, spine: number, gap: number): { spineRect: Rect; openRect: Rect } {
-  if (axis === "x") {
-    const spineWidth = Math.max(0, Math.min(spine, rect.width));
-    const openWidth = Math.max(0, rect.width - spine - gap);
-    return edge === "left"
-      ? { spineRect: { x: rect.x, y: rect.y, width: spineWidth, height: rect.height }, openRect: { x: rect.x + rect.width - openWidth, y: rect.y, width: openWidth, height: rect.height } }
-      : { spineRect: { x: rect.x + rect.width - spineWidth, y: rect.y, width: spineWidth, height: rect.height }, openRect: { x: rect.x, y: rect.y, width: openWidth, height: rect.height } };
-  }
-  const spineHeight = Math.max(0, Math.min(spine, rect.height));
-  const openHeight = Math.max(0, rect.height - spine - gap);
-  return edge === "top"
-    ? { spineRect: { x: rect.x, y: rect.y, width: rect.width, height: spineHeight }, openRect: { x: rect.x, y: rect.y + rect.height - openHeight, width: rect.width, height: openHeight } }
-    : { spineRect: { x: rect.x, y: rect.y + rect.height - spineHeight, width: rect.width, height: spineHeight }, openRect: { x: rect.x, y: rect.y, width: rect.width, height: openHeight } };
-}
-
-/**
- * A rail's (or a spine's) segments by weight, from its top or left end, each as long as its share, with up to
- * `SEGMENT_GAP` px between two. `axis` is the folded split's: a sideways fold's rail runs top to bottom.
- */
-function segments(rail: Rect, axis: Axis, weights: readonly number[]): Rect[] {
-  const along = axis === "x";
-  const length = along ? rail.height : rail.width;
-  const gap = weights.length > 1 ? Math.min(SEGMENT_GAP, length / (weights.length * 4)) : 0;
-  const total = weights.reduce((sum, weight) => sum + weight, 0);
-  const free = Math.max(0, length - gap * (weights.length - 1));
-  const out: Rect[] = [];
-  let offset = 0;
-  weights.forEach((weight, index) => {
-    const part = index === weights.length - 1 ? Math.max(0, length - offset) : (free * weight) / total;
-    out.push(along ? { x: rail.x, y: rail.y + offset, width: rail.width, height: part } : { x: rail.x + offset, y: rail.y, width: part, height: rail.height });
-    offset += part + gap;
-  });
-  return out;
-}
-
-/** The room of a box nothing outside it constrains: counted and at most its own size. */
-const wholeRoom = (rect: Rect): Room => ({ counted: { x: rect.width, y: rect.height }, most: { x: rect.width, y: rect.height } });
-
-/** `lengths` with `axis` set to `value`. */
-const withLength = (lengths: Lengths, axis: Axis, value: number): Lengths => (axis === "x" ? { x: value, y: lengths.y } : { x: lengths.x, y: value });
 
 /** A tree's folds as decided in an area, and what a walk that draws or solves the tree reads of them (`planFold`). */
 export interface FoldPlan<K> {
@@ -227,7 +103,7 @@ export function planFold<K>(tree: Split<K>, area: Rect, options: AimedSplitOptio
     const axis = split.axis!;
     const fixed = options.fixed?.(child, axis);
     const kept = !!fixed?.keep && usable(fixed.length);
-    return { fixed, net: kept || (options.floor ? options.floor(child, axis, split).net !== false : true) };
+    return { fixed, net: kept || netOf(options.net, options.floor?.(child, axis, split)) };
   };
 
   /**
@@ -272,7 +148,7 @@ export function planFold<K>(tree: Split<K>, area: Rect, options: AimedSplitOptio
           }
         : undefined;
     // A change's solve: the aim on the split's own sides, measured in the whole tree (only on the drawn pass).
-    const aimOf = (side: Split<K>): MinLength => ({ min: aim!.side(side, axis, node), net: aim!.floor(side, axis, node).net !== false });
+    const aimOf = (side: Split<K>): MinLength => ({ min: aim!.side(side, axis, node), net: aim!.net(side, axis, node) });
     const read = new Set<Split<0 | 1>>();
     const laid = laySplitTree(one, rect, {
       gap: options.gap,
@@ -500,161 +376,4 @@ export function planFold<K>(tree: Split<K>, area: Rect, options: AimedSplitOptio
   };
 
   return { root: decide(tree, area, wholeRoom(area), NO_RAILS), chosenNeed, chosenCap, sideCapOf, sideOf, layOutKept, openLayout };
-}
-
-/**
- * `tree` laid out in `area` with `fold`: see the module's comment. Where nothing folds and every kept split is drawn at
- * the ratio the layout without the fold draws it at, the panes and splits are that layout's (fresh maps), the needs
- * those the fold chose.
- */
-export function foldLayout<K>(
-  tree: Split<K> | null,
-  area: Rect,
-  given: AimedSplitOptions<K>,
-  fold: SplitFold<K>,
-  ratios: Map<Split<K>, number> | null = null,
-  short: Set<Split<K>> | null = null,
-): SplitLayout<K> {
-  // `min` and `max` asked each pane once per tree for the whole fold, across every layout it makes.
-  const options: AimedSplitOptions<K> =
-    given.min || given.max
-      ? { ...given, ...(given.min ? { min: askOnce(given.min) } : {}), ...(given.max ? { max: askOnceMax(given.max) } : {}) }
-      : given;
-  const plainRatios = new Map<Split<K>, number>();
-  const plainShort = new Set<Split<K>>();
-  const base = laySplitTree(tree, area, options, plainRatios, plainShort);
-  if (!tree) return { ...base, spines: new Map(), folds: [] };
-  /** Each kept split's ratio in effect as drawn, by node, into `ratios` (when asked); those drawn in a short room. */
-  const drawnRatios = new Map<Split<K>, number>();
-  const drawnShort = new Set<Split<K>>();
-  const { root, chosenNeed, sideCapOf, layOutKept, openLayout } = planFold(tree, area, options, fold);
-  const targetOrder = fold.targetOrder ?? fold.order;
-  const weight = (pane: K): number => fold.weight?.(pane) ?? 1;
-
-  const panes = new Map<K, Rect>();
-  const splits = new Map<string, SplitGeometry>();
-  const folds: SplitFoldGeometry<K>[] = [];
-  /** Whether a kept split is drawn at another ratio than the layout without the fold draws it at. */
-  const drawnAt = { moved: false };
-
-  /** Draws `decided` in `rect`: a kept split from its ratio on the chosen needs and caps of its sides. */
-  const draw = (decided: Decided<K>, rect: Rect, enclosing: readonly number[], rails: OpenRails): void => {
-    if (decided.kind === "fold") {
-      drawFold(decided, rect, enclosing, rails);
-      return;
-    }
-    if (decided.kind === "pane") {
-      const node = decided.node;
-      if ("pane" in node) {
-        panes.set(node.pane, { ...rect });
-        return;
-      }
-      // A master split never folds: laid out as the layout lays it out, its panes flat.
-      const laid = laySplitTree(node, rect, options, null, null, tree);
-      for (const [pane, r] of laid.panes) panes.set(pane, r);
-      for (const [id, geometry] of laid.splits) splits.set(id, geometry);
-      return;
-    }
-    const node = decided.node;
-    const axis = node.axis!;
-    const caps: readonly [number, number] | undefined = options.max ? [sideCapOf(decided.a, axis, node), sideCapOf(decided.b, axis, node)] : undefined;
-    const laid = layOutKept(node, rect, chosenNeed(decided.a, axis, node), chosenNeed(decided.b, axis, node), caps, true);
-    if (node.id !== undefined) splits.set(node.id, laid.geometry);
-    drawnRatios.set(node, laid.geometry.ratio);
-    if (laid.geometry.step === "squeezed") drawnShort.add(node);
-    if (!drawnAt.moved) {
-      const plain = plainRatios.get(node);
-      if (plain === undefined || !(Math.abs(plain - laid.geometry.ratio) <= RATIO_EPSILON)) drawnAt.moved = true;
-    }
-    draw(decided.a, laid.a, enclosing, rails);
-    draw(decided.b, laid.b, enclosing, rails);
-  };
-
-  /** Draws a folded split: its open side in the box less the spine, the other side a spine on its edge. */
-  const drawFold = (decided: DecidedFold<K>, rect: Rect, enclosing: readonly number[], rails: OpenRails): void => {
-    const node = decided.node;
-    const index = folds.length;
-    const layout = openLayout(node, decided.open, rect, decided.room, rails, index);
-    const folded = panesOf(node[decided.open === "a" ? "b" : "a"]);
-    const shown = folded.filter((pane) => weight(pane) > 0);
-    const target = targetOrder.find((pane) => shown.includes(pane)) ?? shown[0] ?? null;
-    folds.push({
-      id: node.id,
-      axis: node.axis!,
-      open: decided.open,
-      edge: layout.edge,
-      rect: { ...rect },
-      openRect: layout.openRect,
-      spine: { ...layout.railRect },
-      rail: layout.railRect,
-      // Set with the rail's segments, below.
-      railContentLength: 0,
-      railOf: layout.railOf,
-      parent: enclosing.length > 0 ? enclosing[enclosing.length - 1]! : null,
-      panes: folded,
-      target,
-    });
-    draw(decided.sides[decided.open].decided, layout.openRect, [...enclosing, index], layout.openRails);
-  };
-
-  draw(root, area, [], NO_RAILS);
-
-  // Each rail's segments. A rail holding more than one fold is shared by its folds, by the panes that show in each (at
-  // least 1); each fold's spine by its panes that show, in reading order. A pane that shows nothing has none, as the
-  // rail gives it no share. Under a segment floor that a segment would fall under, every segment is the floor long.
-  const onRail = new Map<number, number[]>();
-  folds.forEach((each, index) => onRail.set(each.railOf, [...(onRail.get(each.railOf) ?? []), index]));
-  const drawn: SplitFoldGeometry<K>[] = [...folds];
-  const paneParts: Rect[][] = folds.map(() => []);
-  const asked = px(fold.segmentFloor);
-  for (const members of onRail.values()) {
-    const head = folds[members[0]!]!;
-    const along = head.axis === "x" ? "height" : "width";
-    const length = head.rail[along];
-    const shownOf = (i: number): K[] => folds[i]!.panes.filter((pane) => weight(pane) > 0);
-    const shares = members.length < 2 ? [head.spine] : segments(head.rail, head.axis, members.map((i) => Math.max(1, shownOf(i).length)));
-    let spinesOf = shares;
-    let partsOf = members.map((i, n) => segments(shares[n]!, head.axis, shownOf(i).map(() => 1)));
-    let content = length;
-    // The floor used: never longer than the rail's box, so one pane alone always fits it.
-    const floor = Math.min(asked, length);
-    const shortest = Math.min(...members.map((i, n) => (shownOf(i).length > 0 ? Math.min(...partsOf[n]!.map((r) => r[along])) : shares[n]![along])));
-    if (floor > 0 && shortest < floor - FLOOR_EPSILON) {
-      // Every segment the floor long, 2 px apart, from the box's top or left; a fold showing nothing takes one length.
-      const unit = (at: number, size: number): Rect => (head.axis === "x" ? { ...head.rail, y: head.rail.y + at, height: size } : { ...head.rail, x: head.rail.x + at, width: size });
-      let at = 0;
-      const floored: Rect[] = [];
-      partsOf = members.map((i) => {
-        const start = at;
-        const parts: Rect[] = [];
-        for (let u = 0; u < Math.max(1, shownOf(i).length); u++, at += floor + SEGMENT_GAP) parts.push(unit(at, floor));
-        floored.push(unit(start, at - SEGMENT_GAP - start));
-        return shownOf(i).length > 0 ? parts : [];
-      });
-      spinesOf = floored;
-      content = Math.max(length, at - SEGMENT_GAP);
-    }
-    members.forEach((i, n) => {
-      drawn[i] = { ...folds[i]!, spine: { ...spinesOf[n]! }, railContentLength: content };
-      paneParts[i] = partsOf[n]!;
-    });
-  }
-  // Each folded pane that shows: its segment, in the folds' order.
-  const spines = new Map<K, Rect>();
-  drawn.forEach((each, i) => each.panes.filter((pane) => weight(pane) > 0).forEach((pane, n) => spines.set(pane, paneParts[i]![n]!)));
-
-  if (drawn.length === 0 && !drawnAt.moved) {
-    // Nothing folds or moves: the layout without the fold, with the needs and caps the fold chose.
-    const out = new Map<string, SplitGeometry>();
-    for (const [id, geometry] of base.splits) {
-      const mine = splits.get(id);
-      out.set(id, mine === undefined ? geometry : { ...geometry, needs: mine.needs, caps: mine.caps });
-    }
-    if (ratios) for (const [node, ratio] of plainRatios) ratios.set(node, ratio);
-    if (short) for (const node of plainShort) short.add(node);
-    return { panes: base.panes, splits: out, spines, folds: drawn };
-  }
-  if (ratios) for (const [node, ratio] of drawnRatios) ratios.set(node, ratio);
-  if (short) for (const node of drawnShort) short.add(node);
-  return { panes, splits, spines, folds: drawn };
 }
