@@ -6,8 +6,9 @@
  * - `fitStack(input)`: the items along one edge, a column or a row. Each item declares its forms, largest first;
  *   `fitStack` picks one per item and places them, giving way by age when the length runs out (an open panel folds to a
  *   header, then a rail icon, then the » menu; a group's row of words to stacked words, icons, the menu) and handing
- *   spare length to the forms that grow. A form's kind is the host's label; what the solver reads is said by fields
- *   (`setsCross`, `body`, `folded`, `compact`, `title`, `wrap`).
+ *   spare length to the forms that grow. A form's kind is the host's label, any string; what the solver reads is said by
+ *   fields (`setsCross`, `body`, `folded`, `compact`, `title`, `wrap`), which default from the traits of the known kinds
+ *   (`FORM_KIND_TRAITS`).
  * - `stackGaps(input, item)`: one edge's drop places for an item, fit only: each gap with the layout after the drop,
  *   or a refusal with its reason.
  * - `fitFloat(rect, stage, avoid)`: a float moved inside the stage and clear of the docked content.
@@ -30,6 +31,7 @@ export { controlLadder, type ControlLadder, type ControlLadderSpec, type LadderC
 export {
   DEFAULT_MENU,
   DEFAULT_RAIL,
+  FORM_KIND_TRAITS,
   formBody,
   formCompact,
   formCrossMin,
@@ -39,9 +41,12 @@ export {
   formMain,
   formMenu,
   formOwnCross,
+  formPanel,
+  formRail,
   formRank,
   formSetsCross,
   formStepGroup,
+  formWraps,
   itemSteps,
   withItem,
   wrapCross,
@@ -50,7 +55,9 @@ export {
   type WrapSpec,
   type CrossLimits,
   type FitOptions,
+  type FormTraits,
   type GroupFormKind,
+  type KnownStackFormKind,
   type MainSize,
   type PanelFormKind,
   type PlacedStackItem,

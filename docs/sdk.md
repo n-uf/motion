@@ -861,9 +861,12 @@ formLevel(f: StackForm): number
 formMain(f: StackForm, which: "min" | "natural", cross: number): number
 formMenu(f: StackForm): boolean
 formOwnCross(f: StackForm): boolean
+formPanel(f: StackForm): boolean
+formRail(f: StackForm): boolean
 formRank(f: StackForm): number
 formSetsCross(f: StackForm): boolean
 formStepGroup(f: StackForm): string
+formWraps(f: StackForm): boolean
 itemSteps(item: { fixed?: boolean; stepping?: boolean; }): boolean
 resetBetween(input: StackInput, before: string, after: string, options?: FitOptions): StackInput
 resetLengths(input: StackInput): StackInput
@@ -880,7 +883,13 @@ Constants:
 ```ts
 const DEFAULT_MENU: 28
 const DEFAULT_RAIL: 30
+const FORM_KIND_TRAITS: Readonly<Record<KnownStackFormKind, FormTraits>> & Readonly<Record<string, FormTraits | undefined>>
 ```
+
+A form's `kind` is any string. Each flag a form leaves out (`body`, `folded`, `compact`, `menu`, `ownCross`, `rail`,
+`panel`) defaults from its kind's row in `FORM_KIND_TRAITS`, and to false for a kind with no row; `formWraps` reads
+`wrap` alone, never the kind. Inputs and fits are plain values: a fit copied by `structuredClone` or JSON gives the same
+dividers and the same next fit.
 
 Types:
 
@@ -893,7 +902,9 @@ interface EdgeCut { bands: Readonly<Record<string, Rect>>; rest: Rect }
 interface FitOptions { previous?: StackFit }
 interface FloatFit { rect: Rect; clamped: boolean; snapped: boolean; covers: number[]; searchCapped: boolean }
 interface FloatFitOptions { stay?: boolean }
+interface FormTraits { body: boolean; folded: boolean; compact: boolean; menu: boolean; ownCross: boolean; rail: boolean; panel: boolean }
 type GroupFormKind = "row" | "stacked" | "wrap" | "icons" | "fold" | "menu"
+type KnownStackFormKind = PanelFormKind | GroupFormKind
 interface LadderControl { id: string; tiers: number[]; foldOrder?: number }
 interface MainSize { min: number; natural: number; grows?: boolean }
 type PanelFormKind = "open" | "header" | "rail" | "menu"
@@ -918,9 +929,11 @@ interface StackForm {
   title?: boolean;
   menu?: boolean;
   ownCross?: boolean;
+  rail?: boolean;
+  panel?: boolean;
   stepGroup?: string;
 }
-type StackFormKind = PanelFormKind | GroupFormKind
+type StackFormKind = KnownStackFormKind | (string & {})
 type StackGap = { at: number; fits: true; input: StackInput; fit: StackFit; slot: Rect; } | { at: number; fits: false; reason: StackGapRefusal; }
 interface StackGapOptions { previous?: StackFit; allows?: (item: StackItem, at: number) => boolean }
 type StackGapRefusal = "no-forms" | "fixed" | "not-accepted" | "not-allowed" | "to-menu" | "overflow" | "too-wide" | "squeezes-fixed"
