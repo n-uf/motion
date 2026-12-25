@@ -102,9 +102,14 @@ flowchart BT
 
 - The root: `src/geometry.ts` (the shapes and their geometry), `src/side.ts` (`Side`, `Axis`), `src/target.ts`
   (`Target`), re-exported by `index.ts`.
-- `src/stack`: the edge cut (`cut.ts`), the form model and its flags (`model.ts`), `controlLadder` (`ladder.ts`), the
-  fit (`layout.ts`), asked lengths and dividers (`divide.ts`), one edge's drop places (`gaps.ts`), the float fit
-  (`float-fit.ts`).
+- `src/stack`: the edge cut (`cut.ts`), the form and stack model with its flag readers (`model.ts`), `controlLadder`
+  (`ladder.ts`), the solver (`layout.ts`), asked lengths and dividers (`divide.ts`), one edge's drop places (`gaps.ts`),
+  the float fit (`float-fit.ts`).
+  - The model's parts: the form kinds and their traits, `FORM_KIND_TRAITS` (`kinds.ts`), words that wrap (`wrap.ts`),
+    what a fit holds (`fit.ts`).
+  - The solver's parts: the cross size and least length of the chosen forms (`measure.ts`), what carries over from the
+    fit before (`previous.ts`), the length shared among the items, and read back from a fit (`sizes.ts`), the squeeze of
+    a stack that doesn't fit (`squeeze.ts`), the rects (`place.ts`).
 - `src/tiling`: order layouts (`order.ts`), the split tree and its changes (`split.ts`), its layout (`layout.ts`), the
   drop rules (`drop.ts`), pane regions (`regions.ts`), targets (`targets.ts`), `giveWay`, `neighbor`, and the tiling
   drag: `drag.ts` (`tilingDrag`, `TilingTree`), `reference.ts` (`splitTreeOps`), `conformance.ts`

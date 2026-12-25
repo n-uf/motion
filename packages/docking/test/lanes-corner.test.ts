@@ -109,7 +109,7 @@ function cornerState(seed: number): DockState {
     if (r() < 0.6) row.push(fform("icons", Math.max(30, Math.round(L * 0.4)), Math.max(30, Math.round(L * 0.4)), 28));
     row.push(fform("menu", 0, 0, 0));
     const C = pick(40, 200);
-    items.push({ id, kind: "group", used: n, forms: { row, column: [fform("icons", C, C, pick(26, 30)), fform("menu", 0, 0, 0)] }, ...(r() < 0.3 ? { align: "end" as const } : {}) } as DockItem);
+    items.push({ id, kind: "group", used: n, forms: { row, column: [fform("icons", C, C, pick(26, 30)), fform("menu", 0, 0, 0)] }, ...(r() < 0.3 ? { align: "end" as const } : {}) });
     return id;
   };
   const fill = (p: number, max: number) => (r() < p ? Array.from({ length: pick(1, max) }, mk) : []);
