@@ -97,7 +97,7 @@ Home is the held place whose release changes nothing.
 
 **The rule.** An item that grows owns only its natural length; the length it grows by is spare room, which a drop may
 take, never squeezing the item below its natural length. Built for a growing fixed title (26.11.56) and for a movable
-grower on a bar, such as a toolbar group that takes its bar's free span (on `live/motion`, unreleased). Record:
+grower on a bar, such as a toolbar group that takes its bar's free span (26.11.58). Record:
 [0005](decisions/0005-growth-is-spare-room.md).
 
 **Three layouts, one job each.** A drag reads three layouts, and each question has exactly one of them:
@@ -105,10 +105,10 @@ grower on a bar, such as a toolbar group that takes its bar's free span (on `liv
 | Layout | Its one job | Status |
 | --- | --- | --- |
 | `room`: the window solved with every movable grower's growth off (once per drag) | Which places exist and fit: zone extents, slot lines, cards, the item's own place, an empty zone's probe. | Built. |
-| The landings: each place's landing in its own commit layout | The aim cut: where one place meets the next lies halfway between the landings of the two adjacent places, on both paths (`targets()` and `lanes()`), at the grab where two landings overlap; a panel column cuts by halves of what it draws. Whether a pointer reaches a place is judged on these cuts, so a grower's spare room is reachable. | In progress. On `live/motion`, `lanes()` cuts by landings but `targets()` cuts a toolbar's neighbor at its middle, so the two paths can disagree on a bar. |
-| `shown(frame)`: what the frame draws | Every item, the landing and the guides; the guides are cut in it. | Built, with two known gaps on `live/motion`: the held movable grower drawn at natural length (above), and a growing fixed title, whose slack the marks still treat as free room, so a box is drawn over the grown part of the title. Under the rule the guide beside a growing title is cut in the shown layout and shows a line at most; that is not built. |
+| The landings: each place's landing in its own commit layout | The aim cut: where one place meets the next lies halfway between the landings of the two adjacent places, on both paths (`targets()` and `lanes()`), at the grab where two landings overlap; a panel column cuts by halves of what it draws. Whether a pointer reaches a place is judged on these cuts, so a grower's spare room is reachable. | Built (released in 26.11.59): both paths cut by one rule (`aimCut`), so they give one aim order for every pointer. |
+| `shown(frame)`: what the frame draws | Every item, the landing and the guides; the guides are cut in it. | Built, with two known gaps: the held movable grower drawn at natural length (above), and a growing fixed title, whose slack the marks still treat as free room, so a box is drawn over the grown part of the title. Under the rule the guide beside a growing title is cut in the shown layout and shows a line at most; that is not built. |
 
-Record: [0010](decisions/0010-three-layouts.md) (in progress).
+Record: [0010](decisions/0010-three-layouts.md) (the guide beside a growing title is still to build).
 
 ## The two drag models and how each geometry maps onto them
 
@@ -140,15 +140,15 @@ take `release(point, time)`, and `previewPlan` reads a frame of either.
 | [0002](decisions/0002-held-marks-follow-the-drawn-edge.md) | A held frame's marks follow the edge as drawn. | Built, 26.11.55 |
 | [0003](decisions/0003-one-layout-per-state.md) | One layout per held place of a docking drag. | Built, 26.11.55 |
 | [0004](decisions/0004-a-fixed-item-that-steps.md) | A fixed item may still step (`stepping`): a reserved place is not a fixed size. | Built, 26.11.56 |
-| [0005](decisions/0005-growth-is-spare-room.md) | Growth is spare room. | Built: the title in 26.11.56, the movable grower on `live/motion` |
+| [0005](decisions/0005-growth-is-spare-room.md) | Growth is spare room. | Built: the title in 26.11.56, the movable grower in 26.11.58 |
 | [0006](decisions/0006-keep-clear-anchored-to-the-layout.md) | No input of a solve comes from its own output: keep-clear rects anchored to the content. | Built, 26.11.57 |
 | [0007](decisions/0007-what-the-hand-does-moves-nothing-else.md) | What the hand does to a float moves nothing else. | Built, 26.11.56 |
 | [0008](decisions/0008-reach-only-adds.md) | Reach only adds. | Built, 26.11.57 |
-| [0009](decisions/0009-one-layout-per-tiling-place.md) | One layout per held place of a tiling drag; home is the gap the release leaves. | Built (the layout half), on `live/motion` |
-| [0010](decisions/0010-three-layouts.md) | Three layouts, one job each: `room`, the landings, `shown`. | In progress |
-| [0011](decisions/0011-which-item-counts-as-docked.md) | Which item counts as docked is the item's declaration (`countsAsDocked`). | Built, on `live/motion` |
-| [0012](decisions/0012-one-zone-map-per-tiling-drag.md) | One zone map per tiling drag, and swap-only run neighbors. | Built (the hit half), on `live/motion` |
-| [0013](decisions/0013-grab-as-a-function-of-the-form.md) | The grab is a function of the form the item is laid in; a plain point is the library's twin of it. | Built, on `live/motion` |
+| [0009](decisions/0009-one-layout-per-tiling-place.md) | One layout per held place of a tiling drag; home is the gap the release leaves. | Built (the layout half, released in 26.11.58) |
+| [0010](decisions/0010-three-layouts.md) | Three layouts, one job each: `room`, the landings, `shown`. | Built (the aim cut released in 26.11.59), but for the guide beside a growing title, which is planned |
+| [0011](decisions/0011-which-item-counts-as-docked.md) | Which item counts as docked is the item's declaration (`countsAsDocked`). | Built (released in 26.11.58) |
+| [0012](decisions/0012-one-zone-map-per-tiling-drag.md) | One zone map per tiling drag, and swap-only run neighbors. | Built (the hit half, released in 26.11.59) |
+| [0013](decisions/0013-grab-as-a-function-of-the-form.md) | The grab is a function of the form the item is laid in; a plain point is the library's twin of it. | Built (released in 26.11.60) |
 | [0014](decisions/0014-a-frame-gap-is-not-a-rest.md) | A frame gap is not a rest: the hand carries on through frames the host lost. | Built (released in 26.11.61) |
 | [0015](decisions/0015-a-stack-that-does-not-fit-is-squeezed.md) | A stack that doesn't fit is squeezed, inside its length: its items in one order, the spacing and the » entry last. | Built (released in 26.12.0) |
 | [0016](decisions/0016-a-split-needs-what-its-panes-need.md) | A split needs what its panes need: each split is decided from its sides' needs by one ladder (no room, kept, fixed, ratio, squeezed), for the layout and its hosts alike. | Built (released in 26.12.0) |
@@ -158,4 +158,5 @@ take `release(point, time)`, and `previewPlan` reads a frame of either.
 | [0020](decisions/0020-a-rest-no-frame-drew-counts-for-nothing.md) | A rest no frame drew counts for nothing at the release: a release point taken the hand's rest gap or more after the last `update` counts none of the time between; a slow page docks late, never falsely. | Built (released in 26.12.4) |
 | [0021](decisions/0021-a-pin-is-a-forms-level.md) | A pin is a form's level: `StackForm.level` before `rank`, both read by `formLevel` and `formRank`; `controlLadder`'s `keep` is a level; `RANK_LEVEL` is removed. | Built (released in 26.12.4) |
 | [0022](decisions/0022-a-rebase-moves-the-frame-not-the-items.md) | A rebase moves the frame, not the items: a rebase changes no pixel; the frame's move is taken off every rect motion holds, and velocity, the fade and seen-ness stay. | Built (released in 26.12.6) |
-| [0023](decisions/0023-a-folding-split-tree-has-one-layout.md) | A folding split tree has one layout: `layoutSplitTree` with `fold` gives open panes, spines and folds; what folds never depends on the order; a split folds only for strictly more panes open; open first for a carried pane. | In progress (the layout built; the drag over it next) |
+| [0023](decisions/0023-a-folding-split-tree-has-one-layout.md) | A folding split tree has one layout: `layoutSplitTree` with `fold` gives open panes, spines and folds; what folds never depends on the order; a split folds only for strictly more panes open; open first for a carried pane. | Built (the layout released in 26.12.7, the drag over it in 26.12.8) |
+| [0024](decisions/0024-a-change-solves-the-next-layout.md) | A change's solve models the next layout: `layOutChange` classes each split as the next layout will, and the layout it judges is the one the returned tree draws. | Built (released in 26.12.16) |
