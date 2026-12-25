@@ -1,9 +1,10 @@
 // nuf.yaml read against what CI runs, part of `pnpm check`: the remote check sets leave out nothing the repository's own
 // checks cover. Docking's sweep files are dealt to the `docking-sweep-*` sets by hand (by time; vitest's `--shard` deals
-// by hash), so a file added to `SWEEP_FILES` and to no set would run nowhere there, and the run would still be green.
+// by hash), so a file added to `SWEEP_FILES` and to no set would run nowhere there, and the run would still be green. The
+// mutant scripts are dealt by hand too, the slowest by mutant number.
 // Line-level reading, no YAML parser: the file is ours and plainly laid out (sets at two spaces, steps at four).
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -79,6 +80,45 @@ test("nuf.yaml: check-quick-core runs every step of check:quick but docking's te
   assert.ok(steps.includes(docking));
   const expected = steps.flatMap((s) => (s === docking ? ["pnpm --filter @n-uf/docking typecheck", "pnpm --filter @n-uf/docking build"] : [s]));
   assert.deepEqual(/"unset LIVE_LIBS && (.+)"/.exec(core)[1].split(" && "), expected);
+});
+
+/** The mutant scripts of a package, by file name. */
+const mutantScripts = (pkg) => readdirSync(join(root, `packages/${pkg}/scripts`)).filter((f) => f.endsWith("-mutants.mjs"));
+
+test("nuf.yaml: every docking mutant is in exactly one mutants-docking set: its script whole, or dealt by number", () => {
+  const dealt = [...checks].filter(([name]) => /^mutants-docking-\d+$/.test(name));
+  assert.deepEqual(dealt.map(([name]) => name), dealt.map((_, i) => `mutants-docking-${i + 1}`));
+  /** Script → the mutant numbers its sets run, or null where a set runs it whole. */
+  const runs = new Map();
+  for (const [name, body] of dealt) {
+    assert.match(body, /timeout: 16m/, name);
+    assert.match(body, /proving: true/, name);
+    const list = /for s in (.+?); do .*node scripts\/\$s; done\)/.exec(body)?.[1];
+    assert.ok(list, `${name}: its scripts not found`);
+    for (const [, quoted, bare] of list.matchAll(/"([^"]+)"|(\S+)/g)) {
+      const [script, ...numbers] = (quoted ?? bare).split(" ");
+      const before = runs.get(script);
+      assert.ok(before !== null && !(before && numbers.length === 0), `${script} is whole in one set and in another too`);
+      runs.set(script, numbers.length === 0 ? null : [...(before ?? []), ...numbers.map(Number)]);
+    }
+  }
+  assert.deepEqual([...runs.keys()].sort(), mutantScripts("docking").sort());
+  for (const [script, numbers] of runs) {
+    if (numbers === null) continue;
+    const all = [...read(`packages/docking/scripts/${script}`).matchAll(/\bn: (\d+),/g)].map((m) => Number(m[1]));
+    assert.ok(all.length > 0, script);
+    assert.deepEqual(numbers.sort((a, b) => a - b), all.sort((a, b) => a - b), `${script}: a mutant in no set, or in two`);
+  }
+});
+
+test("nuf.yaml: mutants-1 and mutants-2 run every motion and placement mutant script, each once", () => {
+  const first = checks.get("mutants-1");
+  assert.match(first, /for f in packages\/motion\/scripts\/\*-mutants\.mjs packages\/placement\/scripts\/\*-mutants\.mjs; do/);
+  const skipped = [...first.matchAll(/case "\$f" in (\S+)\) continue/g)].flatMap((m) => m[1].split("|")).map((p) => p.replace("*/", ""));
+  assert.ok(skipped.length > 0);
+  assert.equal(/cd packages\/placement && for s in (.+?); do .*node scripts\/\$s; done\)/.exec(checks.get("mutants-2"))?.[1], skipped.join(" "));
+  for (const script of skipped) assert.ok(mutantScripts("placement").includes(script) && !mutantScripts("motion").includes(script), script);
+  for (const name of ["mutants-1", "mutants-2"]) assert.match(checks.get(name), /timeout: 16m\n {6}proving: true/, name);
 });
 
 test("nuf.yaml: site runs every site step CI runs", () => {
