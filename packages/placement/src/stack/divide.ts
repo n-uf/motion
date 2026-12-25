@@ -11,8 +11,9 @@
  * the chain: there is no divider across it.
  */
 import { EPS, type Rect } from "../geometry";
-import { fitStack, sizesOf } from "./layout";
-import { formMain, formMenu, type FitOptions, type StackAxis, type StackFit, type StackInput } from "./model";
+import { fitStack } from "./layout";
+import { formMain, formMenu, formWraps, type FitOptions, type StackAxis, type StackFit, type StackInput } from "./model";
+import { sizesOf, type FitSizes } from "./sizes";
 
 /** One divider: between the open growing items `before` and `after` (ids), drawn at `rect`. */
 export interface StackDivider {
@@ -49,16 +50,15 @@ const mainOf = (r: Rect, axis: StackAxis): number => (axis === "column" ? r.heig
 const startOf = (r: Rect, axis: StackAxis): number => (axis === "column" ? r.y : r.x);
 
 /** The items drawn in a form that grows, in the stack's order. */
-function growers(input: StackInput, fit: StackFit): Grower[] {
+function growers(input: StackInput, fit: StackFit, sizes: FitSizes): Grower[] {
   const byId = new Map(input.items.map((it) => [it.id, it]));
-  const known = sizesOf(fit);
   const out: Grower[] = [];
   fit.items.forEach((p, at) => {
     const item = byId.get(p.id);
     const f = item?.forms[p.form];
     if (!item || !f || formMenu(f) || f.main.grows !== true) return;
-    const least = known?.least.get(p.id) ?? formMain(f, "min", fit.cross);
-    out.push({ id: p.id, end: item.fixed !== true && !f.wrap, least, natural: Math.max(least, formMain(f, "natural", fit.cross)), drawn: mainOf(p.rect, fit.axis), at });
+    const least = sizes.least.get(p.id)!;
+    out.push({ id: p.id, end: item.fixed !== true && !formWraps(f), least, natural: Math.max(least, formMain(f, "natural", fit.cross)), drawn: mainOf(p.rect, fit.axis), at });
   });
   return out;
 }
@@ -80,11 +80,8 @@ function pair(all: readonly Grower[], before: string, after: string): [Grower, G
  * did, so the scale is the same and no other item needs a length: a bystander keeps whatever it had, which is none when
  * nobody sized it, and travels to another stack as the item it is. Items already at their length stay the same objects.
  */
-function written(input: StackInput, fit: StackFit, all: readonly Grower[], to: ReadonlyMap<string, number>): StackInput {
-  const known = sizesOf(fit);
-  const tight = known?.tight;
-  const share = tight !== undefined && tight > EPS && tight < 1 ? tight : 1;
-  const scale = known?.scale ?? 1;
+function written(input: StackInput, { tight, scale }: FitSizes, all: readonly Grower[], to: ReadonlyMap<string, number>): StackInput {
+  const share = tight > EPS && tight < 1 ? tight : 1;
   const byId = new Map(all.map((g) => [g.id, g]));
   const ask = (g: Grower, drawn: number): number => (scale > 1 + EPS ? drawn / scale : g.least + (drawn - g.least) / share);
   let changed = false;
@@ -112,7 +109,8 @@ function written(input: StackInput, fit: StackFit, all: readonly Grower[], to: R
 function trade(input: StackInput, before: string, after: string, options: FitOptions, to: (b: Grower, a: Grower) => number): StackInput {
   const fit = fitStack(input, options);
   if (fit.notes.some((n) => n.code === "overflow")) return input;
-  const all = growers(input, fit);
+  const sizes = sizesOf(input, fit);
+  const all = growers(input, fit, sizes);
   const ends = pair(all, before, after);
   if (!ends) return input;
   const [b, a] = ends;
@@ -120,7 +118,7 @@ function trade(input: StackInput, before: string, after: string, options: FitOpt
   if (Math.abs(first - b.drawn) <= EPS) return input;
   return written(
     input,
-    fit,
+    sizes,
     all,
     new Map([
       [b.id, first],
@@ -133,10 +131,11 @@ function trade(input: StackInput, before: string, after: string, options: FitOpt
  * The dividers of a stack laid out as `fit`, one per pair of neighboring growing items that are both ends, in the stack's
  * order. A collapsed item has none of its own; where collapsed items sit between two open ones there is one divider
  * between the open ones, on the far edge of the last collapsed one. A growing item that isn't an end (a fixed one, a
- * `wrap` form) has none and ends the chain.
+ * `wrap` form) has none and ends the chain. `input` and `fit` are read as values: a copied or stored fit has the same
+ * dividers.
  */
 export function dividers(input: StackInput, fit: StackFit): StackDivider[] {
-  const all = growers(input, fit);
+  const all = growers(input, fit, sizesOf(input, fit));
   const out: StackDivider[] = [];
   for (let k = 0; k + 1 < all.length; k++) {
     const b = all[k]!;
