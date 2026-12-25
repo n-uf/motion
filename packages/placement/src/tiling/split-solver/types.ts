@@ -17,7 +17,7 @@ export type TilingHitRegions = Pick<PaneRegionOptions, "center" | "centerX" | "c
 export interface SplitZoneOptions<K> {
   /** The pane regions (`TilingHitRegions`). */
   readonly regions?: TilingHitRegions;
-  /** A pane's key in target and place ids; default `String`. Keys must be unique across panes. */
+  /** A pane's key in target and place ids and in the arrangement; default `String`. Keys must be unique across panes. */
   readonly key?: (pane: K) => string;
   /** A run neighbor's swap across the run, a share of its extent there (default 0.56): each side strip is half the rest. */
   readonly neighborSwap?: number;

@@ -92,6 +92,21 @@ describe("the split tree's solver", () => {
       expect(Math.min(...layersOf("part")), "layer 0 is home's").toBeGreaterThan(0);
     }
   });
+
+  it("an arrangement tells panes apart by the host's key, whatever the key holds", () => {
+    interface Pane {
+      readonly name: string;
+    }
+    const pane = (name: string): Pane => ({ name });
+    const solver = splitSolver<StackedSplit<Pane>, Pane>({ ops: splitTreeOps<Pane>(), area: AREA, min: uniform(50) }, { key: ({ name }) => name });
+    const of = (...names: readonly string[]): string => solver.arrangement({ split: row(...names.map(pane)) });
+    expect(of("a", "b"), "the key, not the pane's string form").not.toBe(of("b", "a"));
+    expect(of("a", "b"), "the key, not the pane itself").toBe(of("a", "b"));
+    expect(of("a,b", "c"), "a comma in a key parts nothing").not.toBe(of("a", "b,c"));
+    const [a, b] = [pane("a"), pane("b")];
+    const stacked = solver.arrangement({ split: row(a, pane("c")), stacks: [{ id: "s", members: [a, b], active: a }] });
+    expect(stacked, "nor does a bracket make a stack").not.toBe(of("[a,b]", "c"));
+  });
 });
 
 describe("the run catches a solver that breaks a rule", () => {
