@@ -19,6 +19,6 @@ export type {
   Phase,
   RepeatingTask,
   ScheduleOptions,
-} from "./frame-loop";
+} from "./types";
 export { createFrameCoalescer } from "./coalescer";
 export type { CoalescerOptions, FrameCoalescer } from "./coalescer";

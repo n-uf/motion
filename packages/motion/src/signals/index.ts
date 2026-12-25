@@ -4,7 +4,8 @@
  *
  * See docs/motion.md, "Signals".
  */
-export { batch, computed, effect, isSignal, signal, untracked } from "./signals";
+export { batch, untracked } from "./graph";
+export { computed, effect, isSignal, signal } from "./signals";
 export type {
   EffectCleanup,
   EffectOptions,
@@ -12,4 +13,4 @@ export type {
   ReadonlySignal,
   Signal,
   SignalOptions,
-} from "./signals";
+} from "./types";
