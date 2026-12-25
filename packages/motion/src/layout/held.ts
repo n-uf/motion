@@ -1,5 +1,5 @@
 import type { Point, Rect } from "../shapes";
-import type { LayoutItem } from "./motion";
+import type { LayoutItem } from "./item";
 
 /**
  * An item held by a pointer: the real item (no copy) follows the pointer 1:1 from where it was grabbed, at the size
