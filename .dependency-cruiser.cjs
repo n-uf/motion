@@ -31,17 +31,11 @@ module.exports = {
       to: { path: "(^packages/docking|@n-uf/docking)" },
     },
     {
-      // Docking never imports motion. The one exception is the testing entry's landing check, a type-only import.
+      // Docking never imports motion, its types included: the fit of the two is docking's own test.
       name: "docking-not-motion",
       severity: "error",
-      from: { path: "^packages/docking/src/", pathNot: "^packages/docking/src/testing/" },
+      from: { path: "^packages/docking/src/" },
       to: { path: "(^packages/motion|@n-uf/motion)" },
-    },
-    {
-      name: "docking-testing-motion-types-only",
-      severity: "error",
-      from: { path: "^packages/docking/src/testing/" },
-      to: { path: "(^packages/motion|@n-uf/motion)", dependencyTypesNot: ["type-only"] },
     },
     {
       // Docking builds on placement's published entries only.

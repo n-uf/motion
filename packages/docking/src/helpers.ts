@@ -40,7 +40,7 @@ export const anchorName = (anchor: FloatAnchorAt): FloatAnchor => (typeof anchor
 export const isSince = (x: unknown): x is number => typeof x === "number" && x >= 0 && x <= Number.MAX_SAFE_INTEGER;
 
 /** What the zone tests read of an edge (or a column template): what it takes, per zone, and the zones it has. */
-type ZoneDecl = { readonly accepts: readonly Kind[]; readonly zoneAccepts?: ZoneAccepts; readonly zones?: readonly Zone[] };
+export type ZoneDecl = { readonly accepts: readonly Kind[]; readonly zoneAccepts?: ZoneAccepts; readonly zones?: readonly Zone[] };
 
 /**
  * The zones an edge has (`DockEdge.zones`), in order: all three unless it lists some. Entries that aren't zones, and

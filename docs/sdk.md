@@ -15,9 +15,8 @@ How to read the listings:
 - An interface that extends another lists only its own members; the inherited ones are its parent's.
 - A long member type is cut with `…`; the entry file has it whole.
 - `// from placement` marks a type another package declares and this entry re-exports.
-- A type a signature names that no listing shows (`ZoneDecl`, `ColumnSide`, `PlaceLike`, …) is internal: it is not
-  exported, and a host passes a value of its shape. `pnpm dist-type-leaks` keeps the list of them
-  (`dist-type-leaks-baseline.json`) from growing.
+- Every type a signature names is exported by an entry of its package, or is another package's: `pnpm dist-type-leaks`
+  fails on one that isn't.
 
 | Entry | Purpose |
 | --- | --- |
@@ -35,7 +34,7 @@ How to read the listings:
 | [`@n-uf/placement/tiling`](#n-ufplacementtiling) | Panes that divide an area: order layouts, the split tree, the drop rules and regions, and a tiling drag (`tilingDrag`: its layout half and its hit half, its adapter and their conformance runs). |
 | [`@n-uf/placement/popup`](#n-ufplacementpopup) | A popup positioned as Wayland's xdg-positioner does. |
 | [`@n-uf/docking`](#n-ufdocking) | One model of a whole window: the dock state, `solve`, the changes, targets and refusals, lanes, `dockDrag` and storage. |
-| [`@n-uf/docking/testing`](#n-ufdockingtesting) | The conformance rows, the landing rows, their runners and reference hosts, and the `AssertLanding` and `AssertGeometry` type checks. |
+| [`@n-uf/docking/testing`](#n-ufdockingtesting) | The conformance rows, the landing rows, their runners and reference hosts. |
 
 ## Package @n-uf/motion
 
@@ -325,6 +324,7 @@ interface Machine<S, E> { state: S; peek(): S; send(event: E): S; subscribe(list
 interface MachineOptions<S, E> { reducer: (state: S, event: E) => S; initial: S; clock: TimerSource; deadline?: (state: S) => Deadline<E> | null }
 type ModifierKey = keyof Modifiers | "mod"
 interface Modifiers { shift: boolean; alt: boolean; meta: boolean; ctrl: boolean }
+interface PagedSwipeBase { context: PagedSwipeContext; progress: number; target: SwipeSide | null }
 interface PagedSwipeConfig {
   threshold: number;
   thresholds?: Partial<Record<SwipeInput, number>>;
@@ -357,13 +357,14 @@ type PagedSwipeInput =
   | { type: "context"; hasPrev: boolean; hasNext: boolean; size?: number; }
 interface PagedSwipeOptions { clock: TimerSource; config?: Partial<PagedSwipeConfig> }
 type PagedSwipeState =
-  | (Base & { phase: "idle"; lastWheel: number | null; claimed: boolean; })
-  | (Base & { phase: "armed"; input: SwipeInput; origin: { x: number; y: number; }; travel: number; cross: number; last: number; })
-  | (Base & { phase: "tracking"; input: SwipeInput; origin: { x: number; y: number; }; travel: number; last: number; peak: number; held: PagedSwipeContext; samples?: ReadonlyArray<ReleaseSample>; })
-  | (Base & { phase: "settling"; input: SwipeInput; outcome: "commit" | "cancel"; ended: number; lastWheel: number; releaseVelocity?: number; samples?: ReadonlyArray<ReleaseSample>; })
-  | (Base & { phase: "lockout"; until: number; lastWheel: number; })
+  | (PagedSwipeBase & { phase: "idle"; lastWheel: number | null; claimed: boolean; })
+  | (PagedSwipeBase & { phase: "armed"; input: SwipeInput; origin: { x: number; y: number; }; travel: number; cross: number; last: number; })
+  | (PagedSwipeBase & { phase: "tracking"; input: SwipeInput; origin: { x: number; y: number; }; travel: number; last: number; peak: number; held: PagedSwipeContext; samples?: ReadonlyArray<ReleaseSample>; })
+  | (PagedSwipeBase & { phase: "settling"; input: SwipeInput; outcome: "commit" | "cancel"; ended: number; lastWheel: number; releaseVelocity?: number; samples?: ReadonlyArray<ReleaseSample>; })
+  | (PagedSwipeBase & { phase: "lockout"; until: number; lastWheel: number; })
 type Platform = "mac" | "other"
 interface Point { x: number; y: number }
+interface PointerGestureBase { pointer: GesturePointer; origin: GesturePointer }
 type PointerKind = "mouse" | "pen" | "touch"
 type RawInputEvent = RawPointerEvent | RawWheelEvent | RawSafariGestureEvent
 interface RawPointerEvent {
@@ -791,6 +792,7 @@ interface SwipeHost {
   addEventListener(type: string, listener: SwipeListener, options?: { passive?: boolean; capture?: boolean; }): void;
   removeEventListener(type: string, listener: SwipeListener, options?: { capture?: boolean; }): void;
 }
+type SwipeListener = (event: any) => void
 type SwipeMouseDetail =
   | { type: "mouse-start"; x: number; y: number; elapsed?: number; }
   | { type: "mouse-move"; x: number; y: number; }
@@ -1237,6 +1239,7 @@ Types:
 interface AnchoredKeepClear { region: "content"; side: Side; size: number; for: "all" | "floats"; id?: string; minRegion?: { width?: number; height?: number; } }
 type Axis = "x" | "y"  // from placement
 interface ColumnPlace { kind: "column"; side: "left" | "right"; ring: number }
+type ColumnSide = Extract<Side, "left" | "right">
 interface ColumnTemplate {
   accepts: string[];
   cross: CrossLimits;
@@ -1443,6 +1446,11 @@ interface LaneRefusal { along: [number, number]; reason: "not-accepted" | "no-ro
 interface LaneSlide { from: number; to: number; snaps: number[]; snapDistance: number; step: number }
 type Orient = "column" | "row"
 type Place = DockPlace | ColumnPlace | SideBarPlace | RailPlace | FloatPlace
+type PlaceLike =
+  | { kind: "gap"; edge: string; zone: Zone; at: number; }
+  | { kind: "column" | "rail" | "sideBar"; side: ColumnSide; ring: number; }
+  | { kind: "side"; side: Side; }
+  | { kind: "float" | "home" | "none"; }
 interface RailDropPolicy { railStripWidth?: number; railVisibility?: RailVisibility; magnet?: number; floatNearEdge?: boolean }
 type RailMode = "titles" | "icons"
 interface RailPlace { kind: "rail"; side: "left" | "right"; ring: number }
@@ -1496,11 +1504,12 @@ type TargetIdParts =
   | { kind: "refuse"; edge: string; zone: Zone; n: number; }
 type Zone = "start" | "center" | "end"
 type ZoneAccepts = Readonly<Partial<Record<Zone, Kind[]>>>
+type ZoneDecl = { accepts: Kind[]; zoneAccepts?: ZoneAccepts; zones?: Zone[] }
 ```
 
 ### `@n-uf/docking/testing`
 
-The conformance rows, the landing rows, their runners and reference hosts, and the `AssertLanding` and `AssertGeometry` type checks.
+The conformance rows, the landing rows, their runners and reference hosts.
 
 Functions:
 
@@ -1553,8 +1562,6 @@ Types:
 
 ```ts
 interface AimArea { stage: Rect; content?: Rect; own?: Rect }
-type AssertGeometry<G extends LandingGeometry> = G
-type AssertLanding<R extends LandingRegions> = R
 interface AsyncCaseHost {
   load(state: DockState, settings?: CaseSettings): void | Promise<void>;
   perform(gesture: Gesture): void | Promise<void>;
@@ -1618,6 +1625,7 @@ interface DomRoot {
 interface EdgeExpect { rect?: Partial<Rect>; cross?: number; tabs?: string[]; menu?: string[] | null }
 interface Gesture { type: GestureType; item?: string; place?: DropPlace; point?: Point; key?: string; edge?: string; size?: number; ms?: number }
 type GestureType = "press" | "move" | "release" | "key" | "click" | "resize" | "scroll" | "hold"
+interface HostDrag { item: string; lifted: boolean; target: string | null; point: Point; grab: Point }
 type IdMap = Readonly<Record<string, string>>
 interface ItemExpect {
   rect?: Partial<Rect>;

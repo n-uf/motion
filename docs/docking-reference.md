@@ -576,7 +576,7 @@ lane's marks in the layout of the held place it names; a lane drawn on screen le
 it (a box part 8 px or shorter that cut leaves is dropped); a lane the screen doesn't draw in the layout that creates
 it (the Near lane's would-land held place's; any other's one spot's, its room whole, giving up where it meets a lane drawn
 on screen, the bar keeping the corner between two such); the Near lane's marks winning where they meet another's. The
-drag fits `@n-uf/motion/drag`'s `LandingGeometry` as it is (`AssertGeometry<DockDrag>` in `./testing` pins it), and its
+drag fits `@n-uf/motion/drag`'s `LandingGeometry` as it is (`test/motion-contract.test.ts` pins it), and its
 `home` is the landing model's `home` option, so `createLandingModel({ ...drag, preview })` is the whole wiring (a host's own
 `home` after the spread wins; `preview` is the `DragPreview` the host also gives `previewPlan`, which holds the guide
 level). A landing frame and release fit `DockGuideFrame` and `DockHeld`.
@@ -1433,14 +1433,15 @@ positions given (the library's default when left out), and wires the model as a 
 `landing({ ...drag, preview: { mode: "placeholder", placeGuides: "near" } })` (`LandingRule`'s options are `regions`,
 `landingOf`, `spotsOf`, `home?` and `preview?`; the drag's `home` comes with the spread).
 
-**`AssertLanding`.** `AssertLanding<R>` is a type that compiles only when `R` is assignable to `@n-uf/motion/drag`'s
-`LandingRegions`, so a host's suite (or this package's own, `test/landing-check.test.ts`) proves at compile time that
-the lanes it hands the landing model fit it. It is a type only: the testing entry's JavaScript imports nothing from
-motion.
+**The fit to motion's landing model.** `test/motion-contract.test.ts` checks at compile time that docking's regions and
+drag fit `@n-uf/motion/drag`'s `LandingRegions` and `LandingGeometry`, and that the model's held places and guide refs
+fit back. The testing entry imports nothing from motion, types included. A host with both packages can pin the same in
+its own suite:
 
 ```ts
 import type { DockRegions } from "@n-uf/docking";
-import type { AssertLanding } from "@n-uf/docking/testing";
+import type { LandingRegions } from "@n-uf/motion/drag";
 
-type LanesFit = AssertLanding<DockRegions>; // a type error the day the two shapes part
+type Fits<A extends B, B> = A;
+type LanesFit = Fits<DockRegions, LandingRegions>; // a type error the day the two shapes part
 ```
