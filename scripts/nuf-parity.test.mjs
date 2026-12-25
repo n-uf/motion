@@ -111,14 +111,26 @@ test("nuf.yaml: every docking mutant is in exactly one mutants-docking set: its 
   }
 });
 
-test("nuf.yaml: mutants-1 and mutants-2 run every motion and placement mutant script, each once", () => {
-  const first = checks.get("mutants-1");
+test("nuf.yaml: the mutants-<n> sets run every motion and placement mutant script, each once", () => {
+  const mutants = [...checks].filter(([name]) => /^mutants-\d+$/.test(name));
+  assert.ok(mutants.length >= 2);
+  assert.deepEqual(mutants.map(([name]) => name), mutants.map((_, i) => `mutants-${i + 1}`));
+  const [[, first], ...rest] = mutants;
   assert.match(first, /for f in packages\/motion\/scripts\/\*-mutants\.mjs packages\/placement\/scripts\/\*-mutants\.mjs; do/);
   const skipped = [...first.matchAll(/case "\$f" in (\S+)\) continue/g)].flatMap((m) => m[1].split("|")).map((p) => p.replace("*/", ""));
   assert.ok(skipped.length > 0);
-  assert.equal(/cd packages\/placement && for s in (.+?); do .*node scripts\/\$s; done\)/.exec(checks.get("mutants-2"))?.[1], skipped.join(" "));
+  assert.equal(new Set(skipped).size, skipped.length, "mutants-1 skips a script twice");
+  const named = rest.flatMap(([name, body]) => {
+    const list = /cd packages\/placement && for s in (.+?); do .*node scripts\/\$s; done\)/.exec(body)?.[1];
+    assert.ok(list, `${name}: its scripts not found`);
+    return list.trim().split(/\s+/);
+  });
+  assert.deepEqual([...named].sort(), [...skipped].sort(), "a placement mutant script is in no set, or in two");
   for (const script of skipped) assert.ok(mutantScripts("placement").includes(script) && !mutantScripts("motion").includes(script), script);
-  for (const name of ["mutants-1", "mutants-2"]) assert.match(checks.get(name), /timeout: 16m\n {6}proving: true/, name);
+  for (const [name, body] of mutants) {
+    assert.match(body, /^ {4}- install$/m, name);
+    assert.match(body, /timeout: 16m\n {6}proving: true/, name);
+  }
 });
 
 test("nuf.yaml: site runs every site step CI runs", () => {
