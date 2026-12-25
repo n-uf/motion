@@ -1,6 +1,6 @@
 /** Floats: the region they lie in, where a held item lies in it, and a float's orient, size and form. */
 import { clampInto, type Point, type Rect, type Size } from "@n-uf/placement";
-import { formBody, type StackForm } from "@n-uf/placement/stack";
+import { formBody, formWraps, type StackForm } from "@n-uf/placement/stack";
 import { DEFAULT_FLOAT_SIZE, type DockItem, type DockState, type FloatAnchor, type FloatAnchorAt, type Orient } from "../model";
 import { floatOrientOf, formsOf, isDockingPanel, pastWrap, startOf } from "./forms";
 
@@ -109,12 +109,11 @@ export function floatShape(item: DockItem, f: { readonly rect: Rect; readonly or
   const h = px(f.rect.height);
   if (forms.length === 0) return { form: 0, width: w, height: h };
   const asked = startOf(item, forms);
-  const isWrap = (x: StackForm): boolean => x.kind === "wrap" || !!x.wrap;
   const skipped = orient === "column" ? pastWrap(forms, asked) : asked;
   if (skipped === undefined) return { form: asked, width: w, height: h, none: true };
   const form = skipped;
   const fm = forms[form]!;
-  if (orient === "column" && forms.slice(0, form + 1).some(isWrap)) return { form, width: px(fm.cross.natural), height: px(fm.main.natural) };
+  if (orient === "column" && forms.slice(0, form + 1).some(formWraps)) return { form, width: px(fm.cross.natural), height: px(fm.main.natural) };
   if (form > 0) return orient === "column" ? { form, width: w, height: px(fm.main.natural) } : { form, width: px(fm.main.natural), height: h };
   // The first form: a form sized by hand (a panel's card) is the rect's size, the one the user sizes; any other (a
   // toolbar group, one that grows on a bar too) is the size kept for its orient (an explicit size stays), else its own natural size (`floatSizeOf`), never a

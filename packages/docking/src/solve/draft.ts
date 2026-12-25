@@ -284,7 +284,7 @@ export function emit(d: Draft, edge: DockEdge, r: Rect, solved: EdgeSolve, extra
       kind: it.kind,
       axis: column ? "column" : "row",
       form,
-      formKind: past ? "rail" : p.kind,
+      formKind: past && f ? f.kind : p.kind,
       edge: edge.id,
       zone: zoneOf(it),
       ...(inMenu ? { inMenu: true } : {}),

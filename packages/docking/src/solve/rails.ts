@@ -4,7 +4,7 @@
  * `handFold: "ride"`, title bars riding over the side's first open column.
  */
 import { rect, type Rect } from "@n-uf/placement";
-import { fitStack, type StackForm, type StackInput } from "@n-uf/placement/stack";
+import { fitStack, formRail, type StackForm, type StackInput } from "@n-uf/placement/stack";
 import { controlsOf, formsOf, railModeOf, startOf, zoneOf } from "../helpers";
 import type { Col, GiveWay } from "./columns";
 import type { Draft } from "./draft";
@@ -60,7 +60,8 @@ export function layRail(d: Draft, side: "left" | "right", railRect: Rect, railed
   const tileOf = (id: string): number => tileFrom(formsById(id), 0);
   const titleOf = (id: string): number => {
     const t = tileOf(id);
-    return t > 0 && formsById(id)[t - 1]!.kind === "rail" && formsById(id)[t - 1]!.title === true ? t - 1 : -1;
+    const before = formsById(id)[t - 1];
+    return before && formRail(before) && before.title === true ? t - 1 : -1;
   };
   // Titles are offered while the side shows them and every member has a tile.
   const titles = railModeOf(state, side) === "titles" && members.some((m) => titleOf(m.id) >= 0) && members.every((m) => tileOf(m.id) >= 0);
@@ -114,7 +115,8 @@ export function layRail(d: Draft, side: "left" | "right", railRect: Rect, railed
       kind: it.kind,
       axis: "column",
       form,
-      formKind: "rail",
+      // (A member with no tile is drawn as docking's square, whatever form it reports.)
+      formKind: t < 0 ? square.kind : forms[form]!.kind,
       edge: c.edge.id,
       zone: zoneOf(it),
       ...(menu ? { inMenu: true } : {}),
