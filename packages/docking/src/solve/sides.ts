@@ -85,6 +85,7 @@ function laySide(d: Draft, side: "left" | "right", cols: readonly Col[], g: Give
     // A folded column's members are drawn as rail segments, in zone order (`layRail`).
     const base = { side: c.edge.side, ring: finite(c.edge.ring, 0), cross: 0, menu: null, items: zoneSorted(state, c.visible), tabs: [], stack: c.solved.stack, free: c.solved.free };
     if (g.railed(c)) {
+      d.inputs.edges[c.edge.id] = c.solved.input;
       edges[c.edge.id] = { ...base, rect: rect(railRect!.x, area.y, 0, H), folded: g.auto.has(c) ? "auto" : "hand" };
       continue;
     }

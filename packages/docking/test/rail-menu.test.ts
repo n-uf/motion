@@ -15,19 +15,31 @@
  */
 import { describe, expect, it } from "vitest";
 import { contains, type Rect } from "@n-uf/placement";
-import { formLevel, formMain, formMenu, type StackFit, type StackForm } from "@n-uf/placement/stack";
-import { inputOf } from "../src/solve/edge";
+import { formLevel, formMain, formMenu, type StackForm, type StackInput } from "@n-uf/placement/stack";
 import { foldItem, solve, stops, targets, type DockItem, type DockLayout, type DockState, type RailMode } from "../src";
 import { liftItem, markUsed } from "../src/changes";
 import { grabOf } from "../src/grab";
 import { axisOf, formsOf, growsOnBar, railDrawn } from "../src/helpers";
+import { solveWithInputs } from "../src/solve";
 import { context, liftIn } from "../src/targets/filter";
-import { railStops } from "../src/targets/virtual";
+import { railStops } from "../src/targets/rail-stops";
 import { CROWD, TILE, crowdPanel, crowdedColumnRail, crowdedRail } from "./crowded-rail-windows";
 import { byId, column, group, panel, seeded, windowState } from "./fixture";
 
 const EPS = 1e-6;
 const ORIGIN = { x: 0, y: 0 };
+
+/** What each edge's and each side rail's stack is fitted from as `s` is laid out. */
+const inputsOf = (s: DockState): ReturnType<typeof solveWithInputs>["inputs"] => solveWithInputs(s).inputs;
+/** Each member's » form rank (its last form, when that is a menu form) in a stack's input. */
+const menuRanks = (input: StackInput | undefined): Map<string, number> => {
+  const m = new Map<string, number>();
+  for (const it of input?.items ?? []) {
+    const f = it.forms[it.forms.length - 1]!;
+    if (formMenu(f)) m.set(it.id, f.rank ?? 0);
+  }
+  return m;
+};
 type Side = "left" | "right";
 
 /** The ids shown on a side's rail (drawn or in its »), in rail order: the segments and the » members merged by place. */
@@ -570,15 +582,6 @@ describe("drops at a crowded rail", () => {
 });
 
 describe("a pin or a priority moves its own item and nothing else", () => {
-  /** Each member's » form rank (its last form, when that is a menu form) in the input `fit` was solved from. */
-  const menuRanks = (fit: StackFit | undefined): Map<string, number> => {
-    const m = new Map<string, number>();
-    for (const it of (fit ? inputOf(fit) : undefined)?.items ?? []) {
-      const f = it.forms[it.forms.length - 1]!;
-      if (formMenu(f)) m.set(it.id, f.rank ?? 0);
-    }
-    return m;
-  };
   const others = (a: Map<string, number>, b: Map<string, number>, moved: string, ids: readonly string[], label: string): void => {
     let n = 0;
     for (const id of ids) {
@@ -593,14 +596,14 @@ describe("a pin or a priority moves its own item and nothing else", () => {
   it("prioritising one member changes no other member's » rank: a side's rail and a column drawn as a rail", () => {
     for (const p of [600, 5, -5]) {
       const s = crowdedRail(400);
-      others(menuRanks(solve(s).rails.left!.stack), menuRanks(solve(withPriority(s, "c", p)).rails.left!.stack), "c", CROWD, `side rail, c at ${p}`);
+      others(menuRanks(inputsOf(s).rails.left), menuRanks(inputsOf(withPriority(s, "c", p)).rails.left), "c", CROWD, `side rail, c at ${p}`);
       const col = crowdedColumnRail(400);
-      others(menuRanks(solve(col).edges.left!.stack), menuRanks(solve(withPriority(col, "c", p)).edges.left!.stack), "c", CROWD, `column rail, c at ${p}`);
+      others(menuRanks(inputsOf(col).edges.left), menuRanks(inputsOf(withPriority(col, "c", p)).edges.left), "c", CROWD, `column rail, c at ${p}`);
     }
   });
 
   it("pinning the toolbar changes no panel's » rank", () => {
-    for (const h of [400, 300]) others(menuRanks(solve(crowdedColumnRail(h)).edges.left!.stack), menuRanks(solve(crowdedColumnRail(h, { pinned: true })).edges.left!.stack), "tools", CROWD, `${h} pinned`);
+    for (const h of [400, 300]) others(menuRanks(inputsOf(crowdedColumnRail(h)).edges.left), menuRanks(inputsOf(crowdedColumnRail(h, { pinned: true })).edges.left), "tools", CROWD, `${h} pinned`);
   });
 
   it("a rank is never refused: a negative or junk rank and a junk level on a rail member lay out, before and after a fold", () => {
@@ -626,22 +629,13 @@ describe("a form's level and rank on a rail", () => {
   });
   /** What a layout draws on its rails and edges: each item's place and form, each rail's segments and ». */
   const drawnOf = (l: DockLayout) => ({ items: l.items, rails: Object.fromEntries(Object.entries(l.rails).map(([side, r]) => [side, { segments: r.segments, menu: r.menu }])) });
-  /** Each member's » form rank in the input `fit` was solved from. */
-  const menuRanks = (fit: StackFit | undefined): Map<string, number> => {
-    const m = new Map<string, number>();
-    for (const it of (fit ? inputOf(fit) : undefined)?.items ?? []) {
-      const f = it.forms[it.forms.length - 1]!;
-      if (formMenu(f)) m.set(it.id, f.rank ?? 0);
-    }
-    return m;
-  };
 
   it("the » reads the base: one above the highest rank of any drawn form, a rank of 1000 or more included", () => {
     for (const top of [1500, 2000, 1000]) {
       const s = mapColumn(crowdedRail(400), (f, k) => (k === 3 ? { ...f, rank: top } : f), (id) => id === "a");
-      for (const [id, r] of menuRanks(solve(s).rails.left!.stack)) expect(r, `the » reads the base: ${id} at ${top}`).toBe(top + 1);
+      for (const [id, r] of menuRanks(inputsOf(s).rails.left)) expect(r, `the » reads the base: ${id} at ${top}`).toBe(top + 1);
     }
-    const col = menuRanks(solve(crowdedColumnRail(300)).edges.left!.stack);
+    const col = menuRanks(inputsOf(crowdedColumnRail(300)).edges.left);
     for (const id of CROWD) expect(col.get(id), `the » reads the base: ${id}, a toolbar's fold at 500`).toBe(501);
   });
 
@@ -730,7 +724,8 @@ describe("a form's level and rank on a rail", () => {
     for (let h = 1000; h >= 60; h -= 13)
       for (const pinned of [false, true]) {
         const l = solve(withY(h, pinned));
-        for (const id of CROWD) expect(menuRanks(l.edges.left!.stack).get(id), `${h}${pinned ? " pinned" : ""}: a pin cannot reach the »'s rank (${id})`).toBe(501);
+        const ranks = menuRanks(inputsOf(withY(h, pinned)).edges.left);
+        for (const id of CROWD) expect(ranks.get(id), `${h}${pinned ? " pinned" : ""}: a pin cannot reach the »'s rank (${id})`).toBe(501);
         if (CROWD.some((id) => l.items[id]!.inMenu)) {
           panelsIn++;
           expect(l.items.y!.form, `${h}${pinned ? " pinned" : ""}: y at its icons before a panel tile goes into the »`).toBeGreaterThanOrEqual(1);
@@ -749,13 +744,13 @@ describe("a form's level and rank on a rail", () => {
       floatKinds: ["group"],
     };
     // (each case: its name, its state, the stack read, and whether a member's last form is the »  docking adds)
-    const cases: [string, DockState, (l: DockLayout) => StackFit | undefined, boolean][] = [
-      ["a side's rail, with priorities", levelled({ ...crowdedRail(400), items: { ...crowdedRail(400).items, a: { ...crowdedRail(400).items.a!, priority: 5 } } }, ["a", "b"], 2), (l) => l.rails.left?.stack, true],
-      ["a column drawn as a rail, with priorities", levelled({ ...crowdedColumnRail(300), items: { ...crowdedColumnRail(300).items, tools: { ...crowdedColumnRail(300).items.tools!, priority: 7 }, a: { ...crowdedColumnRail(300).items.a!, priority: 3 } } }, ["a", "tools"], 2), (l) => l.edges.left?.stack, true],
-      ["a column's tray", levelled(tray, ["g", "p"], 3), (l) => l.edges.col?.stack, false],
+    const cases: [string, DockState, (l: ReturnType<typeof inputsOf>) => StackInput | undefined, boolean][] = [
+      ["a side's rail, with priorities", levelled({ ...crowdedRail(400), items: { ...crowdedRail(400).items, a: { ...crowdedRail(400).items.a!, priority: 5 } } }, ["a", "b"], 2), (l) => l.rails.left, true],
+      ["a column drawn as a rail, with priorities", levelled({ ...crowdedColumnRail(300), items: { ...crowdedColumnRail(300).items, tools: { ...crowdedColumnRail(300).items.tools!, priority: 7 }, a: { ...crowdedColumnRail(300).items.a!, priority: 3 } } }, ["a", "tools"], 2), (l) => l.edges.left, true],
+      ["a column's tray", levelled(tray, ["g", "p"], 3), (l) => l.edges.col, false],
     ];
-    for (const [name, s, stackOf, rail] of cases) {
-      const input = inputOf(stackOf(solve(s))!)!;
+    for (const [name, s, inputOf, rail] of cases) {
+      const input = inputOf(inputsOf(s))!;
       let kept = 0;
       for (const it of input.items) {
         const host = formsOf(s.items[it.id]!, "column");

@@ -12,15 +12,17 @@ import { runMutants } from "../../../scripts/mutants.mjs";
 
 const T = "test/side-bars.test.ts";
 const aim = "src/aim.ts";
-const changes = "src/changes.ts";
-const drag = "src/drag.ts";
+const changes = "src/changes/insert.ts";
+const drag = "src/drag/dock-drag.ts";
 const filter = "src/targets/filter.ts";
-const helpers = "src/helpers.ts";
-const lanes = "src/lanes.ts";
+const helpers = "src/helpers/edges.ts";
+const laneBuild = "src/lanes/build.ts";
+const laneSideBars = "src/lanes/side-bars.ts";
+const laneStretches = "src/lanes/stretches.ts";
 const ownership = "src/targets/ownership.ts";
 const solveColumns = "src/solve/columns.ts";
 const solveSides = "src/solve/sides.ts";
-const store = "src/store.ts";
+const store = "src/store/read.ts";
 
 const MUTANTS = [
   {
@@ -50,7 +52,7 @@ const MUTANTS = [
   {
     n: 5,
     what: "virtual sideBarLine lanes disable sliding and stay fixed at top",
-    patches: [[lanes, "  if (from === undefined || to === undefined || to - from < STEP) {", "  if (from === undefined || to === undefined || to - from >= -Infinity) {"]],
+    patches: [[laneSideBars, "  if (from === undefined || to === undefined || to - from < STEP) {", "  if (from === undefined || to === undefined || to - from >= -Infinity) {"]],
     by: [T, /virtual sideBarLine sliding spot/],
   },
   {
@@ -62,7 +64,7 @@ const MUTANTS = [
   {
     n: 7,
     what: "vanished sole-item dynamic side bar collapses into fixed home even when to - from >= STEP",
-    patches: [[lanes, "  if (vanishedBar && own) {", "  if (!vanishedBar && own && vanishedBar) {"]],
+    patches: [[laneBuild, "  if (vanishedBar && own) {", "  if (!vanishedBar && own && vanishedBar) {"]],
     by: [T, /solo-bar sliding has no duplicate home lane/],
   },
   {
@@ -81,7 +83,7 @@ const MUTANTS = [
     what: "cutsByHalves, stretches, and drawnStays keep compact-only checks instead of isSideBar",
     patches: [
       [aim, "  return (edge.side === \"left\" || edge.side === \"right\") && !edge.compact && !isSideBar(state, edge);", "  return (edge.side === \"left\" || edge.side === \"right\") && !edge.compact;"],
-      [lanes, "    if (!bar && !e.compact && !isSideBar(state, e)) continue;", "    if (!bar && !e.compact) continue;"],
+      [laneStretches, "    if (!bar && !e.compact && !isSideBar(state, e)) continue;", "    if (!bar && !e.compact) continue;"],
       [drag, "        .filter((e) => (e.side === \"top\" || e.side === \"bottom\" || !!e.compact || isSideBar(screen.state, e)) && (screen.layout.edges[e.id]?.cross ?? 0) > EPS)", "        .filter((e) => (e.side === \"top\" || e.side === \"bottom\" || !!e.compact) && (screen.layout.edges[e.id]?.cross ?? 0) > EPS)"],
     ],
     by: [T, /non-compact isSideBar cutsByHalves/],

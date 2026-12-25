@@ -20,7 +20,9 @@
  * 4. Besides new-column lanes, only a column's lane changes, and only by losing the zones of the new-column lines
  *    `targets()` offers inside it. Every other lane keeps its 26.12.13 hit rect.
  * 5. **Marks stay:** every lane's marks (at rest and with each spot held) and every line's band are 26.12.13's, but in
- *    the windows where two lines shared a lane (one more lane draws its marks there).
+ *    the windows where two lines shared a lane (one more lane draws its marks there), and in those whose title bar's
+ *    marks lay over a grown fixed item in 26.12.13 (`./marks-growing-title.test.ts`): there they are the ones pinned
+ *    since (`TITLED`), and each such window has a grown fixed item.
  * 6. Changes go toward the pick. On the resting walks, wherever a release commits something other than it did in
  *    26.12.13, it commits what `targets()` picks at that point. Every other difference (to the float, or to a drop
  *    `targets()` does not pick there) is listed by kind and count, and is within the reach bar.
@@ -72,7 +74,7 @@ import { createLandingModel, LANDING_GATES, LANDING_MARGINS, type LandingFrame }
 import { EPS, subtract, type Point, type Rect } from "@n-uf/placement";
 import * as lib from "../src";
 import { railDrawn } from "../src/helpers";
-import { columnLineOf } from "../src/targets/virtual";
+import { columnLinesOf } from "../src/targets";
 import { dragOf, fmt, hitIn, hitsOf, inside, isNewColumn, linesOf, marksOf, nameOf, offers, pickerOf, probesOf, seamWalksOf, STILL, unruns, walksOf } from "./new-column-hit-measure";
 import { hitWindows } from "./new-column-hit-windows";
 
@@ -92,6 +94,11 @@ const BASE = (JSON.parse(readFileSync(join(here, "fixtures", "new-column-hit-bas
  * (`column:right:$`), one spot id for both, so the inner line had no spot and a release on it committed the outer one.
  */
 const SHARED = ["two right columns, ring 0 holding p1, panel p2", "two right columns, ring 0 holding p1, panel p2, empty lanes as edges"];
+/**
+ * The windows whose marks differ from 26.12.13's because one lay over a grown fixed item (a title filling its bar), with
+ * their marks' digest since (`marksOf`). Only the marks of the lane that holds that item differ.
+ */
+const TITLED = JSON.parse(readFileSync(join(here, "fixtures", "new-column-hit-title-marks.json"), "utf8")) as Record<string, string>;
 /**
  * The seam points: where a walk's frame differs from 26.12.13 at a point of a column within `depth` of a new-column
  * line's zone (the clause "the seam"), by window, column and pointer. A walk that passes one (to 0.01 px) carries its
@@ -185,13 +192,15 @@ for (const w of hitWindows()) {
   const seen = lib.solve(w.state, { previous: w.previous });
   const lanes = d.drag.regions.lanes;
   const lines = lib.targets(w.state, w.dragged, d.options).filter((t) => t.place.kind === "column");
+  // The line each of them lies on, by its id.
+  const lineOf = columnLinesOf(w.state, w.dragged, d.options);
   const pick = pickerOf(lib, w, d.options);
   const piecesOf = (t: { hit: Rect; hits?: readonly Rect[] }): readonly Rect[] => t.hits ?? [t.hit];
   const laneOf = (id: string) => lanes.find((l) => l.spots.some((s) => s.target.id === id));
   const hitAt = (p: Point) => lanes.filter((l) => hitIn(l, p));
   const isColumn = (id: string): boolean => !!w.state.edges.find((e) => e.id === id && (e.side === "left" || e.side === "right"));
   // A side's one line, with no column seen beside it (`column:<side>:$`).
-  const isOneLine = (l: (typeof lanes)[number]): boolean => l.spots.some((s) => columnLineOf(s.target.place)?.column === null);
+  const isOneLine = (l: (typeof lanes)[number]): boolean => l.spots.some((s) => s.target.place.kind === "column" && lineOf.get(s.target.id)?.column === null);
   const railLess = (rs: readonly Rect[], side: "left" | "right"): Rect[] => {
     const rail = seen.rails[side];
     return (railDrawn(rail) ? rs.flatMap((r) => subtract(r, rail.rect)) : [...rs]).filter((p) => p.width > EPS && p.height > EPS);
@@ -307,13 +316,15 @@ for (const w of hitWindows()) {
   }
   // 5 and the identity against 26.12.13.
   if (base) {
-    if (marksOf(d.drag) !== base.marks && !SHARED.includes(w.name)) failed("5", `${w.name}: marks`);
+    const titled = TITLED[w.name];
+    if (marksOf(d.drag) !== (titled ?? base.marks) && !SHARED.includes(w.name)) failed("5", `${w.name}: marks`);
+    if (titled !== undefined && !Object.entries(seen.items).some(([id, it]) => it.fixed && !it.inMenu && it.rect.width > lib.reservedRect(w.state, seen, id).width + 0.5)) failed("5", `${w.name}: no grown fixed item, its marks pinned apart`);
     const now: Partial<ReturnType<typeof linesOf>> = linesOf(d.drag);
     for (const [id, b] of Object.entries(base.lines)) {
       const n = now[id];
       if (n?.band !== b.band) failed("5", `${w.name} | ${id}: band ${b.band} -> ${n?.band ?? "none"}`);
       const t = lines.find((x) => x.id === id);
-      const line = t ? columnLineOf(t.place) : undefined;
+      const line = t ? lineOf.get(t.id) : undefined;
       const want = line ? (line.column === null ? `column:${line.side}:$` : `column:${line.side}:${line.column}${line.of === "inner" ? ":inner" : ""}`) : "?";
       const kept = b.lane === want;
       count(kept ? "ids kept" : b.lane.endsWith(":$") ? "ids that were the shared fallback" : "ids that named another column or side");
@@ -335,7 +346,7 @@ for (const w of hitWindows()) {
     if (ids.has(l.id) || spots.has(sp.id) || l.spots.length !== 1) failed("identity", `${w.name} | ${t.id}: lane ${l.id} or spot ${sp.id} shared`);
     ids.add(l.id);
     spots.add(sp.id);
-    const line = columnLineOf(t.place);
+    const line = lineOf.get(t.id);
     const want = line ? (line.column === null ? `column:${line.side}:$` : `column:${line.side}:${line.column}${line.of === "inner" ? ":inner" : ""}`) : "?";
     if (l.id !== want || sp.id !== `${want}/line`) failed("identity", `${w.name} | ${t.id}: lane ${l.id}, spot ${sp.id}, want ${want}`);
     if (!l.hits.every((h) => piecesOf(t).some((z) => overlap(h, z) || within(h, z))) || !hitIn(l, { x: t.hit.x + t.hit.width / 2, y: t.hit.y + t.hit.height / 2 })) failed("identity", `${w.name} | ${t.id}: hit ${l.hits.map(fmt).join(" ")} off its zone ${fmt(t.hit)}`);
@@ -370,7 +381,7 @@ for (const w of hitWindows()) {
     count("resting points showing the line, now", nh);
     // A side's one line: 26.12.13's count (its reach there was the right one); a line beside a column: the smaller of
     // that and two thirds of the zone.
-    const oneLine = lines.some((t) => t.id === line && columnLineOf(t.place)?.column === null);
+    const oneLine = lines.some((t) => t.id === line && lineOf.get(t.id)?.column === null);
     const bar = oneLine ? nb : Math.min(nb, Math.ceil((2 * rests.length) / 3));
     reachBars.push(nh - bar);
     if (oneLine) count("reach: walks onto a side's one line");

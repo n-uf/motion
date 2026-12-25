@@ -1,10 +1,12 @@
 // Checks the built package (dist/) after `tsup`:
-// - both entries (the model, testing) and their type definitions exist;
+// - every entry (the model, drag, storage, testing) and its type definitions exist, and package.json declares it both for
+//   the workspace (`exports`) and for npm (`publishConfig.exports`);
+// - the root still gives every name of the drag and storage entries, the same thing under it;
 // - the JavaScript imports only its own chunks and @n-uf/placement;
 // - no file, chunks and type definitions included, names @n-uf/motion as a module: a consumer installs docking alone, and
 //   its type check never looks for a package it doesn't have;
 // - no file touches a host global, and no type mentions a DOM type;
-// - Node can import both entries, with @n-uf/placement read from its own dist/ (built first), and a window lays out,
+// - Node can import every entry, with @n-uf/placement read from its own dist/ (built first), and a window lays out,
 //   a drop's preview is its result and the conformance rows pass on the reference host from the built code.
 // Exits 1 with a list of problems.
 
@@ -16,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, "..", "dist");
 const placementDist = join(here, "..", "..", "placement", "dist");
-const ENTRIES = ["index", "testing"];
+const ENTRIES = ["index", "drag", "storage", "testing"];
 const DEPENDENCY = /^@n-uf\/placement(\/[a-z]+)?$/;
 /** `@n-uf/motion` or one of its entries as a quoted module name: an import, a type import or a reference (prose names it in backticks). */
 const MOTION = /(["'])@n-uf\/motion(?:\/[^"']*)?\1/;
@@ -49,6 +51,17 @@ const visit = (name) => {
   if (host) problems.push(`${name}: reaches the host through ${host[0]}`);
 };
 for (const entry of ENTRIES) visit(`${entry}.js`);
+
+const pkg = JSON.parse(readFileSync(join(here, "..", "package.json"), "utf8"));
+const declared = ENTRIES.map((entry) => (entry === "index" ? "." : `./${entry}`)).sort();
+for (const [field, map] of [["exports", pkg.exports], ["publishConfig.exports", pkg.publishConfig.exports]]) {
+  const listed = Object.keys(map).filter((key) => key !== "./package.json").sort();
+  if (listed.join(" ") !== declared.join(" ")) problems.push(`package.json ${field}: lists ${listed.join(", ")}, not ${declared.join(", ")}`);
+}
+for (const entry of ENTRIES) {
+  const out = pkg.publishConfig.exports[entry === "index" ? "." : `./${entry}`];
+  if (out && (out.default !== `./dist/${entry}.js` || out.types !== `./dist/${entry}.d.ts`)) problems.push(`package.json publishConfig.exports: ${entry} is not its own build`);
+}
 
 for (const entry of ENTRIES) {
   const types = join(dist, `${entry}.d.ts`);
@@ -94,6 +107,12 @@ if (problems.length === 0) {
     if (solved.content.x !== 240 || solved.items.a?.edge !== "left") problems.push("index.js: the left column didn't take its panel's width");
     const drops = m.index.targets(state, "b");
     if (drops.length !== 2 || drops.some((t) => JSON.stringify(m.index.solve(t.after({ x: 0, y: 0 }).state)) !== JSON.stringify(t.after({ x: 0, y: 0 }).layout))) problems.push("index.js: a column of one panel doesn't have two gaps whose preview is the result");
+    for (const entry of ["drag", "storage"]) {
+      const gone = Object.keys(m[entry]).filter((name) => m.index[name] !== m[entry][name]);
+      if (gone.length > 0) problems.push(`index.js: lacks ${gone.join(", ")} of the ${entry} entry`);
+    }
+    const read = m.storage.readDockState(JSON.parse(JSON.stringify(m.storage.storeDockState(state))), state);
+    if (JSON.stringify(m.index.solve(read.state)) !== JSON.stringify(solved) || read.dropped.length > 0 || read.migrated.length > 0) problems.push("storage.js: a stored state doesn't read back as it was");
     // The conformance rows run on the in-memory host from the built code, and a wrong expectation fails. Rows that name
     // a rule the library lacks (`lacks`) are expected to fail until it lands; rows that need a drag intent
     // (`requires.intent`) are skipped on a host without one.

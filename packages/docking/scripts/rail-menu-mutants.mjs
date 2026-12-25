@@ -14,12 +14,12 @@ const RAIL = "test/rail-menu.test.ts";
 const menu = "src/solve/rail-menu.ts";
 const rails = "src/solve/rails.ts";
 const edge = "src/solve/edge.ts";
-const virtual = "src/targets/virtual.ts";
+const virtual = "src/targets/rail-stops.ts";
 const filter = "src/targets/filter.ts";
-const targets = "src/targets.ts";
+const targets = "src/targets/generate.ts";
 const edges = "src/targets/edges.ts";
 const stack = "../../packages/placement/src/stack/layout.ts";
-const helpers = "src/helpers.ts";
+const helpers = "src/helpers/edges.ts";
 
 const MUTANTS = [
   {
@@ -118,7 +118,13 @@ const MUTANTS = [
   {
     n: 14,
     what: "a home drop marks the item used",
-    patches: [[targets, "  const { targets, refused, ownHome } = emit(c, placed);\n  const homeAfter = (): DropResult => ({ state, layout:", "  const { targets, refused, ownHome } = emit(c, placed);\n  const homeAfter = (): DropResult => ({ state: markUsed(state, dragged), layout:"]],
+    patches: [
+      [
+        targets,
+        "  const { targets, refused, ownHome, lines } = emit(c, placed);\n  const homeAfter = (): DropResult => ({ state, layout:",
+        "  const { targets, refused, ownHome, lines } = emit(c, placed);\n  const newest = Math.max(...Object.values(state.items).map((it) => it.used)) + 1;\n  const homeAfter = (): DropResult => ({ state: { ...state, items: { ...state.items, [dragged]: { ...state.items[dragged]!, used: newest } } }, layout:",
+      ],
+    ],
     by: [RAIL, /the use order included/],
   },
   {

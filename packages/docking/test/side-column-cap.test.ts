@@ -151,7 +151,7 @@ describe("the cap", () => {
           const below = held(rest, side) < cap;
           if (!below) expect(stop, `${name}: ${id} to the ${side}: a full side offers no rail stop that makes a column`).toBe(false);
           // The line at a lone panel's own ring is its home, not a new column, and is shown as home (folded into home's
-          // tile, src/targets.ts `sameAsHome`): that move draws the item where it is. (Beside an empty declared column
+          // tile, src/targets/generate.ts `sameAsHome`): that move draws the item where it is. (Beside an empty declared column
           // edge it is still offered as a line: the new column goes inside that static edge, a different state that
           // draws the same; a case for the target rule's home test, not for the cap.)
           const own = s.edges.find((e) => e.items.includes(id));

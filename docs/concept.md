@@ -105,10 +105,10 @@ grower on a bar, such as a toolbar group that takes its bar's free span (26.11.5
 | Layout | Its one job | Status |
 | --- | --- | --- |
 | `room`: the window solved with every movable grower's growth off (once per drag) | Which places exist and fit: zone extents, slot lines, cards, the item's own place, an empty zone's probe. | Built. |
-| The landings: each place's landing in its own commit layout | The aim cut: where one place meets the next lies halfway between the landings of the two adjacent places, on both paths (`targets()` and `lanes()`), at the grab where two landings overlap; a panel column cuts by halves of what it draws. Whether a pointer reaches a place is judged on these cuts, so a grower's spare room is reachable. | Built (released in 26.11.59): both paths cut by one rule (`aimCut`), so they give one aim order for every pointer. |
-| `shown(frame)`: what the frame draws | Every item, the landing and the guides; the guides are cut in it. | Built, with two known gaps: the held movable grower drawn at natural length (above), and a growing fixed title, whose slack the marks still treat as free room, so a box is drawn over the grown part of the title. Under the rule the guide beside a growing title is cut in the shown layout and shows a line at most; that is not built. |
+| The landings: each place's landing in its own commit layout | The aim cut: where one place meets the next lies halfway between the landings of the two adjacent places, on both paths (`targets()` and `lanes()`), at the grab where two landings overlap; a panel column cuts by halves of what it draws. Whether a pointer reaches a place is judged on these cuts, so a grower's spare room is reachable. | Built (released in 26.11.59): both paths hand one row of places to one function (`aimOrder`), so they give one aim order for every pointer. |
+| `shown(frame)`: what the frame draws | Every item, the landing and the guides; the guides are cut in it. | Built, with one known gap: the held movable grower drawn at natural length (above). A growing title is read as it is drawn: its grown length is taken, not free room, so the guide beside it is a line at its end, or, where the drawn room beside it takes a box, the box with a striped end at the title when it gives way. |
 
-Record: [0010](decisions/0010-three-layouts.md) (the guide beside a growing title is still to build).
+Record: [0010](decisions/0010-three-layouts.md).
 
 ## The two drag models and how each geometry maps onto them
 
@@ -145,7 +145,7 @@ take `release(point, time)`, and `previewPlan` reads a frame of either.
 | [0007](decisions/0007-what-the-hand-does-moves-nothing-else.md) | What the hand does to a float moves nothing else. | Built, 26.11.56 |
 | [0008](decisions/0008-reach-only-adds.md) | Reach only adds. | Built, 26.11.57 |
 | [0009](decisions/0009-one-layout-per-tiling-place.md) | One layout per held place of a tiling drag; home is the gap the release leaves. | Built (the layout half, released in 26.11.58) |
-| [0010](decisions/0010-three-layouts.md) | Three layouts, one job each: `room`, the landings, `shown`. | Built (the aim cut released in 26.11.59), but for the guide beside a growing title, which is planned |
+| [0010](decisions/0010-three-layouts.md) | Three layouts, one job each: `room`, the landings, `shown`. | Built (the aim cut released in 26.11.59, the guide beside a growing title after it) |
 | [0011](decisions/0011-which-item-counts-as-docked.md) | Which item counts as docked is the item's declaration (`countsAsDocked`). | Built (released in 26.11.58) |
 | [0012](decisions/0012-one-zone-map-per-tiling-drag.md) | One zone map per tiling drag, and swap-only run neighbors. | Built (the hit half, released in 26.11.59) |
 | [0013](decisions/0013-grab-as-a-function-of-the-form.md) | The grab is a function of the form the item is laid in; a plain point is the library's twin of it. | Built (released in 26.11.60) |

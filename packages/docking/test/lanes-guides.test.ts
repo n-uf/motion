@@ -80,21 +80,13 @@ describe("lanes(): guide marks", () => {
           // As seen, the lifted item is drawn nowhere in a lane (its own place is free); with a spot held, at that spot.
           const lifted = spot === "seen";
           for (const l of ls) {
-            // A growing item at its natural length: what it draws past that is free stretch (marked like one).
-            const edge = s.edges.find((x) => x.id === l.id);
-            const barLike = !!edge && (edge.side === "top" || edge.side === "bottom" || !!edge.compact);
-            const natural = (iid: string, r: Rect): Rect => {
-              const main = barLike ? s.items[iid]?.forms[l.axis === "x" ? "row" : "column"]?.[0]?.main : undefined;
-              if (!main?.grows || main.natural >= len(r, l.axis)) return r;
-              return l.axis === "x" ? { ...r, width: main.natural } : { ...r, height: main.natural };
-            };
+            // Each item as drawn, a growing title at its grown length.
             const items = Object.entries(drawn.items)
               .filter(([iid, it]) => it.edge === l.id && !it.inMenu && !it.floating && it.rect.width > 0 && it.rect.height > 0 && !(lifted && iid === id))
-              .map(([iid, it]) => ({ rect: iid === id ? it.rect : natural(iid, it.rect) }));
+              .map(([, it]) => it);
             const itemLen = Math.min(...l.spots.map((sp) => len(sp.landing, l.axis)));
             for (const m of l.marks) {
-              // A hatch lies over the neighbor that gives way (never over the held item); a line or a box over none.
-              if (m.kind !== "hatch") for (const it of items) expect(overlaps(m.rect, it.rect), `${name} ${id} ${spot} ${l.id} ${m.kind}`).toBe(false);
+              for (const it of items) expect(overlaps(m.rect, it.rect), `${name} ${id} ${spot} ${l.id} ${m.kind}`).toBe(false);
               // A box fits the item; beside the held item (`:before`, `:after`), on a bar or a toolbar rail, a pitch does;
               // short room drawn as it lands is a box with its hatch.
               const beside = /:(before|after)(#\d+)?(~2)?$/.test(m.id);

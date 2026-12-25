@@ -1,6 +1,6 @@
 /**
- * The side column cap (`DockState.sideColumns` as a count: src/helpers.ts `sideColumnCap`, the target rule in
- * src/targets/virtual.ts, the changes and `mergeSideColumns` in src/changes.ts) and the fold order across one side's
+ * The side column cap (`DockState.sideColumns` as a count: src/helpers/edges.ts `sideColumnCap`, the target rule in
+ * src/targets/lines.ts and rail-stops.ts, the changes and `mergeSideColumns` in src/changes) and the fold order across one side's
  * columns (src/solve/order.ts `giveWayOrder`), with their red controls: each mutant breaks one part of a clause, and a
  * named assertion of test/side-column-cap.test.ts has to fail on it. Run with the repository's mutant runner
  * (scripts/mutants.mjs):
@@ -14,9 +14,11 @@ import { startVitest } from "vitest/node";
 import { runMutants } from "../../../scripts/mutants.mjs";
 
 const T = "test/side-column-cap.test.ts";
-const helpers = "src/helpers.ts";
-const virtual = "src/targets/virtual.ts";
-const changes = "src/changes.ts";
+const helpers = "src/helpers/edges.ts";
+const lines = "src/targets/lines.ts";
+const railStops = "src/targets/rail-stops.ts";
+const changes = "src/changes/edges.ts";
+const insert = "src/changes/insert.ts";
 const order = "src/solve/order.ts";
 
 const COUNTED = "(e.items.length > 0 || e.column !== true)";
@@ -43,7 +45,7 @@ const MUTANTS = [
   {
     n: 3,
     what: "the dragged item's own column counts though the lift empties it",
-    patches: [[virtual, "  if (!columnRoom(c.rest, side)) return [];", "  if (!columnRoom(c.state, side)) return [];"]],
+    patches: [[lines, "  if (!columnRoom(c.rest, side)) return [];", "  if (!columnRoom(c.state, side)) return [];"]],
     by: [T, /the dragged item's own column does not count/],
   },
   {
@@ -62,8 +64,8 @@ const MUTANTS = [
     n: 6,
     what: "a rail stop on a full side makes a column",
     patches: [
-      [virtual, "  if (!end && !ownRail && !columnRoom(c.rest, side)) return null;\n", ""],
-      [changes, "  if (!columnRoom(state0, side)) return null;\n", ""],
+      [railStops, "  if (!end && !ownRail && !columnRoom(c.rest, side)) return null;\n", ""],
+      [insert, "  if (!columnRoom(state0, side)) return null;\n", ""],
     ],
     by: [T, /a full side offers no rail stop/],
   },

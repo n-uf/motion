@@ -444,10 +444,10 @@ drag of `id`:
 - `marks` per lane, the place guides as seen (a drag's `after(held)` gives them in that held place's layout): a mark at every place a drop lands but the held one's.
   - A `box` over each free stretch the item fits in. Beside the held item, the room left of its stretch is a box from
     a pitch on a bar or a toolbar rail (`:before` or `:after` the item in its id, so it keeps it while the item glides).
-    A growing fixed item there (a title filling its bar) counts at its natural length, so its slack is free room: the
-    box lies over the grown part of the title. A movable grower does not: before entry the guide beside it is cut in
-    the shown layout (`shown(frame)`), where it covers its own slack, so that place shows a line at most. Decided, not
-    built for the title: every grower read as `shown(frame)` draws it ([decision 0010](decisions/0010-three-layouts.md)).
+    A growing item, a title filling its bar or a movable grower, is read as the layout draws it
+    (`DockItemLayout.rect`, never `reservedRect`): its grown length is taken, so beside one that fills its bar there is
+    no free room and the place shows a line at its drawn end, though the drop there still takes its growth
+    ([decision 0010](decisions/0010-three-layouts.md)). Before entry that is the shown layout (`shown(frame)`).
   - A neighbor gives way when the item lands in the room beside it: it moves away from the room, leaves the lane (the
     menu, a float), or steps down to a shorter form than it has now. "Now" is the layout the marks are drawn in, one
     layout: as seen, or a held place's (where a neighbor already drawn stepped down gives way no further, and one the
@@ -1206,9 +1206,11 @@ range }`, stage px) per pair of neighboring open growing items of each edge; `re
 { layout? })` trades `delta` px between the two (a negative one the other way, clamped to `range`), `resetBetween(state,
 before, after, { layout? })` gives them their natural split back (the double-click), and `resetLengths(state, edgeId)`
 clears every length of the edge's axis. Each is a change in the sense above: the state given back when nothing applies
-(not neighbors in one edge, an unknown item or edge, a float, a `delta` clamped to 0). `layout` is what `solve` returned
-for this very `state` object; left out, made for another state (another stage size, an item moved) or stored and read
-back, the state is solved first. The length travels with the item (moved,
+(not neighbors in one edge, an unknown item or edge, a float, a `delta` clamped to 0). `layout` is the one
+on screen, read as a value: the state is solved with it as `previous`, as the host's next solve does, so the items it
+holds open are the ones the verb trades between. A clone of it, or one stored and read back, gives the same; one made for
+another state (another stage size, an item moved) holds its folds only while they fit. Left out, the state is solved
+afresh, which may fold another item than the screen shows: pass it. The length travels with the item (moved,
 closed and reopened, folded) and is per axis, so an item moved to a bar never reads a column length;
 `storeDockState` keeps it (`items.<id>.lengths`) and `readDockState` reads it back, dropping a bad entry as
 `item:<id>:lengths:<axis>`; a store without it reads with none. `moveTo` and
@@ -1229,8 +1231,9 @@ item's place left empty and nothing else moved (a release there commits nothing)
 width, height, orient?, anchor?, since?, stays? }], items: { [id]: { used, kept?, from?, closed?, align?, space?, floatSizes? } } }`; no float has a
 pinned field. An item's `floatSizes` is `{ row?, column? }`, each a size; an entry that isn't one is dropped and listed
 (`item:<id>:floatSizes:<orient>`), and a store with the old single `floatSize` reads as `floatSizes` for the orient its
-float is in (the item's own orient where it floats nowhere), but on a float whose store declares no `floatSizes` it
-is dropped (`item:<id>:floatSize`). A float's `since` (when it was floated) is kept as stored; one that isn't a number from 0 to
+float is in (the item's own orient where it floats nowhere) and is listed in `migrated` (`item:<id>:floatSize`), so a host
+stores the state again; a size the store has for that orient already stands instead, and on a float whose store declares
+no `floatSizes` the old one is dropped (`item:<id>:floatSize` in `dropped`). A float's `since` (when it was floated) is kept as stored; one that isn't a number from 0 to
 `Number.MAX_SAFE_INTEGER` is dropped and listed (`float:<id>:since`), and a new `since` never goes past that. A float's `anchor` is stored as given, a name or `{ at, dx?, dy? }`, and read back as stored: the clamp
 on read moves only its rect, which an anchored float doesn't lie by (an unusable anchor or offset field is dropped and
 listed, `float:<id>:anchor`, `float:<id>:anchor:dx`). A float's `stays` (the hand left it over content,
@@ -1261,8 +1264,8 @@ gives `base` back with an `error`.
 | `StoredDockState` | The stored form: `{ v: 1, edges, floats, items, railModes? }`, plain JSON-safe data. `railModes` says per side how its rails show their items. |
 | `StoredDockStateEdge` | `{ id, side, ring, items, size?, column? }`: an edge's order of items and its `size`; `column: true` marks a dynamic column, read back from the side's template even when `base` lacks it. |
 | `StoredDockStateFloat` | `{ id, x, y, width, height, orient?, anchor?, since? }`: a float's rect, orient, anchor and when it was floated. |
-| `StoredDockStateItem` | `{ used, kept?, from?, closed?, align?, space?, lengths?, floatSizes?, floatSize? }`: an item's state. `floatSize` is the old single size, which `readDockState` reads as `floatSizes` and `storeDockState` never writes. |
-| `DockStateRead` | What `readDockState` returns: `{ state, dropped, error? }`: the state read over `base`, what was left out, and the reason when nothing could be read (`state` is `base`). |
+| `StoredDockStateItem` | `{ used, kept?, from?, closed?, align?, space?, lengths?, floatSizes? }`: an item's state. (An older store's single `floatSize` is still read, as `floatSizes`: `DockStateRead.migrated`.) |
+| `DockStateRead` | What `readDockState` returns: `{ state, dropped, migrated, error? }`: the state read over `base`, what was left out, what was rewritten from an older stored shape (both empty when there is nothing to list), and the reason when nothing could be read (`state` is `base`). |
 
 ## Testing (`@n-uf/docking/testing`)
 

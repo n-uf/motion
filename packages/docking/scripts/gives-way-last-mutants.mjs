@@ -1,6 +1,6 @@
 /**
  * The give-way tiers (`DockState.givesWayLast`: src/solve/columns.ts, the reading `holds` in src/solve/order.ts, the
- * store in src/store.ts) and the property "The declared give last", with its red controls: each mutant breaks one part
+ * store in src/store/write.ts) and the property "The declared give last", with its red controls: each mutant breaks one part
  * of the rule, and a named assertion of test/gives-way-last.test.ts has to fail on it. Run with the repository's
  * mutant runner (scripts/mutants.mjs):
  *
@@ -14,7 +14,7 @@ import { runMutants } from "../../../scripts/mutants.mjs";
 
 const T = "test/gives-way-last.test.ts";
 const columns = "src/solve/columns.ts";
-const store = "src/store.ts";
+const store = "src/store/write.ts";
 
 const LAST = "      last: holds(state, visible, (_, id) => declared.has(id)),";
 const GATE = "      if (tierOpen && c.last) continue;";

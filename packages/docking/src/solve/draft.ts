@@ -9,6 +9,12 @@ import type { DockEdge, DockState, DockEdgeLayout, DockItemLayout, DockLayout, D
 import type { EdgeSolve } from "./edge";
 import { cutOrder, finite, px } from "./order";
 
+/** What each edge's and each side rail's stack in the layout was fitted from, by edge id and by side. */
+export interface StackInputs {
+  readonly edges: Record<string, StackInput>;
+  readonly rails: Partial<Record<"left" | "right", StackInput>>;
+}
+
 export interface Draft {
   /** The state as solved: an item that has just opened counts as the newest. */
   readonly state: DockState;
@@ -30,6 +36,8 @@ export interface Draft {
   readonly edges: Record<string, DockEdgeLayout>;
   readonly rails: Partial<Record<"left" | "right", DockRailLayout>>;
   readonly railPlaces: Partial<Record<"left" | "right", Rect>>;
+  /** Written beside each edge and rail laid. */
+  readonly inputs: StackInputs;
   columnRoom?: boolean;
   /**
    * With a chrome floor (`contentMin.chromeWidth`): how much of the content's width the toolbar edges take within their
@@ -90,7 +98,7 @@ export function createDraft(given: DockState, options: SolveOptions, caps: Reado
   };
   const owned = new Map<DockEdge, string[]>();
   for (const e of order) owned.set(e, e.items.filter(claim));
-  return { state, previous, opened, fresh, order, owned, claim, prevEdge, notes, items: {}, edges: {}, rails: {}, railPlaces: {}, caps };
+  return { state, previous, opened, fresh, order, owned, claim, prevEdge, notes, items: {}, edges: {}, rails: {}, railPlaces: {}, inputs: { edges: {}, rails: {} }, caps };
 }
 
 /**
@@ -288,6 +296,7 @@ export function emit(d: Draft, edge: DockEdge, r: Rect, solved: EdgeSolve, extra
     };
   }
   for (const n of stack.notes) notes.push({ edge: edge.id, ...n });
+  d.inputs.edges[edge.id] = solved.input;
   edges[edge.id] = {
     side: edge.side,
     ring: finite(edge.ring, 0),

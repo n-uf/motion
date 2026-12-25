@@ -6,8 +6,8 @@
 import { describe, expect, it } from "vitest";
 import { markUsed, moveTo, refusals, solve, targets, type DockState, type DockItem, type DockLayout, type DockDrop } from "../src";
 import { lostSlots } from "../src/targets";
+import { clipTiles } from "../src/targets/clip";
 import type { Ownership } from "../src/targets/ownership";
-import { clipTiles } from "../src/targets/tiles";
 import { targetAt } from "@n-uf/motion/drag";
 import { modelState } from "./model-window";
 import { bar, byId, column, form, group, panel, seeded, windowState } from "./fixture";

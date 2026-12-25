@@ -33,7 +33,9 @@ How to read the listings:
 | [`@n-uf/placement/stack`](#n-ufplacementstack) | One edge: the cut of a stage into bands, the fit of an edge's items with their form ladders, asked lengths and dividers, one edge's drop places, and the float fit. |
 | [`@n-uf/placement/tiling`](#n-ufplacementtiling) | Panes that divide an area: order layouts, the split tree, the drop rules and regions, and a tiling drag (`tilingDrag`: its layout half and its hit half, its adapter and their conformance runs). |
 | [`@n-uf/placement/popup`](#n-ufplacementpopup) | A popup positioned as Wayland's xdg-positioner does. |
-| [`@n-uf/docking`](#n-ufdocking) | One model of a whole window: the dock state, `solve`, the changes, targets and refusals, lanes, `dockDrag` and storage. |
+| [`@n-uf/docking`](#n-ufdocking) | One model of a whole window: the dock state, `solve`, the changes and the dividers. |
+| [`@n-uf/docking/drag`](#n-ufdockingdrag) | A drag of one item: `dockDrag`, lanes, targets and refusals, the grab and the target ids. |
+| [`@n-uf/docking/storage`](#n-ufdockingstorage) | A dock state stored and read back. |
 | [`@n-uf/docking/testing`](#n-ufdockingtesting) | The conformance rows, the landing rows, their runners and reference hosts. |
 
 ## Package @n-uf/motion
@@ -1166,7 +1168,11 @@ interface PositionerRule { anchor: { x: Align; y: Align; }; gravity: { x: Align;
 
 ### `@n-uf/docking`
 
-One model of a whole window: the dock state, `solve`, the changes, targets and refusals, lanes, `dockDrag` and storage.
+One model of a whole window: the dock state, `solve`, the changes and the dividers. A state and a layout are plain values: a
+clone, or one stored and read back, gives the same results.
+
+The root also exports every name of `@n-uf/docking/drag` and `@n-uf/docking/storage`, listed there. That is deprecated:
+import them from those entries, as the root drops them in a later release.
 
 Functions:
 
@@ -1176,38 +1182,27 @@ canFold(state: DockState, id: string): boolean
 closeItem(state: DockState, id: string): DockState
 declaresFloatSizes(item: DockItem): boolean
 dividers(state: DockState, layout?: DockLayout): DockDivider[]
-dockDrag(state: DockState, dragged: string, options?: DockLaneOptions): DockDrag
 dockHome(state: DockState, id: string, start: DockState): DockState
-edgeTakes(edge: ZoneDecl, kind: Kind): boolean
 fitResize(state: DockState, id: string, rect: Rect, moving: ResizeEdges): FloatResize | null
 floatAt(state: DockState, id: string, at?: Rect, orient?: Orient): DockState
 floatOrientOf(item: DockItem): Orient
 floatSizeOf(item: DockItem, orient?: Orient): Size
 foldItem(state: DockState, id: string, on: boolean): DockState
-heldRect(state: DockState, id: string, size: Size, pointer: Point, grab: Point): Rect
 homeFor(state: DockState, id: string, start: DockState): Place | null
 isAnchoredKeepClear(c: KeepClear | AnchoredKeepClear): c is AnchoredKeepClear
 isOutsideSideBar(state: DockState, e: DockEdge): boolean
 isSideBar(state: DockState, e: DockEdge): boolean
 isSideColumn(state: DockState, e: DockEdge): boolean
 keepItem(state: DockState, id: string, on: boolean): DockState
-lanes(state: DockState, dragged: string, options?: DockLaneOptions): DockRegions
 liftItem(state: DockState, id: string): DockState
 markUsed(state: DockState, id: string): DockState
 mergeSideColumns(state: DockState, max?: number): DockState
 moveTo(state: DockState, id: string, place: Place): DockState
-namesZone(edge: ZoneDecl, kind: Kind): boolean
 openItem(state: DockState, id: string): DockState
 orientFloat(state: DockState, id: string, to: Orient): DockState
-parseTargetId(id: string): TargetIdParts | null
-placeTargetId(place: PlaceLike, item: string): string | null
 railDrawn(rail: DockRailLayout | null | undefined): rail is DockRailLayout
 railModeOf(state: DockState, side: Side): RailMode
 raiseFloat(state: DockState, id: string): DockState
-readDockState(data: unknown, base: DockState): DockStateRead
-refusals(state: DockState, dragged: string, options?: DockDropOptions): DockRefusal[]
-refusalTargets(list: DockRefusal[]): DockRefusalTarget[]
-reservedRect(state: DockState, l: DockLayout, id: string): Rect
 resetBetween(state: DockState, before: string, after: string, options?: { layout?: DockLayout; }): DockState
 resetLengths(state: DockState, edgeId: string): DockState
 resizeBetween(state: DockState, before: string, after: string, delta: number, options?: { layout?: DockLayout; }): DockState
@@ -1217,32 +1212,17 @@ setRailMode(state: DockState, side: "left" | "right", mode: RailMode): DockState
 setSide(state: DockState, edgeId: string, side: Side): DockState
 sideColumnCap(state: Pick<DockState, "sideColumns">): number
 solve(given: DockState, options?: SolveOptions): DockLayout
-stops(state: DockState, dragged: string, options?: DockDropOptions): DockDrop[]
-storeDockState(state: DockState): StoredDockState
-targetId(parts: TargetIdParts): string
-targets(state: DockState, dragged: string, options?: DockDropOptions): DockDrop[]
-virtualEdgeId(kind: "column" | "rail" | "sideBar", side: ColumnSide): string
 zoneIn(edge: DockEdge, item: DockItem): Zone
-zonesTaking(edge: ZoneDecl, kind: Kind): Zone[]
-zoneTakes(edge: ZoneDecl, zone: Zone, kind: Kind): boolean
 ```
 
 Constants:
 
 ```ts
 const DEFAULT_FLOAT_SIZE: Size
-const DEFAULT_HIT_BAND: 24
-const DEFAULT_RAIL_MAGNET: 6
-const DEFAULT_STRIP: 24
-const EDGE_ROOM_HOLD: 0
 const FLOAT_ANCHORS: FloatAnchor[]
-const HATCH_EDGE: 8
-const HATCH_END: 8
 const RAIL_MODES: RailMode[]
-const RAIL_STRIP_MIN: 24
 const RAIL_VISIBILITIES: RailVisibility[]
 const SIDES: Side[]
-const SPOT_PITCH: 40
 const ZONES: Zone[]
 ```
 
@@ -1262,30 +1242,7 @@ interface ColumnTemplate {
   zoneAccepts?: Readonly<Partial<Record<Zone, string[]>>>;
   hitBand?: number | "middle";
 }
-interface DockAfter extends DropResult { landing: Rect | null; grab: Point; marks: DockLaneMark[]; spots?: DockSpot[] }
 interface DockDivider { edge: string; before: string; after: string; rect: Rect; range: { min: number; max: number; } }
-interface DockDrag {
-  regions: DockRegions;
-  home?: { lane: string; spot: string; };
-  after(held: DockHeld | null): DockAfter;
-  landingOf(held: DockHeld): Rect | null;
-  spotsOf(spot: string): DockSpot[] | null;
-  shown(frame: Pick<DockGuideFrame, "held" | "room">): DockLayout;
-  guides(frame: DockGuideFrame): DockLaneMark[];
-}
-interface DockDrop extends Target {
-  item: string;
-  arm?: "dwell";
-  armedHit?: Rect;
-  opensRoom?: true;
-  roomHold?: number;
-  roomHit?: Rect;
-  place: DropPlace;
-  marker?: Rect;
-  strip?: Rect;
-  after(point: Point, grab?: DockGrab): DropResult;
-}
-interface DockDropOptions { previous?: DockLayout; endReach?: number; floatSize?: Size; floatFromHeld?: boolean; floatOrient?: Orient; fresh?: string[]; grab?: DockGrab; onGrabNote?: (note: DockGrabNote) => void; pitch?: number }
 interface DockEdge {
   id: string;
   side: Side;
@@ -1330,13 +1287,6 @@ interface DockEdgeLayout {
   rides?: string;
 }
 interface DockFloat { id: string; rect: Rect; anchor?: FloatAnchorAt; orient?: Orient; since?: number; stays?: true }
-type DockGrab = Point | ((form: DockGrabForm, size: Size) => Point | undefined)
-interface DockGrabForm extends DockItemLayout { place: DockGrabPlace }
-interface DockGrabNote { code: "lift-drift"; press: Point; at: Point }
-type DockGrabPlace = { kind: "float"; } | { kind: "spot"; edge: string; } | { kind: "rail"; side: "left" | "right"; orient: Orient; }
-interface DockGuideFrame { held: DockHeld | null; room: boolean; guides: DockGuideRef[] }
-interface DockGuideRef { lane: string; held: DockHeld | null }
-type DockHeld = { kind: "spot"; spot: string; point: Point; } | { kind: "float"; point: Point; }
 interface DockItem {
   id: string;
   kind: string;
@@ -1382,9 +1332,6 @@ interface DockItemLayout {
   tiers?: Readonly<Record<string, number>>;
 }
 interface DockKeepClearLayout { rect: Rect; for: "all" | "floats"; id?: string }
-interface DockLane { id: string; rect: Rect; hits: Rect[]; axis: Axis; spots: DockSpot[]; refused: LaneRefusal[]; marks: DockMark[]; owns?: true }
-interface DockLaneMark extends DockMark { lane: string }
-interface DockLaneOptions extends DockDropOptions { pitch?: number; stretchPositions?: "free" | "pitched"; snapDistance?: number; grab?: DockGrab; emptyLanes?: EmptyLanes }
 interface DockLayout {
   items: Readonly<Record<string, DockItemLayout>>;
   edges: Readonly<Record<string, DockEdgeLayout>>;
@@ -1396,7 +1343,6 @@ interface DockLayout {
   keepClear?: DockKeepClearLayout[];
   notes: DockNote[];
 }
-interface DockMark { id: string; kind: "line" | "box" | "hatch"; rect: Rect; givesWay?: string }
 type DockNote =
   | ({ edge: string; } & StackNote)
   | { code: "unknown-item"; id: string; }
@@ -1416,10 +1362,6 @@ type DockNote =
 type DockNoteCode = DockNote["code"]
 interface DockPlace { kind?: "gap"; edge: string; zone?: Zone; at: number; space?: number }
 interface DockRailLayout { rect: Rect; segments: { id: string; edge: string; rect: Rect; }[]; menu: { rect: Rect; items: string[]; } | null; stack: StackFit }
-interface DockRefusal { id: string; edge: string; zone: Zone; hit: Rect; hits?: Rect[]; reason: "not-accepted" | "no-room" | "too-thick" | "own-place"; bounds?: Rect }
-interface DockRefusalTarget extends Target { refuse: true; refusal: DockRefusal }
-interface DockRegions { lanes: DockLane[]; refused: Rect[]; content: Rect; blocked: Rect[]; stage: Rect; floatRegion: Rect; item: Size; float: DockDrop | null; refusals: DockRefusal[] }
-interface DockSpot { id: string; along: [number, number]; landing: Rect; target: DockDrop; home?: true; pitched?: true; slide?: LaneSlide; others: string }
 interface DockState {
   stage: Rect;
   edges: DockEdge[];
@@ -1443,10 +1385,6 @@ interface DockState {
   insetWhen?: "always" | "docked";
   gutter?: number;
 }
-interface DockStateRead { state: DockState; dropped: string[]; error?: string }
-type DropPlace = { kind: "gap"; edge: string; zone: Zone; at: number; } | ColumnPlace | SideBarPlace | RailPlace | { kind: "side"; edge: string; side: Side; } | { kind: "float"; } | { kind: "home"; } | { kind: "none"; }
-interface DropResult { state: DockState; layout: DockLayout; grab?: Point }
-type EmptyLanes = "real" | "edge"
 type FloatAnchor = "content-top-left" | "content-top" | "content-top-right" | "content-right" | "content-bottom-right" | "content-bottom" | "content-bottom-left" | "content-left"
 type FloatAnchorAt = FloatAnchor | FloatAnchorOffset
 interface FloatAnchorOffset { at: FloatAnchor; dx?: number; dy?: number }
@@ -1455,15 +1393,8 @@ interface FloatResize { rect: Rect; limits: ResizeLimit[] }
 type KeepClear = Rect & { for?: "all" | "floats"; }
 type KeepClearRegion = "content"
 type Kind = string
-interface LaneRefusal { along: [number, number]; reason: "not-accepted" | "no-room" | "too-thick" | "own-place" }
-interface LaneSlide { from: number; to: number; snaps: number[]; snapDistance: number; step: number }
 type Orient = "column" | "row"
 type Place = DockPlace | ColumnPlace | SideBarPlace | RailPlace | FloatPlace
-type PlaceLike =
-  | { kind: "gap"; edge: string; zone: Zone; at: number; }
-  | { kind: "column" | "rail" | "sideBar"; side: ColumnSide; ring: number; }
-  | { kind: "side"; side: Side; }
-  | { kind: "float" | "home" | "none"; }
 interface RailDropPolicy { railStripWidth?: number; railVisibility?: RailVisibility; magnet?: number; floatNearEdge?: boolean }
 type RailMode = "titles" | "icons"
 interface RailPlace { kind: "rail"; side: "left" | "right"; ring: number }
@@ -1487,6 +1418,129 @@ interface SideBarTemplate {
   outsideInset?: boolean;
 }
 interface SolveOptions { previous?: DockLayout; fresh?: string[] }
+type Zone = "start" | "center" | "end"
+type ZoneAccepts = Readonly<Partial<Record<Zone, Kind[]>>>
+```
+
+### `@n-uf/docking/drag`
+
+A drag of one item: `dockDrag` (its lanes as seen and the one layout of each held place), the lanes, targets, refusals and
+stops on their own, the grab, the target ids and their codec, which zones of an edge take a kind, and the constants of
+strips, bands, spots and marks. The state, its changes and `solve` are the root's.
+
+Functions:
+
+```ts
+dockDrag(state: DockState, dragged: string, options?: DockLaneOptions): DockDrag
+edgeTakes(edge: ZoneDecl, kind: Kind): boolean
+heldRect(state: DockState, id: string, size: Size, pointer: Point, grab: Point): Rect
+lanes(state: DockState, dragged: string, options?: DockLaneOptions): DockRegions
+namesZone(edge: ZoneDecl, kind: Kind): boolean
+parseTargetId(id: string): TargetIdParts | null
+placeTargetId(place: PlaceLike, item: string): string | null
+refusals(state: DockState, dragged: string, options?: DockDropOptions): DockRefusal[]
+refusalTargets(list: DockRefusal[]): DockRefusalTarget[]
+reservedRect(state: DockState, l: DockLayout, id: string): Rect
+stops(state: DockState, dragged: string, options?: DockDropOptions): DockDrop[]
+targetId(parts: TargetIdParts): string
+targets(state: DockState, dragged: string, options?: DockDropOptions): DockDrop[]
+virtualEdgeId(kind: "column" | "rail" | "sideBar", side: ColumnSide): string
+zonesTaking(edge: ZoneDecl, kind: Kind): Zone[]
+zoneTakes(edge: ZoneDecl, zone: Zone, kind: Kind): boolean
+```
+
+Constants:
+
+```ts
+const DEFAULT_HIT_BAND: 24
+const DEFAULT_RAIL_MAGNET: 6
+const DEFAULT_STRIP: 24
+const EDGE_ROOM_HOLD: 0
+const HATCH_EDGE: 8
+const HATCH_END: 8
+const RAIL_STRIP_MIN: 24
+const SPOT_PITCH: 40
+```
+
+Types:
+
+```ts
+type ColumnSide = Extract<Side, "left" | "right">  // the root's too
+interface DockAfter extends DropResult { landing: Rect | null; grab: Point; marks: DockLaneMark[]; spots?: DockSpot[] }
+interface DockDrag {
+  regions: DockRegions;
+  home?: { lane: string; spot: string; };
+  after(held: DockHeld | null): DockAfter;
+  landingOf(held: DockHeld): Rect | null;
+  spotsOf(spot: string): DockSpot[] | null;
+  shown(frame: Pick<DockGuideFrame, "held" | "room">): DockLayout;
+  guides(frame: DockGuideFrame): DockLaneMark[];
+}
+interface DockDrop extends Target {
+  item: string;
+  arm?: "dwell";
+  armedHit?: Rect;
+  opensRoom?: true;
+  roomHold?: number;
+  roomHit?: Rect;
+  place: DropPlace;
+  marker?: Rect;
+  strip?: Rect;
+  after(point: Point, grab?: DockGrab): DropResult;
+}
+interface DockDropOptions { previous?: DockLayout; endReach?: number; floatSize?: Size; floatFromHeld?: boolean; floatOrient?: Orient; fresh?: string[]; grab?: DockGrab; onGrabNote?: (note: DockGrabNote) => void; pitch?: number }
+type DockGrab = Point | ((form: DockGrabForm, size: Size) => Point | undefined)
+interface DockGrabForm extends DockItemLayout { place: DockGrabPlace }
+interface DockGrabNote { code: "lift-drift"; press: Point; at: Point }
+type DockGrabPlace = { kind: "float"; } | { kind: "spot"; edge: string; } | { kind: "rail"; side: "left" | "right"; orient: Orient; }
+interface DockGuideFrame { held: DockHeld | null; room: boolean; guides: DockGuideRef[] }
+interface DockGuideRef { lane: string; held: DockHeld | null }
+type DockHeld = { kind: "spot"; spot: string; point: Point; } | { kind: "float"; point: Point; }
+interface DockLane { id: string; rect: Rect; hits: Rect[]; axis: Axis; spots: DockSpot[]; refused: LaneRefusal[]; marks: DockMark[]; owns?: true }
+interface DockLaneMark extends DockMark { lane: string }
+interface DockLaneOptions extends DockDropOptions { pitch?: number; stretchPositions?: "free" | "pitched"; snapDistance?: number; grab?: DockGrab; emptyLanes?: EmptyLanes }
+interface DockMark { id: string; kind: "line" | "box" | "hatch"; rect: Rect; givesWay?: string }
+interface DockRefusal { id: string; edge: string; zone: Zone; hit: Rect; hits?: Rect[]; reason: "not-accepted" | "no-room" | "too-thick" | "own-place"; bounds?: Rect }
+interface DockRefusalTarget extends Target { refuse: true; refusal: DockRefusal }
+interface DockRegions { lanes: DockLane[]; refused: Rect[]; content: Rect; blocked: Rect[]; stage: Rect; floatRegion: Rect; item: Size; float: DockDrop | null; refusals: DockRefusal[] }
+interface DockSpot { id: string; along: [number, number]; landing: Rect; target: DockDrop; home?: true; pitched?: true; slide?: LaneSlide; others: string }
+type DropPlace = { kind: "gap"; edge: string; zone: Zone; at: number; } | ColumnPlace | SideBarPlace | RailPlace | { kind: "side"; edge: string; side: Side; } | { kind: "float"; } | { kind: "home"; } | { kind: "none"; }
+interface DropResult { state: DockState; layout: DockLayout; grab?: Point }
+type EmptyLanes = "real" | "edge"
+interface LaneRefusal { along: [number, number]; reason: "not-accepted" | "no-room" | "too-thick" | "own-place" }
+interface LaneSlide { from: number; to: number; snaps: number[]; snapDistance: number; step: number }
+type PlaceLike =
+  | { kind: "gap"; edge: string; zone: Zone; at: number; }
+  | { kind: "column" | "rail" | "sideBar"; side: ColumnSide; ring: number; }
+  | { kind: "side"; side: Side; }
+  | { kind: "float" | "home" | "none"; }
+type TargetIdParts =
+  | { kind: "gap"; edge: string; zone: Zone; at: number; }
+  | { kind: "strip"; edge: string; zone: Zone; }
+  | { kind: "column" | "rail" | "sideBar"; side: ColumnSide; ring: number; }
+  | { kind: "side"; side: Side; }
+  | { kind: "home" | "float"; item: string; }
+  | { kind: "none"; index: number; }
+  | { kind: "refuse"; edge: string; zone: Zone; n: number; }
+type ZoneDecl = { accepts: Kind[]; zoneAccepts?: ZoneAccepts; zones?: Zone[] }
+```
+
+### `@n-uf/docking/storage`
+
+A dock state stored as JSON-safe data, and read back over the host's own state. Reading never throws: it lists what it left
+out (`dropped`) and what an older store's fields were rewritten to today's shape for (`migrated`).
+
+Functions:
+
+```ts
+readDockState(data: unknown, base: DockState): DockStateRead
+storeDockState(state: DockState): StoredDockState
+```
+
+Types:
+
+```ts
+interface DockStateRead { state: DockState; dropped: string[]; migrated: string[]; error?: string }
 interface StoredDockState {
   v: 1;
   edges: StoredDockStateEdge[];
@@ -1505,19 +1559,7 @@ interface StoredDockStateItem {
   space?: number;
   lengths?: { column?: number; row?: number; };
   floatSizes?: { row?: Size; column?: Size; };
-  floatSize?: Size;
 }
-type TargetIdParts =
-  | { kind: "gap"; edge: string; zone: Zone; at: number; }
-  | { kind: "strip"; edge: string; zone: Zone; }
-  | { kind: "column" | "rail" | "sideBar"; side: ColumnSide; ring: number; }
-  | { kind: "side"; side: Side; }
-  | { kind: "home" | "float"; item: string; }
-  | { kind: "none"; index: number; }
-  | { kind: "refuse"; edge: string; zone: Zone; n: number; }
-type Zone = "start" | "center" | "end"
-type ZoneAccepts = Readonly<Partial<Record<Zone, Kind[]>>>
-type ZoneDecl = { accepts: Kind[]; zoneAccepts?: ZoneAccepts; zones?: Zone[] }
 ```
 
 ### `@n-uf/docking/testing`

@@ -11,11 +11,15 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (path) => readFileSync(join(root, path), "utf8");
 
-/** The check sets of nuf.yaml: name → its lines after the header. */
+/**
+ * The check sets of nuf.yaml: name → its lines after the header. They end where the next top-level key begins (the first
+ * line that is not indented and no comment): what follows is no part of the last set, and its own keys are no sets.
+ */
 function sets(text) {
   const out = new Map();
   let lines = null;
   for (const line of text.slice(text.indexOf("\nchecks:\n") + 1).split("\n").slice(1)) {
+    if (/^[A-Za-z0-9_-]+:/.test(line)) break;
     const name = /^ {2}([\w-]+):$/.exec(line)?.[1];
     if (name) out.set(name, (lines = []));
     else lines?.push(line);
@@ -29,6 +33,12 @@ function sweepFiles(text) {
   assert.ok(list, "SWEEP_FILES not found in docking's vitest.config.ts");
   return [...list[1].matchAll(/^ {2}"([^"]+)",$/gm)].map((m) => m[1]);
 }
+
+test("the reader takes the sets under `checks:` and stops at the next top-level key", () => {
+  const read = sets("version: 1\nchecks:\n  one:\n    - install\n# a comment ends nothing\n  two:\n    - name: two\n\nlimits:\n  three:\n    - timeout\n");
+  assert.deepEqual([...read.keys()], ["one", "two"]);
+  assert.equal(read.get("two").trimEnd(), "    - name: two");
+});
 
 const checks = sets(read("nuf.yaml"));
 const files = sweepFiles(read("packages/docking/vitest.config.ts"));

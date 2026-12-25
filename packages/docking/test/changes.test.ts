@@ -242,6 +242,7 @@ describe("the stored form", () => {
     const stored: unknown = JSON.parse(JSON.stringify(storeDockState(changed)));
     const read = readDockState(stored, s);
     expect(read.dropped).toEqual([]);
+    expect(read.migrated).toEqual([]);
     expect(storeDockState(read.state)).toEqual(storeDockState(changed));
     expect(solve(read.state)).toEqual(solve(changed));
   });
@@ -260,7 +261,7 @@ describe("the stored form", () => {
   });
 
   it("never throws, and lists what it drops", () => {
-    expect(readDockState(null, s)).toEqual({ state: s, dropped: [], error: "not an object" });
+    expect(readDockState(null, s)).toEqual({ state: s, dropped: [], migrated: [], error: "not an object" });
     expect(readDockState({ v: 2 }, s).error).toBe("unknown version 2 (this reads version 1)");
     const bad = {
       v: 1,

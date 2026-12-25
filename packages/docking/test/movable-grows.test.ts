@@ -338,8 +338,7 @@ describe("another item held beside a grower at home", () => {
                   for (const m of d.guides(frame)) {
                     if (m.kind === "line") continue;
                     for (const [id, it] of Object.entries(shown.items)) {
-                      // (A growing fixed title's slack is free room for the marks by its own rule: not this one's.)
-                      if (id === dragged || it.inMenu || !it.edge || it.floating || it.fixed) continue;
+                      if (id === dragged || it.inMenu || !it.edge || it.floating) continue;
                       expect(over(m.rect, it.rect), `${at}: ${m.id} over ${id}`).toBe(false);
                     }
                   }

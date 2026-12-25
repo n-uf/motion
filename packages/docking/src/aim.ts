@@ -85,7 +85,7 @@ export function aimCut(a: Rect, b: Rect, axis: Axis, heldA: number, heldB: numbe
  * (unless `pinned`, the item's own place, or the first or last), its neighbors cut between themselves, and its own cuts
  * are that one cut, so it has no stretch and moves no other cut. The rest are kept in order and within `[min, max]`.
  */
-export function crossFreeCuts(n: number, cut: (i: number, j: number) => number, pinned: (i: number) => boolean, min = -Infinity, max = Infinity): number[] {
+function crossFreeCuts(n: number, cut: (i: number, j: number) => number, pinned: (i: number) => boolean, min = -Infinity, max = Infinity): number[] {
   const active = Array.from({ length: n }, (_, i) => i);
   for (let changed = true; changed; ) {
     changed = false;
@@ -102,6 +102,55 @@ export function crossFreeCuts(n: number, cut: (i: number, j: number) => number, 
   for (let k = 0; k + 1 < active.length; k++) kept.push(clamp(Math.max(cut(active[k]!, active[k + 1]!), kept[k - 1] ?? min), min, max));
   // The cut after each place: an active one's own, a left-out one's the cut between its active neighbors.
   return Array.from({ length: Math.max(0, n - 1) }, (_, i) => kept[active.findIndex((j) => j > i) - 1]!);
+}
+
+/** A place along an edge as the aim reads it: where it lands the item. */
+export interface AimPlace {
+  /** Its landing nearest the edge's start, and the one nearest its end: a sliding range's two ends, one rect for a fixed place. */
+  readonly first: Rect;
+  readonly last: Rect;
+  /** The item's own place: it wins its landing, and is never left out of the cutting. */
+  readonly home: boolean;
+  /** Its dock lies in the zone of the neighbor before it (`zoneIn`): at one landing it comes before a dock of another zone. */
+  readonly beside: boolean;
+}
+
+/** The edge the places lie on, as the aim reads it. */
+export interface AimEdge<P> {
+  readonly axis: Axis;
+  /** The edge's band along `axis`: every cut lies inside it. */
+  readonly band: readonly [number, number];
+  /** How far past two overlapping landings' overlap their cut may lie (`aimSlack`). */
+  readonly slack: number;
+  /** On an edge cut by halves (`cutsByHalves`): the neighbor two places in order share, as drawn. Absent where the landings decide. */
+  readonly shared?: (before: P, after: P) => Rect | undefined;
+}
+
+/**
+ * How two places compare in their order along an edge: by the middles of their first landings; at one landing home (the
+ * item's own place) first, then the dock in the zone of the neighbor before it (a drop flush after the last start-zone
+ * item stays in the start zone).
+ */
+export function byLanding(axis: Axis, a: AimPlace, b: AimPlace): number {
+  const mid = (r: Rect): number => lo(r, axis) + len(r, axis) / 2;
+  return mid(a.first) - mid(b.first) || Number(b.home) - Number(a.home) || Number(b.beside) - Number(a.beside);
+}
+
+/**
+ * The aim order: the cut after each of `places` (in order, `byLanding`), one fewer than there are. Between two places it is
+ * `aimCut` between their facing landings, `held` saying where the pointer holds the item in each, px along the edge into
+ * it; a place nearer no pointer has no stretch and moves no other cut (`crossFreeCuts`). On an edge cut by halves, the
+ * shared neighbor's middle, every place kept in and the item held by its middle. The one row of places `targets()` tiles
+ * and `lanes()` stretches its spots by.
+ */
+export function aimOrder<P extends AimPlace>(places: readonly P[], edge: AimEdge<P>, held: (place: P, end: "first" | "last") => number): number[] {
+  const { axis, band, slack, shared } = edge;
+  const cut = (i: number, j: number): number => {
+    const [a, b] = [places[i]!, places[j]!];
+    if (shared) return aimCut(a.last, b.first, axis, len(a.last, axis) / 2, len(b.first, axis) / 2, slack, shared(a, b));
+    return aimCut(a.last, b.first, axis, held(a, "last"), held(b, "first"), slack);
+  };
+  return crossFreeCuts(places.length, cut, (i) => !!shared || places[i]!.home, band[0], band[1]);
 }
 
 /** The starts a sliding range is sampled at: `a`, every `sample` px after it, and the last start that fits (`b - w`). */

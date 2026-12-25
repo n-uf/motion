@@ -205,6 +205,19 @@ export interface Generated {
   readonly zones?: ReadonlyMap<string, readonly Rect[]>;
   /** The sliding ranges the tiles cut places over free room from, per edge (`../slide`): for the property check. */
   readonly slides?: readonly (TileRange & { readonly edge: string })[];
+  /** The line each new column's and each new side bar's target lies on (`EdgeSpec.beside`), by the target's id: what `lanes()` names a line's lane by. */
+  readonly lines?: ReadonlyMap<string, ColumnLine>;
+}
+
+/**
+ * Which line of a side a new column or a new side bar goes on: the stage side, the seen column the line lies beside and
+ * which side of it (`outer`, toward the window's edge; `inner`, toward the content), or none (`column: null`), the one
+ * line of a side with no seen column.
+ */
+export interface ColumnLine {
+  readonly side: "left" | "right";
+  readonly column: string | null;
+  readonly of: "outer" | "inner" | null;
 }
 
 /**
@@ -309,6 +322,8 @@ export interface EdgeSpec {
   readonly id: string;
   /** The state's edge, or null for a virtual edge. */
   readonly edge: DockEdge | null;
+  /** A new column's or side bar's line: which one it is. */
+  readonly beside?: ColumnLine;
   readonly kind: EdgeKind;
   /** Where `solve` lays it out (`layKeys`): what it owns ranks by this. */
   readonly lay: LayKey;

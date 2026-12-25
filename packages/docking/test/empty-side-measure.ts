@@ -19,7 +19,7 @@
 import { readFileSync } from "node:fs";
 import type { Point, Rect } from "@n-uf/placement";
 import * as here from "../src";
-import { columnLineOf } from "../src/targets/virtual";
+import { columnLinesOf } from "../src/targets";
 import { FLUSH, INSET, kitState, type KitShape } from "./kit-window";
 import { hitWindows, type HitWindow } from "./new-column-hit-windows";
 import { fmt, type Create, type Lib } from "./new-column-hit-measure";
@@ -104,8 +104,9 @@ export function emptySidesOf(w: HitWindow): EmptySide[] {
   if (!d) return [];
   const seen = here.solve(w.state, { previous: w.previous });
   const out: EmptySide[] = [];
+  const lineOf = columnLinesOf(w.state, w.dragged, d.options);
   for (const l of d.drag.regions.lanes) {
-    const s = l.spots.find((x) => x.target.place.kind === "column" && columnLineOf(x.target.place)?.column === null);
+    const s = l.spots.find((x) => x.target.place.kind === "column" && lineOf.get(x.target.id)?.column === null);
     if (!s) continue;
     const side = (s.target.place as { side: "left" | "right" }).side;
     // The rail: where it is drawn, else where it would lie (`railPlaces`: where a drop into it lands).

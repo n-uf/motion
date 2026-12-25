@@ -12,9 +12,9 @@
  */
 import { EPS, area, rect, subtract, type Rect } from "@n-uf/placement";
 import { keepClearFor, railDrawn } from "../helpers";
-import type { Ctx, DockRefusal, DockDrop } from "./model";
-import { parseTargetId } from "./ids";
+import { parseTargetId } from "../ids";
 import { EDGE_KINDS, edgeKindOf, type EdgeKind } from "./kinds";
+import type { Ctx, DockRefusal, DockDrop } from "./model";
 
 /** A hit's least size: its narrow side `across`, its long side `along`, px. */
 interface MinHit {

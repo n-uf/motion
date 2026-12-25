@@ -1,5 +1,5 @@
 /**
- * `lanes()` remembered per state, dragged item and options (src/lanes.ts, `baseOf` and its key) and its red controls:
+ * `lanes()` remembered per state, dragged item and options (src/lanes/index.ts, `baseOf` and its key) and its red controls:
  * each mutant breaks one part of the rule, and a named assertion of test/lanes-memo.test.ts has to fail on it. Run with
  * the repository's mutant runner (scripts/mutants.mjs):
  *
@@ -11,7 +11,7 @@ import { startVitest } from "vitest/node";
 import { runMutants } from "../../../scripts/mutants.mjs";
 
 const MEMO = "test/lanes-memo.test.ts";
-const lanesFile = "src/lanes.ts";
+const lanesFile = "src/lanes/index.ts";
 
 const KEY = "  const key = keyOf(dragged, options);\n  let perState = memo.get(state);";
 

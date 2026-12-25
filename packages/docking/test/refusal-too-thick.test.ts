@@ -5,9 +5,9 @@
  */
 import { describe, expect, it } from "vitest";
 import { refusals, solve, type DockItem, type DockState } from "../src";
+import { clipTiles } from "../src/targets/clip";
 import type { EdgeSpec } from "../src/targets/model";
 import type { Ownership } from "../src/targets/ownership";
-import { clipTiles } from "../src/targets/tiles";
 import { byId, column, group, panel, windowState } from "./fixture";
 
 const form = (kind: string, main: number, cross: number) => ({ kind, main: { min: main, natural: main }, cross: { natural: cross } });
