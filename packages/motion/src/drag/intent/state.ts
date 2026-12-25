@@ -1,6 +1,6 @@
 /**
  * What a drag intent knows between two samples, as one record (`IntentState`). Each step of `update` is a function of it,
- * the tuning and the sample (`Look`): ./arm, ./hold, ./model.
+ * the tuning and the sample (`Look`): ./arm, ./model.
  */
 import type { Point, Rect } from "../../shapes";
 import { createAimSpeed, type AimSpeed } from "../kinematics";
