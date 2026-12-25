@@ -1,6 +1,22 @@
 import { DOUBLE_CLICK, type DoubleClick } from "../double-click";
 import type { Point } from "../shapes";
-import { liftDecision, type DragTuning, type LiftDecision } from "./intent";
+import { DRAG_DEFAULTS, type DragTuning } from "./intent";
+
+/** What a press does so far: not yet a drag (`wait`), a drag (`lift`), or never one (`refuse`: a touch that moved too soon). */
+export type LiftDecision = "wait" | "lift" | "refuse";
+
+/**
+ * The lift rule for a press that has moved `distance` px in `elapsed` ms. A
+ * mouse (or pen) lifts at `lift` px. A touch lifts only after `touchHold` ms,
+ * then at `touchLift` px; moving `touchLift` px before the hold is over
+ * refuses the drag (the finger is scrolling or swiping).
+ */
+export function liftDecision(press: { readonly touch: boolean; readonly distance: number; readonly elapsed: number }, tuning: Partial<DragTuning> = {}): LiftDecision {
+  const t = { ...DRAG_DEFAULTS, ...tuning };
+  if (!press.touch) return press.distance >= t.lift ? "lift" : "wait";
+  if (press.elapsed < t.touchHold) return press.distance >= t.touchLift ? "refuse" : "wait";
+  return press.distance >= t.touchLift ? "lift" : "wait";
+}
 
 /** How a press on a grip ended: a click, the second click of a double (`doubleActivate`, not a click), or a drag (`null`). */
 export type GripRelease = "click" | "doubleActivate" | null;

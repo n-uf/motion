@@ -13,7 +13,7 @@
 import { describe, expect, it } from "vitest";
 import type { Point, Rect } from "../src/shapes";
 import { createLandingModel, LANDING_GATES, type LandingLane, type LandingModel, type LandingRegions } from "../src/drag";
-import { HAND_SPEED } from "../src/drag/hand-speed";
+import { HAND_SPEED } from "../src/drag/kinematics";
 import { listed } from "./listed-geometry";
 
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
