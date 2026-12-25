@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Rect } from "../index";
-import { dropFits, layoutSplitTree, panesOf, splitLeast, splitNeed, type FoldingSplitOptions, type MinLength, type Split, type SplitFold, type SplitLayout, type SplitOptions } from "../src/tiling";
+import { dropFits, layOutChange, layOutExpand, layoutSplitTree, panesOf, splitLeast, splitNeed, splitTreeOps, type FoldingSplitOptions, type MinLength, type Split, type SplitFold, type SplitLayout, type SplitOptions } from "../src/tiling";
 import { randomTree, seeded, uniform } from "./tiling-fixture";
 
 type Node = Split<number>;
@@ -110,5 +110,57 @@ describe("the net policy", () => {
     const loose: Node = { a: { pane: 0 }, b: { pane: 1 } };
     expect(() => layoutSplitTree(loose, area, { fold })).toThrow(/needs an axis on every split/);
     expect(layoutSplitTree(loose, area, { fold: undefined }).panes.size).toBe(2);
+  });
+});
+
+describe("a change's solve holds the net its next layout holds", () => {
+  const ops = splitTreeOps<string>();
+  const owes = (owed: Readonly<Record<string, number>>) => (pane: string) => ({ width: owed[pane] ?? 0, height: 0 });
+  const widths = (panes: ReadonlyMap<string, Rect>): Record<string, number> => Object.fromEntries([...panes].map(([k, r]) => [k, r.width]));
+
+  describe("`net: \"always\"` with no floor: ((A | B) | C) owed 10, 850 and 100 of 1000", () => {
+    // A is drawn at the net's 5 % whatever it is owed, so A | B needs 850 / 0.95 px: with C's 100 it still fits.
+    const split: Split<string> = { a: { a: { pane: "A" }, b: { pane: "B" }, axis: "x", ratio: 0.5 }, b: { pane: "C" }, axis: "x", ratio: 0.5 };
+    const options = { ops, area: { x: 0, y: 0, width: 1000, height: 400 }, gap: 0, net: "always", min: owes({ A: 10, B: 850, C: 100 }) } as const;
+
+    it("a change that fits is not refused", () => {
+      const change = layOutChange({ split }, new Map(), options);
+      expect(change.short, "the net's 5 % is counted in the solve").toBeNull();
+      const { A, B, C } = widths(change.panes);
+      expect(A! / (A! + B!), "A is drawn at the net").toBeCloseTo(0.05, 9);
+      expect(B, "B has what it is owed").toBeGreaterThanOrEqual(850 - 1e-6);
+      expect(C, "C has what it is owed").toBeGreaterThanOrEqual(100 - 1e-6);
+      expect(widths(layoutSplitTree(change.tree.split, options.area, options).panes), "the committed tree holds still").toEqual(widths(change.panes));
+    });
+
+    it("an expand that fits is not refused", () => {
+      const expand = layOutExpand({ split }, new Map([["B", { axis: "x" as const, length: 250 }]]), options);
+      expect(expand.refused, "the net's 5 % is counted in the solve").toBeNull();
+      expect(expand.short).toBeNull();
+      expect(expand.panes.get("B")!.width).toBeGreaterThanOrEqual(850 - 1e-6);
+    });
+  });
+
+  it.each([
+    ["left out", {}, 20],
+    ["floors", { net: "floors" }, 20],
+    ["off", { net: "off" }, 20],
+    ["always", { net: "always" }, 50],
+  ] as const satisfies readonly (readonly [string, SplitOptions<string>, number])[])("two master splits side by side, no floor, net %s: a change elsewhere keeps their hairline ratio as laid out", (_name, net, want) => {
+    const master = (a: string, b: string): Split<string> => ({ a: { pane: a }, b: { pane: b }, axis: "x", ratio: 0.5, master: {} });
+    // Below, L is short of what it is owed, so the change is solved; above, nothing is short.
+    const split: Split<string> = {
+      a: { a: master("m", "n"), b: master("p", "q"), axis: "x", ratio: 0.02 },
+      b: { a: { pane: "L" }, b: { pane: "R" }, axis: "x", ratio: 0.2 },
+      axis: "y",
+      ratio: 0.5,
+    };
+    const options = { ops, area: { x: 0, y: 0, width: 1000, height: 400 }, gap: 0, min: owes({ L: 300 }), ...net };
+    const hairline = (panes: ReadonlyMap<string, Rect>): number => panes.get("m")!.width + panes.get("n")!.width;
+    expect(hairline(layoutSplitTree(split, options.area, options).panes), "as stored").toBeCloseTo(want, 9);
+    const change = layOutChange({ split }, new Map(), options);
+    expect(change.short).toBeNull();
+    expect(change.panes.get("L")!.width, "the change was solved").toBeCloseTo(300, 9);
+    expect(hairline(change.panes), "the master splits stay where they were").toBeCloseTo(want, 9);
   });
 });
