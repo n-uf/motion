@@ -143,14 +143,14 @@ const gap = (r: Rect, p: Point): number => Math.hypot(Math.max(r.x - p.x, 0, p.x
 const DEPTH = 8;
 /**
  * Two rects meet: they overlap or touch (within 1 px), corners included. A copy of `touches` in `@n-uf/motion`'s
- * `src/drag/landing.ts`, which is not exported: if that one changes, change this one with it.
+ * `src/drag/landing/lanes.ts`, which is not exported: if that one changes, change this one with it.
  */
 const meets = (a: Rect, b: Rect): boolean => a.x <= b.x + b.width + 1 && b.x <= a.x + a.width + 1 && a.y <= b.y + b.height + 1 && b.y <= a.y + a.height + 1;
 /** The corner hold's far side: past this from the held lane's hit area, the landing model's `exit + path` (its defaults, as the probes run it). */
 const PAST_HOLD = LANDING_MARGINS.exit + LANDING_GATES.path;
 /**
  * `p` lies along one of the lane's refused stretches. A copy of `overRefusedStretch` (with `alongOf`) in `@n-uf/motion`'s
- * `src/drag/landing.ts`, which is not exported: if that one changes, change this one with it.
+ * `src/drag/landing/lanes.ts`, which is not exported: if that one changes, change this one with it.
  */
 const overRefusedStretch = (lane: { readonly axis: "x" | "y"; readonly refused: readonly { readonly along: readonly [number, number] }[] }, p: Point): boolean => {
   const a = lane.axis === "x" ? p.x : p.y;
