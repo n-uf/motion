@@ -22,11 +22,15 @@ export interface BrowserClockOptions {
   readonly fallbackFrameInterval?: number;
 }
 
+/** The longest delay a host's setTimeout takes; it runs a longer one at once, so a longer wait goes in steps of this. */
+const MAX_TIMEOUT = 2 ** 31 - 1;
+
 /**
  * A {@link ClockPort} on requestAnimationFrame, performance.now and
  * setTimeout. Without requestAnimationFrame (a worker, a server) frames come
  * from setTimeout at `fallbackFrameInterval`; without performance, time comes from
- * Date.now.
+ * Date.now. A timer's callback runs once `now()` has reached its time, also when
+ * the host's timeout wakes early.
  */
 export function createBrowserClock(options: BrowserClockOptions = {}): ClockPort {
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- needed in the library's program (no host globals); lint reads this file with Node's
@@ -40,15 +44,25 @@ export function createBrowserClock(options: BrowserClockOptions = {}): ClockPort
   let nextTimer = 1;
   const timers = new Map<number, unknown>();
 
+  // A host may run a timeout a fraction of a millisecond before `now()` reaches its time. The timer then waits for
+  // the rest under the same id, so its callback never sees a time before the one asked for.
   const setTimer = (callback: () => void, ms: number): number => {
     const id = nextTimer++;
-    timers.set(
-      id,
-      host.setTimeout(() => {
-        timers.delete(id);
-        callback();
-      }, Math.max(0, ms)),
-    );
+    const target = now() + Math.max(0, ms);
+    const wait = (delay: number): void => {
+      timers.set(id, host.setTimeout(wake, Math.min(MAX_TIMEOUT, delay)));
+    };
+    const wake = (): void => {
+      if (!timers.has(id)) return;
+      const remaining = target - now();
+      if (remaining > 0) {
+        wait(Math.max(1, Math.ceil(remaining)));
+        return;
+      }
+      timers.delete(id);
+      callback();
+    };
+    wait(Math.max(0, ms));
     return id;
   };
 

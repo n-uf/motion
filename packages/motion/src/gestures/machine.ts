@@ -76,7 +76,17 @@ export function createMachine<S, E>(options: MachineOptions<S, E>): Machine<S, E
       timerAt = null;
       timerEvent = null;
       if (make !== null) machine.send(make(clock.now()));
+      rearmIfEarly();
     }, Math.max(0, due.at - clock.now()));
+  };
+
+  // A clock may wake a timer just before its time. The reducer then ignores the event, and with no change of state
+  // nothing else would arm the timer again. A deadline that has passed is not re-armed: the reducer saw its event and
+  // chose to ignore it, and a timer for it would fire at once, forever.
+  const rearmIfEarly = (): void => {
+    if (disposed || timer !== null) return;
+    const due = deadline === undefined ? null : deadline(state.peek());
+    if (due !== null && clock.now() < due.at) arm();
   };
 
   const machine: Machine<S, E> = {
