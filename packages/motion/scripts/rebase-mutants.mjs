@@ -1,8 +1,8 @@
 /**
  * Layout motion's rebase, "the frame the rects are measured in moved, and nothing moved on screen"
- * (src/layout/motion.ts, with the settle's translate in src/values/step.ts), and its red controls: each mutant breaks
- * one part of the rule, and a named assertion of test/layout-rebase.test.ts has to fail on it. Run with the
- * repository's mutant runner (scripts/mutants.mjs):
+ * (src/layout/motion.ts and its items, src/layout/item.ts, with the settle's translate in src/values/step.ts), and its
+ * red controls: each mutant breaks one part of the rule, and a named assertion of test/layout-rebase.test.ts has to fail
+ * on it. Run with the repository's mutant runner (scripts/mutants.mjs):
  *
  *   node scripts/rebase-mutants.mjs            every mutant (in the package's folder)
  *   node scripts/rebase-mutants.mjs 2 6        these
@@ -13,23 +13,24 @@ import { runMutants } from "../../../scripts/mutants.mjs";
 
 const REBASE = "test/layout-rebase.test.ts";
 const motion = "src/layout/motion.ts";
+const item = "src/layout/item.ts";
 /** The settle's translate, which moves the value and the target together. */
 const step = "src/values/step.ts";
 
-const MARK = "      if (onDraw) dirty.add(id);\n      else drawNow();\n    });";
+const MOVE = "        part.rebase(x, y);\n";
 const NO_PIXEL = "a rebase changes no pixel";
 
 const MUTANTS = [
   {
     n: 1,
     what: "a rebase marks the rects seen",
-    patches: [[motion, MARK, `      unseen.delete(id);\n${MARK}`]],
+    patches: [[motion, MOVE, `${MOVE}        unseen.delete(id);\n`]],
     by: [REBASE, /a jumped rect stays unseen/],
   },
   {
     n: 2,
     what: "a rebase marks the rects unseen",
-    patches: [[motion, MARK, `      unseen.set(id, onDraw ? null : ended());\n${MARK}`]],
+    patches: [[motion, MOVE, `${MOVE}        unseen.set(id, onDraw ? null : ended());\n`]],
     by: [REBASE, /a seen rect stays seen/],
   },
   {
@@ -47,13 +48,13 @@ const MUTANTS = [
   {
     n: 5,
     what: "a rebase leaves the box behind",
-    patches: [[motion, "      box = { x: box.x - dx, y: box.y - dy, width: box.width, height: box.height };\n      drawable.layOut(box);\n", ""]],
+    patches: [[item, "      box = { x: box.x - dx, y: box.y - dy, width: box.width, height: box.height };\n      drawable.layOut(box);\n", ""]],
     by: [REBASE, new RegExp(`${NO_PIXEL}: (box|drawn box|box laid out) on screen`)],
   },
   {
     n: 6,
     what: "a rebase moves the box but does not lay it out",
-    patches: [[motion, "      drawable.layOut(box);\n      if (onDraw) dirty.add(id);", "      if (onDraw) dirty.add(id);"]],
+    patches: [[item, "      drawable.layOut(box);\n      if (host.mark) host.mark(id);", "      if (host.mark) host.mark(id);"]],
     by: [REBASE, /the moved box reaches the drawable/],
   },
   {

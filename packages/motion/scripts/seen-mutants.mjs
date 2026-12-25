@@ -14,11 +14,18 @@ import { runMutants } from "../../../scripts/mutants.mjs";
 const SEEN = "test/layout-seen.test.ts";
 const CLOCK = "test/clock.test.ts";
 const motion = "src/layout/motion.ts";
+/** One item, which says when its drawn rect is on screen (`hold`, `glideFrom`). */
+const item = "src/layout/item.ts";
 /** The loop's count of frames ended, which the rule reads. */
 const loopFile = "src/clock/frame-loop.ts";
 
 const ASK = 'if (!onDraw && !seeing) seeing = loop.schedule("write", sawFrame);';
 const STAMP = "unseen.set(id, onDraw ? null : ended());";
+const HELD = "so a drop right after it glides.\n      host.seen(id);";
+const GLID = "`from` is on screen.\n      host.seen(id);";
+/** `seen` told to leave the frame asked for: the item's call passes the flag, the motion's `seen` reads it. */
+const SEEN_ONLY = [motion, "  const seen = (id: string): void => {\n    unseen.delete(id);\n", "  const seen = (id: string, only?: boolean): void => {\n    unseen.delete(id);\n    if (only) return;\n"];
+const seenOnly = (anchor) => anchor.replace("host.seen(id);", "(host.seen as (id: string, only: boolean) => void)(id, true);");
 
 const MUTANTS = [
   {
@@ -60,13 +67,13 @@ const MUTANTS = [
   {
     n: 7,
     what: "hold leaves the jump unseen (the caller's word is not believed)",
-    patches: [[motion, "so a drop right after it glides.\n        seen(id);", "so a drop right after it glides."]],
+    patches: [[item, HELD, "so a drop right after it glides."]],
     by: [SEEN, /P4 a jump then a hold at the same rect/],
   },
   {
     n: 8,
     what: "glideFrom leaves the jump unseen",
-    patches: [[motion, "`from` is on screen.\n        seen(id);", "`from` is on screen."]],
+    patches: [[item, GLID, "`from` is on screen."]],
     by: [SEEN, /P4 glideFrom's from counts as seen/],
   },
   {
@@ -114,13 +121,13 @@ const MUTANTS = [
   {
     n: 16,
     what: "hold marks the jump seen but leaves its frame asked for",
-    patches: [[motion, "so a drop right after it glides.\n        seen(id);", "so a drop right after it glides.\n        unseen.delete(id);"]],
+    patches: [[item, HELD, seenOnly(HELD)], SEEN_ONLY],
     by: [SEEN, /P7 holding the last jumped item cancels the frame/],
   },
   {
     n: 17,
     what: "glideFrom marks the jump seen but leaves its frame asked for",
-    patches: [[motion, "`from` is on screen.\n        seen(id);", "`from` is on screen.\n        unseen.delete(id);"]],
+    patches: [[item, GLID, seenOnly(GLID)], SEEN_ONLY],
     by: [SEEN, /P7 gliding from the last jumped item cancels the frame/],
   },
   {

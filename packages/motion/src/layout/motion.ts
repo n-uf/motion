@@ -1,123 +1,10 @@
 import type { FrameInfo, FrameLoop, Phase } from "../clock";
 import type { Rect } from "../shapes";
-import { translateSettle } from "../translate";
-import { createSettle, popIn, reveal, SETTLE_TEMPO, type PopIn, type RevealFrame, type Settle } from "../values";
-
-/**
- * What a {@link Drawable} draws on a frame: where the item is drawn, the box its content is laid out in, how to draw
- * the one at the other without stretching ({@link reveal}), and its appearance ({@link popIn}).
- */
-export interface DrawFrame {
-  /** Where the item is drawn this frame (its frame: background, border, shadow). */
-  readonly drawn: Rect;
-  /** The box its content is laid out in: where it is heading, or (held) where it was laid out last. */
-  readonly box: Rect;
-  /** How to draw `box`'s content at `drawn`: a move, the frame at the drawn size, the content clipped. */
-  readonly reveal: RevealFrame;
-  /** Its uniform appearance: scale about its center and opacity. */
-  readonly pop: PopIn;
-  /** How shown it is, 0 (gone) to 1. */
-  readonly shown: number;
-  /** All the way gone: hidden and at rest (out of sight and out of the way of the pointer). */
-  readonly gone: boolean;
-}
-
-/**
- * How an item reaches the screen. The layout motion never measures or touches anything itself: it lays an item's
- * content out once per new box and draws it once per frame through this. {@link domDrawable} writes an element's
- * style; a canvas or a test can draw anything else.
- */
-export interface Drawable {
-  /**
-   * Lay the content out in `box` (its position and size): called once per new box, never per frame. A box at a new
-   * place with the same size moves the content; it need not lay it out again ({@link LayoutMotion.rebase} gives one).
-   */
-  layOut(box: Rect): void;
-  /** Draw the item for this frame. */
-  draw(frame: DrawFrame): void;
-}
-
-/**
- * One item the layout motion moves: give it a new place and it settles there from wherever it is drawn, once a frame
- * has shown it there.
- *
- * - {@link LayoutItem.moveTo}: a settle to the new place, retargeted from the drawn rect (no jump, no overshoot);
- *   the content is laid out at the new box at once and the item redrawn at once, so no frame shows the old offset
- *   from the new box.
- * - Seen: a rect placed by a jump ({@link LayoutMotion.add}, {@link LayoutItem.jumpTo}) is seen once a frame of the
- *   loop has ended after it reached the screen (drawn; batched, written). A new target before that is a jump too: no
- *   frame showed the rect a glide would start from, so the first frame shows the final place.
- * - Three statements: `jumpTo` and `add` say "be here", and motion checks them; `hold` and `glideFrom` say "it is on
- *   screen here", and motion believes them; {@link LayoutMotion.rebase} says "the frame the rects are measured in
- *   moved, and nothing moved on screen", and motion changes its numbers and nothing else.
- * - A size change is revealed: the content is laid out at the target size and the frame clipped, never scaled.
- * - {@link LayoutItem.show}: appear or disappear with a uniform-scale fade.
- */
-export interface LayoutItem {
-  readonly id: string;
-  /** Where it is drawn now. */
-  readonly drawn: Rect;
-  /** Where it is heading (its settle's target). */
-  readonly target: Rect;
-  /** The box its content is laid out in. */
-  readonly box: Rect;
-  /** At rest on its target. */
-  readonly settled: boolean;
-  /** How shown it is, 0 to 1, and whether it is heading for shown. */
-  readonly shown: number;
-  readonly showing: boolean;
-  /** Its appearance is at rest (fully shown, or gone). */
-  readonly shownSettled: boolean;
-  /**
-   * Settle to `to` from where it is drawn; lays the content out at `to` and redraws at once. While the drawn rect was
-   * placed by a jump and is not seen yet, this is a jump to `to` instead.
-   */
-  moveTo(to: Rect): void;
-  /**
-   * Settle to `to` from where it is drawn, like {@link LayoutItem.moveTo}, but keep the content laid out in its box
-   * while `to` is the box's size: for chasing a moving point (a pointer), which would otherwise lay the content out
-   * again on every frame. A new size lays it out at `to`, as `moveTo` does. Optional, so an item from before it (or
-   * a test double) still works where it is used: {@link holdItem} falls back to `moveTo`. `createLayoutMotion`'s
-   * items always have it. Before a jumped rect is seen, a jump, as for `moveTo`.
-   */
-  retarget?(to: Rect): void;
-  /**
-   * Be at `to` now, at rest: no glide. `jumpTo` and `add` say "be here", and motion checks them; `hold` and
-   * `glideFrom` say "it is on screen here", and motion believes them: `to` is seen once a frame has ended after it,
-   * and a target given before that jumps too. {@link LayoutMotion.rebase} says "the frame moved, and nothing moved on
-   * screen": an unseen `to` stays unseen.
-   */
-  jumpTo(to: Rect): void;
-  /**
-   * Drawn at `from` now, then settle to `to` (a FLIP's invert and play: `from` in the item's own coordinates). The way
-   * to animate an entrance. `jumpTo` and `add` say "be here", and motion checks them; `hold` and `glideFrom` say "it
-   * is on screen here", and motion believes them: `from` counts as seen, and a new target glides on from the drawn
-   * rect. {@link LayoutMotion.rebase} says "the frame moved, and nothing moved on screen": the glide goes on, moved
-   * with the frame.
-   */
-  glideFrom(from: Rect, to: Rect): void;
-  /**
-   * Exactly at `r`, at rest (what a pointer holds); the content stays laid out in its box, moved with it. `jumpTo` and
-   * `add` say "be here", and motion checks them; `hold` and `glideFrom` say "it is on screen here", and motion believes
-   * them: `r` counts as seen, and a drop right after it glides. Never hold a rect that was not on screen to get a glide.
-   * {@link LayoutMotion.rebase} says "the frame moved, and nothing moved on screen": the held rect moves with the
-   * frame, still at rest, and the next hold is given in the new frame.
-   */
-  hold(r: Rect): void;
-  /** Appear (true) or disappear (false) with a uniform-scale fade; `now`: without the fade. */
-  show(on: boolean, options?: { readonly now?: boolean }): void;
-  /** Draw it again now (after its drawable's element was laid out anew from outside). */
-  redraw(): void;
-}
+import { SETTLE_TEMPO } from "../values";
+import { createItem, type Drawable, type DrawEntry, type ItemHost, type LayoutItem, type MovingItem } from "./item";
 
 /** A task the layout motion runs on every frame before it steps the items; true keeps the frames coming. */
 export type LayoutTask = (frame: FrameInfo) => boolean | void;
-
-/** One item's frame in a batch ({@link LayoutMotionOptions.onDraw}). */
-export interface DrawEntry {
-  readonly id: string;
-  readonly frame: DrawFrame;
-}
 
 export interface LayoutMotionOptions {
   /** The frame loop every item steps on (one loop for all of them). */
@@ -233,26 +120,16 @@ export interface LayoutMotion {
   dispose(): void;
 }
 
-/** Two rects the same within a hundredth of a pixel. */
-const same = (a: Rect, b: Rect): boolean =>
-  Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01 && Math.abs(a.width - b.width) < 0.01 && Math.abs(a.height - b.height) < 0.01;
-const copy = (r: Rect): Rect => ({ x: r.x, y: r.y, width: r.width, height: r.height });
-
 /** Create the {@link LayoutMotion} for one surface. */
 export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
   const { loop } = options;
   const phase = options.phase ?? "layout";
-  const popFrom = options.popFrom ?? 0.87;
   let omega = options.omega ?? SETTLE_TEMPO.default;
   const items = new Map<string, LayoutItem>();
-  const steps = new Map<string, (dt: number) => boolean>();
+  /** The items' own parts, by id: how each is stepped, drawn, retuned and rebased. */
+  const parts = new Map<string, MovingItem>();
   const tasks = new Set<LayoutTask>();
   const frames = new Set<(frame: FrameInfo) => void>();
-  const tempos = new Set<() => void>();
-  /** What removing an item undoes besides its entry (its tempo hook). */
-  const removers = new Map<string, () => void>();
-  /** How to move each item's numbers when the frame moved ({@link LayoutMotion.rebase}). */
-  const rebasers = new Map<string, (dx: number, dy: number) => void>();
   /** Cancels the write asked for to draw a batched rebase, while it is pending. */
   let rebasing: (() => void) | null = null;
   let waiters: (() => void)[] = [];
@@ -262,8 +139,7 @@ export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
   let active = false;
   const reduced = (): boolean => (typeof options.reducedMotion === "function" ? options.reducedMotion() : options.reducedMotion === true);
   const { onDraw, onActiveChange } = options;
-  /** Batched drawing: how to draw each item, and the ones that changed since the last batch. */
-  const drawers = new Map<string, () => DrawEntry>();
+  /** Batched drawing: the items that changed since the last batch. */
   const dirty = new Set<string>();
   /**
    * Items whose drawn rect was placed by a jump and is not seen yet: the count of the loop's ended frames when the
@@ -326,7 +202,7 @@ export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
     if (!onDraw || dirty.size === 0) return;
     const batch: DrawEntry[] = [];
     for (const id of dirty) {
-      const entry = drawers.get(id)?.();
+      const entry = parts.get(id)?.drawNow();
       if (entry) batch.push(entry);
       // A jumped rect reaches the screen when a batch writes it.
       if (unseen.get(id) === null) unseen.set(id, ended());
@@ -346,7 +222,7 @@ export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
     woken = false;
     ticking = true;
     for (const task of [...tasks]) if (task(frame)) moving = true;
-    for (const step of [...steps.values()]) if (step(frame.delta)) moving = true;
+    for (const part of [...parts.values()]) if (part.step(frame.delta)) moving = true;
     writeBatch();
     ticking = false;
     for (const listener of [...frames]) listener(frame);
@@ -360,170 +236,35 @@ export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
     return false;
   }
 
+  const host: ItemHost = {
+    omega: () => omega,
+    popFrom: options.popFrom ?? 0.87,
+    reduced,
+    wake,
+    mark: onDraw ? (id) => dirty.add(id) : null,
+    changed: () => {
+      if (!ticking) wake();
+    },
+    jumped,
+    isUnseen,
+    seen,
+  };
+
   function add(id: string, drawable: Drawable, at: Rect, opts: { readonly shown?: boolean } = {}): LayoutItem {
     if (items.has(id)) throw new Error(`layout motion: item "${id}" is already added (remove it first)`);
-    const rect: Settle<Rect> = createSettle<Rect>(copy(at), { omega });
-    // A number from 0 to 1: rest within a thousandth, not the default tenth (tuned for pixels).
-    const pop: Settle<number> = createSettle(opts.shown === false ? 0 : 1, { omega, restDelta: 0.001 });
-    let box = copy(at);
-    const frameOf = (): DrawFrame => {
-      const drawn = rect.value;
-      return { drawn, box, reveal: reveal(drawn, box), pop: popIn(pop.value, popFrom), shown: pop.value, gone: pop.settled && pop.value === 0 };
-    };
-    const drawNow = (): DrawEntry => {
-      const frame = frameOf();
-      drawable.draw(frame);
-      return { id, frame };
-    };
-    // Batched: mark it changed (the batch draws it); a change between frames asks for a frame to draw it in.
-    const draw = (): void => {
-      if (!onDraw) {
-        drawNow();
-        return;
-      }
-      dirty.add(id);
-      if (!ticking) wake();
-    };
-    const layOut = (to: Rect): void => {
-      box = copy(to);
-      drawable.layOut(box);
-    };
-    /** Head for `to`: a settle from the drawn rect, or (reduced motion) there at once. */
-    const aim = (to: Rect): void => {
-      if (reduced()) {
-        rect.jumpTo(copy(to));
-        draw();
-        return;
-      }
-      rect.setTarget(copy(to));
-      wake();
-    };
-    /** It moved on the last step (so the step that brings it to rest still draws it, batched). */
-    let moved = false;
-    const tempo = (): void => {
-      rect.configure({ omega });
-      pop.configure({ omega });
-    };
-    const item: LayoutItem = {
-      id,
-      get drawn() {
-        return rect.value;
-      },
-      get target() {
-        return rect.target;
-      },
-      get box() {
-        return box;
-      },
-      get settled() {
-        return rect.settled;
-      },
-      get shown() {
-        return pop.value;
-      },
-      get showing() {
-        return pop.target === 1;
-      },
-      get shownSettled() {
-        return pop.settled;
-      },
-      moveTo(to) {
-        if (same(box, to) && same(rect.target, to)) return;
-        // Placed by a jump and not seen yet: no frame showed where a glide would start, so this is a jump too.
-        if (isUnseen(id)) {
-          item.jumpTo(to);
-          return;
-        }
-        layOut(to);
-        // Laid out in the new box now: draw it at once at the drawn rect, else until the next frame it would show
-        // the old offset from the new box (a dropped item would flash a frame away from where it was let go).
-        draw();
-        if (same(rect.target, to)) return;
-        aim(to);
-      },
-      retarget(to) {
-        if (to.width !== box.width || to.height !== box.height) {
-          item.moveTo(to);
-          return;
-        }
-        if (same(rect.target, to)) return;
-        // Not seen yet: a jump, keeping the content laid out in its box as a retarget does.
-        if (isUnseen(id)) {
-          rect.jumpTo(copy(to));
-          draw();
-          jumped(id);
-          return;
-        }
-        aim(to);
-      },
-      jumpTo(to) {
-        layOut(to);
-        rect.jumpTo(copy(to));
-        draw();
-        jumped(id);
-      },
-      glideFrom(from, to) {
-        rect.jumpTo(copy(from));
-        layOut(to);
-        draw();
-        aim(to);
-        // The caller's word: `from` is on screen.
-        seen(id);
-      },
-      hold(r) {
-        rect.jumpTo(copy(r));
-        draw();
-        // The caller's word: `r` is on screen (where the pointer holds it), so a drop right after it glides.
-        seen(id);
-      },
-      show(on, o = {}) {
-        const want = on ? 1 : 0;
-        if (o.now || reduced()) pop.jumpTo(want);
-        else if (pop.target !== want) {
-          pop.setTarget(want);
-          wake();
-        }
-        draw();
-      },
-      redraw: draw,
-    };
-    drawers.set(id, drawNow);
-    // The frame moved: the same place on screen in the new frame's numbers. Velocity, the fade and seen-ness stay.
-    rebasers.set(id, (dx, dy) => {
-      translateSettle(rect, { x: -dx, y: -dy, width: 0, height: 0 });
-      box = { x: box.x - dx, y: box.y - dy, width: box.width, height: box.height };
-      drawable.layOut(box);
-      if (onDraw) dirty.add(id);
-      else drawNow();
-    });
-    drawable.layOut(box);
-    draw();
-    items.set(id, item);
+    const part = createItem(host, id, drawable, at, opts.shown !== false);
+    parts.set(id, part);
+    part.place();
+    items.set(id, part.item);
     // Placed at once: an add says "be here", like a jump.
     jumped(id);
-    tempos.add(tempo);
-    steps.set(id, (dt) => {
-      const a = rect.step(dt);
-      const b = pop.step(dt);
-      // Batched, only an item that moved is drawn; else every item, every frame.
-      if (!onDraw || a || b || moved) draw();
-      moved = a || b;
-      return a || b;
-    });
-    removers.set(id, () => {
-      tempos.delete(tempo);
-      drawers.delete(id);
-      rebasers.delete(id);
-      dirty.delete(id);
-    });
-    return item;
+    return part.item;
   }
 
   function remove(id: string): void {
     items.delete(id);
-    steps.delete(id);
-    removers.get(id)?.();
-    removers.delete(id);
+    parts.delete(id);
+    dirty.delete(id);
     seen(id);
   }
 
@@ -542,9 +283,9 @@ export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
       if (x === 0 && y === 0) return;
       const except = new Set(opts.except ?? []);
       let moved = false;
-      for (const [id, move] of rebasers) {
+      for (const [id, part] of parts) {
         if (except.has(id)) continue;
-        move(x, y);
+        part.rebase(x, y);
         moved = true;
       }
       // Batched: written in this paint. A frame's own tick writes them; else one write is asked for, a task and not a
@@ -564,7 +305,7 @@ export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
     wake,
     configure(config) {
       if (config.omega !== undefined) omega = config.omega;
-      for (const t of tempos) t();
+      for (const part of parts.values()) part.retune();
     },
     idle: () => (stop ? new Promise<void>((r) => waiters.push(r)) : Promise.resolve()),
     dispose() {
@@ -572,14 +313,10 @@ export function createLayoutMotion(options: LayoutMotionOptions): LayoutMotion {
       stop = null;
       setActive(false);
       items.clear();
-      steps.clear();
-      drawers.clear();
+      parts.clear();
       dirty.clear();
       tasks.clear();
       frames.clear();
-      tempos.clear();
-      removers.clear();
-      rebasers.clear();
       unseen.clear();
       seeing?.();
       seeing = null;
