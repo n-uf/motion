@@ -514,7 +514,14 @@ function nestedOwners(outerDriver: Driver, innerDriver: Driver, runs: number): {
 describe("the paged swipe's words", () => {
   it("name nothing of a host above it: no workspace, tile, leaf, pane or fold", async () => {
     const { readFileSync } = await import("node:fs");
-    const files = ["../src/gestures/paged-swipe.ts", "../src/browser/paged-swipe-on.ts", "../browser.ts"];
+    const files = [
+      "../src/gestures/paged-swipe.ts",
+      "../src/gestures/paged-swipe-types.ts",
+      "../src/gestures/paged-swipe-helpers.ts",
+      "../src/browser/paged-swipe-on.ts",
+      "../src/browser/paged-swipe-on-dom.ts",
+      "../browser.ts",
+    ];
     for (const file of files) {
       const text = readFileSync(new URL(file, import.meta.url), "utf8");
       expect(text.match(/\b(workspaces?|tiles?|tiling|leaf|leaves|panes?|folds?)\b/gi), file).toBeNull();
@@ -530,7 +537,10 @@ describe("pagedSwipeOn, nested", () => {
   });
 
   it("two copies of the driver module still yield to each other: the DOM attribute carries it, not module memory", async () => {
-    // The same file under another id: a second, separate instance of the module, as two bundled copies would be.
+    // The same file under another id: a second, separate instance of the module, as two bundled copies would be. Only this
+    // file is doubled: what it imports is one instance for both copies. So `paged-swipe-on-dom` must hold no mutable state
+    // (its attributes and constants, and functions of what they are given): a driver that remembered something there would
+    // share it here and not between two real bundles, and this test could not tell.
     const specifier: string = "../src/browser/paged-swipe-on?second-copy";
     const copy = (await import(/* @vite-ignore */ specifier)) as { pagedSwipeOn: Driver };
     expect(copy.pagedSwipeOn).not.toBe(pagedSwipeOn);
