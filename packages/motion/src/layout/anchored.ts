@@ -1,5 +1,5 @@
 import type { Point, Rect } from "../shapes";
-import { createSettle, SETTLE_TEMPO, type SettleConfig } from "../values/settle";
+import { createSettle, SETTLE_TEMPO, type SettleConfig } from "../values";
 
 /** A width and a height, px. */
 export interface BoxSize {

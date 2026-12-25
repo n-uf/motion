@@ -17,7 +17,7 @@
  * no timer.
  */
 
-import type { ClockPort } from "../clock/port";
+import type { ClockPort } from "../clock";
 import { DOUBLE_CLICK } from "../double-click";
 import type { Point } from "../shapes";
 import { platformButton, toModifiers } from "./modifiers";

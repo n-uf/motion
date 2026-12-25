@@ -1,5 +1,5 @@
-import type { TimerSource } from "../clock/port";
-import { signal } from "../signals/signals";
+import type { TimerSource } from "../clock";
+import { signal } from "../signals";
 
 /**
  * A timer event a state asks for: send `event(t)` when the clock reaches

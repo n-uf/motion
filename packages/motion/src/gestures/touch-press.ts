@@ -1,4 +1,4 @@
-import type { TimerSource } from "../clock/port";
+import type { TimerSource } from "../clock";
 import type { Point } from "../shapes";
 import { createMachine, type Deadline, type Machine } from "./machine";
 

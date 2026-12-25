@@ -1,4 +1,4 @@
-import type { TimerSource } from "../clock/port";
+import type { TimerSource } from "../clock";
 import { createMachine, type Deadline, type Machine } from "./machine";
 import { isHeld } from "./modifiers";
 import { addReleaseSample, RELEASE_RULE, releaseVelocity, releaseWindowOf, type ReleaseSample } from "./release-velocity";

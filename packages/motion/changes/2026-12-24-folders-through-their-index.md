@@ -1,0 +1,1 @@
+- **Internal:** the source folders import each other through their index files only. No behavior, type or export change.
