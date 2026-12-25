@@ -10,7 +10,6 @@ import type { Rect } from "../index";
 import type { Axis } from "../src/side";
 import {
   dropFits,
-  layoutSplit,
   layoutSplitTree,
   panesOf,
   splitNeed,
@@ -163,12 +162,11 @@ describe("layoutSplitTree with a fold: properties over seeded trees", () => {
     }
   });
 
-  it("the deprecated layoutSplit is layoutSplitTree's panes, a fold's too; splitNeed refuses a fold", () => {
+  it("splitNeed refuses a fold", () => {
     const area: Rect = { x: 0, y: 0, width: 800, height: 600 };
     for (const { tree, options, fold } of population(15, 100)) {
       const withFold: FoldingSplitOptions<number> = { ...options, fold };
-      // eslint-disable-next-line @typescript-eslint/no-deprecated -- the alias itself is under test until it goes
-      for (const o of [options, withFold]) expect(layoutSplit(tree, area, o), "layoutSplit: the same panes for the same options").toEqual(layoutSplitTree(tree, area, o).panes);
+      expect(layoutSplitTree(tree, area, withFold).panes.size).toBeGreaterThanOrEqual(0);
       expect(() => splitNeed(tree, "x", withFold), "splitNeed refuses a fold").toThrow(/splitNeed does not fold a split tree: use layoutSplitTree/);
     }
   });

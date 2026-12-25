@@ -3,7 +3,7 @@
 //   type definitions exist;
 // - the JavaScript imports only its own chunks (no dependencies at all, @n-uf/motion included);
 // - no file touches a host global, and no type mentions a DOM type;
-// - no entry but testing (and tiling, for its deprecated names) reaches a conformance run;
+// - no entry but testing reaches a conformance run;
 // - Node can import every entry, and a stack gives way, a gap fits, the cut follows its order, a pane splits, a strip's
 //   column moves and its conformance run passes from the built code.
 // Exits 1 with a list of problems.
@@ -59,7 +59,7 @@ const loads = (name, out = new Set()) => {
   for (const spec of specifiersOf(readFileSync(join(dist, name), "utf8"))) if (spec.startsWith("./")) loads(spec.slice(2), out);
   return out;
 };
-for (const entry of ENTRIES.filter((e) => e !== "testing" && e !== "tiling")) {
+for (const entry of ENTRIES.filter((e) => e !== "testing")) {
   for (const file of loads(`${entry}.js`)) if (readFileSync(join(dist, file), "utf8").includes("never checked")) problems.push(`${entry}.js: loads a conformance run (${file})`);
 }
 
@@ -103,7 +103,7 @@ if (problems.length === 0) {
     if (drag.hit("lift").placeAt({ x: 280, y: 100 }) !== "home") problems.push("solver.js: an insert that gives the lift back isn't home");
     const run = m.testing.placementConformance([strip], { solver, area, require: ["one-layout", "zone-rule"] });
     if (!run.ok) problems.push(`testing.js: the strip fails its run: ${run.failures[0]}`);
-    if (m.testing.tilingConformance !== t.tilingConformance) problems.push("tiling.js: a deprecated name isn't the testing entry's");
+    if ("layoutSplit" in t || "tilingConformance" in t) problems.push("tiling.js: removed deprecated export still present");
   } catch (error) {
     problems.push(`import: ${error instanceof Error ? error.message : String(error)}`);
   }

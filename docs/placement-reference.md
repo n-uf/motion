@@ -534,8 +534,7 @@ layout when panes only reorder, and the split tree when a drop splits a pane on 
   it. The result's `panes` are the rects, and `splits` holds, for each split with an `id`, its box, axis, ratio in
   effect and `divider` (the gutter strip; null where a fixed length decided the split, or a master split has no stack).
   A split with no `id` costs no geometry. The rects a layout returns are its own objects, never the caller's `area`.
-  `pnpm --filter @n-uf/placement bench` times it against a hand-written layout. `layoutSplit` (the `panes` alone) is
-  deprecated.
+  `pnpm --filter @n-uf/placement bench` times it against a hand-written layout.
 - **A folding split tree**: `layoutSplitTree(tree, area, { ...options, fold })` (`FoldingSplitOptions`). `fold`
   (`SplitFold`) is `{ floor(node, axis, split), spine, order, targetOrder?, weight?, segmentFloor? }`: each pane's
   fold floor (at least 1 px is taken), the spine's thickness, the panes to keep open first, the order a spine's target

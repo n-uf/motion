@@ -36,8 +36,7 @@ export { dropOnPane, panesOf, removePane, splitFromOrder, splitPane, swapPanes, 
 export { dropFits, type DropFitsOptions, type DropOptions, type DropVerdict, type LeastSize } from "./drop";
 export { layOutChange, layOutExpand, type TilingChange, type TilingChangeJudged, type TilingChangeOptions, type TilingCollapsed, type TilingExpand } from "./change";
 export { splitNeed, type FixedLength, type MaxSize, type MinLength, type SplitGeometry, type SplitLayout, type SplitOptions } from "./layout";
-// eslint-disable-next-line @typescript-eslint/no-deprecated -- the alias stays on the entry for one release
-export { layoutSplit, layoutSplitTree, type FoldingSplitOptions } from "./tree-layout";
+export { layoutSplitTree, type FoldingSplitOptions } from "./tree-layout";
 export { naturalRatios, splitLeast, type NaturalRatiosOptions, type NaturalSize } from "./natural";
 export type { SplitFold, SplitFoldGeometry } from "./fold";
 export { paintedSpines, type FoldedLayout, type RailOffset } from "./painted";
@@ -78,5 +77,3 @@ export {
 } from "./drag";
 export { splitTreeOps, type SplitTreeOpsOptions, type StackedSplit } from "./reference";
 export { neighbor, type Direction } from "./neighbor";
-// The names of `@n-uf/placement/testing` that were here, for one release.
-export * from "./deprecated";

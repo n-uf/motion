@@ -40,11 +40,11 @@ Each rule names what guards it. `pnpm check` (the repo root script) runs the typ
 
 ## Parts and how they fit
 
-The package is one library with nine entry points. Each folder under `packages/motion/src` is one entry; the root entry re-exports every host-free one (all but `./testing` and `./browser`).
+The package is one library with nine entry points. Each folder under `packages/motion/src` is one entry; the root entry re-exports the host-free core (`./clock` without the fake clock, `./signals`, `./values` without `shapeEquals`, and `./layout`). `./gestures`, `./drag`, `./testing` and `./browser` are imported from their own entries.
 
 | Entry | For | Builds on |
 | --- | --- | --- |
-| `@n-uf/motion` | everything host-free in one import: the six folders below, plus the shared shapes | `./clock`, `./signals`, `./values`, `./gestures`, `./drag`, `./layout` |
+| `@n-uf/motion` | the host-free motion core in one import: `./clock` (without the fake clock), `./signals`, `./values` (without `shapeEquals`), `./layout`, and the shared shapes | `./clock`, `./signals`, `./values`, `./layout` |
 | `./clock` | the `ClockPort` interface, the fake clock, the frame loop, the frame coalescer | nothing |
 | `./signals` | `signal`, `computed`, `effect`, `batch` | `alien-signals/system` (the one runtime dependency) |
 | `./values` | springs, tweens, the settle curve, easing, `reveal`, `popIn`, and `motionValue` (an animator stepped on a frame loop: `subscribe` to it, or read it as a signal) | `./clock` (the loop type), `./signals` |
@@ -123,14 +123,11 @@ Every table has the same columns: the export (grouped by job), what it gives, an
 
 ### The root entry
 
-`@n-uf/motion` exports everything host-free: all of `./clock`, `./signals`, `./values`, `./gestures`, `./drag` and `./layout`, and these shared names. Only `./testing` and `./browser` are not in the root.
+`@n-uf/motion` exports the host-free motion core: `./clock` (without `createFakeClock`, `FakeClock` and `FakeClockOptions`), `./signals`, `./values` (without `shapeEquals`), `./layout`, and the shared shapes (`Point`, `Rect`, `Vector`, `Animatable`, `Widen`, `ModifierKey`). `./gestures`, `./drag`, `./testing` (with the fake clock) and `./browser` are imported from their own entries.
 
 | Export | What it gives | The rule a consumer relies on |
 | --- | --- | --- |
 | `Point`, `Rect`, `Vector`, `Animatable`, `Widen` | The value shapes: `{ x, y }`, `{ x, y, width, height }`, a readonly array of numbers, their union, and the type that widens a literal number to `number`. | Values are plain numbers in plain objects; an animator always returns a fresh object after a change. `./values` re-exports them all, and `./gestures`, `./drag` and `./layout` the ones they use. |
-| `shapeEquals(a, b)` | Component-wise equality of two values of the same shape. | The equality `motionValue` uses to skip a notification. Import it from `./values`. |
-
-**Leaving the root.** Marked `@deprecated` in the root entry, and to leave it in a later release: everything of `./gestures` and `./drag` (import each from its own entry), `createFakeClock`, `FakeClock` and `FakeClockOptions` (from `./testing`, or `./clock`), and the root's own `shapeEquals` (from `./values`).
 
 ### Clock
 
@@ -166,6 +163,7 @@ An *animator* holds a value, a target and a velocity, and moves when stepped; it
 | `popIn(progress, from = 0.87)`, `PopIn` | A uniform scale about the center and an opacity. | `progress` is clamped to 0 to 1; scale is the same on both axes. |
 | `motionValue(loop, animator, { phase?, reducedMotion? })`, `springValue`, `settleValue`, `tweenValue`, `MotionValue`, `MotionOptions`, `SetOptions` | An animator on a loop: `value` (a signal), `target`, `velocity`, `moving`, `animator`, `set(target, { velocity? })`, `jump`, `snap`, `follow(() => target)`, `subscribe(fn)`, `onSettle(fn)`, `dispose()`. | Steps in the `layout` phase by default, after that phase's one-shots, so a target set in input, update or layout moves the value in the same frame and `write` sees it. The loop idles when the value settles. With `reducedMotion` (a boolean, or a function read on every `set` and every frame) a target is reached at once. `subscribe` is told each change of the value (each moving frame, and a `set`, `snap` or `jump` that moves it), never a write that leaves it equal: no signals needed. `onSettle` fires once per rest, also when `set` (reduced), `snap` or `jump` leaves it at rest. |
 | `linear`, `ease`, `easeIn`, `easeOut`, `easeInOut`, `easeOutCubic`, `easeInOutCubic`, `cubicBezier(x1, y1, x2, y2)`, `Easing` | Easing functions from progress 0..1 to eased progress. | Functions, not CSS strings. `cubicBezier` throws unless `x1` and `x2` are in 0..1. |
+| `shapeEquals(a, b)` | Component-wise equality of two values of the same shape. | The equality `motionValue` uses to skip a notification. |
 
 ### Gestures
 

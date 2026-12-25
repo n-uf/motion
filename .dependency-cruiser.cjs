@@ -104,13 +104,12 @@ module.exports = {
       },
     },
     {
-      // No runtime module reads placement's testing entry, nor what its runs are made of. The one exception is
-      // `/tiling`'s deprecated names (src/tiling/deprecated.ts), which the next release removes.
+      // No runtime module reads placement's testing entry, nor what its runs are made of.
       name: "placement-testing-not-runtime",
       severity: "error",
       from: {
         path: "^packages/[^/]+/(src/|index[.]ts)",
-        pathNot: ["^packages/[^/]+/src/testing/", "^packages/placement/src/tiling/(conformance/|deprecated[.]ts$)"],
+        pathNot: ["^packages/[^/]+/src/testing/", "^packages/placement/src/tiling/conformance/"],
       },
       to: { path: "^packages/placement/src/(testing/|tiling/conformance/|harness[.]ts$)" },
     },

@@ -26,7 +26,7 @@ Each entry is a file the package's `exports` map names; a published package poin
 
 | Entry | File | Purpose |
 | --- | --- | --- |
-| `@n-uf/motion` | `packages/motion/index.ts` | Everything host-free: re-exports the six folders below, the shapes and `shapeEquals`. |
+| `@n-uf/motion` | `packages/motion/index.ts` | The host-free motion core: re-exports `/clock` (without the fake clock), `/signals`, `/values` (without `shapeEquals`), `/layout`, and the shared shapes. |
 | `@n-uf/motion/clock` | `src/clock/index.ts` | The clock port, the fake clock, the frame loop, the coalescer. |
 | `@n-uf/motion/signals` | `src/signals/index.ts` | `signal`, `computed`, `effect`, `batch`. |
 | `@n-uf/motion/values` | `src/values/index.ts` | Animators, the settle curve, easing, `motionValue`, `shapeEquals`. |
@@ -122,8 +122,7 @@ flowchart BT
   ratios (`natural.ts` over `spare/`), the drop rules (`drop.ts`), pane regions (`regions.ts`, their polygons included),
   targets (`targets.ts`), `giveWay`, `neighbor`, and the tiling drag: `drag.ts` (`tilingDrag`) and `hit/` (its hit half)
   over `split-solver/` (the split tree's places, their zones and the run-neighbor rule), `reference.ts` (`splitTreeOps`),
-  and `conformance/` (the split tree's runs, public on `/testing`; `deprecated.ts` keeps their names here for one
-  release).
+  and `conformance/` (the split tree's runs, public on `/testing`).
 - `src/strip`: the scrolling strip's solver.
 - `src/popup`: the positioner.
 - `src/testing`: `placementConformance` and its brute-force zone rule (`rule.ts`), and the split tree's runs re-exported.
@@ -221,7 +220,7 @@ The rules, in `.dependency-cruiser.cjs`, run by `pnpm dirt` against a ceiling of
 | `cross-folder-via-index`, `no-circular` | A folder reaching into another's files; an import cycle. |
 | `stack-root-only`, `popup-root-only`, `solver-root-only` | One of these placement folders importing another. |
 | `tiling-solver-and-root-only`, `strip-solver-and-root-only` | Tiling or the strip importing any placement folder but the solver's entry. |
-| `placement-testing-entries-only`, `placement-testing-not-runtime` | Placement's testing entry reading past the public entries; runtime code reading the testing entry or a conformance run (`/tiling`'s deprecated names are the one exception, for one release). |
+| `placement-testing-entries-only`, `placement-testing-not-runtime` | Placement's testing entry reading past the public entries; runtime code reading the testing entry or a conformance run. |
 
 Each package's `scripts/check-dist.mjs` (run by its `build`) checks the built files the same way: no host globals or DOM
 types outside motion's browser entry, imports only of its own chunks and its declared dependencies, and one signal

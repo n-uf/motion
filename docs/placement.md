@@ -72,7 +72,7 @@ flowchart LR
 - `./solver` is a **drag over any layout model**: the interface a model writes and the drag over it. It knows no model and stands on the root alone (`solver-root-only`).
 - `./tiling` divides an **area between panes**: the split tree and the order layouts, each a model of `./solver`. It stands on the root and `./solver`.
 - `./strip` is a **strip of columns that scrolls**, a model of `./solver` too. It never imports `./tiling`.
-- `./testing` runs the properties of a drag on a host's own model. It is for tests: no runtime module imports it (`placement-testing-not-runtime`). The split tree's runs live in `src/tiling/conformance` while `./tiling` still exports their names.
+- `./testing` runs the properties of a drag on a host's own model. It is for tests: no runtime module imports it (`placement-testing-not-runtime`). The split tree's runs live in `src/tiling/conformance` and are exported only from `./testing`.
 - `./popup` places a **popup** inside its bounds; it stands on the root alone.
 - `@n-uf/docking` lays out a whole window with `./stack` and owns everything above one edge. Placement never imports it.
 
@@ -172,9 +172,6 @@ Seven entry points ship, each a file the `exports` map names (`./index.ts` for t
 | `TilingTree`, `splitTreeOps`, `SplitTreeOpsOptions`, `StackedSplit` | The adapter a host gives the drag (its tree as a `Split`, its stacks, the changes, `ratios` to write the ratios a change gave way to, and optionally the `parts` of a pane), and the reference adapter over a `Split` with stacks beside it (`bar` for a title bar part, `tab` for a tab's width). | Pure: each change returns a new tree, the same one when nothing changes, or `null` from `beside`, `swap` or `join` to withhold that place (`withheld`, room-free). |
 | `splitSolver`, `SplitPlace`, `SplitPlacementLayout`, `SplitZoneOptions` | The split tree as a model of `./solver`, over the same adapter and options as `tilingDrag`; its layout is `layoutSplitTree`'s, with the spines read as painted. | `tilingDrag` is `placementDrag` over it, in the tiling's own words. A host that drags across several models takes this one like any other. |
 | `orderSolver`, `OrderPlace`, `OrderSolverOptions` | An order layout (`masterStack`, `columns`, `grid`, an app's own) as a model of `./solver`: the state is the panes in order, a place an index. | A place's zone is where the pane would land (`orderTargets`), the same on both bases; its own index is home. |
-| `layoutSplit` | Deprecated: `layoutSplitTree(tree, area, options).panes`. | The next release removes it. |
-| `tilingConformance`, `tilingSubjects`, `TILING_PROPERTIES`, `TilingConformance`, `TilingProperty` (deprecated here: on `./testing`) | The drag's properties run on any adapter, over every subject of the trees given and every held place: per property how many checks ran and failed, and the first failures in words. | A host runs it on its own adapter and trees; no test runner needed. |
-| `tilingHitConformance`, `TILING_HIT_PROPERTIES`, `TilingHitConformance`, `TilingHitProperty` (deprecated here: on `./testing`) | The hit half's properties run on any adapter, over every subject and both bases, with the rows that are counted and not failed (a swap landing beside the pointer; an insert that moves other panes, or under a fixed length or a master split). | A host runs it on its own adapter, its `parts` included; no test runner needed. |
 
 **A tiling drag's one layout.** `tilingDrag(tree, subject, { ops, area, min, ...splitOptions, still? })` is the layout half of a tiling drag, the counterpart of `@n-uf/docking`'s `dockDrag`. The host keeps its own tree and changes and hands them over as a `TilingTree` adapter; geometry has one source, the adapter's `split(tree)`, laid out with `layoutSplitTree` under the drag's options.
 
@@ -440,7 +437,7 @@ The host scrolls: it draws the content moved, and gives `placementDrag` its offs
 | Export | What it gives | The rule a consumer relies on |
 | --- | --- | --- |
 | `placementConformance(states, { solver, area, hit?, seed?, limit?, require? })`, `PLACEMENT_PROPERTIES`, `PlacementConformance` | The properties of a drag on any solver, over every subject and place of the states given, seeded points, walks and sweeps, and scrolled content. | The zone rule is read by brute force from the zones the solver lists, apart from the library's lookup. A required property never checked fails the run and is named; `require` replaces the default list. In a model that closes panes, a subject drawn neither open nor closed (a folded pane that shows nothing) is passed over. |
-| `tilingConformance`, `tilingHitConformance`, `tilingSubjects`, `TILING_PROPERTIES`, `TILING_HIT_PROPERTIES` | The split tree's runs on a host's `TilingTree` adapter: a swap's slots, a run neighbor's sides and home band, a fold's spines, beside what every drag has. | As they were on `./tiling`, which keeps the names for one release. They count what they checked and leave the floors to the caller. |
+| `tilingConformance`, `tilingHitConformance`, `tilingSubjects`, `TILING_PROPERTIES`, `TILING_HIT_PROPERTIES` | The split tree's runs on a host's `TilingTree` adapter: a swap's slots, a run neighbor's sides and home band, a fold's spines, beside what every drag has. | They count what they checked and leave the floors to the caller. |
 
 ### Entry: root
 

@@ -48,12 +48,6 @@ export function layoutSplitTree<K>(tree: Split<K> | null, area: Rect, options: F
 }
 
 /**
- * The rects of the panes drawn open, alone.
- * @deprecated Use `layoutSplitTree(tree, area, options).panes`, which this is; the next release removes it.
- */
-export const layoutSplit = <K>(tree: Split<K> | null, area: Rect, options: FoldingSplitOptions<K> = {}): Map<K, Rect> => layoutSplitTree(tree, area, options).panes;
-
-/**
  * `layoutSplitTree`, and each split's ratio in effect into `ratios`, by node: every split the layout decides without a
  * fold; under a fold, every kept split as drawn (a folded split, and the splits under a master split, have none). With
  * `short`, each of those splits decided in a short room.
