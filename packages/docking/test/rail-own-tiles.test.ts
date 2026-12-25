@@ -168,7 +168,7 @@ describe("a tile among its own rail's tiles", () => {
       { kind: "header", main: { min: 28, natural: 28 }, cross: { natural: 280, min: 60 } },
       { kind: "rail", main: { min: 28, natural: 28 }, cross: { natural: 30 } },
     ] };
-    const panel = (id: string, used: number, from?: number): DockItem => ({ id, kind: "panel", used, forms: form, ...(from ? { from } : {}) }) as DockItem;
+    const panel = (id: string, used: number, from?: number): DockItem => ({ id, kind: "panel", used, forms: form, ...(from ? { from } : {}) });
     const tpl = { accepts: ["panel"], cross: { min: 160, max: 480, rail: 30 } };
     const s = {
       stage: { x: 0, y: 0, width: 615, height: 626 },

@@ -13,7 +13,7 @@ import { byId, column, group, panel, windowState } from "./fixture";
 const form = (kind: string, main: number, cross: number) => ({ kind, main: { min: main, natural: main }, cross: { natural: cross } });
 /** `id` as a group whose every form is `cross` thick (but the » menu's). */
 const thick = (s: DockState, id: string, cross: number): DockState => {
-  const item: DockItem = { ...s.items[id]!, forms: { row: [form("row", 100, cross), form("icons", 40, cross), form("menu", 0, 0)], column: group(id, 0).forms.column } } as DockItem;
+  const item: DockItem = { ...s.items[id]!, forms: { row: [form("row", 100, cross), form("icons", 40, cross), form("menu", 0, 0)], column: group(id, 0).forms.column } };
   return { ...s, items: { ...s.items, [id]: item } };
 };
 const on = (s: DockState, id: string, edge: string) => refusals(s, id, { previous: solve(s) }).filter((r) => r.edge === edge);
@@ -80,7 +80,7 @@ describe("the other paths that read the thickness test", () => {
       inset: { left: 0, right: 0, top: 0, bottom: 0 },
     });
   /** Every form of `x` across a column asks 60 px (a rail is 32 wide), but the » menu's. */
-  const wide: DockItem = { id: "x", kind: "panel", used: 4, forms: { column: [{ ...form("icons", 28, 60), cross: { natural: 60, min: 60 } }, form("menu", 0, 0)], row: [form("header", 120, 28)] } } as DockItem;
+  const wide: DockItem = { id: "x", kind: "panel", used: 4, forms: { column: [{ ...form("icons", 28, 60), cross: { natural: 60, min: 60 } }, form("menu", 0, 0)], row: [form("header", 120, 28)] } };
 
   it("a rail stop refuses an item thicker than the rail as too-thick, not no-room", () => {
     const s = withRail(wide);

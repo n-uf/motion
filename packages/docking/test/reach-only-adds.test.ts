@@ -55,7 +55,7 @@ function stateOf(c: Case): DockState {
     columns: { left: cols, right: cols },
     contentMin: { width: 320, height: 240 },
     inset: { top: c.inset, right: c.inset, bottom: c.inset, left: c.inset },
-  } as unknown as DockState;
+  };
 }
 
 /** Area of `a`'s pieces that `b`'s pieces do not cover. */

@@ -32,7 +32,7 @@ const group = (id: string, main: number): DockItem =>
     used: 1,
     forms: { row: [form("row", main, 28), form("menu", 0, 0)], column: [form("icons", main, 28), form("menu", 0, 0)] },
     floatSizes: { row: { width: main + 8, height: 34 }, column: { width: 34, height: main + 2 } },
-  }) as unknown as DockItem;
+  });
 const panel = (id: string): DockItem =>
   ({
     id,

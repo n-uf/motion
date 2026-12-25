@@ -42,7 +42,7 @@ function stateOf(c: Case): DockState {
     columns: { left: cols, right: cols },
     contentMin: { width: 320, height: 240 },
     inset: { top: c.inset, right: c.inset, bottom: c.inset, left: c.inset },
-  } as unknown as DockState;
+  };
 }
 
 const ids = (s: DockState, dragged: string, endReach: number): string[] => targets(s, dragged, { endReach }).map((t) => t.id);
