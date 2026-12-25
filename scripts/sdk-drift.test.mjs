@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { exportedNames, listed, missing, sections } from "./sdk-drift.mjs";
+import { exportsOf, listed, missing, sections } from "./sdk-drift.mjs";
 
 const PAGE = [
   "# SDK surface",
@@ -51,11 +51,28 @@ test("a section lists the names in its own code blocks, never its prose", () => 
   assert.deepEqual([...page.get("@x/a/sub")], ["two", "LIMIT", "Box", "Side"]);
 });
 
-test("a name no section lists is reported; the root entry may lean on the other sections, a subpath may not", () => {
-  const packages = (root, sub) => [{ name: "@x/a", entries: [{ entry: "@x/a", names: root }, { entry: "@x/a/sub", names: sub }] }];
-  assert.deepEqual(missing(packages(["one", "two", "Box"], ["two", "LIMIT"]), PAGE), []);
+/** An entry whose exports are `names`, each standing for one thing of its own name (`name=thing`: for another). */
+const entryOf = (entry, names) => ({
+  entry,
+  symbols: names.map((n) => {
+    const [name, thing = name] = n.split("=");
+    return [name, thing];
+  }),
+});
+
+test("a name no section lists is reported; the root entry may lean on a subpath's section, a subpath may not", () => {
+  const packages = (root, sub) => [{ name: "@x/a", entries: [entryOf("@x/a", root), entryOf("@x/a/sub", sub)] }];
+  assert.deepEqual(missing(packages(["one", "two", "Box"], ["two", "Box", "LIMIT"]), PAGE), []);
   assert.deepEqual(missing(packages(["one", "hidden"], ["one"]), PAGE), ["@x/a: hidden", "@x/a/sub: one"]);
-  assert.deepEqual(missing([{ name: "@x/b", entries: [{ entry: "@x/b", names: ["one"] }] }], PAGE), ["@x/b: one"]);
+  assert.deepEqual(missing([{ name: "@x/b", entries: [entryOf("@x/b", ["one"])] }], PAGE), ["@x/b: one"]);
+});
+
+test("a subpath's section answers only for what the root re-exports from it", () => {
+  const packages = (root, sub) => [{ name: "@x/a", entries: [entryOf("@x/a", root), entryOf("@x/a/sub", sub)] }];
+  // The subpath lists `Box` but doesn't export it.
+  assert.deepEqual(missing(packages(["one", "Box"], ["two"]), PAGE), ["@x/a: Box"]);
+  // Both export a `Box`, and they are two things.
+  assert.deepEqual(missing(packages(["one", "Box=rootBox"], ["Box"]), PAGE), ["@x/a: Box"]);
 });
 
 test("an entry's exports are read from its built types, under their public names", () => {
@@ -64,19 +81,22 @@ test("an entry's exports are read from its built types, under their public names
     mkdirSync(join(dir, "dist"));
     writeFileSync(
       join(dir, "package.json"),
-      JSON.stringify({ name: "@x/a", publishConfig: { exports: { ".": { types: "./dist/index.d.ts" }, "./sub": { types: "./dist/sub.d.ts" }, "./package.json": "./package.json" } } }),
+      JSON.stringify({ name: "@x/a", publishConfig: { exports: { ".": { types: "./dist/index.d.ts" }, "./sub": { types: "./dist/sub.d.ts" }, "./src/*": null, "./package.json": "./package.json" } } }),
     );
     writeFileSync(join(dir, "dist/chunk-AbCd1234.d.ts"), "interface Shared { a: number }\ndeclare const internal: number;\ndeclare class Kept {}\nexport { type Shared as S, internal as i, Kept as K };\n");
     writeFileSync(join(dir, "dist/index.d.ts"), "export { S as Shared, K as Kept } from './chunk-AbCd1234.js';\nexport { Mode, fn } from './sub.js';\nexport type { Alias } from './sub.js';\n");
     writeFileSync(join(dir, "dist/sub.d.ts"), "declare enum Mode { On }\ndeclare function fn(): void;\ntype Alias = Mode;\ntype Local = 1;\nexport { Mode, fn, type Alias };\n");
-    const { name, entries } = exportedNames(dir);
+    const { name, entries } = exportsOf(dir);
     assert.equal(name, "@x/a");
-    assert.deepEqual(entries.map((e) => [e.entry, [...e.names].sort()]), [
+    assert.deepEqual(entries.map((e) => [e.entry, e.symbols.map(([n]) => n).sort()]), [
       ["@x/a", ["Alias", "Kept", "Mode", "Shared", "fn"]],
       ["@x/a/sub", ["Alias", "Mode", "fn"]],
     ]);
+    // What the root re-exports from the subpath is the subpath's own symbol.
+    const [root, sub] = entries.map((e) => new Map(e.symbols));
+    for (const n of ["Alias", "Mode", "fn"]) assert.equal(root.get(n), sub.get(n), n);
     rmSync(join(dir, "dist/sub.d.ts"));
-    assert.throws(() => exportedNames(dir), /build the packages first/);
+    assert.throws(() => exportsOf(dir), /build the packages first/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

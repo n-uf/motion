@@ -35,6 +35,16 @@ test("a type a public signature names and no entry exports is a leak, through ch
   );
 });
 
+test("a type only an unexported constant names is a leak where a signature reads the constant with typeof", () => {
+  withPackage(
+    {
+      "index.d.ts":
+        "interface Row { n: number }\ninterface Unread { a: number }\ndeclare const ROWS: readonly Row[];\ndeclare const OTHER: Unread;\ndeclare function pick(of: typeof ROWS): void;\nexport { pick };\n",
+    },
+    ({ dir }) => assert.deepEqual(leaksOf(dir), ["Row"]),
+  );
+});
+
 test("an unreferenced local type, a type parameter, a comment and another package's type are none", () => {
   withPackage(
     {

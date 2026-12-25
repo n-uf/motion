@@ -11,6 +11,12 @@ import { PACKAGES, readExports, readPackage, ROOT, ts } from "./dts.mjs";
 
 const TYPES = ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias | ts.SymbolFlags.Class | ts.SymbolFlags.Enum;
 
+/**
+ * Whether a declaration lies at the top of its file. A constant's lies three nodes down (its list, its statement, the
+ * file): it is no type itself, but a signature that names it (`typeof KINDS`) reaches the types it names.
+ */
+const topLevel = (d) => ts.isSourceFile(d.parent) || (ts.isVariableDeclaration(d) && d.parent?.parent?.parent !== undefined && ts.isSourceFile(d.parent.parent.parent));
+
 /** The names of the types a package folder's public signatures name without any entry exporting them, sorted. */
 export function leaksOf(dir) {
   const { checker, resolve, own, entries } = readExports(readPackage(dir));
@@ -22,7 +28,7 @@ export function leaksOf(dir) {
       const found = checker.getSymbolAtLocation(node);
       const symbol = found && resolve(found);
       // Declared at the top of one of the package's own files: not a type parameter, a member or another package's type.
-      const local = symbol?.declarations?.some((d) => ts.isSourceFile(d.parent) && own(d.getSourceFile()));
+      const local = symbol?.declarations?.some((d) => topLevel(d) && own(d.getSourceFile()));
       if (local && !seen.has(symbol)) {
         seen.add(symbol);
         queue.push(symbol);
