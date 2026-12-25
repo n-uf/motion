@@ -6,7 +6,7 @@ import { createMachine, type Deadline, type Machine } from "./machine";
  * it fires, once.
  *
  * ```text
- * idle ──hover(key)──► dwelling ──tick (t − since ≥ dwell)──► fired
+ * idle ──hover(key)──► dwelling ──tick (t ≥ since + dwell)──► fired
  *   ▲        │ hover(other key) restarts `since`           │
  *   │        │ hover(null) ─► idle                         │
  *   └────────┴─────────────── reset ◄─────────────────────┘
@@ -64,7 +64,8 @@ export function dwellReducer<K, P>(
       if (state.phase === "dwelling" && Object.is(state.key, event.key)) return state;
       return { phase: "dwelling", key: event.key, since: event.t, payload: event.payload };
     case "tick":
-      if (state.phase !== "dwelling" || event.t - state.since < config.dwell) return state;
+      // The same sum as `dwellDeadline`: `t - since` can round to just under `dwell` at the deadline itself.
+      if (state.phase !== "dwelling" || event.t < state.since + config.dwell) return state;
       return { phase: "fired", key: state.key, since: state.since, firedAt: event.t, payload: state.payload };
     default:
       return state;

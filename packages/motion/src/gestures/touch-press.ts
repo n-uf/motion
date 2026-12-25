@@ -64,7 +64,8 @@ export function touchPressReducer(state: TouchPressState, event: TouchPressInput
     case "press":
       return state.phase === "idle" ? { phase: "pressed", from: { x: event.point.x, y: event.point.y }, since: event.t } : state;
     case "tick":
-      if (state.phase !== "pressed" || event.t - state.since < config.hold) return state;
+      // The same sum as `touchPressDeadline`: `t - since` can round to just under `hold` at the deadline itself.
+      if (state.phase !== "pressed" || event.t < state.since + config.hold) return state;
       return { phase: "lifted", from: state.from, at: state.from };
     case "move": {
       if (state.phase !== "pressed") return state;

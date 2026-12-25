@@ -171,7 +171,8 @@ export function pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput
         const step = kind === "mouse" ? main - state.travel : main;
         return track(c, c, kind, state.origin, main, event.t, towards(step, event.t - state.last, side), event.size, config);
       }
-      if (event.type === "tick") return state.input === "wheel" && event.t - state.last >= config.idle ? idle(state.context) : state;
+      // The same sum as `pagedSwipeDeadline`: `t - last` can round to just under `idle` at the deadline itself.
+      if (event.type === "tick") return state.input === "wheel" && event.t >= state.last + config.idle ? idle(state.context) : state;
       if (event.type === "touch-end" || event.type === "mouse-end") {
         return state.input === (event.type === "touch-end" ? "touch" : "mouse") ? idle(state.context) : state;
       }
@@ -200,7 +201,7 @@ export function pagedSwipeReducer(state: PagedSwipeState, event: PagedSwipeInput
         const peak = side === sideOf(state.travel) ? Math.max(state.peak, v) : v;
         return track(state.context, state.held, state.input, state.origin, travel, event.t, peak, event.size, config, samplesOf(state, config));
       }
-      if (event.type === "tick") return state.input === "wheel" && event.t - state.last >= config.idle ? end(state, event.t, config) : state;
+      if (event.type === "tick") return state.input === "wheel" && event.t >= state.last + config.idle ? end(state, event.t, config) : state;
       if (event.type === "touch-end" || event.type === "mouse-end") {
         const kind: SwipeInput = event.type === "touch-end" ? "touch" : "mouse";
         if (state.input !== kind) return state;
