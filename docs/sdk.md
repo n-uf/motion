@@ -41,7 +41,9 @@ How to read the listings:
 
 ### `@n-uf/motion`
 
-Everything host-free in one import: every export of `/clock`, `/signals`, `/values`, `/gestures`, `/drag` and `/layout`, plus the one below.
+Everything host-free in one import: every export of `/clock`, `/signals`, `/values`, `/gestures`, `/drag` and `/layout`, `shapeEquals` (of `/values`) included.
+
+Deprecated here, and to leave the root in a later release: everything of `/gestures` and `/drag` (import it from there), `createFakeClock`, `FakeClock` and `FakeClockOptions` (from `/testing` or `/clock`), and `shapeEquals` (from `/values`).
 
 Functions:
 
@@ -162,7 +164,7 @@ interface SignalOptions<T> { equals?: false | Equals<T> }
 
 ### `@n-uf/motion/values`
 
-Values that animate: the animator interface, springs, tweens, the settle curve, easing, `reveal`, `popIn`, and `motionValue` on a frame loop.
+Values that animate: the animator interface, springs, tweens, the settle curve, easing, `reveal`, `popIn`, and `motionValue` on a frame loop, with the shapes they animate and their equality.
 
 Functions:
 
@@ -183,6 +185,7 @@ popIn(progress: number, from?: number): PopIn
 resolveSpring(config?: SpringConfig): SpringParams
 reveal(drawn: Rect, target: Rect): RevealFrame
 settleValue<T extends Animatable>(loop: FrameLoop, initial: T, options?: SettleConfig<Widen<T>> & MotionOptions): MotionValue<Widen<T>, Settle<Widen<T>>>
+shapeEquals(a: Animatable, b: Animatable): boolean
 springStep(state: SpringState, target: number, params: SpringParams, dt: number): SpringState
 springValue<T extends Animatable>(loop: FrameLoop, initial: T, options?: SpringConfig & MotionOptions): MotionValue<Widen<T>, Spring<Widen<T>>>
 tweenValue<T extends Animatable>(loop: FrameLoop, initial: T, options?: TweenConfig & MotionOptions): MotionValue<Widen<T>, Tween<Widen<T>>>
@@ -416,7 +419,7 @@ interface WheelPanOptions { speed: number; threshold: number; max: number }
 
 ### `@n-uf/motion/testing`
 
-Frame-sampled checks of the motion rules, for tests and browser specs.
+Frame-sampled checks of the motion rules, for tests and browser specs, and the fake clock (also in `/clock`).
 
 Functions:
 
@@ -427,12 +430,24 @@ checkMonotonic(samples: RectSample[], to: Rect, tolerance?: number): CheckResult
 checkNoJumps(samples: TargetSample[], omega: number, slack?: number): CheckResult
 checkNoOvershoot(samples: RectSample[], from: Rect, to: Rect, tolerance?: number): CheckResult
 checkTempo(samples: RectSample[], from: Rect, to: Rect, t90: number, tolerance?: number, startT?: number): TempoResult
+createFakeClock(options?: FakeClockOptions): FakeClock
 ```
 
 Types:
 
 ```ts
 interface CheckResult { ok: boolean; failures: string[] }
+interface FakeClock extends ClockPort {
+  frameInterval: number;
+  pendingFrames: number;
+  pendingTimers: number;
+  tick(ms: number): void;
+  spend(ms: number): void;
+  frame(dt?: number): number;
+  frames(count: number, dt?: number): number;
+  runUntilIdle(options?: { maxFrames?: number; dt?: number; }): number;
+}
+interface FakeClockOptions { now?: number; frameInterval?: number }
 interface HeldSample extends RectSample { expected: Rect }
 interface RectSample { t: number; rect: Rect }
 interface ScaleSample { t: number; a: number; d: number }
@@ -505,6 +520,11 @@ interface DragIntent<T extends DragTarget> {
 interface DragIntentOptions<T extends DragTarget> { home?: Rect; lift?: Point; bounds?: Rect; tuning?: Partial<DragTuning>; placeOf?: (target: T, point: Point, previous: string | null) => strin… }
 interface DragIntentState<T extends DragTarget> { speed: number; current: T | null; shown: T | null; leftHome: boolean }
 type DragKeys = Partial<Modifiers>
+interface DragModel<TFrame, TRelease, TArgs extends unknown[] = []> {
+  update(point: Point, time: number, ...args: TArgs): TFrame;
+  release(point: Point, time: number, ...args: TArgs): TRelease;
+  hide(time: number): void;
+}
 interface DragModifiers { on: boolean; floatKey: ModifierKey; armKey: ModifierKey }
 interface DragPreview { mode: PreviewMode; placeGuides?: PlaceGuides }
 interface DragTarget {

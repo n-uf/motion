@@ -29,11 +29,11 @@ Each entry is a file the package's `exports` map names; a published package poin
 | `@n-uf/motion` | `packages/motion/index.ts` | Everything host-free: re-exports the six folders below, the shapes and `shapeEquals`. |
 | `@n-uf/motion/clock` | `src/clock/index.ts` | The clock port, the fake clock, the frame loop, the coalescer. |
 | `@n-uf/motion/signals` | `src/signals/index.ts` | `signal`, `computed`, `effect`, `batch`. |
-| `@n-uf/motion/values` | `src/values/index.ts` | Animators, the settle curve, easing, `motionValue`. |
+| `@n-uf/motion/values` | `src/values/index.ts` | Animators, the settle curve, easing, `motionValue`, `shapeEquals`. |
 | `@n-uf/motion/gestures` | `src/gestures/index.ts` | The recognizer, modifier keys, wheel rules, the timed machines. |
 | `@n-uf/motion/drag` | `src/drag/index.ts` | The drag intent, the pick, lift and grip, preview plans, guide rects, the landing model. |
 | `@n-uf/motion/layout` | `src/layout/index.ts` | Layout motion, the held item, `anchoredMorph`. |
-| `@n-uf/motion/testing` | `src/testing/index.ts` | Frame-sampled checks of the motion rules. |
+| `@n-uf/motion/testing` | `src/testing/index.ts` | Frame-sampled checks of the motion rules, and the fake clock. |
 | `@n-uf/motion/browser` | `packages/motion/browser.ts` | The browser clock, the reduced-motion query, the DOM writers, the paged swipe on an element (`pagedSwipeOn`). Not in the root. |
 | `@n-uf/placement` | `packages/placement/index.ts` | Shapes, geometry, `Side`, `Axis`, `Target`. |
 | `@n-uf/placement/stack` | `src/stack/index.ts` | One edge: cut, fit, ladders, dividers, drop places, float fit. |
@@ -74,22 +74,29 @@ flowchart BT
   layout --> shared
   drag --> shared
   testing --> shared
+  testing --> clock
 ```
 
-- `src/clock`: the port (`port.ts`), the fake clock, the frame loop, the coalescer.
-- `src/signals`: the one signal graph, on `alien-signals/system`.
+- `src/clock`: the port (`port.ts`), the fake clock, the frame loop (`frame-loop.ts`, its types in `types.ts`), the
+  coalescer.
+- `src/signals`: the one signal graph, on `alien-signals/system` (`graph.ts`), and the values made on it (`signals.ts`).
 - `src/values`: the animator interface, spring, tween, settle, the scalar step, easing, `reveal`/`popIn`,
   `motionValue`.
 - `src/gestures`: the recognizer, modifiers, wheel rules, the machine runner, the dwell, touch-press and paged-swipe
   machines (with its own `__tests__`).
-- `src/layout`: layout motion (`motion.ts`), the held item (`held.ts`), `anchoredMorph`.
-- `src/drag`: the intent (`intent.ts`), grip and lift (`grip.ts`), preview plans, guide rects, the landing model
-  (`landing.ts`, with its regions and the hand's speed, `hand-speed.ts`, which is internal).
-- `src/testing`: the frame checks.
+- `src/layout`: layout motion (`motion.ts`) and one of its items (`item.ts`), the held item (`held.ts`), `anchoredMorph`.
+- `src/drag`: the shape both drag models fit (`model.ts`, `DragModel`), the pointer readings they share
+  (`kinematics.ts`, internal), grip and lift (`grip.ts`), preview plans, guide rects, and the two models, each a folder
+  over one state record (`state.ts`) that the steps of its `update` read and write:
+  - `intent/`: the pick (`pick.ts`), spring-loading and the held keys (`arm.ts`), the hold, what shows and the release
+    (`model.ts`).
+  - `landing/`: lane geometry (`lanes.ts`), a sample's step and paths (`sample.ts`), the lane and spot it holds
+    (`choose.ts`), the lanes whose guides show (`guides.ts`), the frame and the release (`model.ts`).
+- `src/testing`: the frame checks, and the fake clock from `src/clock`.
 - `src/browser` and `browser.ts`: the browser clock, the DOM writers, `flip`, and `pagedSwipeOn` (the paged swipe of
   `src/gestures` fed by an element's touch, wheel and scroll events).
 
-`src/drag` and `src/testing` import no other folder: a host calls the drag models with a point and a time.
+`src/drag` imports no other folder: a host calls the drag models with a point and a time.
 
 ### `@n-uf/placement`
 
