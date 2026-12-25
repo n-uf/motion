@@ -1,5 +1,5 @@
-# Settings for nuf (the agent-burst tool), which runs this repository's checks on a rented machine: the tests of the motion and
-# placement packages. The `runtime` block, read from the base branch, supplies cached Node 22.23.5, pnpm 10.12.1 and the pnpm store
+# Settings for nuf (the agent-burst tool), which runs this repository's checks on a rented machine: what CI runs, in sets that each
+# fit a 2-core machine, and the mutant lists. The `runtime` block, read from the base branch, supplies cached Node 22.23.5, pnpm 10.12.1 and the pnpm store
 # to every step.
 version: 1
 
@@ -14,8 +14,7 @@ env:
 checks:
   full:
     - { name: install, run: [pnpm, install, --frozen-lockfile], timeout: 2m, proving: false }
-    # The motion and placement packages' tests. Docking's own tests (about 11 minutes, plus the sweep, on a 4-core runner) do not fit
-    # the 20-minute job limit of a 2-core machine, so they stay with the repository's own CI.
+    # The motion and placement packages' tests. Docking's own do not fit one job: they are `docking-quick-*` and `docking-sweep-*`.
     - { name: test, run: [sh, -c, "pnpm --filter @n-uf/motion test && pnpm --filter @n-uf/placement test"], timeout: 16m, proving: true }
   check-quick:
     - install
@@ -35,6 +34,43 @@ checks:
   docking-quick-3:
     - install
     - { name: docking-quick-3, run: [sh, -c, "unset LIVE_LIBS && DOCKING_RUN=rest pnpm --filter @n-uf/docking exec vitest run --shard=3/3"], timeout: 16m, proving: true }
+  # Docking's sweep files (`SWEEP_FILES` in packages/docking/vitest.config.ts), dealt by their time in the slowest CI run on record:
+  # 645 to 670 s of work each. By name, not by vitest's `--shard`, which deals by hash. scripts/nuf-parity.test.mjs fails on a sweep
+  # file in no set or in two.
+  docking-sweep-1:
+    - install
+    - name: docking-sweep-1
+      run: [sh, -c, "unset LIVE_LIBS && DOCKING_RUN=sweep pnpm --filter @n-uf/docking exec vitest run test/target-model.test.ts test/lanes-landing.test.ts test/lanes-held-commit.test.ts"]
+      timeout: 16m
+      proving: true
+  docking-sweep-2:
+    - install
+    - name: docking-sweep-2
+      run: [sh, -c, "unset LIVE_LIBS && DOCKING_RUN=sweep pnpm --filter @n-uf/docking exec vitest run test/target-model-2.test.ts test/bar-zones.test.ts"]
+      timeout: 16m
+      proving: true
+  docking-sweep-3:
+    - install
+    - name: docking-sweep-3
+      run: [sh, -c, "unset LIVE_LIBS && DOCKING_RUN=sweep pnpm --filter @n-uf/docking exec vitest run test/empty-side.test.ts test/grab-fold-sweep.test.ts test/drop-grab.test.ts test/keep-clear-scope.test.ts"]
+      timeout: 16m
+      proving: true
+  docking-sweep-4:
+    - install
+    - name: docking-sweep-4
+      run: [sh, -c, "unset LIVE_LIBS && DOCKING_RUN=sweep pnpm --filter @n-uf/docking exec vitest run test/empty-side-2.test.ts test/sweep.test.ts test/guides-home-once.test.ts test/resize-commit.test.ts"]
+      timeout: 16m
+      proving: true
+  docking-sweep-5:
+    - install
+    - name: docking-sweep-5
+      run: [sh, -c, "unset LIVE_LIBS && DOCKING_RUN=sweep pnpm --filter @n-uf/docking exec vitest run test/closed-band.test.ts test/grab-function.test.ts test/lanes-corner.test.ts test/near-guides.test.ts test/kit-edges.test.ts test/lanes-stepdown-seeded.test.ts test/rail-end-reach.test.ts test/refusal-pick.test.ts"]
+      timeout: 16m
+      proving: true
+  # The site's tests, type check and build (with its link check), as CI runs them. It reads the packages' source, so nothing is built first.
+  site:
+    - install
+    - { name: site, run: [sh, -c, "unset LIVE_LIBS && pnpm --filter motion-web test && pnpm --filter motion-web typecheck && pnpm --filter motion-web build"], timeout: 5m, proving: true }
   mutants:
     - install
     - name: mutants

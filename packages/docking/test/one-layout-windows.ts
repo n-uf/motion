@@ -33,7 +33,7 @@ export function sweepWindows(): SweepWindow[] {
  * declared last (`givesWayLast`) among two undeclared panels, at widths where give-way acts (the first tier shrunk,
  * folding, folded), each panel lifted: Findings out of its own column and into the others, Pages and Annotations
  * beside it, each with its own layout as `previous`; then the same, just declared: the layout from before the
- * declaration as `previous`. Its known disagreement over a rail is pending by name in `./one-layout-sweep.test.ts`.
+ * declaration as `previous`.
  */
 function declaredWindows(): SweepWindow[] {
   const out: SweepWindow[] = [];
