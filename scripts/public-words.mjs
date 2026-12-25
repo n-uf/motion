@@ -41,6 +41,9 @@ export const LOWER = new Set([
   "de63e92446a61f6a81aae436655e65675d05ab7aec5407302c7f36c7e5375253",
   "9aaba0c9030954bf85b0ba38617aec5ffc4d6e9a7a6850ee98f523866b4c49a9",
   "49b709472c033498dcaaec2eb209477910eeaf4d4d287cf991e6cfe06bbd3ab0",
+  "5f867d3315d8a4ffe6abab2fe8d60f80a83a0944ec28b95097e8f70a5e19d01e",
+  "cf423924be1377df60b78da0a45c97e1bdc301205796554a1798bb025d53d878",
+  "293077ad4dd6267b083f11943e60a6bbc0696be58af2e423c973a5646fd9aed5",
 ]);
 /** The hashes of the names that count only as written (an ordinary word in another case). */
 export const EXACT = new Set(["0905f7f59021c2a85f1c0a50d7c252a3e6c6ee006514f01d7264097f1fd4337a"]);
