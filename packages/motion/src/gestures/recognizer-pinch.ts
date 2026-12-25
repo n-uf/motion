@@ -36,7 +36,8 @@ export interface PinchTracker {
   onTouchUp(e: RawPointerEvent): boolean;
   onTouchCancel(e: RawPointerEvent): boolean;
   onSafari(e: RawSafariGestureEvent): void;
-  cancel(lastTime: number): void;
+  /** `lastTime` is read at each event it sends: a host that feeds the recognizer from the first one's callback moves it. */
+  cancel(lastTime: () => number): void;
   clearTouches(): void;
   dispose(): void;
 }
@@ -229,10 +230,10 @@ export function createPinchTracker(
     },
 
     cancel(lastTime) {
-      if (pinch) endPinch("cancel", lastTime, toModifiers(undefined));
+      if (pinch) endPinch("cancel", lastTime(), toModifiers(undefined));
       if (safari) {
         safari = null;
-        emit(pinchEvent("cancel", { x: 0, y: 0 }, 1, { x: 0, y: 0 }, lastTime, toModifiers(undefined), "trackpad", "pinch"));
+        emit(pinchEvent("cancel", { x: 0, y: 0 }, 1, { x: 0, y: 0 }, lastTime(), toModifiers(undefined), "trackpad", "pinch"));
       }
     },
 

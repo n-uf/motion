@@ -219,7 +219,7 @@ export function createRecognizer(options: RecognizerOptions, emit: (gesture: Inp
 
   const cancelAll = (reason: CancelReason) => {
     cancelPress(reason);
-    pinchTracker.cancel(lastTime);
+    pinchTracker.cancel(() => lastTime);
   };
 
   return {
