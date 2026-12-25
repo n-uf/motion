@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { createFakeClock } from "../../clock/fake-clock";
 import { DOUBLE_CLICK } from "../../double-click";
 import { isHeld } from "../modifiers";
-import { RECOGNIZER_DEFAULTS } from "../recognizer";
+import { createRecognizer, RECOGNIZER_DEFAULTS } from "../recognizer";
 import type { GesturePointer, InputGesture, ModifierKey } from "../types";
 import { camera, setup } from "./helpers";
 
@@ -653,6 +654,28 @@ describe("recognizer: wheel and trackpad", () => {
     t.feed({ type: "gesturestart", scale: 1, screen: { x: 0, y: 0 }, time: 1 });
     t.feed({ type: "gesturechange", scale: 2, screen: { x: 0, y: 0 }, time: 1 });
     expect(t.types()).toEqual(["press"]);
+  });
+
+  it("a cancel stamps each event with the latest time, one a host feeds between the two included", () => {
+    const cancels: [string, number][] = [];
+    const rec = createRecognizer({ toCanvas: (p) => p, timers: createFakeClock() }, (g) => {
+      if (g.type !== "pinch" || g.phase !== "cancel") return;
+      cancels.push([g.source, g.time]);
+      if (g.source === "touch") rec.feed({ type: "wheel", deltaX: 0, deltaY: 0, deltaMode: 0, screen: { x: 0, y: 0 }, time: 900 });
+    });
+    const touch = (type: "pointerdown" | "pointermove", pointerId: number, x: number, time: number) =>
+      rec.feed({ type, pointerId, pointerType: "touch", button: 0, buttons: 1, screen: { x, y: 0 }, time });
+    // A trackpad pinch, then a two-finger one beside it: both are open at the cancel.
+    rec.feed({ type: "gesturestart", scale: 1, screen: { x: 0, y: 0 }, time: 10 });
+    touch("pointerdown", 1, 0, 20);
+    touch("pointerdown", 2, 100, 30);
+    touch("pointermove", 1, -100, 40);
+    touch("pointermove", 2, 200, 50);
+    rec.cancel("reset");
+    expect(cancels).toEqual([
+      ["touch", 50],
+      ["trackpad", 900],
+    ]);
   });
 });
 
