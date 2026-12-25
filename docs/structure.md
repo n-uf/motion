@@ -37,8 +37,11 @@ Each entry is a file the package's `exports` map names; a published package poin
 | `@n-uf/motion/browser` | `packages/motion/browser.ts` | The browser clock, the reduced-motion query, the DOM writers, the paged swipe on an element (`pagedSwipeOn`). Not in the root. |
 | `@n-uf/placement` | `packages/placement/index.ts` | Shapes, geometry, `Side`, `Axis`, `Target`. |
 | `@n-uf/placement/stack` | `src/stack/index.ts` | One edge: cut, fit, ladders, dividers, drop places, float fit. |
-| `@n-uf/placement/tiling` | `src/tiling/index.ts` | Panes dividing an area, the drop rules, `tilingDrag` (its layout half and its hit half) and their conformance runs. |
+| `@n-uf/placement/tiling` | `src/tiling/index.ts` | Panes dividing an area, the drop rules, `tilingDrag` (its layout half and its hit half), the split tree and the order layouts as solvers. |
 | `@n-uf/placement/popup` | `src/popup/index.ts` | The popup positioner. |
+| `@n-uf/placement/solver` | `src/solver/index.ts` | A drag over any layout model: `PlacementSolver`, `placementDrag`, the zone map and the hold. |
+| `@n-uf/placement/strip` | `src/strip/index.ts` | A scrolling strip of columns, as a solver. |
+| `@n-uf/placement/testing` | `src/testing/index.ts` | The conformance runs: every solver's, and the split tree's. |
 | `@n-uf/docking` | `packages/docking/src/index.ts` | One model of a whole window. |
 | `@n-uf/docking/testing` | `src/testing/index.ts` | Conformance rows, landing rows, runners, reference hosts, type checks. |
 
@@ -110,15 +113,23 @@ flowchart BT
   - The solver's parts: the cross size and least length of the chosen forms (`measure.ts`), what carries over from the
     fit before (`previous.ts`), the length shared among the items, and read back from a fit (`sizes.ts`), the squeeze of
     a stack that doesn't fit (`squeeze.ts`), the rects (`place.ts`).
-- `src/tiling`: order layouts (`order.ts`), the split tree and its changes (`split.ts`), its layout (`layout.ts`), the
-  drop rules (`drop.ts`), pane regions (`regions.ts`), targets (`targets.ts`), `giveWay`, `neighbor`, and the tiling
-  drag: `drag.ts` (`tilingDrag`, `TilingTree`), `reference.ts` (`splitTreeOps`), `conformance.ts`
-  (`tilingConformance`), `hit.ts` (the hit half: `drag.hit(basis)`, its zone map, hold rule and run-neighbor rule) and
-  `hit-conformance.ts` (`tilingHitConformance`). `regions.ts` also gives `paneRegionShapes`, the regions as polygons.
+- `src/solver`: the interface of a layout model (`types.ts`), the drag over it (`drag.ts`), its zone map and hold
+  (`hit.ts`) and the polygons they read (`polygon.ts`).
+- `src/tiling`: order layouts (`order.ts`) and their solver (`order-solver.ts`), the split tree and its changes
+  (`split.ts`), its layout (`tree-layout.ts` over `layout/`, folding in `fold-plan/`), a change's (`change.ts`), start
+  ratios (`natural.ts` over `spare/`), the drop rules (`drop.ts`), pane regions (`regions.ts`, their polygons included),
+  targets (`targets.ts`), `giveWay`, `neighbor`, and the tiling drag: `drag.ts` (`tilingDrag`) and `hit/` (its hit half)
+  over `split-solver/` (the split tree's places, their zones and the run-neighbor rule), `reference.ts` (`splitTreeOps`),
+  and `conformance/` (the split tree's runs, public on `/testing`; `deprecated.ts` keeps their names here for one
+  release).
+- `src/strip`: the scrolling strip's solver.
 - `src/popup`: the positioner.
+- `src/testing`: `placementConformance` and its brute-force zone rule (`rule.ts`), and the split tree's runs re-exported.
+- `src/harness.ts`: the tally and the seeded numbers the conformance runs share. No runtime module reads it.
 
-Each of `stack`, `tiling` and `popup` stands on the root alone, never on another (`stack-root-only`, `tiling-root-only`,
-`popup-root-only`).
+`stack`, `solver` and `popup` stand on the root alone (`stack-root-only`, `solver-root-only`, `popup-root-only`);
+`tiling` and `strip` on the root and `solver`, never on each other (`tiling-solver-and-root-only`,
+`strip-solver-and-root-only`); nothing at run time reads `testing` (`placement-testing-not-runtime`).
 
 ### `@n-uf/docking`
 
@@ -177,7 +188,9 @@ The rules, in `.dependency-cruiser.cjs`, run by `pnpm dirt` against a ceiling of
 | `docking-placement-entries-only` | Docking importing placement past its public entries. |
 | `packages-not-apps`, `apps-public-entries-only` | A package importing an app; an app importing past a package's entries. |
 | `cross-folder-via-index`, `no-circular` | A folder reaching into another's files; an import cycle. |
-| `stack-root-only`, `tiling-root-only`, `popup-root-only` | A placement entry folder importing another. |
+| `stack-root-only`, `popup-root-only`, `solver-root-only` | One of these placement folders importing another. |
+| `tiling-solver-and-root-only`, `strip-solver-and-root-only` | Tiling or the strip importing any placement folder but the solver's entry. |
+| `placement-testing-entries-only`, `placement-testing-not-runtime` | Placement's testing entry reading past the public entries; runtime code reading the testing entry or a conformance run (`/tiling`'s deprecated names are the one exception, for one release). |
 
 Each package's `scripts/check-dist.mjs` (run by its `build`) checks the built files the same way: no host globals or DOM
 types outside motion's browser entry, imports only of its own chunks and its declared dependencies, and one signal
@@ -204,12 +217,14 @@ A conformance suite is shipped in a public entry, so a host runs it on its own i
 - **`@n-uf/docking/testing`**: the conformance rows (`CASES`, played with `runCase` on a `CaseHost`), the landing rows
   (`LANDING_CASES`, played with `runLandingCases` on a `LandingCaseHost`), the reference hosts (`createReferenceHost`,
   `createLandingHost`) and the hand rule's bound (`handBound`).
-- **`@n-uf/placement/tiling`'s `tilingConformance`**: the tiling drag's properties (`TILING_PROPERTIES`) over every
-  subject of a host's trees and every held place, on the host's own `TilingTree` adapter.
-- **`@n-uf/placement/tiling`'s `tilingHitConformance`**: the properties of `TILING_HIT_PROPERTIES` over every subject
+- **`@n-uf/placement/testing`'s `placementConformance`**: the properties every solver's drag has
+  (`PLACEMENT_PROPERTIES`), over every subject and place of a host's states. A required property never checked fails the
+  run.
+- **`@n-uf/placement/testing`'s `tilingConformance`**: the tiling drag's properties (`TILING_PROPERTIES`) over every  subject of a host's trees and every held place, on the host's own `TilingTree` adapter.
+- **`@n-uf/placement/testing`'s `tilingHitConformance`**: the properties of `TILING_HIT_PROPERTIES` over every subject
   of a host's trees and both bases, on the same adapter, its `parts` included.
 
-The library's own tests run both on the reference implementations. Placement imports nothing of motion, so the fit of
+The library's own tests run them on the reference implementations. Placement imports nothing of motion, so the fit of
 the hit to the drag intent is pinned by a type check in `packages/placement/test/tiling-hit.test.ts` (it imports
 motion's types only): `TilingHitTarget` is a `DragTarget`, `TilingHitIntent` is the intent's options in whole and
 `TilingHitFrame` reads its frame as given. The lab's Tiling drag page checks the rest at run time: the place read through

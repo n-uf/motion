@@ -1,7 +1,7 @@
 # 0024: A change's solve models the next layout
 
-*Accepted: built in `layOutChange` (src/tiling/change.ts) with the aim in the split layout (src/tiling/layout.ts and
-the fold's kept splits, src/tiling/fold-plan.ts).*
+*Accepted: built in `layOutChange` (src/tiling/change.ts) with the aim in the split layout (src/tiling/layout/ and
+the fold's kept splits, src/tiling/fold-plan/).*
 
 Where the ordinary layout leaves a pane under what it is owed, `layOutChange` solves the changed tree, writes the
 ratios of that solve into it, lays the written tree out again and judges that layout. This note says how the solve is

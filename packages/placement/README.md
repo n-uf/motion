@@ -20,8 +20,11 @@ npm i @n-uf/placement
 | Entry | What it gives |
 |---|---|
 | `@n-uf/placement/stack` | One edge: the cut of the stage into bands (`cutEdges`), the fit of its items (`fitStack`) in the form vocabulary every item declares its forms in (`StackForm`, with the flags `body`, `folded`, `compact`), its drop places (`stackGaps`) and the float fit (`fitFloat`). |
-| `@n-uf/placement/tiling` | Panes that divide an area. Order layouts (`masterStack`, `columns`, `grid`), the split tree (`layoutSplit`, `layoutSplitTree`, with gaps, handles, floors and fixed lengths, `dropOnPane`, `layOutChange`, `layOutExpand`, and start ratios from what each pane asks for, `naturalRatios`), `neighbor` and the drop targets. |
+| `@n-uf/placement/tiling` | Panes that divide an area. Order layouts (`masterStack`, `columns`, `grid`), the split tree (`layoutSplitTree`, with gaps, handles, floors and fixed lengths, `dropOnPane`, `layOutChange`, `layOutExpand`, and start ratios from what each pane asks for, `naturalRatios`), its drag (`tilingDrag`), `neighbor` and the drop targets. |
 | `@n-uf/placement/popup` | A popup positioned as Wayland's xdg-positioner does (`positionPopup`). |
+| `@n-uf/placement/solver` | A drag over a layout model of your own: write a `PlacementSolver` (how a state lays out, which places it has, what each commits) and `placementDrag` gives home, one layout per held place, the zone map and the hold. |
+| `@n-uf/placement/strip` | A strip of columns, each with its own width, that scrolls (`scrollingStrip`), as such a model. |
+| `@n-uf/placement/testing` | For tests: `placementConformance` runs the properties of a drag on your model, with no test runner. |
 | `@n-uf/placement` | The shared shapes (`Rect`, `Size`, `Point`), the geometry and the `Target` shape. |
 
 ## One edge
@@ -49,16 +52,16 @@ console.log(gaps.map((g) => (g.fits ? [g.at, g.slot.x] : [g.at, g.reason])));
 Panes that divide an area with no overlap and no hole. A drop on a pane goes by the pane's drop region: the center swaps, a side splits. The targets are the shape `@n-uf/motion/drag`'s drag intent takes.
 
 ```ts
-import { dropOnPane, layoutSplit, paneTargets, splitFromOrder } from "@n-uf/placement/tiling";
+import { dropOnPane, layoutSplitTree, paneTargets, splitFromOrder } from "@n-uf/placement/tiling";
 
 const area = { x: 0, y: 0, width: 800, height: 400 };
 const tree = splitFromOrder(["a", "b"]);
 const after = dropOnPane(tree, "c", "b", "top");
-console.log(layoutSplit(after, area).get("c")); // { x: 400, y: 0, width: 400, height: 200 }
-console.log(paneTargets(layoutSplit(tree, area)).map((t) => t.id)); // [ 'pane:a', 'pane:b' ]
+console.log(layoutSplitTree(after, area).panes.get("c")); // { x: 400, y: 0, width: 400, height: 200 }
+console.log(paneTargets(layoutSplitTree(tree, area).panes).map((t) => t.id)); // [ 'pane:a', 'pane:b' ]
 ```
 
-A split puts the middle of its gutter (its gap plus its handle) at its ratio. `layoutSplitTree` also reports the box, ratio and divider of each split that has an `id`. The `floor`, `fixed` and `fixedAcross` options read a host's minimums and fixed lengths, `layOutChange` lays a change out so the panes give way where they can and says which pane it leaves short, and `neighbor` finds the nearest pane in a direction.
+A split puts the middle of its gutter (its gap plus its handle) at its ratio. `splits` reports the box, ratio and divider of each split that has an `id`. The `floor`, `fixed` and `fixedAcross` options read a host's minimums and fixed lengths, `layOutChange` lays a change out so the panes give way where they can and says which pane it leaves short, and `neighbor` finds the nearest pane in a direction.
 
 ```ts
 import { layoutSplitTree } from "@n-uf/placement/tiling";
