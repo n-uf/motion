@@ -6,7 +6,8 @@
  * check the libraries' rail strips set their own); the window's own rules have no panel strip.
  */
 import type { DragTuning, ModifierKey } from "@n-uf/motion/drag";
-import { DEFAULT_RAIL_MAGNET, type RailDropPolicy, type RailVisibility, type DockState } from "@n-uf/docking";
+import type { RailDropPolicy, RailVisibility, DockState } from "@n-uf/docking";
+import { DEFAULT_RAIL_MAGNET } from "@n-uf/docking/drag";
 
 /** One kind's feel. `railStripWidth` null: the rail's drawn width. */
 export interface KindFeel {

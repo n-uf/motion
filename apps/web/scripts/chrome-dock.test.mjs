@@ -10,7 +10,9 @@ import { registerTsHooks } from "../../../scripts/ts-hooks.mjs";
 registerTsHooks();
 const { dockStateOf, arrangementOf, readStored, withSizes, LIGHTS, CONTROLS } = await import("../src/demos/chrome-dock.ts");
 const { arrangement } = await import("../src/demos/toolbar.ts");
-const { solve, foldItem, markUsed, moveTo, stops, storeDockState, readDockState, targets } = await import("@n-uf/docking");
+const { solve, foldItem, markUsed, moveTo } = await import("@n-uf/docking");
+const { stops, targets } = await import("@n-uf/docking/drag");
+const { storeDockState, readDockState } = await import("@n-uf/docking/storage");
 
 const size = (row, { icons = 100, iconsRow = null } = {}) => ({ row: { width: row, height: 28 }, iconsRow, fold: 30, icons, foldDown: 46 });
 const SIZES = { title: size(180, { icons: null }), preview: size(240, { iconsRow: 110 }), speed: size(150), status: size(260, { icons: null }), hint: size(200, { icons: null }) };

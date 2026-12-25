@@ -10,7 +10,8 @@
  *   and pointer), its commit (`drag.after(release)`), or what else the release did (home, refused, cancelled); under the
  *   published rules `targets(...)` and the target's `after(pointer, grab)`.
  */
-import { storeDockState, type DockState, type StoredDockState } from "@n-uf/docking";
+import type { DockState } from "@n-uf/docking";
+import { storeDockState, type StoredDockState } from "@n-uf/docking/storage";
 import type { Point } from "@n-uf/placement";
 import type { DragSettings, LastDrop } from "./drop";
 import { titleOf } from "./model";
@@ -126,7 +127,8 @@ function stateCode(state: DockState, options: CodeOptions): string {
   const stored = literal(stable(storeDockState(state)), { root: true });
   const { width, height } = state.stage;
   return [
-    `import { readDockState, solve, type ${rules.edges ? "DockEdge, " : ""}DockState, type StoredDockState } from "@n-uf/docking";`,
+    `import { solve, type ${rules.edges ? "DockEdge, type " : ""}DockState } from "@n-uf/docking";`,
+    'import { readDockState, type StoredDockState } from "@n-uf/docking/storage";',
     "",
     "// The window's declared items: its edges (what each one accepts), its items (their kinds, forms and limits) and",
     `// the stage, ${width} x ${height} px. A host declares these itself; the stored state below only says where things were put.`,
@@ -170,7 +172,7 @@ function moveCode(drop: LastDrop | null, options: DragSettings): string {
   const held = titleOf(drop.id);
   const where = call.spot ?? call.target ?? call.refusal;
   out.push(
-    `import { ${call.via === "lanes" ? "dockDrag" : "targets"} } from "@n-uf/docking";`,
+    `import { ${call.via === "lanes" ? "dockDrag" : "targets"} } from "@n-uf/docking/drag";`,
     "",
     `// Last move: ${held} lifted ${point(call.grab)} from its top-left corner and released at ${point(call.pointer)} (window px).`,
     "// dragState and layout are the State tab's, as the window stood when the item was lifted.",

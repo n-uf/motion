@@ -36,20 +36,14 @@ import {
   homeFor,
   markUsed,
   moveTo,
-  refusals,
-  refusalTargets,
   solve,
-  stops,
-  storeDockState,
-  targets,
   zoneIn,
-  type DockDrop,
   type DockItemLayout,
   type DockLayout,
-  type DockRefusalTarget,
   type DockState,
-  type DropResult,
 } from "@n-uf/docking";
+import { refusals, refusalTargets, stops, targets, type DockDrop, type DockRefusalTarget, type DropResult } from "@n-uf/docking/drag";
+import { storeDockState } from "@n-uf/docking/storage";
 import { createDragSession } from "../../../lab/src/shared/session";
 import { loop, omega, onMotionChange, reduced } from "./motion";
 import { dropPreview } from "./drop-mode";

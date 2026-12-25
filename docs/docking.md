@@ -276,7 +276,8 @@ The library draws nothing and listens to nothing: a host holds a `DockState`, dr
 A two-column window with two panels. Each panel is one element in one flat container, markup like `<div id="window"><section data-panel="files"><header data-grip>Files</header>…</section>…</div>`.
 
 ```ts
-import { dockDrag, solve, type DockItem, type DockLayout, type DockState } from "@n-uf/docking";
+import { solve, type DockItem, type DockLayout, type DockState } from "@n-uf/docking";
+import { dockDrag } from "@n-uf/docking/drag";
 import { createGripPress, createLandingModel, LANDING_MARGINS, LANDING_TOUCH_MARGINS, type LandingModel } from "@n-uf/motion/drag";
 
 const form = (kind: "open" | "header", main: number) => ({ kind, main: { min: main, natural: main }, cross: { natural: 200, min: 120 } });

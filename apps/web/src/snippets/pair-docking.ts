@@ -1,4 +1,5 @@
-import { solve, targets, type DockItem, type DockState } from "@n-uf/docking";
+import { solve, type DockItem, type DockState } from "@n-uf/docking";
+import { targets } from "@n-uf/docking/drag";
 
 // A toolbar group's forms along a bar, largest first: its row, its icons, the » menu.
 const group = (id: string, used: number): DockItem => ({

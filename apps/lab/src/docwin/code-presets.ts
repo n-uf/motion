@@ -5,7 +5,8 @@
  * settings, and the Window | Code switch shows and updates the pane.
  */
 import type { Point, Rect } from "@n-uf/placement";
-import { readDockState, solve } from "@n-uf/docking";
+import { solve } from "@n-uf/docking";
+import { readDockState } from "@n-uf/docking/storage";
 import { codeOf, NO_MOVE } from "./code";
 import { drive, emptySpace, hold, through } from "./intent-presets";
 import { ALL, defaultState } from "./model";

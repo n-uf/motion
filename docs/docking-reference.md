@@ -53,7 +53,9 @@ Breaking (type only): `DockState.keepClear` is now `readonly (KeepClear | Anchor
 `"region" in c` (or `isAnchoredKeepClear(c)`, exported from the root) before reading it as a rect.
 
 ```ts
-import { readDockState, solve, storeDockState, targets, type DockItem, type DockState } from "@n-uf/docking";
+import { solve, type DockItem, type DockState } from "@n-uf/docking";
+import { targets } from "@n-uf/docking/drag";
+import { readDockState, storeDockState } from "@n-uf/docking/storage";
 import type { StackForm } from "@n-uf/placement/stack";
 
 const f = (kind: StackForm["kind"], min: number, natural: number, cross: number, more: Partial<StackForm> = {}): StackForm => ({ kind, main: { min, natural }, cross: { natural: cross }, ...more });

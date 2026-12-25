@@ -7,7 +7,7 @@
 import { SETTLE_TEMPO } from "@n-uf/motion";
 import { DRAG_DEFAULTS, inRect, targetAt } from "@n-uf/motion/drag";
 import type { Point, Rect } from "@n-uf/placement";
-import type { DockDrop } from "@n-uf/docking";
+import type { DockDrop } from "@n-uf/docking/drag";
 import { defaultState, type ItemId } from "./model";
 import type { Docwin, DragTrace, LastDrop, ViewerPreview } from "./dock-state";
 

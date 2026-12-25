@@ -4,8 +4,8 @@
  * - a growing title's growth is spare room for a drop: a drop that only steps a neighbor to a compact variant lands.
  */
 import { controlLadder } from "@n-uf/placement/stack";
-import type { DockItem, DockState } from "@n-uf/docking";
-import { solve, stops, targets } from "@n-uf/docking";
+import { solve, type DockItem, type DockState } from "@n-uf/docking";
+import { stops, targets } from "@n-uf/docking/drag";
 import { defaultState, put } from "./model";
 
 interface Verdict {

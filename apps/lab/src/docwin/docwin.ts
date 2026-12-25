@@ -14,7 +14,8 @@
  *   (`#/docwin?view=code` opens on the code).
  */
 import type { Rect } from "@n-uf/placement";
-import { railModeOf, type RailMode, type DockDrop } from "@n-uf/docking";
+import { railModeOf, type RailMode } from "@n-uf/docking";
+import type { DockDrop } from "@n-uf/docking/drag";
 import { onReset, parseRoute } from "../shell/api";
 import { ALL, EDGES, type Counts, type ItemId } from "./model";
 import { PRESETS, type Preset, type Verdict } from "./presets";
