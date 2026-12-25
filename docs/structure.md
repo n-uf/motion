@@ -42,7 +42,9 @@ Each entry is a file the package's `exports` map names; a published package poin
 | `@n-uf/placement/solver` | `src/solver/index.ts` | A drag over any layout model: `PlacementSolver`, `placementDrag`, the zone map and the hold. |
 | `@n-uf/placement/strip` | `src/strip/index.ts` | A scrolling strip of columns, as a solver. |
 | `@n-uf/placement/testing` | `src/testing/index.ts` | The conformance runs: every solver's, and the split tree's. |
-| `@n-uf/docking` | `packages/docking/src/index.ts` | One model of a whole window. |
+| `@n-uf/docking` | `packages/docking/src/index.ts` | One model of a whole window. It still re-exports the next two entries' names, deprecated. |
+| `@n-uf/docking/drag` | `src/drag/index.ts` | A drag of one item: `dockDrag`, `lanes`, `targets`, refusals, stops, the grab and the target ids. |
+| `@n-uf/docking/storage` | `src/store/index.ts` | The stored form: `storeDockState`, `readDockState`. |
 | `@n-uf/docking/testing` | `src/testing/index.ts` | Conformance rows, landing rows, runners, reference hosts, type checks. |
 
 ## Layers inside each package
@@ -135,34 +137,63 @@ flowchart BT
 
 ```mermaid
 flowchart BT
-  model["model.ts: the dock state's types and constants"]
-  helpers["helpers.ts: readings of the state (zones, kinds, rails, floats)"]
-  solve["solve.ts + solve/: the layout"]
-  changes["changes.ts, float-resize.ts, dividers.ts, store.ts: changes and storage"]
-  targets["targets.ts + targets/: targets and refusals"]
-  lanes["lanes.ts: the places as lanes of spots, and their marks"]
-  drag["drag.ts: dockDrag, one layout per held place"]
+  model["model/: the dock state's types and constants"]
+  helpers["helpers/, ids.ts: readings of the state (zones, forms, rails, floats), and the target ids"]
+  solve["solve/: the layout"]
+  changes["changes/, float-resize.ts, dividers.ts: changes"]
+  store["store/: the /storage entry"]
+  aim["aim.ts, grab.ts, slide.ts: the aim order, the grab, the sliding range"]
+  targets["targets/: targets, refusals and stops"]
+  lanes["lanes/: the places as lanes of spots, and their marks"]
+  drag["drag/: the /drag entry, dockDrag, one layout per held place"]
   index["index.ts: the root entry"]
   testing["testing/: rows, runners, reference hosts"]
   placement["@n-uf/placement (root and /stack)"]
   helpers --> model
   solve --> helpers
   changes --> solve
-  targets --> changes
+  store --> changes
+  aim --> changes
+  targets --> aim
   lanes --> targets
   drag --> lanes
   index --> drag
+  index --> store
   testing --> index
   model --> placement
 ```
 
-- `solve/`: the cut and the edges (`edge.ts`, `bars.ts`, `columns.ts`, `sides.ts`, `rails.ts`, `order.ts`), give-way by
-  height (`bar-giveway.ts`), insets, the keep-clear resolver (`keep-clear.ts`), floats, notes, and the draft solve.
-- `targets/`: the edges a drop can take (`edges.ts`, `virtual.ts`, `anchor.ts`, `rail-strip.ts`), kinds, the tiles,
-  space ownership, the filter, the least hit, and the ids (`ids.ts`).
-- `testing/`: the conformance rows (`rows-*.ts`), the landing rows (`landing.ts`), the runner and the reference hosts
-  (`run.ts`, `host.ts`) and the reference windows (`windows.ts`, `world.ts`). It reads the root, `drag.ts`, `lanes.ts`
-  and `solve.ts`, and nothing of motion.
+Each folder is read through its `index.ts`.
+
+- `model/`: the shapes, one file per thing: the state (`state.ts`), an edge with its templates and rails (`edge.ts`), an
+  item and its float (`item.ts`), the layout and a solve's options (`layout.ts`), the defaults (`constants.ts`).
+- `helpers/`: what the shapes tell on their own: zones and the kinds they take (`zones.ts`), edges (`edges.ts`), an item's
+  forms and its fold (`forms.ts`), floats (`floats.ts`), hidden edges and what they lend (`view.ts`), the templates of new
+  edges (`templates.ts`). A form is read by placement's flag readers (`formRail`, `formPanel`, `formWraps`, ...), never by
+  its kind.
+- `ids.ts`: the one id scheme of targets and refusals, and `parseTargetId`.
+- `solve/`: `solve` (`index.ts`) over a draft (`draft.ts`): the cut and the edges (`edge.ts`, `bars.ts`, `columns.ts`,
+  `sides.ts`, `rails.ts` with the rail's » in `rail-menu.ts`, `order.ts`), give-way by height (`bar-giveway.ts`), insets,
+  the keep-clear resolver (`keep-clear.ts`), floats and notes.
+- `changes/`: the state's pure changes: an item's own (`items.ts`), lifted (`lift.ts`), moved and sent home (`move.ts`) to
+  a place (`places.ts`), a new column or side bar (`insert.ts`), the edges as a list (`edges.ts`), floats (`float.ts`).
+  Beside it, `float-resize.ts` (`fitResize`) and `dividers.ts`.
+- `store/`: written (`write.ts`), read back over a base (`read.ts`), and what an older store still has (`migrate.ts`).
+- `aim.ts`: the aim order, `aimOrder`, that both `targets/` and `lanes/` cut by; `grab.ts`: where the pointer holds the
+  item; `slide.ts`: the sliding range over free room, and how a neighbor gives way (`givesWay`).
+- `targets/`: one generation of a drag (`generate.ts`): the edges a drop can take (`edges.ts`, `kinds.ts`), a side's
+  virtual ones (`lines.ts`, `rail-stops.ts`, `rail-strip.ts`, `sides.ts`), a fixed item's (`anchor.ts`) and the float
+  (`float.ts`), the landings and the cuts between them (`landings.ts`), the tiles (`tile-edge.ts`), clipped (`clip.ts`),
+  space ownership (`ownership.ts`), the filter (`filter.ts`), the least hit (`min-hit.ts`), what they become (`emit.ts`),
+  and the stops (`stops.ts`).
+- `lanes/`: a drag's base, its raw spots and lanes (`base.ts`, `build.ts`): one lane (`lane.ts`), the free stretches and
+  the spots over them (`stretches.ts`, `sliding.ts`), a new side bar's line (`side-bars.ts`), where a lane is drawn and
+  hit (`zones.ts`), the marks (`marks.ts`), settled between lanes (`settle.ts`), and the lanes over one layout
+  (`drawn.ts`).
+- `drag/`: `dockDrag` (`dock-drag.ts`), and the entry that gathers it with `lanes/`, `targets/`, the grab and the ids.
+- `testing/`: the conformance rows (`rows-*.ts`), the landing rows (`landing-cases.ts` on `landing-windows.ts`, their rules
+  in `landing-rules.ts`), the runner and the reference hosts (`run.ts`, `host.ts`, `landing-host.ts`) and the reference
+  windows (`windows.ts`, `world.ts`). It reads the root, `drag/`, `lanes/` and `solve/`, and nothing of motion.
 
 ## Dependency direction
 
