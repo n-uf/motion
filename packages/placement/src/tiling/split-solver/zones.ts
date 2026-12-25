@@ -156,18 +156,23 @@ export function splitCandidates<T, K>(ctx: SplitZoneContext<T, K>, basis: Placem
   const gone = goneSides(ctx, own);
   const targets: PlaceTarget<K>[] = [];
   const zones: PlaceZone<SplitPlace<K>>[] = [];
-  let layer = 0;
-  for (const [pane, rect] of laid.layout.panes) {
-    if (basis === "lift" && home && pane === own) continue;
+  const drawn = [...laid.layout.panes].flatMap(([pane, rect]) => {
+    if (basis === "lift" && home && pane === own) return [];
     const at = atOf(pane);
-    if (at === null || ctx.still?.(at)) continue;
+    return at === null || ctx.still?.(at) ? [] : [{ pane, rect, at, parts: ops.parts?.(laid.state, pane, rect) ?? [] }];
+  });
+  // Panes share edges only, so they share their layers: two for each part (its slots, then itself), the home band's, and
+  // the body's.
+  const bodyLayer = 2 * Math.max(0, ...drawn.map(({ parts }) => parts.length)) + 2;
+  for (const { pane, rect, at, parts } of drawn) {
+    let layer = 0;
     const group = `pane:${key(pane)}`;
     const zone = (place: SplitPlace<K> | null, shape: PlaceZone<SplitPlace<K>>["shape"], target: string, slot?: Rect): void =>
       void zones.push({ place, shape, layer, target, group, ...(slot ? { slot } : {}) });
 
     const members = stackOf(laid.state, pane)?.members ?? [pane];
     const seen = new Set<string>();
-    for (const part of ops.parts?.(laid.state, pane, rect) ?? []) {
+    for (const part of parts) {
       let id = `part:${key(pane)}:${part.key}`;
       for (let n = 2; seen.has(id); n++) id = `part:${key(pane)}:${part.key}#${n}`;
       seen.add(id);
@@ -195,9 +200,9 @@ export function splitCandidates<T, K>(ctx: SplitZoneContext<T, K>, basis: Placem
     const c = paneCenter(rect, paneOptions);
     const depthOf: Readonly<Record<Side, number>> = { top: c.top, right: c.width - c.right, bottom: c.height - c.bottom, left: c.left };
     const band = neighbor?.facing ? homeBandOf(rect, c, { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y }, neighbor.facing) : null;
-    layer++;
+    layer = bodyLayer - 1;
     if (band) zone(null, rectShape(band), group);
-    layer++;
+    layer = bodyLayer;
     zone({ kind: "swap", at }, shapes.center, group);
     // A side with no depth (a pane no wider than the center's least) is a line on the pane's edge: listed last, so the
     // regions that hold the edge are read there.
