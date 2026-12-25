@@ -40,9 +40,8 @@ second.
 - A state with no grower on a bar lays out, targets and lands exactly as before.
 - The cost: a held movable grower's frame is the one named exception to "a held frame draws its commit"
   ([0003](0003-one-layout-per-state.md)): it is drawn at its natural length, and the commit grows it.
-- A growing fixed title's slack is still free room for the marks, so a box is drawn over the grown part of the title.
-  The rule that the guides are cut in the drawn layout ([0010](0010-three-layouts.md)) would leave a line at most there;
-  it is not built.
+- A growing fixed title's slack is room for a drop, never for the marks: the guides are cut in the drawn layout
+  ([0010](0010-three-layouts.md)), so beside a title that fills its bar there is a line at most.
 - Guarded by docking's `test/title-growth-room.test.ts` (a drop beside a growing title lands as beside the same title
   not growing; no place where only squeezing the title makes room) and `test/movable-grows.test.ts` (the free span,
   targets and refusals equal to the growth-off state's, the held layout, no guide over a grower as a frame draws it, the
