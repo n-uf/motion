@@ -8,7 +8,6 @@ import { fitStack, type StackForm, type StackInput } from "@n-uf/placement/stack
 import { controlsOf, formsOf, railModeOf, startOf, zoneOf } from "../helpers";
 import type { Col, GiveWay } from "./columns";
 import type { Draft } from "./draft";
-import { keepInput } from "./edge";
 import { finite, px, zoneSorted } from "./order";
 import { railMenuForm, railMenuRank, tileFrom } from "./rail-menu";
 
@@ -39,6 +38,7 @@ export function layRiders(d: Draft, host: Col, riders: readonly Col[], top: numb
       items[b.id] = { rect: at, ...controlsOf(b.f), kind: it.kind, axis: "column", form: b.form, formKind: b.f?.kind ?? "header", edge: c.edge.id, zone: zoneOf(it), rides: host.edge.id, folded: "hand", foldedBy: "hand" };
       y += b.h;
     }
+    d.inputs.edges[c.edge.id] = c.solved.input;
     edges[c.edge.id] = { side: c.edge.side, ring: finite(c.edge.ring, 0), rect: rect(hr.x, y0, hr.width, y - y0), cross: 0, menu: null, items: bars.map((b) => b.id), tabs: [], stack: c.solved.stack, free: c.solved.free, rides: host.edge.id, folded: "hand" };
   }
 }
@@ -93,7 +93,7 @@ export function layRail(d: Draft, side: "left" | "right", railRect: Rect, railed
   const fresh = members.some((m) => d.fresh.has(m.id) || d.fresh.has(m.c.edge.id));
   const previous = d.previous && !fresh ? d.previous.rails[side]?.stack : undefined;
   const fit = fitStack(input, previous ? { previous } : {});
-  keepInput(fit, input);
+  d.inputs.rails[side] = input;
   const toStage = (r: Rect): Rect => rect(railRect.x, railRect.y + r.y, w, r.height);
   const menuRect = fit.menu ? toStage(fit.menu.rect) : null;
   const inMenu = new Set(fit.menu?.items ?? []);

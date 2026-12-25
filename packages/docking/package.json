@@ -32,6 +32,14 @@
       "default": "./src/index.ts"
     },
     "./package.json": "./package.json",
+    "./drag": {
+      "types": "./src/drag/index.ts",
+      "default": "./src/drag/index.ts"
+    },
+    "./storage": {
+      "types": "./src/store/index.ts",
+      "default": "./src/store/index.ts"
+    },
     "./testing": {
       "types": "./src/testing/index.ts",
       "default": "./src/testing/index.ts"
@@ -45,6 +53,14 @@
       ".": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
+      },
+      "./drag": {
+        "types": "./dist/drag.d.ts",
+        "default": "./dist/drag.js"
+      },
+      "./storage": {
+        "types": "./dist/storage.d.ts",
+        "default": "./dist/storage.js"
       },
       "./testing": {
         "types": "./dist/testing.d.ts",

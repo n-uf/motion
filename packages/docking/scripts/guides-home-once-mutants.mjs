@@ -1,5 +1,5 @@
 /**
- * The rule "Under All, home is one place, drawn once" (src/drag.ts: `guides`, src/lanes.ts: `piecesLess`, `edgeMarks`)
+ * The rule "Under All, home is one place, drawn once" (src/drag/dock-drag.ts: `guides`, src/lanes: `piecesLess`, `edgeMarks`)
  * and its property (test/guides-home-once.test.ts), with its red controls: each mutant breaks one part of the rule, and
  * a named clause of the property has to fail on it. Run with the repository's mutant runner (scripts/mutants.mjs):
  *
@@ -12,8 +12,9 @@ import { startVitest } from "vitest/node";
 import { runMutants } from "../../../scripts/mutants.mjs";
 
 const P = "test/guides-home-once.test.ts";
-const lanes = "src/lanes.ts";
-const drag = "src/drag.ts";
+const marks = "src/lanes/marks.ts";
+const settle = "src/lanes/settle.ts";
+const drag = "src/drag/dock-drag.ts";
 
 const OWN_LINE = 'if (items.length > 0 && named === pair && !isRefused((a + b) / 2)) out.push({ id: `${lane}/line/${pair}`';
 const HOME = 'const isHome = !!ownPlace && g.held?.kind === "spot" && g.held.spot === ownPlace.spot;';
@@ -32,7 +33,7 @@ const MUTANTS = [
   {
     n: 1,
     what: "the own line drawn on one side",
-    patches: [[lanes, OWN_LINE, 'if (items.length > 0 && (named === pair || beside === "after") && !isRefused((a + b) / 2)) out.push({ id: `${lane}/line/${pair}`']],
+    patches: [[marks, OWN_LINE, 'if (items.length > 0 && (named === pair || beside === "after") && !isRefused((a + b) / 2)) out.push({ id: `${lane}/line/${pair}`']],
     by: [P, /^places only: a guide is no place of the drag/, /1\. places only/],
   },
   {
@@ -44,7 +45,7 @@ const MUTANTS = [
   {
     n: 3,
     what: "a line along a lane takes the room of a box",
-    patches: [[lanes, CROSSES, " : c.x < r.x + r.width - EPS && r.x < c.x + c.width - EPS;"]],
+    patches: [[settle, CROSSES, " : c.x < r.x + r.width - EPS && r.x < c.x + c.width - EPS;"]],
     by: [P, /^home once: home's guide is not drawn/, /3\. home once/],
   },
   {

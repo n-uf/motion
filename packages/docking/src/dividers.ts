@@ -4,15 +4,17 @@
  * `DockItem.lengths`. A divider trades length between the two neighboring open growing items of one edge (a panel, a
  * collapsed item between two open ones giving one divider across it); nothing else in the state moves.
  *
- * The layout is the one `solve` returned for this very `state` object; a verb given none, one that was made for another
- * state (another stage size, an item moved) or one that was stored and read back, solves the state itself. Pure: a state in, a state out (the same object when nothing changed).
+ * The layout is the one on screen, read as a value: a verb solves the state with it as `previous`, as the host's next
+ * solve does, so the items it holds open are the ones the verb reads. It works the same for the object `solve` returned,
+ * a clone of it, one stored and read back, and one made for another state (another stage size, an item moved), whose
+ * folds hold only while they fit. With no layout, the state is solved afresh. Pure: a state in, a state out (the same
+ * object when nothing changed).
  */
 import { rect, type Rect } from "@n-uf/placement";
 import { dividers as stackDividers, resetBetween as stackReset, resizeBetween as stackResize, type StackFit, type StackInput } from "@n-uf/placement/stack";
 import { axisOf } from "./helpers";
 import type { DockItem, DockLayout, DockState } from "./model";
-import { solve, stateOf } from "./solve";
-import { inputOf } from "./solve/edge";
+import { solveWithInputs } from "./solve";
 
 /** One divider of an edge, in stage px: between the open growing items `before` and `after` (ids). */
 export interface DockDivider {
@@ -30,19 +32,15 @@ export interface DockDivider {
   readonly range: { readonly min: number; readonly max: number };
 }
 
-/**
- * `layout` when `solve` made it from this very `state` object, else the state solved: a layout made for another state
- * (the stage was another size, an item moved), or one stored and read back, is never used.
- */
-const laid = (state: DockState, layout: DockLayout | undefined): DockLayout =>
-  layout && stateOf(layout) === state && Object.values(layout.edges).every((e) => inputOf(e.stack) !== undefined) ? layout : solve(state);
+/** The state laid out as `layout` shows it, with what each edge's stack was fitted from. */
+const laid = (state: DockState, layout: DockLayout | undefined): ReturnType<typeof solveWithInputs> => solveWithInputs(state, layout ? { previous: layout } : {});
 
 /** One divider per pair of neighboring open growing items in each edge, edge by edge. A collapsed item has none of its own. */
 export function dividers(state: DockState, layout?: DockLayout): DockDivider[] {
   const lay = laid(state, layout);
   const out: DockDivider[] = [];
-  for (const [edge, e] of Object.entries(lay.edges)) {
-    const input = inputOf(e.stack);
+  for (const [edge, e] of Object.entries(lay.layout.edges)) {
+    const input = lay.inputs.edges[edge];
     if (!input) continue;
     for (const d of stackDividers(input, e.stack)) out.push({ edge, before: d.before, after: d.after, rect: rect(e.rect.x + d.rect.x, e.rect.y + d.rect.y, d.rect.width, d.rect.height), range: d.range });
   }
@@ -51,10 +49,11 @@ export function dividers(state: DockState, layout?: DockLayout): DockDivider[] {
 
 /** `state` with the lengths `run` wrote on the edge both items are in; the same object when it wrote none. */
 function over(state: DockState, layout: DockLayout | undefined, before: string, after: string, run: (input: StackInput, fit: StackFit) => StackInput): DockState {
-  const lay = laid(state, layout);
+  const { layout: lay, inputs } = laid(state, layout);
   const edge = lay.items[before]?.edge;
-  const e = edge !== undefined && lay.items[after]?.edge === edge ? lay.edges[edge] : undefined;
-  const input = e && inputOf(e.stack);
+  if (edge === undefined || lay.items[after]?.edge !== edge) return state;
+  const e = lay.edges[edge];
+  const input = inputs.edges[edge];
   if (!e || !input) return state;
   const next = run(input, e.stack);
   if (next === input) return state;

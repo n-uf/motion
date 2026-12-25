@@ -24,46 +24,31 @@
  */
 import { DOCKING_ROWS } from "./rows-docking";
 import { BAR_ROWS } from "./rows-bars";
-import { RULE_ROWS } from "./rows-rules";
-import { GESTURE_ROWS } from "./rows-gestures";
+import { RULE_ROWS } from "./rows-state-rules";
+import { GAP_ROWS } from "./rows-gaps";
+import { PANEL_GESTURE_ROWS } from "./rows-panel-gestures";
+import { FLOAT_GESTURE_ROWS } from "./rows-float-gestures";
 import { WINDOW_ROWS } from "./rows-windows";
 import { withDocks } from "./docks";
 import type { CaseGroup, CaseRow } from "./types";
 
-export { createReferenceHost, END_REACH, LIFT_THRESHOLD, resizeStep, resolvePlace, withRefusals, type AimArea, type HostDrag, type ReferenceHost, type ReferenceHostOptions } from "./host";
+export { resizeStep } from "./resize-step";
+export { createReferenceHost, END_REACH, LIFT_THRESHOLD, resolvePlace, withRefusals, type AimArea, type HostDrag, type ReferenceHost, type ReferenceHostOptions } from "./host";
 export { defaultItemSelector, layoutIssues, runCase, runCaseAsync, runCases, runCasesAsync } from "./run";
 export { g } from "./gestures";
 export { idRenames, mapGesture, mapLayout, mapPlace, mapState, mapStored, type IdMap, type Rename } from "./ids";
 export { WINDOW_A, WINDOW_B, WINDOW_BARE, winState, type WinOptions, type WinSpec } from "./windows";
-export {
-  createLandingHost,
-  HAND_FAST,
-  HAND_MARGIN,
-  HAND_TRAIL,
-  HAND_TRAIL_BEFORE_HOP,
-  handBound,
-  NEAR_REACH,
-  nearGuideIssues,
-  LANDING_CASES,
-  landingIssues,
-  runLandingCases,
-  type LandingCase,
-  type LandingCaseFrame,
-  type LandingCaseGuide,
-  type LandingCaseHost,
-  type LandingCaseResult,
-  type LandingPlay,
-  type LandingModelLike,
-  type LandingRegionName,
-  type LandingRule,
-} from "./landing";
+export { LANDING_CASES } from "./landing-cases";
+export { createLandingHost, runLandingCases } from "./landing-host";
+export { HAND_FAST, HAND_MARGIN, HAND_TRAIL, HAND_TRAIL_BEFORE_HOP, handBound, landingIssues, NEAR_REACH, nearGuideIssues } from "./landing-rules";
+export type { LandingCase, LandingCaseFrame, LandingCaseGuide, LandingCaseHost, LandingCaseResult, LandingModelLike, LandingPlay, LandingRegionName, LandingRule } from "./landing-types";
 export type { AsyncCaseHost, CaseGroup, CaseHost, CaseRequires, CaseResult, CaseRow, CaseSettings, Checkpoint, DomCheck, DomRoot, EdgeExpect, Gesture, GestureType, ItemExpect, LayoutExpect, PickCandidate, PickRule, StoredExpect } from "./types";
 
 /**
  * Every row, in order: the docking cases, the bar cases, the built-in rules, the panel gestures, the two windows. The
  * rows that need docked panels carry `requires: { docks: true }` (see `./docks`).
  */
-export const CASES: readonly CaseRow[] = withDocks([...DOCKING_ROWS, ...BAR_ROWS, ...RULE_ROWS, ...GESTURE_ROWS, ...WINDOW_ROWS]);
+export const CASES: readonly CaseRow[] = withDocks([...DOCKING_ROWS, ...BAR_ROWS, ...RULE_ROWS, ...GAP_ROWS, ...PANEL_GESTURE_ROWS, ...FLOAT_GESTURE_ROWS, ...WINDOW_ROWS]);
 
 /** The groups rows are listed under, in order, with their titles. */
 export const CASE_GROUPS: readonly { readonly id: CaseGroup; readonly title: string }[] = [

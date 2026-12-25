@@ -6,9 +6,9 @@
 import { EPS, area, rect, subtract, type Rect } from "@n-uf/placement";
 import { markUsed, setSide } from "../changes";
 import { keepClearFor } from "../helpers";
+import { targetId } from "../ids";
 import type { DockState, Side } from "../model";
 import { solve } from "../solve";
-import { targetId } from "./ids";
 import type { Generated, DropResult, DockDrop, DockDropOptions } from "./model";
 
 const OTHER: Record<Side, Side> = { left: "right", right: "left", top: "bottom", bottom: "top" };

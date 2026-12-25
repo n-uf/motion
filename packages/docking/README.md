@@ -17,7 +17,9 @@ npm i @n-uf/docking @n-uf/placement
 
 | Entry | What it gives |
 |---|---|
-| `@n-uf/docking` | One model of a whole window: `solve` for every rect, `targets` and `refusals` for every drag, `dockDrag` for a landing model (its `after(held)`: the one layout a held frame draws while its room is open, and its release commits; `lanes` for hit-testing), pure changes (`moveTo`, `foldItem`, `floatAt`, `resizeEdge`, ...) and a stored form (`storeDockState`, `readDockState`). |
+| `@n-uf/docking` | One model of a whole window: the dock state, `solve` for every rect, pure changes (`moveTo`, `foldItem`, `floatAt`, `resizeEdge`, ...) and dividers. (It still exports the next two entries' names, deprecated.) |
+| `@n-uf/docking/drag` | A drag of one item: `targets` and `refusals`, `lanes` for hit-testing, and `dockDrag` for a landing model (its `after(held)`: the one layout a held frame draws while its room is open, and its release commits). |
+| `@n-uf/docking/storage` | A stored form of the dock state: `storeDockState`, `readDockState`. |
 | `@n-uf/docking/testing` | Conformance rows (`CASES`, `LANDING_CASES`), runners (`runCase`, `runLandingCases`) and reference hosts (`createReferenceHost`, `createLandingHost`) that a host's test suite plays against the model. |
 
 Items declare their forms in `@n-uf/placement/stack`'s vocabulary (`StackForm`).
@@ -27,7 +29,9 @@ Items declare their forms in `@n-uf/placement/stack`'s vocabulary (`StackForm`).
 A dock state is the stage, its edges, the items with their forms, the floats and the rects they keep clear of. `solve` gives every rect to draw; `targets` gives every drop target for one item, and a drop's `after()` is the state to store and the layout to draw.
 
 ```ts
-import { readDockState, solve, storeDockState, targets, type DockItem, type DockState } from "@n-uf/docking";
+import { solve, type DockItem, type DockState } from "@n-uf/docking";
+import { targets } from "@n-uf/docking/drag";
+import { readDockState, storeDockState } from "@n-uf/docking/storage";
 import type { StackForm } from "@n-uf/placement/stack";
 
 const f = (kind: StackForm["kind"], min: number, natural: number, cross: number, more: Partial<StackForm> = {}): StackForm => ({ kind, main: { min, natural }, cross: { natural: cross }, ...more });

@@ -6,9 +6,9 @@ import { EPS, area, rect, type Rect } from "@n-uf/placement";
 import { formCrossMin, formMenu, formSetsCross, itemSteps, type StackForm } from "@n-uf/placement/stack";
 import { markUsed, moveAmong, moveTo } from "../changes";
 import { axisOf, edgeTakes, formsOf, growsOnBar, withoutBarGrowth, zoneOf, zonesOf, zoneTakes } from "../helpers";
+import { targetId } from "../ids";
 import { DEFAULT_STRIP, ZONES, type DockEdge, type DockState, type DockLayout, type SolveOptions, type Zone } from "../model";
 import { solve } from "../solve";
-import { targetId } from "./ids";
 import { EDGE_KINDS, edgeKindOf, opensEmpty, type EdgeKind } from "./kinds";
 import type { Ctx, EdgeSpec, DropResult, DockDropOptions, Slot, Span } from "./model";
 

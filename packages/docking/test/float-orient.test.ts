@@ -161,10 +161,15 @@ describe("a state stored with the old single floatSize", () => {
       const read = readDockState(stored(o, at, other), base());
       const turned = o === "row" ? "column" : "row";
       expect(read.dropped).toEqual([]);
+      expect(read.migrated).toEqual(["item:tb:floatSize"]);
       expect(read.state.items.tb!.floatSizes).toEqual({ [o]: at, [turned]: other });
       expect(solve(read.state).items.tb!.rect).toEqual({ x: 300, y: 300, ...at });
-      // It writes back as `floatSizes`, never the old field.
-      expect(storeDockState(read.state).items.tb).toEqual({ used: 12, floatSizes: { [o]: at, [turned]: other } });
+      // It writes back as `floatSizes`, never the old field: stored again, there is nothing left to migrate.
+      const again = storeDockState(read.state);
+      expect(again.items.tb).toEqual({ used: 12, floatSizes: { [o]: at, [turned]: other } });
+      const second = readDockState(JSON.parse(JSON.stringify(again)), base());
+      expect([second.migrated, second.dropped]).toEqual([[], []]);
+      expect(second.state).toEqual(read.state);
     }
   });
 
@@ -173,6 +178,7 @@ describe("a state stored with the old single floatSize", () => {
     const store = { ...stored("column", upright), items: { tb: { used: 12, floatSize: { width: 107, height: 36 } } } };
     const read = readDockState(store, base());
     expect(read.dropped).toEqual(["item:tb:floatSize"]);
+    expect(read.migrated).toEqual([]);
     expect(read.state.items.tb!.floatSizes).toBeUndefined();
     expect(solve(read.state).items.tb!.rect).toEqual({ x: 300, y: 300, ...upright });
     expect(storeDockState(read.state).items.tb).toEqual({ used: 12 });
@@ -193,6 +199,8 @@ describe("a state stored with the old single floatSize", () => {
     expect(declared.state.items.card!.floatSizes).toEqual({ column: { width: 310, height: 380 }, row: { width: 500, height: 150 } });
     const own = readDockState({ v: 1, edges: [], floats: [], items: { card: { used: 1, floatSize: { width: 310, height: 380 }, floatSizes: { column: { width: 320, height: 390 } } } } }, base());
     expect(own.state.items.card!.floatSizes).toEqual({ column: { width: 320, height: 390 } });
+    // Only a size that was moved is a migration.
+    expect([read.migrated, declared.migrated, own.migrated]).toEqual([["item:card:floatSize"], ["item:card:floatSize"], []]);
   });
 
   it("a docked item's old size survives the upgrade for its next float-out, though the store strips the base's floatSizes", () => {
@@ -209,6 +217,7 @@ describe("a state stored with the old single floatSize", () => {
     const read = readDockState({ v: 1, edges: [], floats: [], items: { card: { used: 1, floatSize: { width: 0, height: 380 } } } }, base());
     expect(read.state.items.card!.floatSizes).toBeUndefined();
     expect(read.dropped).toContain("item:card:floatSize");
+    expect(read.migrated).toEqual([]);
   });
 });
 

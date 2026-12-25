@@ -1,5 +1,5 @@
 /**
- * `lanes()` is remembered per state, dragged item and options (src/lanes.ts, `baseOf`), as a property over test
+ * `lanes()` is remembered per state, dragged item and options (src/lanes, `baseOf`), as a property over test
  * windows of three kinds and sizes, every item dragged, with options that change the answer, asked in a seeded order on
  * one state:
  *

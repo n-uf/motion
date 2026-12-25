@@ -37,7 +37,7 @@ import {
   type DockState,
   type SideBarTemplate,
 } from "../src";
-import { isReservedEdgeId } from "../src/targets/ids";
+import { isReservedEdgeId } from "../src/ids";
 import { cutsByHalves } from "../src/aim";
 
 const PANEL_FORMS: readonly StackForm[] = [

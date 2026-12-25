@@ -8,7 +8,7 @@ import { overlaps, subtract, type Rect } from "@n-uf/placement";
 import { dockDrag, fitResize, isAnchoredKeepClear, readDockState, solve, storeDockState, targets, type AnchoredKeepClear, type DockDrop, type DockLayout, type DockState, type KeepClear } from "../src";
 import { modelState } from "./model-window";
 import { anchorState, windowState } from "./fixture";
-import { trimmedBy } from "../src/drag";
+import { trimmedBy } from "../src/drag/dock-drag";
 import type { DockGuideFrame } from "../src";
 import type { DockMark } from "../src/lanes";
 

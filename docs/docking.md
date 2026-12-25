@@ -14,6 +14,7 @@ Each rule names the test that pins it (paths under `packages/docking`). `pnpm ch
 | **A press reshapes nothing.** Under `previous`, using an item, or any chain of presses, changes no rect and unfolds no column. | `test/sweep.test.ts` |
 | **Giving way is reversible in exact order.** Room coming back brings items up the form ladder in the reverse of the order they gave way; at every length the way back holds what the way down held. | `test/fit-ladder.test.ts`; placement's `test/stack-previous.test.ts` |
 | **The stored state round-trips.** `readDockState(storeDockState(state), base)` lists nothing dropped, stores to the same data, and solves to the same layout. | `test/changes.test.ts` (the stored form) |
+| **States and layouts are values.** A clone of a state or a layout, or one stored as JSON and read back, gives the same dividers, resizes, targets and lanes as the original, and a state solved with its own layout as `previous` is that layout again. | `test/value-semantics.test.ts` |
 | **Lanes are sound.** Each lane's stretches tile it in order from end to end; a spot's landing is exactly what its drop commits; spot ids are unique; spot ids survive the window growing. | `test/lanes.test.ts`, `test/lanes-landing.test.ts` (what a frame shows is what the drop commits) |
 | **Away and back to the press point is home.** On a bar or a toolbar rail the item's own place is one landing for half a pitch around it. | `test/lanes-home.test.ts`, `test/lanes-landing.test.ts` |
 | **Stretch positions are one rule.** `"free"` gives exactly what no option gives; each free stretch is one sliding spot flush from neighbor to neighbor, its drop lands at the pointer less the grab, clamped and snapped, with the neighbor unmoved, and a press, a ±6 px wobble and a release is home; `"pitched"` gives spots at a pitch instead. Bars and rails, start and end zones. | `test/lanes-stretch-positions.test.ts` |
@@ -45,7 +46,7 @@ Docking answers *where panels and toolbars dock*. A host describes a window as a
 - [Storage](#storage)
 - [The landing rows](#the-landing-rows)
 - [Principles](#principles)
-- [The SDK by entry point](#the-sdk-by-entry-point), then one section per entry: [root](#entry-root), [testing](#entry-testing)
+- [The SDK by entry point](#the-sdk-by-entry-point), then one section per entry: [root](#entry-root), [drag](#entry-drag), [storage](#entry-storage), [testing](#entry-testing)
 - [Glossary](#glossary)
 - [Considered, not part of the design](#considered-not-part-of-the-design)
 
@@ -206,7 +207,7 @@ Marks. Each lane's place guides lie in one layout: `lanes()` gives them as seen,
 - A room's `box` on a bar or a toolbar rail has a fixed striped end inside it (`hatch`, `HATCH_END`, the neighbor's id in its `givesWay`) at each side whose neighbor gives way when the item lands there: it moves away, leaves the lane (the menu, a float) or steps down to a shorter form than it has now. That holds whether or not the room as seen is shorter than the item; where no neighbor gives way the box is plain. Room that partly fits (from a pitch, shorter than the item) is such a box. Nothing is drawn on the neighbor.
 - Room under a pitch, or none (two items that touch, a lane's end flush), is a `line`. A panel column keeps its lines: a joint between two panels, and its head and tail, are zero-thick lines (a host draws them through `guideRects`, whose `lineThickness` makes them 2 px), its room a `box`, and it has no striped ends: panels give way by halves, never by stepping down. The panel-drag rules are below.
 - An empty lane (`options.emptyLanes`) is a `box` at its real size, the band it would open (`"real"`, the default), or a thin striped strip on its window side (`hatch`, `HATCH_EDGE`, `"edge"`). Either way it is cut around every item docked in a bar or a toolbar rail.
-- A growing fixed item (a title filling its bar) counts at its natural length, so its slack is free room: as built, a box is drawn over the grown part of the title, the one case where a mark lies over an item. Decided, not built: the marks read every grower as `shown(frame)` draws it, so beside a growing title the guide is cut in the drawn layout and shows a line at most ([decision 0010](decisions/0010-three-layouts.md)). A movable grower is read so already, never as free room drawn as a box: before entry the guide beside it is cut in the shown layout (`shown(frame)`, the window at rest), where the grower covers its own slack, so that place shows a line at most; in a held place's layout (its release's commit) it has taken that stretch, so no mark lies over it either. Its growth is spare room for the drops (the places are counted with it at its natural length, and a landing lies in it), and the frame that lands an item beside it draws it given way, as the commit does. A held movable grower's landing is its natural length, and so is a float of it, which keeps the hand's share of the grown rect it was pressed on. As seen the lifted item is drawn nowhere, so its own place is free room; in a spot's layout it is drawn where it lands, and beside it on a sliding spot (where it lands anywhere) any room from 8 px is a box.
+- No mark lies over an item its lane draws: the marks read every item's drawn rect (`DockItemLayout.rect`), a grown one at its grown length, never at the length it would keep (`reservedRect`). So a growing title that fills its bar leaves no free room beside it: the guide there is a line at the title's drawn end, though the drop still takes the title's growth ([decision 0005](decisions/0005-growth-is-spare-room.md), [decision 0010](decisions/0010-three-layouts.md)). Where the drawn room beside the title takes a box and the title gives way to the drop, the box has its striped end at the title (`givesWay`). A movable grower is read the same way: before entry the guide beside it is cut in the shown layout (`shown(frame)`, the window at rest), where the grower covers its own slack, so that place shows a line at most; in a held place's layout (its release's commit) it has taken that stretch, so no mark lies over it either. Its growth is spare room for the drops (the places are counted with it at its natural length, and a landing lies in it), and the frame that lands an item beside it draws it given way, as the commit does. A held movable grower's landing is its natural length, and so is a float of it, which keeps the hand's share of the grown rect it was pressed on. As seen the lifted item is drawn nowhere, so its own place is free room; in a spot's layout it is drawn where it lands, and beside it on a sliding spot (where it lands anywhere) any room from 8 px is a box.
 
 **Place guides for a panel drag.** A panel column's marks follow the rules above and the landing model's guide rules (which lane shows, and the held place it stands for: docs/motion.md, The landing model), with these particulars; they all come from `lanes()`' marks and `guideRects`, and a host adds none:
 
@@ -428,6 +429,8 @@ The touch rules in `@n-uf/motion` (`liftDecision`, `createTouchPress`, `createRe
 
 `readDockState(data, base)` reads it back over `base` (the host's state as it starts: its items' definitions, edges, kinds and stage) and never throws. Anything but an object of the supported version gives `base` back with the reason in `error`. Inside one, whatever cannot be used is dropped and listed in `dropped` (an unknown edge, an unknown or repeated item, an item an edge does not accept, a float of a kind that does not float, a bad field, an unknown field). An edge is matched by its id: its side, ring and limits come from `base`, its order and `size` from the store; a dynamic column the base lacks is made from the side's template. A float's rect is clamped into the stage on read. A stored state that places an item nowhere leaves it where `base` has it.
 
+A store of version 1 from before a field took its present shape is migrated as it is read, and `migrated` lists what was rewritten (`item:<id>:floatSize`: an item's one old float size, now its `floatSizes` for the orient its float is in); it is empty for a store of today's shape. Writing is always today's shape, so a host that finds `migrated` not empty stores the state again. The old shapes are read for as long as version 1 is.
+
 ## The landing rows
 
 `@n-uf/docking/testing` is the conformance suite of the model. A `CaseRow` is plain data: a dock state, the `settings` it runs at, the `gestures` a person makes (`press`, `move`, `release`, `key`, `click`, `resize`, `scroll`, `hold`), and the layout expected after them, with optional DOM checks, checkpoints, stored-form and stops expectations. `runCase(row, host)` plays one on a `CaseHost` (`load`, `perform`, `layout`, and optionally `root`, `stored`, `stops`) and says what differs; a check the host cannot make is skipped and listed. `createReferenceHost()` is the in-memory reference host: every row passes on it except the DOM checks and the rows that need a drag intent (a host that picks at the point alone skips those). `CASES` is every row; `CASE_GROUPS` lists the groups.
@@ -451,45 +454,67 @@ The pick rule is an input, never an import: `createReferenceHost({ pick: targetA
 
 ## The SDK by entry point
 
-Two entry points ship, each a file the `exports` map names. Both are pure ES modules and share `@n-uf/placement`'s shapes. The tables below say what each export is for and the rule behind it; [sdk.md](./sdk.md) lists every signature and type field.
+Four entry points ship, each a file the `exports` map names. All are pure ES modules and share `@n-uf/placement`'s shapes. The tables below say what each export is for and the rule behind it; [sdk.md](./sdk.md) lists every signature and type field.
 
 | Entry | Role |
 | --- | --- |
-| `@n-uf/docking` | One model of a whole window: solve, changes, targets, refusals, lanes, storage. A host that docks and floats starts and stays here. |
+| `@n-uf/docking` | One model of a whole window: the dock state, solve, the changes, the dividers. A host that docks and floats starts here. |
+| `@n-uf/docking/drag` | A drag of one item: `dockDrag`, lanes, targets, refusals, the grab, the target ids. |
+| `@n-uf/docking/storage` | A dock state stored and read back. |
 | `@n-uf/docking/testing` | Conformance rows, runners and reference hosts that a host's test suite plays against the model. |
 
 A host writes its items' forms in `@n-uf/placement/stack`'s vocabulary (the type `StackForm`), and adds `@n-uf/placement/tiling` to tile documents or panes and `@n-uf/placement/popup` to place a popup.
 
 ### Entry: root
 
-`import { solve, targets, lanes, … } from "@n-uf/docking"`. One model of a whole window. Pure; nothing is module-global.
+`import { solve, moveTo, dividers, … } from "@n-uf/docking"`. One model of a whole window. Pure; nothing is module-global.
+
+Every export of the [drag](#entry-drag) and [storage](#entry-storage) entries is still exported here too, deprecated: import it from its entry, as the root drops it in a later release.
 
 | Export | What it gives | The rule a consumer relies on |
 | --- | --- | --- |
 | `DockState`, `DockEdge`, `DockItem`, `DockFloat`, `KeepClear`, `AnchoredKeepClear`, `KeepClearRegion`, `isAnchoredKeepClear`, `ColumnTemplate`, `SideBarTemplate`, `RailSpec`, `RailDropPolicy`, `ZoneAccepts`, `Kind`, `Side`, `Axis`, `Zone`, `Orient`, `RailMode`, `RailVisibility`, `FloatAnchor`, `FloatAnchorAt`, `FloatAnchorOffset` | The dock state (see The dock state). `Side` and `Axis` are `@n-uf/placement`'s, re-exported. | Plain data; a state is never mutated; declarations are the host's, state is stored. |
 | `SIDES`, `ZONES`, `FLOAT_ANCHORS`, `RAIL_MODES`, `RAIL_VISIBILITIES` | The sides, zones, anchors, rail modes and rail visibilities, in order. | Closed lists. |
-| `DEFAULT_FLOAT_SIZE`, `DEFAULT_HIT_BAND`, `DEFAULT_STRIP`, `DEFAULT_RAIL_MAGNET`, `RAIL_STRIP_MIN`, `EDGE_ROOM_HOLD` | The defaults for a float's size, a column's gap band, an empty edge's drop strip, a rail strip's magnet and least width, and a room's hold. | Each is the value used when the state leaves its field out. |
+| `DEFAULT_FLOAT_SIZE` | The default for a float's size. | The value used when neither the item nor the call gives one. |
 | `solve`, `SolveOptions`, `DockLayout`, `DockItemLayout`, `DockEdgeLayout`, `DockRailLayout`, `DockKeepClearLayout`, `DockNote`, `DockNoteCode` | The layout of a dock state: every rect, form and the axis each item lies along (`axis`), rail, the content and coded notes. | Pure; same state, same layout; `previous` makes a press reshape nothing; nothing overlaps. |
 | `fitResize`, `FloatResize`, `ResizeEdges`, `ResizeLimit` | The rect a float takes when a person drags some of its edges, with the limits that bound it. | `resizeFloat(state, id, rect, moving)` commits the same rect, so the preview is the commit. |
-| `heldRect` | Where a held item lies: its grip under the pointer, kept in the float region. | The same rule the float target uses. |
 | `anchorName`, `floatOrientOf`, `floatSizeOf`, `declaresFloatSizes` | An anchor's name; which axis and what size an item's float takes; whether the item declares `floatSizes` (only then are its floats sized per orient; one that declares none keeps the stored rect). | The model's own reading, for hosts that draw floats. |
 | `moveTo`, `homeFor`, `dockHome`, `floatAt`, `foldItem`, `canFold`, `markUsed`, `keepItem`, `openItem`, `closeItem`, `raiseFloat`, `orientFloat`, `resizeEdge`, `resizeFloat`, `liftItem`, `setSide`, `setRailMode`, `mergeSideColumns` | The changes (see Changes). | Pure; an inapplicable change returns the same state object. |
-| `dividers`, `resizeBetween`, `resetBetween`, `resetLengths`, `DockDivider`, `DockItem.lengths` | The dividers of an edge and the changes on them: an item's asked length (per axis) traded between neighboring open growing items, reset to the natural split, or cleared; stored with the state. | Additive: a state that declares no length lays out exactly as before; a change that does nothing returns the same state object. |
-| `Place`, `DockPlace`, `ColumnPlace`, `SideBarPlace`, `RailPlace`, `FloatPlace` | Where `moveTo` puts an item. | A `kind` discriminates; a dock place's `at` counts the zone's items without the moved one. |
-| `targets`, `DockDrop`, `DropResult`, `DropPlace`, `DockDropOptions` | Every drop target for one item, each with the state and layout of its drop. | Preview equals result; every point of an accepting edge is one target or one refusal. |
-| `refusals`, `refusalTargets`, `DockRefusal`, `DockRefusalTarget` | The places a drop is refused, and those as targets for a drag intent. | A release over a refusal commits nothing; the item goes home. |
-| `stops` | The same targets in reading order, for "Move to" menus and arrow keys. | No home, no none; remembered per state. |
-| `reservedRect` | What a fixed item keeps clear (a growing title: its natural rect). | The slot of a target never covers it. |
-| `targetId`, `parseTargetId`, `placeTargetId`, `virtualEdgeId`, `TargetIdParts` | Build and read the id scheme of targets and refusals. | `targetId(parseTargetId(id)) === id` for every id it reads; a real edge may not take a virtual edge's id. |
-| `lanes`, `DockRegions`, `DockLane`, `DockSpot`, `DockMark`, `LaneRefusal`, `LaneSlide`, `DockLaneOptions`, `EmptyLanes`, `SPOT_PITCH`, `HATCH_END`, `HATCH_EDGE` | The geometry of a docking drag as seen, for hit-testing (see Lanes); `EmptyLanes` (`"real"` or `"edge"`) is how an empty lane's marks draw. | A spot's landing is what its drop commits; stretches tile the lane; ids are unique and survive resizing. |
-| `dockDrag`, `DockDrag`, `DockAfter`, `DockHeld`, `DockLaneMark`, `DockGuideFrame`, `DockGuideRef` | A drag of one item: `regions` (as seen), `home` (the item's own `{ lane, spot }` at the lift, absent for a float), `after(held)` (THE layout of a held place: the dock state a release commits, its layout, the landing, every lane's marks, a spot's stretches), `landingOf`, `spotsOf` and `guides(frame)` (see One layout). | A held frame and its commit read one layout, with the draw rule's two cases ("What a held frame draws"), except a movable grower on a bar: its held layout draws it, and its bar's neighbors, at natural length; solving the state grows it; a release commits exactly `after(release).state`; the drag fits the landing model's `LandingGeometry` and `home` as they are (`createLandingModel({ ...drag, preview })`). |
-| `storeDockState`, `readDockState`, `StoredDockState`, `StoredDockStateEdge`, `StoredDockStateFloat`, `StoredDockStateItem`, `DockStateRead` | The stored form and its lenient reader (see Storage). | Round-trips; `readDockState` never throws; what it drops it lists. |
-| `edgeTakes`, `zoneTakes`, `zonesTaking`, `namesZone`, `zoneIn` | Whether an edge takes a kind anywhere, in a zone, in which zones; whether a drop on it names a zone; the zone an item lies in on an edge. | The one test targets and refusals ask. |
+| `dividers`, `resizeBetween`, `resetBetween`, `resetLengths`, `DockDivider`, `DockItem.lengths` | The dividers of an edge and the changes on them: an item's asked length (per axis) traded between neighboring open growing items, reset to the natural split, or cleared; stored with the state. | Additive: a state that declares no length lays out exactly as before; a change that does nothing returns the same state object. Given the layout on screen, the verbs read it as a value: a clone, or one stored and read back, is as good as the object `solve` returned. |
+| `Place`, `DockPlace`, `ColumnPlace`, `SideBarPlace`, `RailPlace`, `FloatPlace`, `ColumnSide` | Where `moveTo` puts an item; the side a column, a rail or a side bar lies on. | A `kind` discriminates; a dock place's `at` counts the zone's items without the moved one. |
+| `zoneIn` | The zone an item lies in on an edge. | The one reading `solve`, the changes and the targets share. |
 | `railDrawn` | Whether a side's rail is drawn: it shows a tile or its » (every member in the » still draws it). | The one reading of "a rail shows"; `segments` alone is empty while every member is in the ». |
 | `railModeOf`, `isSideBar`, `isOutsideSideBar`, `isSideColumn` | How a side's rails show items; whether a side edge is a toolbar bar, one outside the inset, or a panel column. | An edge is a toolbar bar only on a side that has a column template or a rail to tell it from a panel column. |
 | `sideColumnCap` | The most columns a side may hold (`DockState.sideColumns`): `Infinity` for no cap. | The one reading of the declaration: the target rule, `mergeSideColumns`'s default and a host all go through it. Never throws. |
 
 `fitFloat` and `FloatFit` are placement's (`@n-uf/placement/stack`); the model calls them for every float.
+
+### Entry: drag
+
+`import { dockDrag, lanes, targets, … } from "@n-uf/docking/drag"`. A drag of one item over a state the root solves. Pure; it never reads a pointer, a clock or a page.
+
+| Export | What it gives | The rule a consumer relies on |
+| --- | --- | --- |
+| `targets`, `DockDrop`, `DropResult`, `DropPlace`, `DockDropOptions` | Every drop target for one item, each with the state and layout of its drop. | Preview equals result; every point of an accepting edge is one target or one refusal. |
+| `refusals`, `refusalTargets`, `DockRefusal`, `DockRefusalTarget` | The places a drop is refused, and those as targets for a drag intent. | A release over a refusal commits nothing; the item goes home. |
+| `stops` | The same targets in reading order, for "Move to" menus and arrow keys. | No home, no none; remembered per state. |
+| `reservedRect` | What a fixed item keeps clear (a growing title: its natural rect). | The slot of a target never covers it. |
+| `targetId`, `parseTargetId`, `placeTargetId`, `virtualEdgeId`, `TargetIdParts`, `PlaceLike`, `ColumnSide` | Build and read the id scheme of targets and refusals. | `targetId(parseTargetId(id)) === id` for every id it reads; a real edge may not take a virtual edge's id. |
+| `lanes`, `DockRegions`, `DockLane`, `DockSpot`, `DockMark`, `LaneRefusal`, `LaneSlide`, `DockLaneOptions`, `EmptyLanes`, `SPOT_PITCH`, `HATCH_END`, `HATCH_EDGE` | The geometry of a docking drag as seen, for hit-testing (see Lanes); `EmptyLanes` (`"real"` or `"edge"`) is how an empty lane's marks draw. | A spot's landing is what its drop commits; stretches tile the lane; ids are unique and survive resizing. |
+| `dockDrag`, `DockDrag`, `DockAfter`, `DockHeld`, `DockLaneMark`, `DockGuideFrame`, `DockGuideRef` | A drag of one item: `regions` (as seen), `home` (the item's own `{ lane, spot }` at the lift, absent for a float), `after(held)` (THE layout of a held place: the dock state a release commits, its layout, the landing, every lane's marks, a spot's stretches), `landingOf`, `spotsOf` and `guides(frame)` (see One layout). | A held frame and its commit read one layout, with the draw rule's two cases ("What a held frame draws"), except a movable grower on a bar: its held layout draws it, and its bar's neighbors, at natural length; solving the state grows it; a release commits exactly `after(release).state`; the drag fits the landing model's `LandingGeometry` and `home` as they are (`createLandingModel({ ...drag, preview })`). |
+| `DockGrab`, `DockGrabForm`, `DockGrabPlace`, `DockGrabNote` | Where the pointer holds the item: a point, or a function of the form it is laid in and its size there (the reference's "The grab"). | Constant for the drag; one reading for every drop, cut and held frame. |
+| `heldRect` | Where a held item lies: its grip under the pointer, kept in the float region. | The same rule the float target uses. |
+| `edgeTakes`, `zoneTakes`, `zonesTaking`, `namesZone`, `ZoneDecl` | Whether an edge takes a kind anywhere, in a zone, in which zones; whether a drop on it names a zone. | The one test targets and refusals ask. |
+| `DEFAULT_HIT_BAND`, `DEFAULT_STRIP`, `DEFAULT_RAIL_MAGNET`, `RAIL_STRIP_MIN`, `EDGE_ROOM_HOLD` | The defaults for a column's gap band, an empty edge's drop strip, a rail strip's magnet and least width, and a room's hold. | Each is the value used when the state leaves its field out. |
+
+### Entry: storage
+
+`import { storeDockState, readDockState } from "@n-uf/docking/storage"`. Pure data; where it is kept is the host's.
+
+| Export | What it gives | The rule a consumer relies on |
+| --- | --- | --- |
+| `storeDockState`, `StoredDockState`, `StoredDockStateEdge`, `StoredDockStateFloat`, `StoredDockStateItem` | The stored form (see Storage). | Plain JSON-safe data, always of today's shape. |
+| `readDockState`, `DockStateRead` | Its lenient reader: the state over the host's base, what it left out (`dropped`) and what it rewrote from an older shape (`migrated`). | Round-trips; never throws; `dropped` and `migrated` are always there, empty when there is nothing to list. |
 
 ### Entry: testing
 

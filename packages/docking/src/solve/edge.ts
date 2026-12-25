@@ -21,15 +21,6 @@ const stackItemOf =(item: DockItem, forms: readonly StackForm[], edge: DockEdge,
   ...(item.lengths ? { lengths: item.lengths } : {}),
 });
 
-/** The input each edge stack `solveEdge` made was solved from: what a divider verb re-solves to move a length. */
-const inputs = new WeakMap<StackFit, StackInput>();
-/** The input `stack` (an edge's or a side rail's drawn stack from `solve`) was solved from, or undefined for a fit `solve` didn't make. */
-export const inputOf = (stack: StackFit): StackInput | undefined => inputs.get(stack);
-/** Records `input` as the input of `fit` (a side rail's stack: `layRail`), for `inputOf`. */
-export const keepInput = (fit: StackFit, input: StackInput): void => {
-  inputs.set(fit, input);
-};
-
 /** Whether anything drawn in the fit sets its cross size. */
 function hasSetter(fit: StackFit, forms: (id: string) => readonly StackForm[]): boolean {
   return fit.items.some((p) => !formMenu(forms(p.id)[p.form]!) && formSetsCross(forms(p.id)[p.form]!));
@@ -40,6 +31,7 @@ export interface EdgeSolve {
   readonly free: StackFit;
   readonly tabs: readonly string[];
   readonly closedTabs: ReadonlySet<string>;
+  /** What `stack` was fitted from. */
   readonly input: StackInput;
   /** The form each open item started in (its stack item's `from` in the free fit): one drawn below it gave way. */
   readonly starts: ReadonlyMap<string, number>;
@@ -151,12 +143,6 @@ function railEdge(f: EdgeFrame, free: StackFit, asStackItem: (id: string) => Sta
 
 /** One edge's stack along `length`: the free fit, then the rail or the user's size. */
 export function solveEdge(state: DockState, edge: DockEdge, ids: readonly string[], length: number, room: number, previous: DockEdgeLayout | undefined): EdgeSolve {
-  const solved = solveEdgeStack(state, edge, ids, length, room, previous);
-  inputs.set(solved.stack, solved.input);
-  return solved;
-}
-
-function solveEdgeStack(state: DockState, edge: DockEdge, ids: readonly string[], length: number, room: number, previous: DockEdgeLayout | undefined): EdgeSolve {
   const axis = axisOf(edge.side);
   const column = axis === "column";
   const ordered = zoneSorted(state, ids);

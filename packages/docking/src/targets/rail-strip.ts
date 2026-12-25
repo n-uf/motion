@@ -15,10 +15,11 @@ import { EPS, overlaps, rect, subtract, type Point, type Rect } from "@n-uf/plac
 import { markUsed, moveAmong, type RailPlace } from "../changes";
 import type { DockGrab } from "../grab";
 import { isHandFolded, railColumnOf, railDrawn, railPolicyOf, zoneTakes } from "../helpers";
+import { targetId, virtualEdgeId } from "../ids";
 import { RAIL_STRIP_MIN } from "../model";
-import { targetId, virtualEdgeId } from "./ids";
 import type { Ctx, DropResult, DockRefusal, DockDrop } from "./model";
-import { collapsesAt, railOuter, railStops } from "./virtual";
+import { railStops } from "./rail-stops";
+import { collapsesAt, railOuter } from "./sides";
 
 type Policy = NonNullable<ReturnType<typeof railPolicyOf>>;
 

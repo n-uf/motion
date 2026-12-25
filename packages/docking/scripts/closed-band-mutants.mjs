@@ -1,5 +1,5 @@
 /**
- * The rule "A side's one line is not hit over the band of a column there that draws nothing" (src/lanes.ts,
+ * The rule "A side's one line is not hit over the band of a column there that draws nothing" (src/lanes/zones.ts,
  * `lessClosedBands`) and the property "A closed column's band never opens a new column", with its red controls: each
  * mutant breaks one part of the rule, and a named assertion of test/closed-band.test.ts has to fail on it. Run with the
  * repository's mutant runner (scripts/mutants.mjs):
@@ -13,7 +13,7 @@ import { startVitest } from "vitest/node";
 import { runMutants } from "../../../scripts/mutants.mjs";
 
 const T = "test/closed-band.test.ts";
-const lanes = "src/lanes.ts";
+const lanes = "src/lanes/zones.ts";
 
 const KEEP = "    return bands.length === 0 || pieces.length === 0 ? l : { ...l, hits: pieces };";
 const SIDE = "e.id === c.id && e.side === side && e.column === true";

@@ -4,7 +4,7 @@
  * (`DockRegions`, `DockDrag`) is what the model takes, and what the model gives back (held places, guide refs, releases,
  * frames) is what docking takes. The type checker checks the shapes (`pnpm typecheck`), the tests a real drag.
  */
-import { createLandingModel, type LandingFrame, type LandingGeometry, type LandingGuideRef, type LandingHeld, type LandingLane, type LandingRegions, type LandingRelease, type LandingSpot } from "@n-uf/motion/drag";
+import { createLandingModel, type LandingFrame, type LandingGeometry, type LandingGuideRef, type LandingHeld, type LandingLane, type LandingOptions, type LandingRegions, type LandingRelease, type LandingSpot } from "@n-uf/motion/drag";
 import { describe, expect, it } from "vitest";
 import { dockDrag, solve, type DockDrag, type DockGuideFrame, type DockGuideRef, type DockHeld, type DockLane, type DockRegions, type DockSpot } from "../src";
 import { windowState } from "./fixture";
@@ -19,7 +19,9 @@ export type DockingFitsMotion = [
   Assignable<DockLane, LandingLane>,
   Assignable<DockSpot, LandingSpot>,
   Assignable<DockDrag, LandingGeometry>,
-  Assignable<DockDrag["home"], Parameters<typeof createLandingModel>[0]["home"]>,
+  // The whole of the model's options, not only its geometry: `createLandingModel({ ...drag, preview })` is the wiring.
+  Assignable<DockDrag, LandingOptions>,
+  Assignable<DockDrag["home"], LandingOptions["home"]>,
 ];
 
 /** Motion to docking: the model's held places, guide refs, releases and frames are what docking reads. */
