@@ -72,6 +72,26 @@ describe("the split tree's solver", () => {
       expect(counts["home-is-lift"].checked, "what is drawn: panes 0 and 3, and the stack of 2 with its two members").toBe(5);
     }
   });
+
+  it("every pane's body lies on one layer, over it the home bands, over those the parts", () => {
+    // The even panes have a title bar, the odd ones no part.
+    const ops = splitTreeOps<number>({ bar: 22, tab: () => 60 });
+    const parts: typeof ops.parts = (tree, pane, rect) => (pane % 2 === 0 ? ops.parts!(tree, pane, rect) : []);
+    const solver = splitSolver<StackedSplit<number>, number>({ ops: { ...ops, parts }, area: AREA, gap: 6, min: uniform(50) });
+    const drag = placementDrag({ split: row(0, 1, 2, 3) }, { kind: "pane", pane: 1 }, { solver, area: AREA });
+    for (const basis of ["lift", "base"] as const) {
+      const { zones } = solver.candidates(drag, basis);
+      const layersOf = (kind: "body" | "band" | "part"): number[] => [
+        ...new Set(zones.filter(({ place, target }) => (place === null ? "band" : target.startsWith("part:") ? "part" : "body") === kind).map((z) => z.layer)),
+      ];
+      const [body, ...others] = layersOf("body");
+      expect(others, "one layer for every body").toEqual([]);
+      expect(layersOf("band"), "one layer for every home band").toEqual([body! - 1]);
+      expect(layersOf("part").length, "parts are listed").toBeGreaterThan(0);
+      expect(Math.max(...layersOf("part")), "a part shows over every band").toBeLessThan(body! - 1);
+      expect(Math.min(...layersOf("part")), "layer 0 is home's").toBeGreaterThan(0);
+    }
+  });
 });
 
 describe("the run catches a solver that breaks a rule", () => {
