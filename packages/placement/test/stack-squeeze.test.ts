@@ -17,7 +17,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { dividers, fitStack, formMenu, itemSteps, resetBetween, resizeBetween, type FitOptions, type StackFit, type StackForm, type StackInput, type StackItem } from "../src/stack";
-import { sizesOf } from "../src/stack/layout";
+import { sizesOf } from "../src/stack/sizes";
 import { fitStack as baseFit } from "./legacy/layout-26.11.64";
 import { barGroup, group, panel, seeded } from "./stack-fixture";
 
@@ -210,7 +210,8 @@ describe("a stack that doesn't fit is squeezed, inside its length", () => {
       for (const p of r.problems) bad.push(`${s}: ${p}`);
       if (overOf(fit) > EPS) {
         // (What a divider reads of a squeezed fit: none of the way from the least toward the asks.)
-        if (sizesOf(fit)?.tight !== 0) bad.push(`${s}: tight ${sizesOf(fit)?.tight} in a squeezed fit`);
+        const { tight } = sizesOf(input, fit);
+        if (tight !== 0) bad.push(`${s}: tight ${tight} in a squeezed fit`);
         if (fit.menu) count.overflowMenu++;
         else count.overflowNoMenu++;
         if (r.frame) count.frame++;

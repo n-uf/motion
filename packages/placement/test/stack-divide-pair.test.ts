@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { EPS } from "../src/geometry";
 import { dividers, fitStack, resetBetween, resizeBetween, type StackFit, type StackInput, type StackItem } from "../src/stack";
-import { sizesOf } from "../src/stack/layout";
+import { sizesOf } from "../src/stack/sizes";
 import { mix, panel, seeded, stack } from "./stack-fixture";
 
 const mainOf = (fit: StackFit, id: string): number => {
@@ -82,7 +82,7 @@ describe("the lengths written for the pair", () => {
   it("with room to spare: the drawn size over the shared scale", () => {
     const input = stack([panel("a", 1, 300), panel("b", 2, 300), panel("c", 3, 300)], 1200);
     const fit = fitStack(input);
-    const scale = sizesOf(fit)!.scale;
+    const scale = sizesOf(input, fit).scale;
     expect(scale).toBeCloseTo(4 / 3, 9);
     const next = resizeBetween(input, "a", "b", 40);
     expect(ask(next, "a")).toBeCloseTo((mainOf(fit, "a") + 40) / scale, 9);
@@ -92,7 +92,7 @@ describe("the lengths written for the pair", () => {
   it("short of room: least + (drawn - least) / share", () => {
     const input = stack([panel("a", 1, 300), panel("b", 2, 300), panel("c", 3, 300)], 600);
     const fit = fitStack(input);
-    const share = sizesOf(fit)!.tight;
+    const share = sizesOf(input, fit).tight;
     expect(share).toBeGreaterThan(0);
     expect(share).toBeLessThan(1);
     const next = resizeBetween(input, "a", "b", 25);
@@ -105,7 +105,7 @@ describe("the lengths written for the pair", () => {
     const input = stack([panel("a", 1, 300), panel("b", 2, 300), panel("c", 3, 300)], 1200);
     const next = resizeBetween(input, "a", "b", 40);
     expect(ask(next, "a")! + ask(next, "b")!).toBeCloseTo(600, 9);
-    expect(sizesOf(fitStack(next))!.scale).toBeCloseTo(sizesOf(fitStack(input))!.scale, 9);
+    expect(sizesOf(next, fitStack(next)).scale).toBeCloseTo(sizesOf(input, fitStack(input)).scale, 9);
   });
 
   it("a pair already sized keeps its lengths in ask units over repeated drags", () => {
@@ -113,10 +113,11 @@ describe("the lengths written for the pair", () => {
     let state = input;
     for (const delta of [40, -10, 25, -60, 5]) {
       const before = fitStack(state);
+      const scale = sizesOf(state, before).scale;
       state = resizeBetween(state, "a", "b", delta);
       const after = fitStack(state);
       expect(mainOf(after, "c")).toBeCloseTo(mainOf(before, "c"), 6);
-      expect(sizesOf(after)!.scale).toBeCloseTo(sizesOf(before)!.scale, 9);
+      expect(sizesOf(state, after).scale).toBeCloseTo(scale, 9);
     }
     expect(state.items[2]!.lengths).toBeUndefined();
   });
@@ -155,7 +156,7 @@ describe("properties over seeded stacks", () => {
       let pairOnly = 0;
       const rand = seeded(scaleWanted ? 1101 : 1202);
       for (const { input, fit, before, after } of trials(scaleWanted ? 101 : 202, 400, lengths)) {
-        const known = sizesOf(fit)!;
+        const known = sizesOf(input, fit);
         if ((known.scale > 1 + EPS) !== scaleWanted) continue;
         const d = dividers(input, fit).find((x) => x.before === before && x.after === after)!;
         const delta = Math.floor(rand() * 300) - 150;
@@ -193,7 +194,7 @@ describe("properties over seeded stacks", () => {
   it("a pair dragged to either end of its range with room to spare keeps every other drawn size", () => {
     let checked = 0;
     for (const { input, fit, before, after } of trials(404, 400, withRoom)) {
-      if (!(sizesOf(fit)!.scale > 1 + EPS)) continue;
+      if (!(sizesOf(input, fit).scale > 1 + EPS)) continue;
       const was = mains(fit);
       for (const delta of [-100_000, 100_000]) {
         const next = resizeBetween(input, before, after, delta);
@@ -256,7 +257,7 @@ describe("a pair dragged to its least with room to spare", () => {
     expect(mainOf(fit, "b")).toBeCloseTo(90, 6);
     expect(mainOf(fit, "c")).toBeCloseTo(400, 6);
     expect(mainOf(fit, "a")).toBeCloseTo(710, 6);
-    expect(sizesOf(fit)!.scale).toBeCloseTo(4 / 3, 9);
+    expect(sizesOf(next, fit).scale).toBeCloseTo(4 / 3, 9);
   });
 });
 
@@ -269,7 +270,7 @@ describe("an ask under the least", () => {
     expect(mainOf(fit, "a")).toBeCloseTo(90, 6);
     expect(mainOf(fit, "b")).toBeCloseTo(555, 6);
     expect(mainOf(fit, "c")).toBeCloseTo(555, 6);
-    expect(sizesOf(fit)!.scale).toBeCloseTo(1.85, 9);
+    expect(sizesOf(input, fit).scale).toBeCloseTo(1.85, 9);
     // Above the floor it is a plain weight: asks 100 / 300 / 300 draw in proportion.
     const plain = fitStack(stack([{ ...panel("a", 1, 300), lengths: { column: 100 } }, panel("b", 2, 300), panel("c", 3, 300)], 1200));
     expect(mainOf(plain, "a") / mainOf(plain, "b")).toBeCloseTo(100 / 300, 9);
