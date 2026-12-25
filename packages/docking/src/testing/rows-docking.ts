@@ -5,12 +5,22 @@
  * on a fixed one never does.
  */
 import { rect as r } from "@n-uf/placement";
+import type { DockState } from "../index";
 import { g } from "./gestures";
 import type { CaseRow } from "./types";
 import { bench, doc } from "./world";
 
 const FINDINGS_FLOAT = { id: "findings", rect: { x: 440, y: 130, width: 220, height: 190 } } as const;
 const ANNOTATIONS_FLOAT = { id: "annotations", rect: { x: 420, y: 120, width: 240, height: 150 } } as const;
+
+/** The three panels in one column of a stage 300 px high, too short for all to be open: Pages, the oldest, folds. */
+const shortColumn = (): DockState => bench({ column: ["pages", "annotations", "findings"], bar: ["views", "tools", "zoom"], floats: [] }, { height: 300 });
+/** Where {@link shortColumn} lays its panels. */
+const SHORT_COLUMN_PANELS = {
+  pages: { formKind: "header", rect: r(0, 40, 240, 30) },
+  annotations: { formKind: "open", rect: r(0, 70, 240, 106.67) },
+  findings: { formKind: "open", rect: r(0, 176.67, 240, 123.33) },
+} as const;
 
 export const DOCKING_ROWS: readonly CaseRow[] = [
   // --- panels in a column ---------------------------------------------------------------------------------------------
@@ -81,16 +91,14 @@ export const DOCKING_ROWS: readonly CaseRow[] = [
     title: "A press is not a reshape",
     expect: "A press on a grip or a header, with no drag and nothing opened, never changes another item's form or rect.",
     group: "panels",
-    state: bench({ column: ["pages", "annotations", "findings"], bar: ["views", "tools", "zoom"], floats: [] }, { height: 300 }),
+    state: shortColumn(),
     gestures: [
       g.press("pages"), g.release(), g.press("annotations"), g.release(), g.press("findings"), g.release(),
       g.press("views"), g.release(), g.press("tools"), g.release(), g.press("zoom"), g.release(),
     ],
     expectLayout: {
       items: {
-        pages: { formKind: "header", rect: r(0, 40, 240, 30) },
-        annotations: { formKind: "open", rect: r(0, 70, 240, 106.67) },
-        findings: { formKind: "open", rect: r(0, 176.67, 240, 123.33) },
+        ...SHORT_COLUMN_PANELS,
         views: { formKind: "row", rect: r(12, 0, 244, 40) },
         tools: { formKind: "row", rect: r(264, 0, 244, 40) },
         zoom: { formKind: "row", rect: r(516, 0, 244, 40) },
@@ -102,15 +110,9 @@ export const DOCKING_ROWS: readonly CaseRow[] = [
     title: "A press is no use, by the stored ages",
     expect: "A press on the oldest panel's header, with no drag, changes no age: after a reload (a fresh solve) the oldest still folds first, and the stored form has the ages it began with.",
     group: "panels",
-    state: bench({ column: ["pages", "annotations", "findings"], bar: ["views", "tools", "zoom"], floats: [] }, { height: 300 }),
+    state: shortColumn(),
     gestures: [g.press("pages"), g.release(), g.key("Reload")],
-    expectLayout: {
-      items: {
-        pages: { formKind: "header", rect: r(0, 40, 240, 30) },
-        annotations: { formKind: "open", rect: r(0, 70, 240, 106.67) },
-        findings: { formKind: "open", rect: r(0, 176.67, 240, 123.33) },
-      },
-    },
+    expectLayout: { items: SHORT_COLUMN_PANELS },
     expectStored: { items: { pages: { used: 1 }, annotations: { used: 2 }, findings: { used: 3 } } },
   },
 

@@ -48,6 +48,15 @@ function withStatusBar(s: DockState): DockState {
   };
 }
 
+/** A bar of tools across the bottom, 28 to 60 px: it takes groups only, and its one group can be lifted. */
+function withToolsBar(s: DockState): DockState {
+  return {
+    ...s,
+    edges: [...s.edges, { id: "tools-bar", side: "bottom", ring: 0, span: "full", accepts: ["group"], items: ["tools"], cross: { min: 28, max: 60 } }],
+    items: { ...s.items, tools: { id: "tools", kind: "group", used: 0, forms: { row: [form("stacked", 60, 120, 28), form("icons", 40, 40, 28), form("menu", 0, 0, 0)] } } },
+  };
+}
+
 const RIGHT_EDGE = 1108;
 /**
  * Past a column's outer edge, in the window's 12 px inset: the rail stop holds the outer 10 px from the window's edge,
@@ -320,11 +329,7 @@ export const GESTURE_ROWS: readonly CaseRow[] = [
     expect:
       "Lifting a panel offers panel columns, rails, new-column lines and the float target, never a toolbar's gaps: over the tools bar it is refused (\"Can't go here\" at the pointer, nothing drawn on the bar), and a release there puts it back.",
     group: "gestures",
-    state: {
-      ...win(),
-      edges: [...win().edges, { id: "tools-bar", side: "bottom", ring: 0, span: "full", accepts: ["group"], items: ["tools"], cross: { min: 28, max: 60 } }],
-      items: { ...win().items, tools: { id: "tools", kind: "group", used: 0, forms: { row: [form("stacked", 60, 120, 28), form("icons", 40, 40, 28), form("menu", 0, 0, 0)] } } },
-    },
+    state: withToolsBar(win()),
     gestures: [g.press("pages", { x: 20, y: 10 }), g.at(560, 780), g.hold(), g.release()],
     checkpoints: [{ at: 2, layout: { items: { pages: null, tools: { edge: "tools-bar", rect: r(12, 770, 120, 30) } }, order: { "tools-bar": ["tools"] } }, note: "refused: no target, the held item out of the layout" }],
     expectLayout: { items: { pages: { edge: "left-0", floating: false }, tools: { edge: "tools-bar", rect: r(12, 770, 120, 30) } }, order: { "tools-bar": ["tools"] }, columns: { left: [["pages", "annotations"]] } },
@@ -338,11 +343,7 @@ export const GESTURE_ROWS: readonly CaseRow[] = [
     title: "Targets by kind: a group",
     expect: "Lifting a group offers none of the panel columns, rails or the float (groups don't float here): held over a column, nothing is offered and no slot shows.",
     group: "gestures",
-    state: {
-      ...win(),
-      edges: [...win().edges, { id: "tools-bar", side: "bottom", ring: 0, span: "full", accepts: ["group"], items: ["tools"], cross: { min: 28, max: 60 } }],
-      items: { ...win().items, tools: { id: "tools", kind: "group", used: 0, forms: { row: [form("stacked", 60, 120, 28), form("icons", 40, 40, 28), form("menu", 0, 0, 0)] } } },
-    },
+    state: withToolsBar(win()),
     gestures: [g.press("tools"), g.at(160, 200), g.hold()],
     // No target: the committed layout with Tools' place left empty, and nothing else moved (Pages stays 379 tall).
     expectLayout: { items: { tools: null, pages: { rect: r(12, 0, 300, 379) }, annotations: { rect: r(12, 391, 300, 379) }, findings: { rect: r(808, 0, 300, 770) } }, notes: { hasNot: ["content-changed"] } },
